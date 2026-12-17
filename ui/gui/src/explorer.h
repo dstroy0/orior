@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // explorer.h: the explorer's side pane table: the pane of the tree's files, headed by the tree's name. Its rows are the
 // folders and files, a folder at a time as the reader opens each. The call reads them where the explorer's listing is
 // (editor/files.h). A row is a line down from each folder above it, the folder's arrow, the folder's icon or the file's

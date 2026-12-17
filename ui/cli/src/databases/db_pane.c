@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // db_pane.c: the Database pane's state, its rows and its runs. The connections that the tree lists are in one movable
 // cell sized to them. That cell holds the open one of each, each transaction's state, and the kept tree of each. The
 // code lays them out in a cell of the read and writes them once. A read again matches the open ones by name, and the

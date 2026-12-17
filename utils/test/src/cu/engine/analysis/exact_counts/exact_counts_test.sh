@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # exact_counts_test.sh: builds exact_counts_test with no C library, and runs it.
 # Its exit is the test's.
 set -u

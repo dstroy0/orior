@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // macro.c: the door macros (macro.h). The macros stand in one movable cell of CLI_DOOR_MACROS records, taken as the
 // first record starts. A record holds its name, its steps' offsets into its bytes, and the bytes. Each step is its
 // menu, its command and its words, each ended by a 0. A send keeps a cursor, the macro, the step and the round, and

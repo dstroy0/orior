@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // debug_pane.h: the Debug pane as the window reads it (debug_pane.c, debug_pane_rows.c, debug_pane_bar.c). One sink
 // takes every session's events on the adapter's thread. It pushes them on a ticket ring and wakes the view's thread,
 // whose step pops them in order.

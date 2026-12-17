@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // xml_test.c: the check of the read of XML. The first pass counts the most nodes and attributes, and a 0 byte is no
 // text. The second pass puts the elements in the order of the file, each child after its parent, with the place past
 // its last child. It passes over the declaration, comments and a DOCTYPE. It keeps CDATA as it is, and drops a run of

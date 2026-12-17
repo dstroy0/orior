@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // files_search_pane.c: the Search pane's rows. The query, its choices and the chosen set are here. A change marks the
 // start of the rest. The step that finds the rest passed searches the tree through files_search.c. That file leaves the
 // lines it found in its own cells, with the files it found them in and each file's first line. Every row points into

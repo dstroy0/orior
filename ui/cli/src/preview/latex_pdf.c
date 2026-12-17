@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // latex_pdf.c: the items of the LaTeX layout written as PDF 1.4. pdf.c gives the shape of the objects, their offsets
 // and the cross-reference table. A file of the faces goes in as a Type 0 font of Identity-H over a CIDFontType2 font,
 // and a CID is a glyph id. Its program is a TrueType subset with the glyph ids of the file. A glyph that the text uses

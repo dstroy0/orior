@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # Builds tiff_shard_check and holds a TIFF's grid of tiles to the file written back byte for byte
 # (tiff_shard_check.c). Its cases are the files tiff_bridge_check writes, and so it runs that check first.
 #

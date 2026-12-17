@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // engine_codec_test.cu: the codec of the engine from end to end, with the engine linked into the program. The test
 // writes one seeded sample as a .npy source. The ingest lifts it, codes it on the host, seals it, writes the crystal,
 // reads it back and verifies it. The proof of the set verifies the crystal again from the disk. The load must give

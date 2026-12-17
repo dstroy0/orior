@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // interface_sass_probe_cubin.c: a cubin written from text. The probe learns what the part holds by a read of its
 // tools. This is the other direction: it puts own instructions of the interface into a cubin that the part will load
 // and run. A cubin that the toolchain built serves as the pattern for everything that an ELF carries and no

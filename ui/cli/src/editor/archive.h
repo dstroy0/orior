@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // archive.h: archives as folders. A zip opens in the tree as a folder, as do a jar, a wheel and any other zip by
 // another name. A tar, a gzipped tar and a gzipped file also open as folders. The code reads their files and does not
 // unpack them. A path of the tree runs on into an archive past its file, as `lib/a.zip/docs/read.me`. It runs on into

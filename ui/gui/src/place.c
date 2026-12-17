@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // place.c: the window's place for each tree: where it was, how large it was, and whether it filled its monitor. The
 // call saves it in the file `places` in orior's home as the window closes, one record for each tree. It puts it back as
 // the tree opens, fitted to the monitors there are now. A place on no monitor that is there goes onto the first, in its

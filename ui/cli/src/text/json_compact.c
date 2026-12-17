@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // json_compact.c: JSON read and written again as serde_json writes a Value that it read, with no tree. It goes on one
 // line, each string as serde_json escapes it. Each number is the integer or the float that serde_json reads it as
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"

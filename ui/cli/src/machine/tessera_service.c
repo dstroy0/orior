@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tessera_service.c: the jobs of the system's tessera daemon as a service (tessera_service.h). The call reads the job's
 // word, builds the daemon with the reader's rights, and runs the job with the system's. A process that holds the rights
 // runs the job itself. Else orior's own program runs again as `imp tessera-raised`, and writes its account to a file.

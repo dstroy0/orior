@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // arith.h: the arithmetic of the window and the printer on the bits of a double. A mask over the mantissa cuts the
 // whole part, and the sign is a bit. The root is a guess from the bits, refined. The sine and the cosine are a quadrant
 // and a short polynomial. The exponential and the logarithm are the exponent field and a short polynomial. Each float

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // sea.h: Node's single executable: a script built into a copy of node (sea.c, sea_build.c). From Node 25.5,
 // `node --build-sea` makes it. Before that, impero takes Node's documented steps itself, with no package fetched to
 // take them.

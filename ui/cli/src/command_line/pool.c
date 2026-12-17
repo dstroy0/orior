@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pool.c: the CLI's memory on the one pool of the platform (platform_pool.c). That is the pool opened and emptied for a
 // program's request while no cell is out. Also the lines that grow on the temporary tier, and the reports. The reports
 // read the cellblock's peaks and the owner table off their atomic words. The call writes them at a command's end

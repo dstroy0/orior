@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // x11_case_tables.h: the simple case mappings of Unicode 18.0.0, from UnicodeData.txt with this SHA-256:
 // 0736451de439ae7baf1425136617da495e09ee5afbe6e394374db7009ea08950.
 // Also the exact mappings of the legacy keysyms, from keysymdef.h of xorgproto 4c07fe542 with this SHA-256:

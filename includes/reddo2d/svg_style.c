@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // svg_style.c: the cascade of the style of SVG. A property is a row of a table in the order of the names, which a
 // binary search finds (chain.c). A row holds the kind of its value, whether it inherits, and the place and size of its
 // field in the style. Thus one call sets each property, and `inherit` copies the field of the parent.

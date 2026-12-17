@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // khw_learn_queries.c: the queries. They are a question's words and runs read and written, the kernel and the code put,
 // and a question queried and pooled. Also the round carried, the anchor cases and a candidate's answer.
 #include "../../../../../../includes/platform/platform.h"

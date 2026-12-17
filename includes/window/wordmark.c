@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // wordmark.c: the name on the raster. The page gives the place, the times and the shape, and the raster does the work.
 // The word orior and the eye make one mask at the em of the name. The call reads the bold face for that alone, and
 // gives it back. The call makes the cuts of TABVLA once as incised.js cuts them, into a picture with the lip below them

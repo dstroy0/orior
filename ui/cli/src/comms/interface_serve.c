@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // interface_serve.c: the interface's container side. That is the processes that join, each in a place of its own. Each
 // has a thread that reads what it asks and a thread that sends it what it gets. The messages on its channels go in a
 // queue between them. A body past the capacity of a queued message goes in a region of the transfer layer

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // platform_device.cu: the hooks of embedded_types and MMgr in the device pass of nvcc, and the device copy of the owner
 // table. It also holds the crossings of the host and the device. A device has no weak default, and the device link of a
 // program that links MMgr's device objects names each of them. The host pass of this unit defines no hook. The platform

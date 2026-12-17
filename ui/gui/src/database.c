@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // database.c: the Database pane in the panel at the work's foot. Its head holds the connection and the bar of tools.
 // Its rows are the schema, the connection form and the ask, each drawn from the CLI's row. Each press, key and text
 // goes to the CLI's pane

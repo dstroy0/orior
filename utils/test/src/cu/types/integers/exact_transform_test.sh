@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # Builds and runs the ladder test at three widths: the default 128 limbs, 4096 limbs on the stack, and 4194304 bits,
 # past any stack, from the heap. The script passes extra arguments to nvcc as defines of the library and of the test
 # (for example -DORIOR_EXACT_TRANSFORM_LIMBS=512u).

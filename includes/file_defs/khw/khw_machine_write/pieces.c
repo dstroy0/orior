@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pieces.c: the pieces. It reads a word, a run and the pieces of the listing of the vendor. It gives what a read
 // contains, and the reading and name of a piece. It composes the name and text of a form, and it stores a form
 #include "../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/tables/read.h"

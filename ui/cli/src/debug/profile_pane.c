@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // profile_pane.c: the Profile pane's sink and step, its table of functions, and its commands. The sink puts each report
 // in a movable cell of its own. It pushes the cell on a ticket ring, as the Debug pane's sink does. The step pops each
 // report in order on the view's thread. A report of counts takes the place of the last one, and the table comes again

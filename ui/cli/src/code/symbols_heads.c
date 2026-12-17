@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // symbols_heads.c: types and heads read off leaves. That is a declaration's type from the leaves about its name, and
 // whether an argument's type fits a parameter's. Also a declaration's head from its own file, with each parameter's
 // span and type. This file reads no language but by its plugin's grammar

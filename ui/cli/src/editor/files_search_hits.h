@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // files_search_hits.h: the lines that a search's workers find. Each worker's go in a store that only it writes until it
 // ends. The code reads the stores back as one list, in the order of the files and of the lines in each
 // (files_search_hits.c). A worker takes its files in their order and reads each from its start. Thus the lines in its

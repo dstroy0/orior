@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // atlas.c: the walk of the lines of an atlas, the sort of its regions, the finds, and the write. The walk jumps from
 // one line end to the next and gives each line to atlas_read.c. The sort is the sort of the decoder through a cell of
 // the temporary tier (decoder_internal.h), and each find is a binary search (chain.c)

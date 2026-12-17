@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // compositor_blend_test.c: the check of the blend modes, the two-color tint and the regions of the compositor. The
 // vector row gives the same pixels as the scalar row, in each mode, with a tint and without. Each mode gives the
 // pixels of its formula. The tint gives the dark color to the dark parts and the light color to the light parts.

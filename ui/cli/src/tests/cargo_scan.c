@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cargo_scan.c: a file of Rust read as the search for tests reads it, off the leaves that its grammar plugin's walk
 // saves. Its tokens are the attributes that mark a test, and the names that declare functions and modules. Also the
 // braces of regions and the ends of statements. Last, the tests and the modules that it contains

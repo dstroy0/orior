@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // claim.c: the claim's timers and slides. A timer is a deadline, 0 while disarmed. It runs once the clock passes it.
 // The claim sends a slide to a number from where it is, as a style transition does. An inset's slide waits one slide
 // where its edge's part comes in. The work then takes the part's inset once the part spans its edge

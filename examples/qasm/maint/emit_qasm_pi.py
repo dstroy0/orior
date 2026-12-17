@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 """Emits qasm_pi.h: pi from utils/maint/dn_precision/calc/dn_constants.py, to the places the qasm fixed point needs.
 
 Run python examples/qasm/maint/emit_qasm_pi.py to write the header.
@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.join(ROOT, "utils", "maint", "dn_precision", "calc"))
 import dn_constants  # noqa: E402
 
 COPYRIGHT = "// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>"
-SPDX = "// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational"
+SPDX = "// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational"
 # characters of the digit string on one line of the header
 WIDTH = 100
 

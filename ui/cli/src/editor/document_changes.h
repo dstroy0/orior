@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // document_changes.h: the changes of a text against its file as the last commit has it. The call answers them off the
 // store's diff as a caller asks, and keeps nothing. That is the change that a line is in, the change `at` among them,
 // and the one `by` changes on from a line or a change. Also the marks of a run of lines, and the edit that puts a

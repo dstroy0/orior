@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // khw_machine_write_internal.h: what the modules of the machine writer share. That is its includes and the bounds of
 // the pattern, the kernel and the pieces. Then the pieces, the pattern, the kernel and the machine read, and the
 // functions one module reads from another

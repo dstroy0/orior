@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // command_line_files.c: `imp run run-file`, a file run with its language's toolchain, in bash at the tree's top folder.
 // It runs attached to this terminal, and exits with its code. Then `imp run validate`: each file validated with the
 // tool plugin for its language, with what it found and its verdict printed, or the whole report as JSON. Last,

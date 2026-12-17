@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // posix_jupyter.c: a Jupyter kernel on the POSIX systems. Its shared data is under /usr/local/share and /usr/share, an
 // environment's python is in its bin, and a signal interrupts the kernel. The reader's own data is where each system
 // keeps it (linux/linux_jupyter.c, macos/macos_jupyter.c)

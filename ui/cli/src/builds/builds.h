@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // builds.h: build files. That is Gradle's build and settings scripts, in Groovy or Kotlin, and its version catalogs,
 // Maven's `pom.xml`, and SCons's SConstruct and SConscript. The code checks and completes each as the reader writes it,
 // by its own text and by what the tree around it holds. That is a catalog's aliases where a script names them, and a

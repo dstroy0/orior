@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // regexp_match.c: a pattern that matches at one place. It backs up and tries again where a path fails. Each node takes
 // the text where it can. It passes the place where it stops to what comes after it, a chain of frames on the stack.
 // That is: rest of a sequence, end of a group, true of a lookahead, next pass of a repetition, or end of the match.

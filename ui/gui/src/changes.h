@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // changes.h: the Commit tool's side pane table, the Changes. It has a row for each file that differs from the last
 // commit, read where the git module lists them (code/git.h). A row holds a box lit while the next commit takes the
 // file, and the file's mark. Also its name in its state's color, its folder quieter after it, and its state's character

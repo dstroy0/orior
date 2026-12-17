@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // sass_listing_seeds.c: the instructions that a listing of the NVIDIA compiler writes, one of each operation. They are
 // the seeds whose relation a discover pass queries (khw_write --seeds). The listing prints the two 64-bit words of each
 // instruction as `0x<low>` and `0x<high>`, each in a block comment. The first instruction seen of each operation key,

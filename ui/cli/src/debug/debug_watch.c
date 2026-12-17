@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // debug_watch.c: a stop where the bytes of a name change, as the adapter takes data breakpoints. The call sets each
 // again whole with each one added. Where lldb-dap ends at the report of the stop of one, as on Windows, it goes through
 // lldb's own watchpoints

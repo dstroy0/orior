@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // prints.h: the print statements that a change added. That is each line that the tree's change against its last commit
 // puts in, with a file new to git taken whole. The line prints in its file's language as a print for a task does.
 // Examples are Python's print(), JavaScript's console.log(), Rust's dbg! and println!, C's printf, Go's fmt.Println,

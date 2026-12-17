@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // A parquet file's double columns read as the bytes they are stored as, each byte pair one 16-bit lane: lifted by the
 // tower on the device, coded and decoded by the crystal's code on the host, lowered, and the lowered lanes checked
 // against the stored bytes lane for lane. The lowered lanes are then the records a record program reads on the device, two limbs to a

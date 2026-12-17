@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tower_job_test.cu: the lift as one job of the device (tower_lift_job) held to the lift of tower_lift, coefficient
 // for coefficient. Each case lifts one seeded lattice both ways. The 16-bit samples go with no edge, with one edge and
 // with edges on two floors, and a lattice of ints goes through the take. A value at the limit must error both ways.

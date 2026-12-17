@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // shape_internal.h: what the structural search's sources share. That is the tokens of a text, each its type, its roles
 // and its bytes, and the placeholders of a pattern. Also the match of the pattern's parts against the code's tokens
 #ifndef SHAPE_INTERNAL_H

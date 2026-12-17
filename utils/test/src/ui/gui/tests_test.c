@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tests_test.c: the Tests pane's check: a tree of two Python test files reads as a row a file and a row a test under
 // each, labeled as pytest labels them; a file's row pressed closes its tests and opens them again; a run's reports, as
 // test_runs.h writes them, set a test's outcome, its time and its failure's message, which takes a row of its own,

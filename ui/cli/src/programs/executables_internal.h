@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // executables_internal.h: what the executables sources share. That is the types of build script, and a program that one
 // makes. Also the readers of each type's text (executables_scan.c), the tree's scripts read (executables_read.c), and
 // the facts of this machine that a job comes from (executables_jobs.c)

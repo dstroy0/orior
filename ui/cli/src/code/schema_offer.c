@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // schema_offer.c: what completes the word before the cursor in a JSON file, from the schemas that apply where it is. At
 // a key, it is each key that they give the object and that it does not contain yet. Inside a string that is the rest of
 // its name, and outside one its name written with what its type opens. At a value, it is each value that their `enum`,

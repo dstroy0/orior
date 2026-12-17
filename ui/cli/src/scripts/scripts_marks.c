@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // scripts_marks.c: the marks that the script plugins put on the lines of files. A plugin's marks on one file are a set,
 // and the plugin's next set on that file takes the whole place of the last. A set with no marks takes the last out.
 //

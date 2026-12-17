@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // palette.c: the colors that the window draws in. Each is the value that style.css gives its variable in the scheme.
 // The bar's text at rest, the large name and what the pointer lights are not. They are on the luminance ladder under
 // the rung of what they serve. A translucent color carries the stylesheet's alpha as a byte of 255

@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #
 # The strokes of a region in the pieces of the base. The tracks of the site and the base pieces go into the box of the
 # glyph. The tracks then move under the affine map that brings them nearest to the pieces. Where the counts of

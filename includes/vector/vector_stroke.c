@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // vector_stroke.c: the outline of a stroke. Each line of a contour becomes a quad of the width of the stroke. Each
 // join and each cap becomes a polygon of its own. Each polygon winds one way, and thus the fill of all of them by
 // nonzero is their union. The dashes cut each contour into pieces, and each piece has its own caps. The dashes begin

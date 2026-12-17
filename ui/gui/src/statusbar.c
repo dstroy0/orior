@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // statusbar.c: the status bar's items from its right end, in the order of its layout, each a gap apart. As the bar
 // starts, the lock comes first, then the editor's line, Do Not Disturb and the memory reading. The crumbs go from its
 // left as the crumbs part lays them out, and the notice a gap after them, with Silence beside it. One pass lays out the

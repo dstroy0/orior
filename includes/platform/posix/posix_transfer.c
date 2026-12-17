@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // posix_transfer.c: a region of the transfer layer on the POSIX systems. A descriptor goes over a socket with a
 // frame's first byte, and goes into a queue when it arrives with the bytes. Each system makes a region's memory, keeps
 // it fixed after the write, and takes it from another process (linux/linux_transfer.c, macos/macos_transfer.c)

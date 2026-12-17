@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // at_terminal.h: the commands of the window's menus that run at the terminal where no window is open on the tree. That
 // is git's pushes, pulls, branches, stashes and cherry-picks, the tree's tests run, and the settings carried to and
 // from another machine. Each does what its menu does in the window. The words of the command line stand in for what the

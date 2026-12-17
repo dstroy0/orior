@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 #include "../text/text.h"
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // maven_xml.c: an XML file read as far as it goes. The call passes over comments, CDATA, instructions for a processor
 // and declarations whole. Each opening tag is an element under the one left open, and a tag that ends `/>` closes
 // itself. Each closing tag closes the nearest open element of its name, and those open inside it, which stay unclosed.

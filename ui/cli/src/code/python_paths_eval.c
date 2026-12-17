@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // python_paths_eval.c: what an expression read from a script can be, as lists of paths. That is `__file__`, strings,
 // the names set before it, and the folder above. Also a join, and the calls of `os.path` and `pathlib` that give a path
 #include "../command_line/callback_cfg.h"

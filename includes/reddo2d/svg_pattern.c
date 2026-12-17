@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // svg_pattern.c: the patterns of SVG. A pattern takes each attribute from itself, or else from the pattern that its
 // href names, along a chain of REDDO2D_SVG_USES at most. Its children come from the first pattern of the chain that has
 // any. Its tile is the box x, y, width and height, in the box of the shape or in the units of the shape. The tiles

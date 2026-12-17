@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // compositor_internal.h: what the sources of the compositor share. That is the gate of the vector blend and the
 // vectors of four pixels, and the draw of a region into a tile. The compositor's own sources alone include this
 // (compositor.c, compositor_blend.c)

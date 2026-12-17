@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // carried.c: the round carried: one question or many passed critical, carried by the carrier and answered
 #include "../../../../../../../includes/parsers/line_read.h"
 #include "cellularum_laboro/cellularum_laboro.h"

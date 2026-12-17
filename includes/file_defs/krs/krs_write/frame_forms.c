@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // frame_forms.c: the frame forms of a part's ruleset. The module reads the table of names, writes a form's line as
 // the schema's form, and writes the lines. The ruleset's own line stays where the run passes none.
 #include "frame_forms.h"

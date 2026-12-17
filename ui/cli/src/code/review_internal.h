@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // review_internal.h: what the review sources share. That is the files that a change touched, with their texts, and the
 // pieces and the files named apart that the comparison of them gives. One review holds them in a record of its own
 #ifndef REVIEW_INTERNAL_H

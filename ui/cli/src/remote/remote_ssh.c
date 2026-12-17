@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // remote_ssh.c: the ssh of the remote mode's near end. The transport is RFC 4253 and the key exchange RFC 8731. The
 // sign-in is RFC 4252 and the channel RFC 4254. The cipher is chacha20-poly1305@openssh.com, as the file
 // PROTOCOL.chacha20poly1305 of OpenSSH states it (remote_ssh.h)

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gamepad.h: the pads of a game, on each system. A pad is the standard pad of the W3C Gamepad API, with 17 buttons and
 // 4 axes in its order. The body of each system reads a device into its raw state. The raw state holds the buttons,
 // the axes and the hats in the order that SDL gives them on that system. A mapping then takes the raw state to the

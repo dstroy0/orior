@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cli_unity_jump.h: the jump that takes Unity out of a failed test or an ignored test, with no C library
 // (cli_unity.c). Clang has no __builtin_setjmp on AArch64. Thus the support code saves and restores the registers that
 // the convention of the calls keeps. That is AAPCS64 5.1.1 and 5.1.2 on AArch64, and the System V ABI on x86-64.

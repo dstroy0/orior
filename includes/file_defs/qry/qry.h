@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // qry.h: the .qry container, its records end to end (qry.oracle.tsv). Each is a head, the name, the
 // blob, zeros to a whole word, and the CRC-64/XZ of each byte of the record before it
 #ifndef QRY_H

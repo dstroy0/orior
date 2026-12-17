@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // platform_windows.h: what the files of this folder share on Windows. A path and a text of the program are UTF-8, and
 // the wide calls of Windows take UTF-16. These two calls carry a text between the two, and every file of this folder
 // carries its texts through them. A file of this folder includes this header after windows.h

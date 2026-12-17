@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // frame_test.c: the check of the frame. The parts arranged for the size of a window are where the page puts them.
 // The bar goes across the top, the status bar across the foot and the side_menu down the left. The gap of the frame
 // goes down the right. The work is between them with the tabs row at its head and the column of the map at its right.

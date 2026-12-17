@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # Catalog: ART-4-007
 #
 # Classify the noise on a stack of same-source images, reject it, and hand back the clean subject with

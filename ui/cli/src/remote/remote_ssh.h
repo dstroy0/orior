@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // remote_ssh.h: the ssh of the remote mode's near end, in this process, with no program of ssh. It reaches the far
 // host over TCP, and it runs one command there on a channel. The channel's bytes are the transport of the link.
 //

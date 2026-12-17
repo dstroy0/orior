@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // platform_posix.c: the platform on the POSIX systems, through the calls of the kernel (posix_kernel.h). The pages come
 // from mmap, a thread from the kernel layer, the clock from the monotonic clock, and the streams from write. The
 // address wait, the id and the level of a thread are the system's own (linux/platform_linux.c,

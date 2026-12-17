@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 """Copies the general viewer tools into utils/maint/repotools, in the layout of the toolkit.
 
 Two sets. Membership is by what a thing is, and never by who calls it:
@@ -36,8 +36,8 @@ TOOLKIT = os.path.join(ROOT, "utils", "maint", "repotools")
 
 HEADER = (
     "# orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>\n"
-    "# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial"
-    " OR LicenseRef-Educational\n"
+    "# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception"
+    " OR LicenseRef-Commercial OR LicenseRef-Educational\n"
 )
 
 # The preamble finds the directory that holds lib/numerics by a walk up from the file. A count of

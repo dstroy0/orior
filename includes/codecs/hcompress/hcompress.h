@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // H-compress of a two-dimensional tile of integers, as FITS tile compression names it HCOMPRESS_1 (FITS Standard
 // 4.0, Sect. 10.4). The Haar-like H-transform comes first, its coefficients quantized by a scale. Then each bit plane
 // of each quadrant goes out as a quadtree with a fixed Huffman code, and the signs at the end. The stream matches

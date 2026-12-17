@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // interface_sass_probe_unprinted.c: bits that the disassembler does not print, probed on the part. A question is a few
 // instructions put in place of the IADD3 of the kernel, one of them the instruction whose bits the probe turns. The
 // probe assembles that instruction through the machine file, and writes every value of the field into its encoding in

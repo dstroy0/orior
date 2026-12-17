@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cargo_run.c: a run's Rust tests. That is the targets that the given tests reach, and a cargo test started for each on
 // a thread of its own. The code reads the harness's report: each result as the harness prints it, and each failure's
 // message and place. Also the first error of a build that failed

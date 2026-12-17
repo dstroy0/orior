@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // rank_file.cu: a parquet file read for the ranker, every row group in order. The engine's own codecs decode its pages
 // through the CASMI parquet reader. Each double keeps the 64 bits that the file stores. Each text column's strings
 // over every row group of every file read go into one table a column, and each row's id goes into it

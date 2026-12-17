@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // maven_model.c: what a POM gives its children. First come its parents, by their relative path, `../pom.xml` where it
 // gives none. Where the path contains no POM of it, the code looks in the local repository, eight above it at max. Then
 // its own coordinates, its properties and its profiles', and the dependencies that their management gives a version.

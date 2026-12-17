@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // listing.c: the vendor's listing. It holds a raw run read by the tables or by the disassembler, and the listing cut
 // into lines. Also each line's guard, word and body, the line at an address, and the address the read stopped at.
 #include "../../../../../../includes/platform/platform.h"

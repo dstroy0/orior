@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // debug_launch.c: a session started as its plan specifies. The call starts the adapter, connects to it, or runs it in
 // orior, and tells it who requests. It launches the program or attaches to it. Once the adapter reports that it is
 // ready, the call sets the breakpoints and the exceptions to stop on. Last, it lists the session

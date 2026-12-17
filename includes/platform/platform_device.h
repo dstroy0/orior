@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // platform_device.h: the memory of a program on the device. One cellblock of MMgr lies over a pool in the memory of the
 // device, and each job kernel places it before its first cell. The device calls take and give back cells, as the calls
 // of platform.h do on the host. The host calls take and give back a cell for the host. The bytes of a program cross

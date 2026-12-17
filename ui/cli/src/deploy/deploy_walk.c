@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // deploy_walk.c: a walk of the folder that a deployment sends. It finds each file that it sends, with its mode and the
 // hash of its bytes. Also each file and folder that its patterns leave out, with the pattern that leaves it out. The
 // call sorts each list by path

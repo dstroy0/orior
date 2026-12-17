@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // includes_raster.c: the pixels that the window draws, and all that the code draws into them. Each blend mixes bytes
 // in the colors' own space. The share is from 0 to 255 of the color over what is there, as the page blends its colors.
 // A blend works on two channels at a time in one word, and a pixel that it draws stays opaque.

@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 """symbols.py: the math symbols, each drawn on a drawing in font units with y up and the baseline at 0. A symbol sits
 on the math axis, 250 up, where it has one. Its strokes take an even nib as thick as a fraction's rule. The advances
 are those of Computer Modern at an em of 1000. SYMBOLS maps each character to its advance and its draw."""

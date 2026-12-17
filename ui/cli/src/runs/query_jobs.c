@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // query_jobs.c: the query's programs found through the toolchains. Every command of the query is a job of the protocol
 // group, whose one step is impero itself with the command's words. Also `imp protocol` run here
 #include "../../../query/src/query_loops.h"

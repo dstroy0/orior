@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // testing_found.c: a tree's tests found. The call reads a file's tests off the declarations that its grammar plugin's
 // walk names. A class's body is the lines after its own that have a deeper indent than it, with blank lines among them.
 // A function in a class's body is a method of it where no function of the class contains it. A function outside every

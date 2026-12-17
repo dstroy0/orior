@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // servers_panels_hints.c: the hints over the editor's text, on the lines about the view displayed. The panels ask for
 // them once the view rests, and a worker reads them. The file's server gives the types and the names of the
 // parameters. The tree gives the names of the parameters where the server gives none at a place.

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // linux_pad.c: the pads of Linux (linux_pad.h). Each device eventN under /dev/input that has BTN_SOUTH is a pad. Its
 // bits and its ranges come once, at its join, through the ioctls of evdev, and gamepad_evdev.c lays them out. An
 // inotify on the folder gives each device made, given its rights, or gone. The thread of the window owns every record

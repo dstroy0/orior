@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // kernel_read.c: what the query reads of one kernel of the stick. Whether the vendor read an illegal instruction, and
 // each register that the lines of the kernel reach and write. Also the code of the container, and the distinct readings
 // of a run, each once.

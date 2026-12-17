@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // maven_schema.c: what a POM's elements may contain, and the words that its values take. That is the children that each
 // element may contain. An element inside a `configuration` or a `properties` is its plugin's or its reader's, and the
 // call does not check it. Also the scopes that a dependency takes, the phases of Maven's lifecycles, and the packagings

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // vendor.c: the vendor's instruction set for the part the cross reads for. The tables print each run as the vendor's
 // disassembler prints it, and the known answers that the disassembler gave hold the tables to the part.
 #include "../../../../../../includes/platform/platform.h"

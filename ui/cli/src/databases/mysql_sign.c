@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // mysql_sign.c: a MySQL connection made and let go. The call reads the server's handshake, and sends the answer to its
 // scramble as the account's plugin requires. It follows a switch to another plugin. Where caching_sha2_password
 // requires the whole password over a connection with no encryption, the call seals it by the server's RSA key

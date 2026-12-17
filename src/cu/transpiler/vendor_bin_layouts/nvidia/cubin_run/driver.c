@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // driver.c: the fault telemetry of the part. The file opens the management library and the event log of the system
 // by name through the platform. It drains them before a launch, and reads them after it for a fault.
 #include "../../../../../../includes/platform/platform.h"

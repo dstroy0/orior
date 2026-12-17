@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 """harness.py window test: the window driven as the command line drives it. ui/test/cli_sweep.py starts the released
 window on a tree and a home of its own on the display --monitor numbers, DISPLAY1 where none is, and sends it every
 command and option of impero, each command that acts in the window given its settle and pictured; --only retains the

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // bookmarks.c: the tree's bookmarked lines in a list at a fixed bound, each put in and let go by its file and line.
 // The list saves them as a JSON array of "path:line" texts in orior's folder, and reads them back at the start
 #include "bookmarks.h"

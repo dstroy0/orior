@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // testing.c: a tree's tests as the window lists them, each written as the window reads one. Also the rules that a tree
 // gives pytest, read as pytest reads them. A setting's values split at spaces and commas, with a TOML list's brackets
 // and quotes taken off. A setting carries on to the lines indented under it. Last, a name matched to a rule

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tower_lifting.h: the 5/3 step of the tower along one axis, and the plan of its floors. The device's kernels and the
 // host's lift (tower_host.c) read this one text. Thus the host and the device give the same coefficients, and no second
 // copy of the transform exists

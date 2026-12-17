@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // web_check.c: every tree of the alphabet web and the word web read once, and checked against what a tree is. A node
 // may reach only nodes below it, which is what makes the root reachable and prevents a tree from looping; a node's
 // children must be as many as its precept takes; and a leaf must be an operand the word actually reads. None of this

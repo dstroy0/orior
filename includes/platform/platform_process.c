@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // platform_process.c: the entry of every program, which the platform owns. The process stage comes first: the entry
 // places the pool of the program before program_main runs, and ends the stage after program_main returns. A program
 // defines program_main and no main, and so no program can skip the order or run it in another order

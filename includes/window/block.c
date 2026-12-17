@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // block.c: the window's block. It reserves the system's pages once at the size of the largest monitor. Each part of
 // them is a ring of MMgr's over its span. The block commits the pages of a part as far as a raster in it reaches. It
 // gives back the pages of a segment that a closed window no longer reads

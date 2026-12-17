@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // servers_recv.c: what a server sends unprompted, and the answer where it requests. The call stores a file's
 // diagnostics and passes them on, a sliced file's moved to its own lines first. It skips them where they come empty for
 // a file that the tree's check lets go. It skips them too where they are of a slice that it got before its last. It

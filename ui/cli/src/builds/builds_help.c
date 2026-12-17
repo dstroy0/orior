@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // builds_help.c: what the readers of the build files and the schemas share. That is a text's lines and the place of a
 // byte. Also a file's findings and their fixes, stored and written as the protocol's diagnostics. Then the completion
 // items of the typed text, a folder as a path in the tree, and a snapshot's version

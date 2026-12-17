@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // svg_gradient.c: the linear and radial gradients of SVG. A gradient takes each attribute and its stops from itself.
 // Else it takes them from the gradient that its href names, along a chain of REDDO2D_SVG_USES at most. Its units are
 // the box of the shape, or the units of the shape for userSpaceOnUse. Its transform goes after those units.

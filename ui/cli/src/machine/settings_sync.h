@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // settings_sync.h: the reader's settings synced to another machine. They are settings.json, without its part for this
 // machine alone and the settings that name this machine's own. Also the themes, the reader's plugins and each plugin's
 // own settings, and the menus and toolbar, menus.json. Last, the stylesheet, user.css, and the reader's language files.

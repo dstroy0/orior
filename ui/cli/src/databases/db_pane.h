@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // db_pane.h: the Database tool's left column as the window reads it (db_pane.c, db_pane_tree.c, db_pane_act.c,
 // db_form.c). That is the connections that the tree's databases.json lists, the one chosen, and the ones open. Under
 // the chosen one, when it is open, its schema shows as rows, a node a row. The code reads each level from the

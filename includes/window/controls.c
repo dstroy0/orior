@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // controls.c: the three window controls at the right end of the top menu. Each is its glyph in a box of
 // GUI_CONTROL_GLYPH pixels, centered in its button under its bead. Minimize is a line across the middle, maximize a
 // square, and close two diagonals, as the icons of the page draw them

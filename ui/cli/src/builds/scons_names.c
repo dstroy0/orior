@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // scons_names.c: what an SConstruct or SConscript declares about names and of other files. That is the names that its
 // `Import` calls take, each word of their strings. Also the names that it exports, by `Export`'s strings, keywords and
 // bare names, and by the strings of an `exports` given to an `SConscript` call. Last, the SConscripts that its

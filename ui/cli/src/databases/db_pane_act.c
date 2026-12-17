@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // db_pane_act.c: the Database pane's head, the connection that it works on, and the bar of tools. Each tool's label and
 // whether it can act come from the pane's state. Then what each does: a connection opened, its password asked for where
 // its server refuses the one it has, or closed. Also the form opened, the schema read again, and a run stopped. Last,

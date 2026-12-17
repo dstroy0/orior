@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // settings_parts.c: the parts of a settings file, each with where it is. That is its own settings and its system's, and
 // on the reader's own settings.json its machine's. Also a type of file's settings, each set aside
 #include "../messages/messages.h"

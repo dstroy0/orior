@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // debug_find.c: the adapter that debugs a language, from the first toolchain found of those that have one for it. Also
 // a program built for debugging, into build/debug/. The CMake or Meson build that makes it builds it, or the `builds`
 // of the toolchain of its language

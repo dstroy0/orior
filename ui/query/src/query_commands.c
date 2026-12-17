@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // query_commands.c: the dispatch: words in, lines out through a sink, the code back. Each loop runs under a context:
 // the tree, the programs, the sink and the `--leave` choice. The context starts its run, builds its tools and runs its
 // programs

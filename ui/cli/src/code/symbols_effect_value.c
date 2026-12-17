@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // symbols_effect_value.c: the integer that the leaves of a condition give, as the roles of their grammar decide. A
 // number takes the base that its leaves name, and an operator binds as tightly as its grammar says. `defined` and a
 // name read as the value of the macro that they name. A macro call with arguments expands by the roles of the leaves of

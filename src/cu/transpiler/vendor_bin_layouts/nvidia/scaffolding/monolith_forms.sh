@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # Writes monolith_forms.md. The tool asks NVIDIA's compiler, in one program, for every form that the record programs'
 # lanes decide. It reads each form back off the listing and the PTX, beside the form that sass.krs and ptx.krs give
 # (monolith_forms.cpp). The part runs nothing: the script builds the program and reads it.

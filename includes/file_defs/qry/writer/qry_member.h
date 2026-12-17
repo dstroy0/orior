@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // qry_member.h: a module of the run, and its ring in the run's shared memory, which its writer drains (qry_writer.c).
 // Also the run's records, read where the writer puts them in the order of its schedule
 #ifndef QRY_MEMBER_H

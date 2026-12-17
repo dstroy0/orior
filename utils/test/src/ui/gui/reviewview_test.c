@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // reviewview_test.c: the review by structure over the editor, on a repository that the check makes. A function of a
 // file changes, and a file that no grammar reads changes too. The review of the tree against its last commit opens
 // with the rows of the CLI.

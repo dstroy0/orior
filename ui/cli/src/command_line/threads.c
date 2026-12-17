@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // threads.c: the command line's wakes and threads on every system. A thread sleeps on a word's address through
 // embed_word_wait until the word moves, and embed_word_wake wakes it (the files of the platform). A thread starts on
 // the platform's start and runs at its priority

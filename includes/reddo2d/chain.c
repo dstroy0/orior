@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // chain.c: the read of a dot chain. The read finds the name first, from the whole chain down to its first link. It
 // finds each front by a binary search in the keys of the grammar. The rest of the chain is the verb. The read finds
 // the verb as it is, then with a `*` in place of one link, from the last link to the first. Then it finds the verb

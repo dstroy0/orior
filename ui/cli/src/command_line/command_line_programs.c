@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // command_line_programs.c: the command line's words that are programs of their own. The word `write-raised` copies a
 // file that impero staged over the file that the reader gave the rights to write. The word `tessera-raised` runs a job
 // of tessera's service with the rights that the reader gave (tessera_service.h). The word `deploy` previews, sends or

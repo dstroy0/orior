@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // servers_emit.c: each file's diagnostics as its server last gave them, and the checkers' findings. Also what a build
 // tool gives a file, and what each Python class's family sets. Also a file's diagnostics passed on whole. First come
 // its server's, less its reports of an attribute that a class's family sets and of a name that a build tool gives it.

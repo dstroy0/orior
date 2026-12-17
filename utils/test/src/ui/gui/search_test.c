@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // search_test.c: the Search pane's check: text typed rests before the tree is searched, then a tree of three files
 // lists a row a file with its count and a row a line found under it with the match's place and bytes, case aside; the
 // case choice flipped searches at once and drops the line of another case; a file's row pressed closes its lines and

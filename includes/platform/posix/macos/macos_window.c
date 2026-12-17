@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // macos_window.c: the window on macOS, through AppKit, which this C file reaches through the runtime of Objective-C.
 // The first open makes three classes: a window of no border that can take the keys, its view, and a delegate for
 // the window's notes. The view draws the raster that the window gets as an image of Core Graphics.

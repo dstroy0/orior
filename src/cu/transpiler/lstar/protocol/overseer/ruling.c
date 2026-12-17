@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // ruling.c: what the overseer rules. That is a lesson stored, what the overseer stated, the conference convened and
 // what it ruled, and the admission of a blocked encoding. Then what the lessons admit and block, and the lessons read,
 // passed and cleared

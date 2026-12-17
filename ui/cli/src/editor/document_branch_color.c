@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // document_branch_color.c: the coloring of a batch of lines. It reads the scopes and the regions that the
 // grammar's roles name, and finds the state that each line ends in. Then it takes the step of the walk.
 #include "document_branch_internal.h"

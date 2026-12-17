@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // khw_machine_write.c: the vendor's writer, which reads what the query protocol answered and writes the .khw the gate
 // reads. The protocol queries and records the answers; this names them and positions them out in the vendor's own
 // machine file (P14). It is a program the protocol runs through the interface, and nothing of it reaches back into the

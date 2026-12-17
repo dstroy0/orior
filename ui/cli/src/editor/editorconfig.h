@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // editorconfig.h: a file's indentation as `.editorconfig` files set it (editorconfig.c). The call reads each from the
 // file's folder up, until one declares `root = true`, or to the disk's root. The nearer goes over the farther, and in
 // each the last section whose pattern names the file goes over those before it. The call reads only indentation:

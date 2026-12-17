@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 //
 // A field on the sphere, as real spherical harmonics. The basis is orthonormal over the sphere, in the storage order
 // sphere_field uses: degree d starts at d*d, order zero sits at d*d + d, cosine orders above it and sine orders below.

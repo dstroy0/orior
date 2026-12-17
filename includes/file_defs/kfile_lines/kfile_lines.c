@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // kfile_lines.c: a k-file that people read and write, open as pages (kfile_lines.h). A walk reads its lines, a who puts
 // them, and the file goes whole into a stream of the run
 #include "kfile_lines.h"

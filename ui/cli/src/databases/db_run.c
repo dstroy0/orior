@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // db_run.c: a statement run on a connection. The reader confirms it first where it writes every row of what it names.
 // The reader also confirms it where it writes on a connection that matters and confirms. Then it starts on the query
 // link, with its first page of rows buffered and written. Also what it did, what the server noted, the transaction's

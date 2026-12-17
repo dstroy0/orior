@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 
 // SonarQube: the analysis of SonarQube for IDE run on the tree. Its language server and analyzers start as the first
 // file opens. The plugin finds them through the toolchain sonarqube-ide. This plugin answers what the server asks the

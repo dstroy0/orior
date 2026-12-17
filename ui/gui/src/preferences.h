@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // preferences.h: File, Preferences, in a system window of its own, drawn in the window's own terms. It shows one
 // section at a time, beside a quiet list of the sections. Each row of a section is a sentence that tells its value.
 // Only how bright each thing is tells them apart, with no line or ground about any of them.

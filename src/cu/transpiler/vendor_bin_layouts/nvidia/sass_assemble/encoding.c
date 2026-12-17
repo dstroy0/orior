@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // encoding.c: the encoding read. It holds bits read, signed values, the open bits, and a form relocated and landed.
 // Also a name within, a holder named, the places an encoding matches, and an encoding's form. Last, an operand read,
 // the encoding read, and the loop walked.

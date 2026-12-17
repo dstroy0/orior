@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // button.c: a group of buttons as beads. The pixels of the atlas are the caller's, and its colors come from the
 // palette. The press of each button is a slide of the claim: the press on the ease-out, and the release on the spring
 // of the bead

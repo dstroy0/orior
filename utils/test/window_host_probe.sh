@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # window_host_probe.sh reads a Linux host for the window's checks. The command harness.py window check --on runs it
 # through the host's own login shell. Thus the host's own PATH resolves each program. It writes one line a fact, with
 # a tab between the fields:

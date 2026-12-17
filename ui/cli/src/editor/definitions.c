@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // definitions.c: the Definitions pane's rows.
 // The call builds the rows in a cell of the temporary tier and keeps them in a movable cell sized to their count.
 // The type's rows come from its oracle table (defs.h). The bridge's rows come from the bridge's tree (bridge.h).

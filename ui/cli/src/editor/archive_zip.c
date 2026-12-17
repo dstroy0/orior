@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // archive_zip.c: a zip read and written. The call finds its directory at its end, zip64's among them. Then it reads
 // each central record and its member's name, in UTF-8, in the reader's code page, or else in the old DOS page.
 // Also a member's bytes, stored or deflated, and checked. Last, the zip written anew with one changed member

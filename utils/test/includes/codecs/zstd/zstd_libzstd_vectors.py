@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # zstd_libzstd_vectors.py: the frames that libzstd itself writes, for zstd_libzstd_check to match byte for byte.
 #
 #     python3 -I zstd_libzstd_vectors.py <folder> <libzstd.so> <a text file>

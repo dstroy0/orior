@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // svg.h: the art of reddo2d as SVG. The read of the XML gives the elements (xml.h). This header gives the read of the
 // values of their attributes and of their style: colors, paints, transforms, lists of numbers, and lengths. It also
 // gives the cascade of the style of each element, and the document: the shapes that draw, and their groups by name.

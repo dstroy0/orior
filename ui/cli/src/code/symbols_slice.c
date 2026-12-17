@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // symbols_slice.c: the slice of the tree that clangd gets for lines of a branch. The call walks the branch to its first
 // line. It keeps the bytes and leaves of each branch that the walk reaches in the walk's cells until it writes the
 // slice. Then it follows the names that the lines hold to what the walk met that defines them, and the names that those

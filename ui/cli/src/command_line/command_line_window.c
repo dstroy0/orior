@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // command_line_window.c: the command line of the window's program, and the tree that the window opens on. The command
 // line runs first, and the call records the window that it leaves to open. The machine's own programs are in reach from
 // inside a sandbox. Every process that the window starts stays under it. The call finds the tree, opens the interface,

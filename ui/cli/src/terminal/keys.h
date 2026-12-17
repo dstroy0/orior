@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // keys.h: what a key sends a shell, as an xterm sends it. That is the cursor keys, plain or in the application mode,
 // with the modifiers in their parameter. Also Enter, Backspace, Tab, Escape, Insert, Delete, the page keys and F1 to
 // F12, with an escape before them for Alt. Control with a character, or with one of @ [ \ ] ^ _, sends its control

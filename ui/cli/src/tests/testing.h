@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // testing.h: a tree's tests as the window lists them. The call finds a tree's Python tests as pytest and unittest find
 // them, with no setup. It takes each file named `test_*.py`, `*_test.py` or `test*.py`, and in it each function whose
 // name starts with `test`. Also each such method of a class whose name starts with `Test` and that sets no `__init__`,

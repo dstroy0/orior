@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cubin_run_internal.h: what the modules of the carrier share. They are its includes, and the bounds of a container, a
 // launch and a question. Also the driver, the telemetry, the events and the shape of a launch. Last, the state the
 // carrier maintains through a round, and the functions one module reads from another.

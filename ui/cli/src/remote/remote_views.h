@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // remote_views.h: the files of the far tree that the window edits in the remote mode. The far end sends the text of a
 // file to the near end as the file opens. The window edits its own copy, and each input of the file's view goes to the
 // far end. The far end applies each input to a view of its own on the same file, and it saves the file there. Its

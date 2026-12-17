@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // deploy_run.c: a deployment previewed, sent or rolled back. The code shows what each place has, and sends the files to
 // every place at once. A machine's release goes in beside the one that it runs. The code turns every machine to the new
 // release only once every place has it. A place that fails leaves each on the release that it had

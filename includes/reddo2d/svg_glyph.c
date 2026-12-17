@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // svg_glyph.c: the outline of one glyph of a text, in the units of the text. A glyph of a pen program is its strokes,
 // as the bake of the program draws them (font_bake.c). A stroke of the pen is a contour round its path. Its sides lie
 // a half width of the pen from the path, with a round end at each end of the path. A sweep goes down to a point, a hook

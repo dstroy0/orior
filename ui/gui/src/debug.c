@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // debug.c: the Debug pane at the work's foot: its head, the bar's steps with the status line, and the views' choices
 // and the field. Also its rows. The call lays out each from what the debug module answers, and composes nothing here
 #include "debug.h"

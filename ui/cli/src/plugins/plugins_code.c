@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // plugins_code.c: the code of a script plugin or a font plugin. That is the file that its plugin.json names as `main`,
 // or each of the files that it names there in order, joined by a line's end. Where it names none, plugin.js for a
 // script and font.pen for a font. Every one is in the plugin's own folder. The build reads the code of a plugin that

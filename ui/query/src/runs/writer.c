@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // writer.c: the run's writer (qry_writer.c) from this process. The writer's process starts with the run's .qry and the
 // top of the tree. It stops through the run: this process, a member of it, requests it to stop. Every appended or read
 // record goes through the run that this process is a member of (qry_member.h). An append is one write into this

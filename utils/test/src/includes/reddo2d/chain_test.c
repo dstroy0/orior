@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // chain_test.c: the check of the dot chains. A chain takes the longest front that names a thing, and its verb is the
 // rest. A `*` of a row takes one link, and a `*` at the end of a row takes each link after it. The first word in the
 // brackets can be a unit. A broken chain is a refusal that leaves the chain empty.

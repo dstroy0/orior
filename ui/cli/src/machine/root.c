@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // root.c: the orior tree that the app works on, and the rule that confines every path inside it. A window can contain
 // folders from other places, or single files from them, beside its tree. Each goes under a name of its own as a mount.
 // A path that starts `@name/` is under that folder, or `@name` is that file. The rule that confines a path to the tree

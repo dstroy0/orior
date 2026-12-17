@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // chacha20.c: ChaCha20 and Poly1305 as RFC 8439 states them. The quarter round, the state and the block are section
 // 2.1 to 2.3. Poly1305 keeps its accumulator in five limbs of 26 bits, and each product fits a 64-bit word
 #include "chacha20.h"

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // scripts_calls.c: the calls of `orior.*` that a host sends as `orior/call` {name, args} (scripts_internal.h). Each
 // call has its entry in a table, and an entry can need a right. The right's list of plugin.json must then name the
 // call's target: the path or host of its first argument, or the host of its url. The reader must allow the right. A

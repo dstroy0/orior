@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // schema_values.c: a schema's values read: its members, strings, booleans and numbers. Also two values compared as
 // JSON's values are, a number by its value. Then values shown in a message as serde_json writes them, an object's keys
 // in order, cut short past forty characters. Also a pattern matched as ECMAScript reads one. Last, a number and a

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // plugin_catalog_install.c: a plugin of a catalog installed. The call fetches its package, and checks its hash where
 // the catalog gives one. It checks its plugin.json against the entry's id and version. It writes its files into a
 // folder of its own beside the one they take the place of, then moves them into place

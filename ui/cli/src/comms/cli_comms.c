@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cli_comms.c: the registered parts and their grants, the listeners on each channel, and each sent message. The code
 // refuses a message where its sender cannot send there. Else it counts it, stores it among its channel's last, and
 // passes it to every listener that has a grant of the channel's name. The tables, each part's grants and each stored

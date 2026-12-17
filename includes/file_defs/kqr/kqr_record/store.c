@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // store.c: the record stored. It tables, writes and frees the record, finds and stores a query, and stores a sample.
 // It makes a mark, and reads a query, a sample and a path. It clears and adds the paths, and writes the text form
 #include "../../../parsers/who.h"

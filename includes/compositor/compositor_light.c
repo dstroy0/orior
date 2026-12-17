@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // compositor_light.c: the lights of a region and the normal map of a field of heights. The model is the light of the
 // beads of the glass (glass/bead.c). A pixel takes the light that falls on its normal, and a glint where its normal
 // mirrors a light to the eye. The eye looks straight down at the plane.

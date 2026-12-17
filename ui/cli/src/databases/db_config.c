@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // db_config.c: the connections that a tree names in databases.json at its top folder. The call reads them, and stores
 // one in place of one of the same name or renamed. It takes one out with the password that the keychain stored for it.
 // It writes each as the window reads it, with whether it is open

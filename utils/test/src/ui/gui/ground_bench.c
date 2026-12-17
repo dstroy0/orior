@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // ground_bench.c: the ground's draw timed through one loop of the lattice at the window's size. The bench draws the
 // ground at each step of the loop and times each draw. It writes one hash of every raster it drew, so a change to the
 // draw that moves a pixel changes the hash. It also draws each step again with the float dot below, and counts the

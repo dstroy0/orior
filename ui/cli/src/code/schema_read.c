@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // schema_read.c: a JSON file read with the place of each of its values. The call passes over spaces, line comments and
 // block comments, and reads a string's escapes. It reports each fault with its span and reads on past it. Thus one file
 // gives all its faults at once. It does not read values nested deeper than 512. It does not store values, members and

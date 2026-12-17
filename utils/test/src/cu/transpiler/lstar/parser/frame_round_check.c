@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // frame_round_check.c: the frame round of a pass that does not discover, khw_frame_round with `discover` 0, over a
 // kernel of three places on the check's carrier (overseer_carrier frame). Place 0 holds the lane encoding and place 1
 // holds the block encoding. The probe place, place 2, holds the exit encoding, and that is the unreached encoding.

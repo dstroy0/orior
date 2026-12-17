@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cli_internal.h: what the modules of the command line share. That is the query's platform calls that it builds on, and
 // its own platform's calls (platform/windows.c, platform/posix.c). Also its bounds, and the functions that one module
 // reads from another

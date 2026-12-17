@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // schema_array.c: an array checked. That is how many items it contains, against `minItems` and `maxItems`, and each
 // item once where `uniqueItems` requires. Each item goes against its place in `prefixItems`, or in draft 7's array
 // `items`. Those past them go against `items` or `additionalItems`, where `false` allows none. Last, how many fit

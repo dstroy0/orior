@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // references.h: the References tool's side pane table, the references that Find All References found, as the CLI lists
 // them (code/references.h). Under the pane's head is the report: the references and files counted with the name, or
 // that it found none. Then a row for each file, with its mark, name, folder and count of references. Under a file that

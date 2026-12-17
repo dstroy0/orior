@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // file_paging_lines.c: the lines that a read of a paged file gives, in one cell sized to the lines requested and the
 // bytes read. The read goes through the pieces. A run of the file reads a window of it from the nearest start that
 // the index records. A written piece reads its bytes of the shadow

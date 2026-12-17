@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // files_ranked.c: the quick open's files: the tree listed behind the window, and the files that answer a query, the
 // best first. A file whose name equals the typed text scores over any match, and one whose name starts with it scores
 // half that. One opened lately scores over the match itself. The rank is one pass over the sorted files into a bounded

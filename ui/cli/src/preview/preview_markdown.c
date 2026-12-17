@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // preview_markdown.c: a Markdown text as the preview's items. The call splits the text into lines once, into a cell for
 // the layout alone. It reads its blocks as GitHub reads them. It reads a quote's or a list item's lines again as a
 // container of their own, with their marks taken off.

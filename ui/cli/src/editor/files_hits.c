@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // files_hits.c: the lines of one file that contain a search's query. Also the first place on each line where it is, at
 // max CLI_HITS_MAX of them. Also the text of a found line as a hit keeps it
 #include "../../../../includes/regexp/regexp.h"

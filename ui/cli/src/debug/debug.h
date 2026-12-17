@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // debug.h: the debugger, through debug adapters. That is lldb-dap for C, C++ and Rust, gdb where the code finds no
 // lldb-dap, and debugpy for Python. Each toolchain's `debugger` in toolchains.json names its adapter. The code first
 // builds a file of a compiled language for debugging, by the `builds` of the toolchain that has its language, into

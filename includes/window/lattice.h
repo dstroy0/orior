@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // lattice.h: the lattice's computing for the window. It holds the numbers, the stage of the loop, the lattice of each
 // instance, the pens that give the dots their shades, and the dots. The lattice (lattice.c) arranges, moves, shades and
 // judges the points. The window draws the dots into its ground (ground.c)

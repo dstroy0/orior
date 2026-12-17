@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tabs_test.c: the tabs row's check. A tab whose text has changes not saved is wider by the dot and the gap after it.
 // The dot is before its name in the hover's color. A tab whose close waits on a second shows ×? for its close mark,
 // which is wider and still at the tab's right. A group's label goes before its tabs, and a folded group shows the label

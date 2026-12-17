@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // probe_query_internal.h: what the modules of the queries of the probe share. That is its includes, the safe image, and
 // what the probe prefers and queries. Then the body, label, bounds and counts of the loop, and the functions that one
 // module reads from another (interface_sass_probe.h)

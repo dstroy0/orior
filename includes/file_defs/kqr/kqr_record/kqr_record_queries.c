@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // kqr_record_queries.c: a query and a sample as the record stores them. It holds an answer's name, and the read, the
 // write, the hash and the store of a query's identity. It finds the record of an identity, and gives the words of a
 // query and a sample. It also puts a record with its who, writes the marks, opens the record and indexes the queries

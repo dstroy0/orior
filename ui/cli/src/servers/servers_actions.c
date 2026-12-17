@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // servers_actions.c: the quick fixes and refactorings for a span of a file. First come the checkers' fixes of the
 // findings that touch it. Then come what its server offers, and what each plugin server that has it open offers. Each
 // gets the diagnostics that it gave that touch it. A fix offered for a diagnostic and again for its note shows once.

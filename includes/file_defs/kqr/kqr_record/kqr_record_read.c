@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // kqr_record_read.c: the record read. It gives each line's type, reads a line as a query and reads the text form whole.
 // It keeps each query once, reads the record from its file, and views the record in a run's table of queries
 #include "../../../parsers/line_read.h"

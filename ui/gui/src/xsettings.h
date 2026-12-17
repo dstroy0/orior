@@ -1,6 +1,6 @@
 #include "embed_dispatch_layout.h"
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // xsettings.h: the X settings list as its manager lays it out. The window reads it for the setting a desktop asks for
 // less motion by, and for the name of its theme (xsettings.c)
 #ifndef GUI_XSETTINGS_H

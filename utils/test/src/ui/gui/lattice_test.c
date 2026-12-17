@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // lattice_test.c: the lattice's check. A lattice over a box has as many points as the box holds. The offsets of each
 // point come from a seed, the same every time and wherever the box ends. The checks then read the stage of the loop at
 // each moment, and the shades that the pens blend. A point on the ordered side lies at its origin. A point on the

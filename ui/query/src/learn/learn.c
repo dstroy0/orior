@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // learn.c: the part passes (khw_learn.c, run_channel.h). A part pass is one live run whose every round goes through the
 // airlock before the part. In the airlock, the carrier, with the part taken out, pops each question's code, and
 // the cross reads them against the vendor's disassembler. The call fixes a round where a count of registers fixes it.

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // net.h: each address that impero reaches over the network, asked for here first (net.c). The program reaches one only
 // for what the reader asked of it. That is a request sent, a database connected, or a repository pulled or pushed. It
 // is also a machine linked or deployed to, settings carried, and an error report that the reader let file on its own.

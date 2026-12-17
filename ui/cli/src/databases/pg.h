@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pg.h: PostgreSQL, implemented by impero itself in the frontend and backend protocol 3.0 over TCP, with no driver.
 // That is the startup, and a password by SCRAM-SHA-256, md5 or in the clear as the server requires. Also a statement by
 // the simple query protocol, and its rows read off the socket a page at a time. The rest waits in the server until the

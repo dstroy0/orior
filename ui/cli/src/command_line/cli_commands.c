@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cli_commands.c: the commands, as commands.json lists them: the window's menus, and the command line's words. A menu
 // is a title and its items. A menu of jobs names the catalog's groups that it lists, split by what each job works on
 // where `split` asks for that. An item is a label, the command it runs, the keys that run it in the window, and the

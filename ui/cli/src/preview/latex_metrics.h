@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // latex_metrics.h: the measures of each character of the math face, ui/fonts/orior_math.ttf. They come from the same
 // run of utils/font/math_ttf that writes the face, and the face and the table change together (latex_metrics.c)
 #ifndef CLI_LATEX_METRICS_H

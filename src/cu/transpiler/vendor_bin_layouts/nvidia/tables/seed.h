@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // seed.h: the seeds that the vendor's instruction set gives where a listing of its compiler writes none. A seed is a
 // choice of an instruction to query, and no fact of the part. A form enters the machine file only where the part
 // answers for it (P8, Q17).

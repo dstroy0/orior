@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # Builds proof_boundary_inheritance on the ring of examples/0_experimental/exact_navier_stokes and on
 # includes/exact_types, into build/proof_boundary_inheritance, then runs it. The compiler is CC where CC has a value,
 # else cc.

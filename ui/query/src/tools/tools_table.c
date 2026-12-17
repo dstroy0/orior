@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tools_table.c: every C program that a loop runs, a row each. That is its sources, its includes, its language and
 // flags, how it links, and the folders whose headers make it stale. Also the file definitions that every program of a
 // run links. A pattern names one file, or the files of one folder by their extension with a star before it, from the

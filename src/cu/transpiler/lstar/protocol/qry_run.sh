@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # qry_run.sh, sourced by a script: the script's query run (qry_member.h). Each process that the script runs is a
 # member of the run that QRY names. The .qry of a run holds each record of the run. As the run ends, the writer puts
 # each file that a member wrote in its place. Where a member reads a file that the run does not hold, the run reads it

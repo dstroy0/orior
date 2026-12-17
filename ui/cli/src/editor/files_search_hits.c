@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // files_search_hits.c: a worker's lines stored in cells that the call takes as it finds them. Also the stores of every
 // worker, read back as one list in the order of the files. No other thread uses a store while its worker writes it. The
 // search reads it only after that worker ends

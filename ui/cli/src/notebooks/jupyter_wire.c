@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // jupyter_wire.c: Jupyter's messages on the wire. It holds the key that a kernel signs with, and the ids that messages
 // and connection files get. Also a header's time, a message's frames signed and sent whole in one write, and frames
 // read back.

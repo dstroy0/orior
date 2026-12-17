@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // disasm_verify.c:
 // `imp run disasm-verify <module.c> [--function <name>]... [--toolchain llvm|gcc|apple] [--target <triple>]`. It runs
 // the loop of disasm_verify.h over one module through the named toolchain, LLVM's where none is. Its steps are those of

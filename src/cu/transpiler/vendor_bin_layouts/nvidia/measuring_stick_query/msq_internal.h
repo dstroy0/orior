@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // msq_internal.h: what the modules of the cross share. They are its includes, the bounds of a run and a question, and
 // the control operations. Also the listing, question, reader, registers, distinct and frame structures, and the run and
 // the reader given. Last, the functions one module reads from another.

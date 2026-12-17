@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // dap.c: a debug adapter connected to. The call reads what it writes on a thread of its own, and passes each response
 // to the request that waits on it. It receives each event, and refuses each request of the adapter's own. Also requests
 // sent and waited on, and the adapter ended

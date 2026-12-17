@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // compositor_test.c: the compositor's check, with no window: the block it is placed in, a surface opened all dirty,
 // a compose that makes the dirty tiles alone, the same commands recorded again that change nothing, a fill's edge
 // covered by its 16.16 share, the layers in their order, the clip ring and its fold, a list recorded on one surface

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // measuring_stick_engine.cpp: the engine reads each kernel of the stick form by form through cu.krs. It writes each
 // form at once in sass.krs. The two are rulesets of one schema (cu_target.h). The engine assembles the kernel against
 // the machine file of the part, and writes its encodings for nvdisasm to read back.

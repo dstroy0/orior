@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // vim.c: Vim's state and its entries. The views with Vim's keys are records of one movable cell, in the order of their
 // keys, and a binary search finds them. Every text, the registers' and each view's, is a part. Its bytes are a movable
 // cell of its own with their size. The call takes it as the part gets a write, and gives it back at the next write or

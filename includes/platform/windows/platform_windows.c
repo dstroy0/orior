@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // platform_windows.c: the platform on Windows. The pages come from VirtualAlloc, a thread from CreateThread, an address
 // wait from WaitOnAddress, the clock from the performance counter, and the streams from WriteFile
 #include "../platform_internal.h"

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // macos_watch.c: the tree's changes as macOS reports them, through one stream of FSEvents over the whole tree. The
 // stream gives each file's own events on a queue of the watch's own, and the queue's thread tells the caller. A path
 // that is not there now went away, a path made or moved in came in, and any other path changed. A folder that came in

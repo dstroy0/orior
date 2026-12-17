@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // terminal_tabs.c: the terminal's tabs, on the window's thread. Each tab is a pane as the editor's are. It holds a text
 // paged over the tab's file under a key of its own, with a view on it. The view scrolls the file and chooses in it, and
 // the window draws from it. The xterm grammar plugin colors it. The tab also holds its shell, and the xterm that writes

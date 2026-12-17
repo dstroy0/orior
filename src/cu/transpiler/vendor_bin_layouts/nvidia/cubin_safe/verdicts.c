@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // verdicts.c: the verdicts. They are the gated encodings cleared, read line by line, added and loaded, and whether a
 // verdict is ready and blocks. Also the admitted encodings cleared, read and stored, and a verdict's name.
 #include "../../../../../../includes/parsers/line_read.h"

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // flatten_paths_test.cu: the flatten of a set on the device, with the engine linked into the program. The test writes
 // two seeded samples as .npy sources, each frame with more blobs than the frame before it, and ingests them as a set.
 // The flatten packs the bodies of each frame on the device, and the read gives them back. The count of the bodies and

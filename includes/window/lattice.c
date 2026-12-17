@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // lattice.c: the lattice's computing for the window. It arranges the points of each lattice in an instance of its own,
 // from a seed, the same every time. It gives the loop of order that the lattice moves through, and its stage at a
 // moment. It moves each point by the disorder where it is, and gives the point a shade as a dot there. It also tells

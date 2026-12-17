@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // posix_qry_run.c: the run on POSIX. The shared memory is a named object, and the system gives its pages as the run
 // touches them. The .qry is a file descriptor, the one clock is the monotonic clock, and the pause is a sleep
 #include "../../file_defs/qry/writer/qry_writer_internal.h"

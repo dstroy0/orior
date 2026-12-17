@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // watch_internal.h: what the watch sources share: a change put for the batches, and whether the watch stops now. Also
 // the tree read every two seconds, where the system does not report its changes
 #ifndef WATCH_INTERNAL_H

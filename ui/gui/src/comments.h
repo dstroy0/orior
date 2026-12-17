@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // comments.h: the Review tool's side pane table, the tree's review comments as the CLI keeps them
 // (code/review_comments.h). A row goes for each file that has comments, with its name, its folder and its count of open
 // comments. Under it goes a row for each of its comments, the open ones first, each in the order of its line. A

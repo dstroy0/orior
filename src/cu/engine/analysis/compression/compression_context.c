@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // compression_context.c: the crystal's code. The context coder of kcr_context.c codes the coefficients of the
 // engine's tower, lifted over every floor, on the host with its model mixed. The coder adapts one model over the
 // whole lattice, and thus it codes on one thread. The bytes go out as the limbs of the stream, least byte first, into

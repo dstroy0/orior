@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // sift.h: where a needle of bytes is in a text (sift.c). The call passes every offset that the needle is at to the
 // caller in order, and the alignments may overlap. Each start comes from the library's byte find for the needle's first
 // byte, and its bounded compare proves it. Thus a zero byte in the text or the needle is a byte like any other. A

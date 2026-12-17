@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // db_wire.h: the data that the PostgreSQL and MySQL connections share. A failure that a server reports, and the
 // columns of a result. Also the start of a statement, and the values of each row as the server writes them (db_wire.c)
 #ifndef DB_WIRE_H

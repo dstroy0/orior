@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // run.h: the Run tool's pane table, in the panel at the work's foot. Its rows are those that the CLI's job runs list
 // (runs/job_runs.h). A group shows with its arrow and its count, and a job with a dot while a run of it goes. Under the
 // chosen job go its file and about. Each param shows as a field, its key in signal where the job requires it, and its

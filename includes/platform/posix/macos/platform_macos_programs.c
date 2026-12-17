@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // platform_macos_programs.c: the calls of the programs that macOS alone has (../platform_posix.h). The call that makes
 // a pipe then sets each end to close on exec. A child keeps its processors and its policy, and a wait goes in steps. A
 // pseudo-terminal comes from util.h, and a tree's stop goes to the program's group. No call reads the processor time of

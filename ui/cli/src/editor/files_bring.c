@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // files_bring.c: files and folders copied into the tree as a paste copies them, with each file reported as the call
 // copies it. Also files copied into a tree on another machine through calls of the tree's side there, a part at a time
 #include "../code/symbols.h"

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // document.h: the texts open in the editors of the window, each a list of lines of UTF-16 units. A text splits at each
 // "\n", with a "\r" before it taken off. A view writes each change to a text into the store as it makes it, as the
 // edits of its document (view.c). A text stored here goes once its holder lets it go.

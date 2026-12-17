@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // command_line_jobs.c: the tree's jobs at the command line. The call lists them, each about cut to the terminal's
 // width, and whole anywhere else. It shows one with its values and the line that each step runs. It runs one here, with
 // its steps on the terminal and its output as it comes.

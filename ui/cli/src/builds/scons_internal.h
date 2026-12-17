@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // scons_internal.h: SCons's SConstruct and SConscript files as their reader reads them. That is Python whose bytes are
 // code, a string's or a comment's. Also the calls of a name and their arguments, with the strings and the keywords
 // among them. Then the names that a file's `Import` calls take, and those that it exports. Last, the SConscripts that

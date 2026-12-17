@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // recording_serve.c: the run that a replay steps through. The shim runs the program and reports its output as it
 // comes. When the run ends, the file reads the recording, reports what it holds, and ends the run
 #include "../messages/messages.h"

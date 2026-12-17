@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 //
 // The device pool (engine/runtime/device_pool): a job's device buffers as slices of one allocation. A plan arranges
 // each slice at the running sum rounded up to 256 bytes, and the pool is the sum rounded up to the 2 MiB page once:

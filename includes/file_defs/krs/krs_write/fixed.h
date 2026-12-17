@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // fixed.h: the fixed lines of a SASS ruleset's head. Each line is the part's answer in its .ksc or the line the ruleset
 // gave before (Open 6.2).
 #ifndef KRS_FIXED_H

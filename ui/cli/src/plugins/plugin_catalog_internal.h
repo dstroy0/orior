@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // plugin_catalog_internal.h: what the catalog's sources share. That is the max bytes of a catalog or a package read.
 // Also the report of a value that is not the wanted type (plugin_catalog.c, plugin_catalog_install.c)
 #ifndef PLUGIN_CATALOG_INTERNAL_H

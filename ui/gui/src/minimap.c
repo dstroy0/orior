@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // minimap.c: the minimap part. The map's rows are the text's lines, two pixels each. Where the lines outnumber the
 // rows, the line at its first row follows the view's top through the text. It stays put while the view does. Thus an
 // edit that adds lines leaves the map where it was

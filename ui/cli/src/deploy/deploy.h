@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // deploy.h: deployments: a build's files sent to the places that a tree names, to several at once. The tree names them
 // in deploy.json at its top folder. Each deployment has its name, the folder whose files go, and the patterns of the
 // files that stay. Also the places, and how many releases each place keeps:

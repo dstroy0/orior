@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // edits.c: edits written as the page reads them, and written over a text. One walk of the text's lines finds each place
 // as a byte. The call takes its places in the order of their lines, then writes the spans in the order of their bytes.
 // It writes those of one span in the order that the caller gave them

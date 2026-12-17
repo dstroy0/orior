@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // forge_comments.c: the review comments of the open pull request of the tree's branch. The list is a job of the jobs'
 // ring of threads.c, with a pass of the pool. The job runs gh in the tree's folder. It reads the answer into one
 // movable cell, a report and then its records, sized at the count of comments.

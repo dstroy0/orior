@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // containers_pane.c: the Containers pane's list, its read, its acts and its menus. A read is a bounded job of the jobs'
 // ring of threads.c. The job holds a pass of the pool while it runs. It reads the tool's output into one movable cell,
 // a report and then its records, sized at the count of lines or of items. It pushes the cell on a ticket ring, as the

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tiff_shard_check.c: a TIFF cut into a grid of tiles comes back byte for byte, one tile at a time
 // (tiff_shard.c). Each case takes a file that tiff_bridge_check wrote and fills the grid's construction set. It
 // cuts the grid and writes the file again from its tiles through a sink.

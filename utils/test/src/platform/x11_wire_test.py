@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 """Checks the X11 client of includes/platform/posix/linux/x11_wire.c against a headless Xvfb of its own.
 
     python3 -I utils/test/src/platform/x11_wire_test.py <x11_wire_test> <x11_xlib_keys> <x11_xlib_case> <keysymdef.h>

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # The record machine's host oracle, built with no CUDA toolchain where there is none: keymath and key_schedule are
 # host code in .cu files, compiled as C++; cycle.c, the exact integer's pieces and MMgr's line as C. On Windows nvcc
 # drives MSVC, as the record tests' host objects are built there. Its lines are what two parts compare.

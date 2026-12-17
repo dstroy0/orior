@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // overseer.h: the overseer, the telemetry gatherer of the window's main thread. Each process that the program starts
 // for a language server or a script plugin, and each remote session, has a record here under its name. The modules that
 // start and drive them report events, and the overseer holds the state that each event gives. Its tick reads each

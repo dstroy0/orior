@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // zstd_libzstd_check.c: zstd_libzstd_encode writes the frames of libzstd 1.5.2 to 1.5.6 byte for byte (zstd_libzstd.c).
 //
 // The expected frames come from libzstd itself, which zstd_libzstd_vectors.py runs outside this tree, and none is in

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // symbols.h: what the files of a tree declare, for Go to Symbol in Workspace and Quick Open. The call reads each
 // file off the leaves of the grammar of the plugin that its extension opens it as (symbols_read.c). The filesystem is
 // the tree's trunk and its files are its branches, each stored under its closest parent with its declarations and its

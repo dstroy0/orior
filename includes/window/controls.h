@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // controls.h: the three window controls at the right end of the top menu: minimize, maximize and close. Each control
 // is a bead of water over its glyph on the table alone, with no pane and no shadow under them. Also the control that
 // the pointer is on (controls.c)

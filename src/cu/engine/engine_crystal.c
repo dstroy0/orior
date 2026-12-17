@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // engine_crystal.c: one crystal by its path: a source ingested into it, its load, its view, and its parent written
 // again. The engine's set calls name a crystal by its set and its sample; arto names it by a path of its own. Both
 // run these. One body thus writes, checks and reads a crystal

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 /**
  * @file isotope_table.c
  * @brief Writes isotope_table.h beside it from NIST's table of every isotope.
@@ -360,9 +360,9 @@ int program_main(int argument_count, char **arguments)
         return 1;
     }
     {
-        mmgr_line_put(
-            platform_file_line(output),
-            "// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational\n");
+        mmgr_line_put(platform_file_line(output),
+                      "// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR "
+                      "LicenseRef-Commercial OR LicenseRef-Educational\n");
     }
     {
         mmgr_line_put(platform_file_line(output), "/**\n * @file isotope_table.h\n * @brief Every isotope NIST lists, "

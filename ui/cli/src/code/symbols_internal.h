@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // symbols_internal.h: the languages that a reading reads its files in. Each file opens as a language by the plugins'
 // extensions. For each of those languages whose plugin has a grammar, the code stores the grammar for the colorer when
 // it first reads it (symbols_read.c)

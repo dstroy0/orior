@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // accounts.c: the accounts. They are a conference named, an account written to the run, a `located` clause joined, and
 // a cause read. Also text trimmed, an expert named, a clause read, and an account and the accounts read back.
 #include "../../../../../../includes/parsers/who.h"

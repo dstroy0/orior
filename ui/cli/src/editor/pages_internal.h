@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pages_internal.h: what the pages sources share. That is the paged texts, each a file open through file_paging with
 // the key and the view of the page. Only a job of the pages reads and writes the texts
 #ifndef PAGES_INTERNAL_H

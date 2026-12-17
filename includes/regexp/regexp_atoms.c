@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // regexp_atoms.c: the read of an atom of a pattern. That is a character, `.`, `^`, `$`, a class, a group, a lookahead,
 // a boundary, a backreference, or an escape. An escape is a class item or one character
 #include "regexp_read_internal.h"

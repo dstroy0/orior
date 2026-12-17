@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // schema_bounds.c: a number checked against `minimum`, `max`, `exclusiveMinimum`, `exclusiveMaximum` and
 // `multipleOf`, with draft 4's boolean exclusive bounds read beside them. The call reports the last bound that it
 // passes. Also a string checked against `minLength` and `maxLength`, counted in characters, and `pattern`

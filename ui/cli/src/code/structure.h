@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // structure.h: compare by structure (cli_structure.c, structure_compare.c). The call sets two texts side by side by
 // their tokens, the names, numbers, strings and signs of the code, and not by their characters. White space and line
 // breaks between tokens are layout. A line whose tokens did not change counts as reshaped. It does not count as

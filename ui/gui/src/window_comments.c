@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // window_comments.c: the commands of the Review popup, each on a review comment by its id. Open opens the comment's
 // file at the line where it sits. Show Changes shows the file's changes. Resolve resolves the comment or opens it
 // again, Delete deletes it, and Copy Comment puts its body on the clipboard. An id of `P` and a number names a comment

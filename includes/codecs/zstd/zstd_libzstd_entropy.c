@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // zstd_libzstd_entropy.c: the literals and the sequences of a block coded as libzstd 1.5.6 codes them, byte for byte
 //
 // RFC 8878 fixes how a decoder reads a Huffman table and a table of a code's states, and leaves the writer free to

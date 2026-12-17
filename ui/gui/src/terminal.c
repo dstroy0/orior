@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // terminal.c: the panel of the terminal, as the window last read it from the terminal's tabs (terminal.h). Its places
 // are whole pixels. Each cell of a screen is at its column times the cell of the code face, rounded once. Its row is at
 // the row times the height of a row

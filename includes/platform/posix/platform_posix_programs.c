@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // platform_posix_programs.c: a program that the POSIX systems start and keep. The child forks, makes its settings and
 // then runs the program, and its output and errors come back on two pipes. A detached child heads a process group of
 // its own. A signal to the group of this process does not reach it, and a stop ends it whole.

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // glass.c: a pane of glass over the lattice. The grain is the fractal noise of the page, made in C. It is value noise
 // on a grid of GUI_GRAIN_FREQUENCY cells a pixel. The value of each corner comes from the seed and its place. The edges
 // of the tile meet as the stitched tile of the page meets its own. The value of a pixel is a blend of the four corners

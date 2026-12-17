@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pointer.h: the pointer that the window draws itself, a sprite of glass in place of the system's cursor. Each shape is
 // a set of figures, each a polygon with rounded corners, in design units of one pixel at the scale of 100. A shape can
 // be the figures of another, turned in eighths of a turn. The window bakes the sprites once into a sheet at its scale,

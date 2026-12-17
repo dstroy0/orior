@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // compile_db_program.c: the program that a CMake or Meson build that impero configured makes from a source. The call
 // reads it from CMake's file API reply and from Meson's intro-targets.json, with each file mapped and walked by key in
 // one pass

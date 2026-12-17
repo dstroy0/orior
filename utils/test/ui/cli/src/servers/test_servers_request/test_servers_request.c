@@ -1,11 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_servers_request.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/servers/servers_request.c
 //
-// The server of the file, its answer, the editor's text and the tree are stand-ins. So are orior's completers of a build
-// file and of JSON, and the tree's names. The answers are texts of the case, read as a real request reads them.
+// The server of the file, its answer, the editor's text and the tree are stand-ins. So are orior's completers of a
+// build file and of JSON, and the tree's names. The answers are texts of the case, read as a real request reads them.
 // The pool's temporary cells are a stand-in that refuses the one that a case names
 #include "ui/cli/src/builds/builds.h"
 #include "ui/cli/src/code/schema.h"

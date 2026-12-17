@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // requests_http.c: one request sent over HTTP/1.1 from this process, through the system's TLS for https, and its answer
 // read whole. The call passes over each answer of 1xx but 101. It reads a chunked body, one of a length, and one to the
 // connection's end, at max CLI_REQUESTS_BODY of it, with the rest cut. Also gzip and deflate undone, and how long each

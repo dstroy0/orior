@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // db_history.c: each statement run on a connection, recorded in its history, a JSON line each. The history is in
 // orior's own folder under databases/, by the account's hash, the newest 1000 of them. Also the history read back,
 // newest first. Last, the statements of an editor's text found by their spans, counted in characters as the editor

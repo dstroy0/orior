@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // deploy_send.c: a deployment's files sent to a place. On a machine, a tar stream goes into a new release beside the
 // one that it runs. The files that it keeps go into the release from the one that it runs, or into its folder itself.
 // So do those that the tree no longer has and that it keeps. To a folder here, the call copies each file into it.

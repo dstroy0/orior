@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // who.h: the who of a write, as numbers in place of names. The number that the who table gives the source, and the
 // line in it. The number that it gives the program's own source, and the time on the one clock of the run. Its two
 // words are first the source, the line and the program, sixteen bits each above sixteen of 0, and then the time. Its

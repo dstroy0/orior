@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // json_tree.h: JSON values as a tree that the command line reads, changes and writes (json_tree.c, json_tree_write.c).
 // An object stores its members in the order of their puts, one to a key, and a key put again takes the place it had.
 // The call stores every node and every text of a tree in the storage that its caller passes it. Thus a make, a read and

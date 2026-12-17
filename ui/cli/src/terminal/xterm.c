@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // xterm.c: a shell's output read into the text as an xterm reads it (xterm.h). The code writes the output's runs of
 // characters into the row at the cursor as one edit each. Those are ASCII a word at a time, and whole UTF-8 characters
 // among them. The code cuts a run past the row's columns where it wraps. It puts a character cut across two writes

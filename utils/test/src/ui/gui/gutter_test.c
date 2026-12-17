@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gutter_test.c: the gutter's change marks. A view's text differs from its last commit's file in a changed line, a
 // line put in and a line taken out. The editor draws a mark on each of those rows, each of the three in a color of
 // its own. A row that the change leaves has no mark. A press on the marks' column lands on it, and a press on the

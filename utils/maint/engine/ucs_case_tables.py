@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 """Writes the case tables that the X11 client converts keysyms with, from UnicodeData.txt and keysymdef.h.
 
     python3 -I utils/maint/engine/ucs_case_tables.py [--data PATH] [--keysyms PATH] [--out PATH]
@@ -191,7 +191,7 @@ def main():
                          % (point, moved))
     text = "\n".join([
         "// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>",
-        "// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational",
+        "// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational",
         "// x11_case_tables.h: the simple case mappings of Unicode %s, from UnicodeData.txt with this SHA-256:"
         % VERSION,
         "// %s." % SHA256,

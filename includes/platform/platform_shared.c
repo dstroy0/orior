@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // platform_shared.c: the calls of the platform that are the same on each system. Each rests on the calls of the
 // system files (windows/platform_windows.c, posix/platform_posix.c) and their facts, and none calls the system itself.
 // It takes no cell of the pool. Thus a program with a pool of its own links it too

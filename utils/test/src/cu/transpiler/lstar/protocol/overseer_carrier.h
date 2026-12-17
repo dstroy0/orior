@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // overseer_carrier.h: the values of the carriers of the checks. The `frame` carrier answers its encodings at the probe
 // place of a question. The `fault` carrier faults the part at one question. The `keyed` pop gives one answer, and the
 // `clear` cross reads one encoding. The checks and the carrier read them here.

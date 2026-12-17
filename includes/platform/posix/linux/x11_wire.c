@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // x11_wire.c: the client of the X protocol that x11_wire.h declares. The connection opens as libxcb's xcb_util.c opens
 // it. Its authorization comes from the file of libXau's AuFileName.c. The call reads that file as AuRead.c reads it,
 // and matches it as AuGetBest.c matches it. The keys translate as libX11's KeyBind.c translates them with no XKB. Each

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // platform_file.c: a file as a stream, over the calls of the system that platform_windows.c and platform_posix.c give.
 // A file written goes through a line of MMgr over its buffer, and the line passes the buffer to the system as it fills.
 // A file read holds the bytes of its last read in the same buffer. Each call answers as the call of the C library that

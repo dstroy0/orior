@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com> -->
-<!-- SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational -->
 <!-- tessera's daemon, a launchd daemon of the system: the one daemon, which gates the host's processors and every GPU.
      `imp file tessera install` puts this file in /Library/LaunchDaemons, and the daemon in /usr/local/bin.
 

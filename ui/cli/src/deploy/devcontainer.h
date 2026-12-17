@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // devcontainer.h: a tree's dev container, as its own devcontainer.json describes it, brought up with docker for a
 // window to open the tree in. The file devcontainer.c finds the description and names the container, and
 // devcontainer_plan.c reads its JSON. The file devcontainer_read.c reads it into a plan, and devcontainer_up.c writes

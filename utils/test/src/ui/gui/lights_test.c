@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // lights_test.c: the window's lights' check. The key light hangs over the wordmark's eye at the top menu's head, above
 // the glass at full strength. The fill light is beyond the largest monitor's bottom right corner, and weaker. A window
 // of another size has the same lights

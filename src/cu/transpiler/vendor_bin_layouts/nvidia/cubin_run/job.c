@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // job.c: the carrier is one job on the tessera daemon of the part, from its first question to the end of the process.
 // The daemon admits the job against the measured room of the part. The process takes its device storage before it
 // submits, and the daemon counts that storage as located. Thus the job declares 0 on top. The sweeps measure the

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // windows_keychain.c: a secret in Windows' Credential Manager. It is a generic credential with the name "orior", its
 // service and its account, as "orior database" and a connection's account. It stays on this machine alone
 #include "../../../ui/cli/src/messages/messages.h"

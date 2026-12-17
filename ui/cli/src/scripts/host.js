@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // host.js: the host of one script plugin. The window starts it with Node's permission model, and the host reads no
 // file but itself. The plugin's code runs in a context of its own. That context holds `orior`, `console` and the
 // timers, and no `require`, `process` or `fetch`. The context and the host refuse code made from a string.

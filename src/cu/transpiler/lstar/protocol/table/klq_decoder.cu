@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // klq_decoder.cu: reads the log that orior_klq_identity writes into the query's .qry beside its trace. It reads each
 // pair of the bridge into a set of our coherence. It writes that set beneath the pair's verdict in Lstar.klq (P13, the
 // qualifiers and the modifiers).

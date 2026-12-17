@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // version_catalog_check.c: a version catalog checked against itself: the faults that stopped its read, and a
 // section that it has no place for. Also an alias that is none, or whose accessor another above it has. Then a
 // library's alias that starts with a section of the catalog's accessor.

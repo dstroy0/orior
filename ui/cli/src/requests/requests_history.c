@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // requests_history.c: each request's last answers, stored in orior's own folder under requests/. The SHA-256 of the
 // file's path names a folder for the file, and the SHA-256 of its key names a file for the request. The last answer
 // goes first, ten of them, each body cut to 1 MiB. Also the stored answers, read back

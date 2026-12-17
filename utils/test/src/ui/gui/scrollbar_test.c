@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // scrollbar_test.c: the scrollbar's check, down a side and across a foot: nothing is where the whole is in view;
 // the thumb's length is the share in view and its place the share before it, at the start for the first line and at
 // the end for the last; a press lands on an arrow, the thumb or the track before or after it; a thumb dragged to a

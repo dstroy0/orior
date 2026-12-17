@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // mysql_rows.c: a MySQL statement sent by COM_QUERY, and how it began, read from its first packet. Also its rows read a
 // packet at a time, and a binary value written as MySQL writes a binary literal. Then the results after a procedure's
 // first, read past. Last, a running statement stopped by KILL QUERY on a connection of its own

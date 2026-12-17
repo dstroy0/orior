@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // servers_panels.c: the panels over the editor and the language server of the shown view, on the window's thread. The
 // hover rests on the pointer's cell, the tree first and the server after. The completion ranks the file's words at once
 // and the server's items after. The signature waits on a bracket or a comma, the tree's first and the server's over it.

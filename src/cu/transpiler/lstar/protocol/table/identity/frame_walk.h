@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // frame_walk.h: the walk that halves its span over a number. A relation is true on one side of a bound at that number,
 // and not past it. The walk is in C, for the frame's queries and the check that verifies them (P11 Step 9).
 #ifndef FRAME_WALK_H

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // ticket_order.h: the tests of a ticket ring of embedded_types whose one consumer pops in ticket order. A producer
 // takes a ticket, waits for the room of its place, then grants and pushes it. The consumer waits for the push of each
 // ticket in turn, pops it and releases its place. A producer that must know its ticket ended waits for that release.

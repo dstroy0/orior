@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_python.c: a run's Python tests. That is the Python that they run with and whether it has pytest, and the shares
 // that the code spreads the tests over. Also a process of pytest or unittest to each share, read on a thread of its own
 #include "../command_line/pool.h"

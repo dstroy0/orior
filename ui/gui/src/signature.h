@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // signature.h: the parameter info panel, as the panels over the editor carry it (servers/servers.h). The label goes in
 // a box over the cursor's row in the code face. The parameter that the cursor's argument answers goes in the type's
 // color, underlined. The parameters that differ from their arguments, as the tree's check finds, go underlined in the

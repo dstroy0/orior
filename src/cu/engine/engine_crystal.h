@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // What the engine's crystal pieces share. They read a source and its side bytes, code and seal the crystal, and
 // bridge it back to the parent. These pieces are C. A C program such as arto links them with no part of the device, and
 // the engine links the same objects. The header includes no header of C++, and every call here has C linkage

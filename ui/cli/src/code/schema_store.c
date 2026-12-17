@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // schema_store.c: the schemas that a check reaches, each read once. The call finds one by its URL among the
 // meta-schemas that impero bundles or those stored from a fetch, or by its path. It maps its file where it lies, and
 // takes its comments out in a cell of its size. It reads it in a cell of the tokens that it contains, into one tree.

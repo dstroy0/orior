@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 """greek.py: the Greek letters, each a skeleton as in letters.py. A capital that has the shape of a Latin one takes the
 Latin skeleton. The advances are those of Computer Modern at an em of 1000. The order of each list is the order of a
 Greek run of the math alphabets of Unicode."""

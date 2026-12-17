@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // glass_test.c: the glass's check: the grain's tile is the same every time, its alphas within the grain's share of
 // white and varying across the tile; a pane drawn over the ground is tinted, grained inside and rounded at its
 // corners, and two panes position the same grain at one pixel of the window

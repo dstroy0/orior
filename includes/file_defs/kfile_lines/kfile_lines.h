@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // kfile_lines.h: a k-file that people read and write, stored as its lines (kfile_lines.oracle.tsv). The code opens it
 // as pages over the file as the run stores it (file_paging.h, qry_member_file_stream), and never holds it whole. A
 // newline ends each line.

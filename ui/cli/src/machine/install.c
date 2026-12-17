@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // install.c: orior installed from the folder that its programs are in, and taken out again. That is the license shown
 // and accepted, and the programs and the license texts copied. Also imp and tab put on the PATH where neither name is
 // in use, the defaults written, and the record kept that the uninstall reads. Each system's part is in its platform
@@ -19,7 +19,8 @@ const char *const g_cli_install_names[CLI_INSTALL_PROGRAMS] = {"imp", "tab"};
 #define INSTALL_LINE_BYTES (CLI_PATH_MAX_LEN * 3u)
 
 // the license the programs come under, said where no LICENSE is beside them
-#define INSTALL_LICENSE_LINE "AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational"
+#define INSTALL_LICENSE_LINE                                                                                           \
+    "AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational"
 
 static char s_license[INSTALL_LICENSE_BYTES];
 static char s_record[INSTALL_RECORD_BYTES];

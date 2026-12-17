@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // png_write.c: the write of a PNG file. The rows go into one cell of the temporary tier as RGBA, each after its
 // filter's byte. The filters go on in place from the last row to the first, and each row from its last byte. Thus the
 // bytes that a filter reads are still as the raster gave them. Deflate then writes the rows into the file.

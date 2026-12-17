@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // x11_wire_internal.h: what the files of the X client share. It holds their defines and types, their state
 // that two files read, and the calls that one file makes into another (x11_wire.c)
 #ifndef X11_WIRE_INTERNAL_H

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // debug_pane.c: the Debug pane's sink and step. The sink puts each event, its name and body, in a movable cell of its
 // own, and pushes the cell on a ticket ring. Then it wakes the view's thread. The step pops each event in order and
 // reads it on the view's thread. Output goes into the console, and a stop into the frames and variables with

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // symbols_effect.c: the definition of a name in effect at a line of a branch, by a walk from the branch's first line to
 // that line. It walks each include of a file of the tree, its own or a mount's, where it is, and each branch once. It
 // reads each condition off its leaves. It puts in the walk's cells every define, undefine and declaration of the name

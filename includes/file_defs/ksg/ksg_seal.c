@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // ksg_seal.c: the seal of a file, made as the write of its bytes goes, as ksg.h lays it out. Each line is a leaf that
 // passes on as it ends, and the leaves join two by two as they come. At max KSG_DEPTH nodes wait. The root goes over
 // the size, the max bytes of a leaf and the top node

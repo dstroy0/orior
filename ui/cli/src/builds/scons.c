@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // scons.c: an SConstruct or SConscript, read. The call classes each byte as code, a string's or a comment's. It finds
 // each call of a name in code, and its arguments, split at the commas outside brackets. The strings and the keywords
 // are among them.

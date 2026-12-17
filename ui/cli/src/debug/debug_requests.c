@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // debug_requests.c: what a session asks about its stopped program. That is the exceptions that it stops on, and the one
 // that it stopped on. Also its threads and their stacks, the scopes and variables of a frame, and what an expression
 // comes to. Then a recorded run's history of a name, and a step gone to. Last, the memory and the instructions at an

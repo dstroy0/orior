@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // requests_answer.c: an answer written as serde writes it, with the sent request. Its body goes as text, read as Rust's
 // from_utf8_lossy reads it, or as base64 where it is not text. The call cuts it where it is longer than the room that
 // the writer has

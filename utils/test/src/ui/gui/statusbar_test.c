@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // statusbar_test.c: the status bar's check. The memory reading goes in megabytes, and the cursor goes as line and
 // column from one. The selection goes as lines or characters, and the indentation as tabs or spaces. The bar shows the
 // file's crumbs at its left, the editor's line at its right and the lock at the end. Where no file is open, its left

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // svg_text.c: the text of SVG. A run of text is the characters of one node of text inside a `text` or a `tspan`. The
 // paint places each run of the document once, before it paints, from the run before it. A run that a `text` or a
 // `tspan` places takes its x and y, and each run moves by its dx and dy. A chunk of runs goes from a placed run to the

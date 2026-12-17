@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // review_comments.c: the table of a tree's review comments and the draft. A comment's id is a number one past the
 // greatest of the tree's ids. Thus no two comments of a tree share one, across runs too. The texts of the
 // comments lie in one table, each with its end. A delete builds the table again from the comments that stay

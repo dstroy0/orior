@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // blake3.c: BLAKE3 as its reference implementation states it. The constants are those of the reference. The mix G,
 // the round, the permutation and the compression are its own, and so are the chunk, the parent and the tree
 #include "blake3.h"

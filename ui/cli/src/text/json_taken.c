@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // json_taken.c: a JSON tree in a cell of its own, sized to the text that the call reads it from. The call counts its
 // tokens before the read. The nodes and texts are one cell, and the tokens a cell given back as the read ends
 #include "embed_types.h"

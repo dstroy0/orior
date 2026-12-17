@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // job_runs_internal.h: the Run pane's store, as its three sources share it. It holds the listed catalog, the groups,
 // the chosen job and its form, the runs with their lines, and the sections of the rows. Also the entries that one
 // source answers for the others (job_runs.c, job_runs_rows.c, job_runs_form.c).

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pg_rows.c: a PostgreSQL statement started by the simple query protocol, and its rows read a page at a time. The rest
 // waits in the server. Also what the server reported and noted, read back. Last, a statement stopped by a cancel
 // request on a connection of its own

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // kdecode_read.c: what the run reads. It reads the text passed to the run, the records, and the numbers and fields of a
 // row. It parses and empties an oracle, names a code and gives its family, and keeps the blobs of a run where they are.
 // Last, it reads the oracle from the run.

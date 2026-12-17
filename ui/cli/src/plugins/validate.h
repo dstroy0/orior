@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // validate.h: a tool plugin checks a proof with its prover, and tells a failure of the mathematics from a limit of the
 // machine. A tool plugin is a folder that holds plugin.json, as a language plugin is, of type "tool". Its keys:
 //

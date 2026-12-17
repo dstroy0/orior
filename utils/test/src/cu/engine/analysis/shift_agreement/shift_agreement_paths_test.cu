@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // shift_agreement_paths_test.cu: the path of the shift agreement on the device, with the engine linked into the
 // program. The test draws seeded pairs of bit volumes, each later volume the earlier one shifted and with some bits
 // flipped. Each pair runs through shift_agreement_run and through shift_agreement_host. The second pair starts from the

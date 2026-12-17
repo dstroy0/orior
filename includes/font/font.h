@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // font.h: a TrueType font, read and drawn (font.c reads it, font_outline.c outlines and draws a glyph). Its tables come
 // from a .ttf or the first font of a .ttc, and its cmap finds a character. The outline of a glyph comes from glyf,
 // simple or made of other glyphs. Its quadratic curves and its matrices go to the inverse-mapped rasterizer

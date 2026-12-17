@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // font_program.c: the read of a font program. The read makes three passes over the text. The first checks the form of
 // each statement and counts the records of each table. Then one cell comes from the caller's owner at those counts.
 // The second pass fills the glyphs' names and characters, and the two tables of keys go into order once. The third

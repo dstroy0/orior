@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // record_identity_check.c: the identity of a question as R stores it (run_channel_identity), checked against the
 // carrier's safety word. The carrier gives a late probe write barrier 0, and a store probe read barrier 1. Answers to a
 // store probe without a barrier stay true, as no instruction after the store writes its operands.

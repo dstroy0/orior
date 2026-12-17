@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_coverage.c: a run's coverage. That is the shim that pytest runs under, which marks each line of the tree's files
 // that runs. It writes them with the lines that each file could run. Also what the run's processes wrote, put together
 // by file and reported

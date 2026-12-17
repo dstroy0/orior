@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // json_tree_write.c: a JSON tree written as serde_json writes it. That is on one line, or a member or item to a line
 // with a number of spaces to each level. Every object's keys go in order where the caller requests it
 #include "../../../includes/utf8/utf8.h"

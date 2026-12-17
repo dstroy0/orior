@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // halted_round_check.c: the fields of a frame form, queried on a channel that halts after `starts` starts of the
 // check's carrier (overseer_carrier frame_halt). The form is the lane encoding at the probe place. A round after the
 // halt reaches no part, and the pass keeps what the rounds before it left.

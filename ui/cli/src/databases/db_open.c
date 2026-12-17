@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // db_open.c: a connection opened as two links: the one that runs the reader's statements, and the one that reads the
 // schema. That goes through an ssh tunnel where the connection goes through one. The call takes each link for its work,
 // and makes it again, tunnel and all, where its connection broke. Also the session's zone, and the statement that each

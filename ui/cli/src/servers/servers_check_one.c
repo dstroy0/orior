@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // servers_check_one.c: one file of the tree's check. The check passes the file to its server as the disk stores it, and
 // queries the server for its diagnostics. Where the server refuses a query, the check waits on it for them, and for any
 // that it gives after them. Then the check lets the file go where it still opens it. It does not pass on the empty

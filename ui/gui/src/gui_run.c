@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gui_run.c: the Run pane's rows as the CLI's job runs answer them. The call draws each by its type from the row's
 // texts and flags, and a line in the pieces that its spans cut it into. Also its head: the filter's field, and Start
 // and Stop with the refusal under them. Last, every press, key and text passed to the CLI, which decides what each does

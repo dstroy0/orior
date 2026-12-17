@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // requests_words.c: the words of a shell line as bash reads them. A word can be in single quotes, double quotes or
 // `$'...'`. A backslash takes the character after it, and a backslash at the end of a line joins it to the next. A line
 // copied for cmd reads as bash reads it. Each caret takes the character after it as it is, and a caret at the end of a

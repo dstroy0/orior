@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // reach.c: the windows stored in orior's home, each in a file of its own, written beside and moved into place whole.
 // Also a command sent to the window open on a tree, with its answer waited for on a channel of the command's own
 #include "reach.h"

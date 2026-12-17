@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // job_ring.h: the claim and job ring of a store that many threads share. A caller pushes its job under the next ticket
 // of a ticket ring of embedded_types. One compare-and-swap on the claim word makes a caller the thread that runs the
 // jobs, one at a time in the order of their tickets. A job runs whole, and a job that runs a job of the same store

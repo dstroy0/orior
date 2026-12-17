@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // atomic_device_test.cu: embedded_types' atomics on the GPU and on the host side of one C++ unit. Every thread of a
 // grid adds to one counter in global memory, every thread of a block adds to its block's counter in shared memory, and
 // the grid's threads claim slots by compare-and-swap, each slot taken once; a count short of the threads times the

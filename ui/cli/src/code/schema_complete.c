@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // schema_complete.c: what completes the word before the cursor in a JSON file. That is where the cursor is, the steps
 // to the value it is in, and whether it is at a key and inside a string. Also the schemas that apply there, with
 // `$ref`s followed and `allOf`, `anyOf`, `oneOf` and `if`'s branches taken together. From them come the keys not yet in

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // files_fuzzy.c: the match of a query's characters in a text, in order anywhere in it, case aside. It takes no more
 // pieces than half its characters or three. A character scores more at the start of a word, or past where the text's
 // name starts. The palette's own matcher, fuzzy.js, scores the same

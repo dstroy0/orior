@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // svg_color.c: the read of a color and of a paint. A name folds to small letters into a key of fixed bytes. The named
 // colors are a table in the order of the names. A binary search finds the key there, as the read of a chain finds a
 // verb (chain.c). A hex color reads each digit by its place. A function reads its numbers as a list (svg_value.c)

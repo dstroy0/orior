@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // xml.h: the read of an XML file, for SVG art and for the maps of Tiled. The read keeps the text of the file where it
 // is, and its tables hold the places of each piece in it. It reads elements with their attributes, elements that close
 // themselves, runs of text, and CDATA. It passes over comments, the declaration, a DOCTYPE, and runs of text that hold

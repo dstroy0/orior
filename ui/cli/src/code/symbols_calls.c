@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // symbols_calls.c: the call hierarchy read off the tree's leaves, by the roles that their grammar names. A function is
 // a region that a bracket opens at no depth, where its grammar names the bracket a region's opening. Its head, the
 // statement before it, holds the leaf that declares a function. A call is a leaf that its grammar names a call. This

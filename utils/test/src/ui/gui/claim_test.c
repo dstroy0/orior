@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // claim_test.c: the claim's check: a slide runs from its number to the next over one slide on the ease curve, the
 // claim made runs its number to one, a rest in an edge's band reveals the edge's part and a pass through it does not,
 // the part lingers after the pointer leaves and goes, one edge's part waits for another's to go, the controls' ghost

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // preview_markdown.h: a Markdown text arranged as the preview's items, as GitHub reads it. It holds headings,
 // paragraphs, lists and task lists, quotes, fenced and indented code, tables, rules, links, emphasis and strike. Each
 // block starts on the line of the text it came from.

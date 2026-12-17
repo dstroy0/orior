@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // window.h: the window on the view's thread (thread.c). The window arranges its frame for its size, and the parts draw
 // its raster with the glyphs and the palette. Each part reads the command line's modules where their state is. The
 // window reads the pointer's place as the caption, a border, a control or the client. It passes each input straight to

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pane_test.c: the side pane's check through the explorer's and the problems' tables: a tool without a pane has no
 // table and the side draws its title alone; the explorer's table lists a tree's folder and file as rows headed by the
 // tree's name, a folder's row pressed opens it and a file's opens the file; the problems' table draws its own head in

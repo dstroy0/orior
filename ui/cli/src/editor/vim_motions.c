@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // vim_motions.c: the text as Vim reads it through the view, a character a unit. Also where each motion goes from a
 // place: whether it takes the character it ends on, and whether it takes whole lines. The call reads a line's units
 // through the view one line at a time. They stay until the call reads the next line. Thus the call never holds two

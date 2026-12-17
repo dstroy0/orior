@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // posix_kernel_shared.c: the calls of posix_kernel.h that both POSIX systems build the same way from the calls of the
 // kernel. They are the resolution of a path, the search along PATH, the environment and the walk of the frames of the
 // stack. The local time and the address of a host have files of their own (posix_zone.c, posix_resolver.c)

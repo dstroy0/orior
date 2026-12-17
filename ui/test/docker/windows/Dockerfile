@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #
 # The window's own system on Windows, in a Windows container: Windows Server with the desktop's libraries, Git for
 # Windows, whose bash runs ui/cli/build.sh, SonarQube for IDE where the SonarQube plugin's toolchain finds it, and

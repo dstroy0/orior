@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // window_runs.c: the View menu's switches and tool views, the breakpoints and the debugger, the marks, the print and
 // the PDF of a TeX file. Also the line history, the workspace's folders, the clone of a repository, the trust and the
 // jobs.

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // windows_files.c: the command line's file sizes, moves and writes, and the wall clock on Windows
 #include "../../../ui/cli/src/command_line/cli_internal.h"
 #include "../../../ui/cli/src/messages/messages.h"

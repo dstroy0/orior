@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pdf.c: the pages arranged as a PDF of orior's own writing, PDF 1.4. Its text is in the Courier faces that every PDF
 // reader contains: regular, bold, oblique and bold oblique. The call encodes it as WinAnsi, and writes a character that
 // has no place there as a question mark. The call writes only the pages that the layout names

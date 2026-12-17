@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // glyphs_test.c: the glyphs' check. The check reads the system's code font, and the code draws a character's glyph
 // once and keeps it. A space has an advance and no pixels, and the code face's cell is its glyphs' advance. A text puts
 // its pixels where its characters are and ends where its width says.

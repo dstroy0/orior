@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // png_test.c: the PNG read. The check writes each file itself, with its chunks, CRCs and two IDAT chunks of rows
 // under the five filters. Each color type and bit depth reads pixel for pixel, and so do Adam7's passes. A larger
 // image fits the bound with its shape, and a pixel is the mean of its box by alpha. A bad signature, CRC, end, filter

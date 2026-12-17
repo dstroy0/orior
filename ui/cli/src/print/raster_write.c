@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // raster_write.c: pages of pixels written as PWG raster, which every IPP Everywhere printer takes, or as Apple's
 // raster, which AirPrint printers take. The call writes each line of pixels with the count of the lines like it that
 // follow. It writes each run of one pixel, or of different ones, with its length

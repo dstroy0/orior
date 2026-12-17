@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // executables_advice.c: what the call can report of the cause of a failed build, where its lines show one that impero
 // knows. Also what it can report of how a run of the program that a build made ended. On Windows, that is the codes
 // that the system ends a program with when it cannot load its DLLs. Also a frozen Python program's module that is not

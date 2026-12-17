@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // base.h: the base of the frame, the pixels that each frame starts from, composed in one pass. A map of layers lies
 // over the lattice, each a rectangle, the later over the earlier. The layers are nothing, the ground of the editor, the
 // side's ground and the surface of the tabs row. Then the glass sheet about the work or the thinner tint of a pane.

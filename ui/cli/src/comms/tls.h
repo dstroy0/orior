@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tls.h: a TLS client over a connected socket, through the system's own TLS. That is Schannel on Windows
 // (platform/tls_windows.c), and Secure Transport on macOS (platform/tls_macos.c). On Linux and the other Unix systems,
 // it is the system's libssl, found as it runs (platform/tls_libssl.c). The CLI links nothing of TLS from outside the

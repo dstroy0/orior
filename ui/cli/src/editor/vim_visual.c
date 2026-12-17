@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // vim_visual.c: visual mode and visual line mode. The selection goes from the anchor to the head, both characters
 // taken, or their lines whole, and it becomes the view's selection. Also a text object taken as the selection, the ends
 // swapped, and the commands that act on the chosen text

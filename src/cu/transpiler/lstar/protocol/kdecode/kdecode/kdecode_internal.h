@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // kdecode_internal.h: what the modules of orior_kdecode share. They are its includes, the bounds of a line, and a word.
 // Also the names and the run's records read, the text it passes the run, and the record and file read. Also the code,
 // column, oracle, blob, text, file, row and run structures. Last, the functions one module reads from another.

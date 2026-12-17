@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // png_write.h: a raster written as a PNG file, for the pages of an atlas. The file is RGBA at 8 bits, with no Adam7,
 // in one IDAT chunk. The pixels go as the raster holds them. The atlas says whether their colors carry their alpha.
 //

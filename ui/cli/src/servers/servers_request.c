@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // servers_request.c: what the server of a file answers about a place in it. It answers a hover, the definitions, and
 // the completions, with orior's own reading of a build file or JSON first. It answers every usage of a symbol, with its
 // line's text read from its file once. It also answers whether the symbol takes a rename, the edits that rename it, and

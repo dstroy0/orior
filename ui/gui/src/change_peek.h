@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // change_peek.h: the change peek over the editor, under the lines of the change that it shows. It goes above them where
 // the editor's foot cannot fit it. It has a head with the sentence `Change i of n` and its controls from the right:
 // revert, the change before, the change after, and close. Under the head is a row for each line of the change, in the

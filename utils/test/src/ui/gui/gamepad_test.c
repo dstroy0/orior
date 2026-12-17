@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gamepad_test.c: the check of the mappings of pads. A line of the gamecontrollerdb of SDL gives its device and the raw
 // control of each standard control. A file of lines sorts, and a later line of a device takes the place of an earlier
 // one. A find gives the mapping of a device. A raw state goes through a mapping to the standard pad, and a change of

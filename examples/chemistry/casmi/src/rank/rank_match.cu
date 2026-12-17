@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // rank_match.cu: the match retained on the device. A chunk's lanes, each a query peak against a reference peak, have
 // their index built on the device and the match program run over them. The record machine's sum counts the lanes
 // whose matched output is 1, and its sort orders them after the others. Only those lanes' numbers and records come back

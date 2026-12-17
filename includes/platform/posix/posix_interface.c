@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // posix_interface.c: the interface on Linux and macOS. The socket is in a folder that only the reader can open. The
 // system reports the process at the other end of each connection. Each descriptor that comes with the bytes goes into
 // a queue for the frame that names it

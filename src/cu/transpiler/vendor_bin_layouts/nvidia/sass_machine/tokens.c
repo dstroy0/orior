@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tokens.c: the tokens of an instruction's text. They are spaces, a token taken, digits, and the high half. Also an
 // operand's type and the operand taken, an instruction read, and two forms the same.
 #include "../../../../../../includes/platform/platform.h"

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // stick.c: the stick: every function of the CUDA language in a kernel of its own (measuring_stick.py), compiled by nvcc
 // and disassembled. It is the answer key against which the call checks what the engine builds for each function. The
 // compiler nvcc runs only where the stick's text changed since the last compile of the container beside it.

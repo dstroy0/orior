@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // posix_resolver.c: the address of the internet of a host, with no C library. A dotted address is its own address. A
 // name comes from /etc/hosts, or from the first server of names of /etc/resolv.conf that answers. The question is one
 // of DNS over UDP for a record of type A, as RFC 1035 lays them

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pad_test.c: the check of the fold of pads. A pad joins with its name. A button is down past its press. The tick
 // that it changes in holds its press or its release, and the end of the tick clears both. A stick inside its dead
 // zone is at its middle, and past it runs to full along its direction. A pad gone releases each button down

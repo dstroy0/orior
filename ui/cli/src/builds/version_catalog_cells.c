@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // version_catalog_cells.c: the cells that a catalog read takes, each counted from its text before the read. A section
 // starts at a `[`, a field at its `=`, and a string of a list between two quotes. Thus each part is a cell of as many
 // as those bytes make, up to its max. The errors of a catalog's read are at max four a line, and one more for each `{`

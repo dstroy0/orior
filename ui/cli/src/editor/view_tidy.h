@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // view_tidy.h: a view's text made ready for its file as one step, which one undo takes back whole. That is the spaces
 // and tabs at its lines' ends taken off, and a line end put after its last line. Also its text replaced by another over
 // the lines that differ, with the lines alike at either end kept. Last, the language's formatter run over it, and its

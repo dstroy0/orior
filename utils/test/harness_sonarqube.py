@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 """harness.py sonarqube: the SonarQube server given the project orior-sonarqube-test, the tree's ui/ scanned onto it,
 and the duplications it holds listed. The server is at 127.0.0.1:9000, unless build/harness/sonarqube.json names
 another as {"server": "http://<host>:<port>"}.

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // window_preferences.c: Preferences and the settings. It lays out the rows of Preferences and takes their input.
 // It applies each setting as it changes, and reads the settings that orior's folder saved.
 #include "../../cli/src/messages/messages.h"

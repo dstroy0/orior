@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // bus_enum.c: the enumeration region found in a run of types. That is a FIXED identifier beside a LIVE register that
 // gives a size, which recurs at one stride. The stride is the smallest gap between record starts. Every gap must be a
 // whole multiple of it. Thus an empty record can sit in the lattice and not hide the stride.

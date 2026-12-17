@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // command_line_bridge.c: the bridge at the command line. That is its keys listed, each with how many pairs it has and
 // how many of them are open and closed. Where the reader gives a word, the list holds only the keys that contain it.
 // Also one key displayed whole: its pairs with their verdicts and notes, the name that each .klm gives it, and each

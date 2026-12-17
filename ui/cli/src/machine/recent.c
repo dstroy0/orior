@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // recent.c: the files opened last and the commands run last. A list is one cell of its entries, each ended by a 0, with
 // the offset that each starts at beside it. The call reads it from the entry that orior's folder stores it under, the
 // first time a caller asks. It writes it back there as a push changes it, a line an entry

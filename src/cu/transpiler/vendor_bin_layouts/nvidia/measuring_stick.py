@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # measuring_stick.py: the stick, each function of the CUDA language in a kernel of its own, in one .cu file and a
 # manifest. The script takes each category whole: each C++ operator on each type that it applies to, and each
 # conversion between two types. Also each statement, each memory space, each built-in variable and each way to call a

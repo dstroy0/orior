@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // block.h: the window's block, one span of the system's pages. The window reserves it once as it starts, at the size of
 // the largest monitor, and gives it back whole as it ends. Every ring of pixels that the window draws is a part of it.
 // A part is a ring of MMgr's whose record the linker settles. It lies over its span of the block on a

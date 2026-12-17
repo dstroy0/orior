@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // linux_transfer.c: a region of the transfer layer on Linux. The region is a memory file. After the write, a seal
 // stops every change to it. Another process reads it only where it carries every seal (../posix_systems.h)
 #if defined(__linux__)

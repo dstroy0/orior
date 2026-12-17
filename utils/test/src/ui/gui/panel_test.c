@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // panel_test.c: the panels' shared box and Markdown: the box filled with the widget's ground inside its line, a
 // paragraph one line high and two paragraphs two with the margin between, a fenced block a code line a line, a rule
 // its margins and line, a long paragraph wrapped in a narrow width, inline code drawn in the type's color, and a box

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # Builds deflate_zlib_check and holds deflate_zlib_encode to the streams of zlib 1.3.1 (deflate_zlib_check.c).
 #
 #     utils/test/includes/codecs/deflate/deflate_zlib_check.sh

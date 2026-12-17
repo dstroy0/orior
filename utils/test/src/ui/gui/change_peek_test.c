@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // change_peek_test.c: the change peek's check: a view with one line changed shows its change under the line, a removed
 // row with its minus in the first mark's color and an added row with its plus in the second's; a press lands on the box
 // and on each control; the revert puts the last commit's text back and one undo brings the change again; with two

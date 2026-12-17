@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // git_run.c: git started at a tree with the words that trust gives. The call reads its errors on a thread of their own.
 // It writes its input on another while it reads its output. Thus none of the three waits on a pipe that the others
 // fill. What git gave goes in a work state of the run's own, a cell taken for it

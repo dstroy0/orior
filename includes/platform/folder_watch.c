@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // folder_watch.c: the folders the program keeps as its own files, each one open from the program's start to its end.
 // A change under a folder calls its `changed` on the watch's own thread once the changes rest
 // CLI_FOLDER_WATCH_QUIET_MS. How the changes come is the system's (folder_watch.h)

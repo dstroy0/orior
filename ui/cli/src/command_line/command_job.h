@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // command_job.h: a command of the window's menus that impero runs at a terminal or in its console. The window runs it
 // in its own process, on a bounded job, as impero runs it. What the command writes prints on a printed tab of the
 // terminal as it comes, and its end prints there with its code. One such command runs at a time (command_job.c)

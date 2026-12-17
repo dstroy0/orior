@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // system.h: the face of the system that the window is on, the only part of the program written twice, once a system.
 // That is the monitors' areas, and a window opened undecorated at a place. The window passes its events on as they
 // come, and presents its pixels from a raster that it gets. Its thread wakes from another, and the code reads its

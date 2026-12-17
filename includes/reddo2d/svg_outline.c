@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // svg_outline.c: the outline of a shape of an SVG document, in the units of the shape. A path goes through the read of
 // the path language (vector_path.c). A rect, a circle and an ellipse are arcs of an ellipse, cut into lines a step of
 // VECTOR_STEP pixels apart at most. A line, a polyline and a polygon put their points as they are. An image is the rect

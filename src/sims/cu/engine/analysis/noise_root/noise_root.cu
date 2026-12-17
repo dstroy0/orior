@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // The root noise of the box of an object. The noise vector table names some terms as shared. The sim plants each of
 // them in turn, at three strengths, over a scene that holds one still body. The noise detector prices the box of the
 // body, and the yank of every term, through the tower and the coder of compression. It names the root, the term whose

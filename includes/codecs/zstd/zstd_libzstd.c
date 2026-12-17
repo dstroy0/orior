@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // zstd_libzstd.c: a zstd frame written as libzstd 1.5.6's ZSTD_compress writes it, byte for byte
 //
 // A file's zstd data comes back byte for byte only where the writer makes the same choices as the one that wrote it.

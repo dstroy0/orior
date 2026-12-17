@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // latex_pdf.h: a LaTeX text written as a PDF from the items of the preview's layout. Each page of the layout is a page
 // of the PDF at its size, and each item stands at its place on it. The text faces and the math face go in as TrueType
 // subsets that keep their glyph ids. Thus each glyph has the advance that the layout gave it. A run's text maps back

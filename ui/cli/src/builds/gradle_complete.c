@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gradle_complete.c: what completes the word before the cursor in a Gradle script. After a catalog's accessor, it is
 // its libraries' aliases, and its versions', plugins' and bundles' under their sections. At the head of a statement, it
 // is what the block it is in takes. That is a settings script's own words, or a build script's at the top. In

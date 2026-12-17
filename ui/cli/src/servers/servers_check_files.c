@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // servers_check_files.c: a batch of the tree's files passed to the tree's check. Each file of a language with a server
 // goes in the queue for it, at max CLI_SERVERS_LARGEST bytes of a file. The call starts its server where it is not
 // running. It tells a server that checks its projects as a whole to check them once, unless the tree's own code stays

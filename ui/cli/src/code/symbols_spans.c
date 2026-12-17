@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // symbols_spans.c: the spans that Expand Selection steps through, read off a text's leaves by the roles that its
 // grammar names. They go from the leaf that a place is in outward. First each bracket pair around it, inside its
 // brackets and with them. Where the pair encloses a region, first the statement that the place is in among the

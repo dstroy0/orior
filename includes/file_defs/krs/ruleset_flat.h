@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // ruleset_flat.h: the schema, a file and a read ruleset, laid out for the core of the .krs reader (ruleset_core.h).
 // Also what the core read, stored as the host's Ruleset, which the readers of the host and of the device share
 #ifndef RULESET_FLAT_H

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // comms_view.c: the Comms pane as the window reads it. The Channels view lists every part, and every channel that
 // carried or refused a message, each list by name. The CLI writes them as items into one cell. The cell holds the
 // items, and the row that each item's row is at. It also holds the messages stored under each open channel, and every

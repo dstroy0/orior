@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # Builds ksg_check and holds a file's seal (includes/file_defs/ksg) to what ksg.h says it is: its folded root
 # against RFC 6962's root of its leaves, pieces of every size, one changed line, no bytes, and a long line. The
 # compiler is CC where it is set, else cc.

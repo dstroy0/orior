@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // prompt.h: the one ask that the foot tools share, laid out in a foot pane's rows. That is a sentence, the statement
 // that it asks about in the code face, a field, and a row of buttons. The ask's texts are in one cell with their size,
 // and the rows are numbers over it. The field is in a cell of its own with the size of the typed characters. A password

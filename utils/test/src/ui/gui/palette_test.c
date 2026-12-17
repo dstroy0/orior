@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // palette_test.c: the palette's check. The dark scheme's colors are the stylesheet's under the glare cap. A token's
 // name finds its color. A name that no token has finds the editor's text color. The light scheme keeps each color's
 // contrast with the ground, and puts the tokens of a language on the helix of their concern

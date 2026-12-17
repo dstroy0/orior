@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // sort.c: the sort of sort.h. The call keeps the runs to sort on a stack, pushes the larger half of a split, and sorts
 // the smaller first. Thus the stack holds at max a run a bit of the count. Insertion finishes a short run, and a heap a
 // deep one

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // fits.c: the units of a FITS file walked header by header, and the lattice of one read as little-endian elements.
 // The lattice is an image, a row per group of random groups, or a table's rows of bytes. A unit with no data gives
 // its header

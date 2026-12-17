@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // run_channel_internal.h: what the modules of the run channel share. The run gets each question as blobs of its .qry
 // (qry_member.h). The carrier carries it in a process of its own, or many questions in one. The blob that the carrier
 // passed for each question is the answer to that question, and the run reads it back. The round that a carrier is about

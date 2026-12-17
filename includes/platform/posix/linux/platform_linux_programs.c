@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // platform_linux_programs.c: the calls of the programs that Linux alone has (../platform_posix.h). A pipe closes on
 // exec from the call that makes it. A child takes its processors and the idle policy. A wait watches a descriptor of
 // the process, and a pseudo-terminal comes from pty.h. The call reads the tree of a program from /proc for its

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // protocol.h: the query's face on the command line. That is the programs that the query needs, found through the
 // toolchains. Also every command of the query as a job of the Protocol menu (catalog.h), and the words of
 // `imp protocol`, run by the query.

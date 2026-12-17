@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gutter.h: the change marks in the editor's gutter, a bar a row just before the text. Lines put in show in the second
 // mark's color, and lines changed in the third's. Lines taken out after a row show as a short bar in the first's color
 // across the row's foot. A row's mark comes from the store's diff for its line (editor/document_changes.h). A press on

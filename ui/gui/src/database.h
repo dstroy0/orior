@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // database.h: the Database tool's pane table, which is in the panel at the work's foot. Its head is two rows. The first
 // is the connection the pane works on, which a press steps on to the next. The second is the bar of tools, each lit
 // while it can act (databases/db_pane.h).

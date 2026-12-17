@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // sass_listing_seeds_internal.h: the instructions of a listing as the seed program keeps them, and the memory operands
 // that it reads off their text. The program learns from them where each memory class holds its address and its
 // offset. It matches the register and the offset of the text against the bits of the encoding. It does this over every

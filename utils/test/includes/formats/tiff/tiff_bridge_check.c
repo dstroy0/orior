@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tiff_bridge_check.c: the TIFF bridge writes each file back byte for byte from the array that tiff_read gave and
 // the side bytes that it filled. Each case writes a small TIFF with known samples, reads it with side bytes, and
 // writes it again with tiff_member_write.

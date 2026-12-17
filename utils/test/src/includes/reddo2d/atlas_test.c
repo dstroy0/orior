@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // atlas_test.c: the check of the atlas. An atlas of two pages reads with the keys of Spine, the older keys of libGDX,
 // and the three keys of reddo2d. A region with no offsets has its own size as its frame. The regions sort by name and
 // index. A find gives a region at its index, and the frames of an animation in order.

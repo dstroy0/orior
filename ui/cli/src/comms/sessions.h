@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // sessions.h: the windows on other hosts, which a window reaches as text. A session is a process that a link starts,
 // the far end. That process is `imp sessions relay`, and its input and output come back on pipes. The far end runs
 // each door command that it reads as the command line runs one. The answer comes back on its output. One window holds

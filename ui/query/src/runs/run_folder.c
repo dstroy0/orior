@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // run_folder.c: a folder's runs, each numbered newest first. The next one's name has the clock's stamp, and a path gets
 // its name under the top of the tree. Also a run read back out of its crystal. Only the newest QRY_RETAINED runs stay
 #include "../../../cli/src/command_line/callback_cfg.h"

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // rank_mass.h: the masses of the sift and of the graph stage. A mass is a two's complement integer of `limbs` limbs
 // of 32 bits, the lowest limb first. A stage takes its count of limbs from the bound program's two range fields: the
 // limbs of the wider field, and one limb more. A sum or a product of a stage adds fewer than 32 bits to its widest

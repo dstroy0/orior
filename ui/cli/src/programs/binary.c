@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // binary.c: a Windows program's imports and delay-loaded imports, each looked for as Windows' loader looks for it. Also
 // the libraries that those load in turn, and what a report tells. Last, the libraries found through a PATH copied
 // beside the program

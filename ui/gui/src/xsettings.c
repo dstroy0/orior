@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // xsettings.c: the X settings list as its manager lays it out. The window reads it for the setting by which a desktop
 // asks for less motion, and for the name of the desktop's theme. The list is a byte order, a serial and a count. Then
 // each setting is its type, its name padded to four bytes, a serial and its value

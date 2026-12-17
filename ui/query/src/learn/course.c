@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // course.c: the course: the whole protocol as one job and one run, its steps run in order. The course opens the run and
 // names it to every step. Each step joins it as a member, as every module does, and passes its own buffer to the run's
 // one writer. The course reports its steps before the first, each step as it begins, where it stops, and that it ended.

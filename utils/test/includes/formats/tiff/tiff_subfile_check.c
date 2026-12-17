@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tiff_subfile_check.c: the TIFF reader takes the pages of the array and steps over the images that are not (TIFF
 // 6.0, Section 8). A reduced-resolution image has NewSubfileType bit 0, and a transparency mask bit 2. SubfileType 2
 // is the older mark of a reduced image. Each case writes a small little-endian TIFF of 16-bit gray strips, with

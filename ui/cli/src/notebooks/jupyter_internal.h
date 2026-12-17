@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // jupyter_internal.h: what the kernel sources share. That is the kernels that run, each with its sockets, its readers
 // and the requests that wait on replies. Also the wire: keys, ids, frames signed and messages read back
 #ifndef JUPYTER_INTERNAL_H

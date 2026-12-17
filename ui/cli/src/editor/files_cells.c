@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // files_cells.c: the files' cells and the lists made of them. For one call, the call takes a list's paths and places at
 // the sizes that a count of them sets. Then it puts, sorts and releases them. Also the files of the tree that a reader
 // picks, by their places in it, set out in one movable cell. The reader owns the cell and reads it by index. The cells

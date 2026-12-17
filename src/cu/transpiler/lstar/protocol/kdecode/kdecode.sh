@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # kdecode.sh: orior_kdecode (kdecode.c) built into build/engine where its sources are newer, and run over the files given:
 # each k-file of records written for a person to read, each who named through the who table, or the rows of a table of
 # each run given, raw or decoded through the table's oracle.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # qry_dropped_check.sh: a run that drops a record places none of its files (qry_writer.c), checked on a run of its
 # own (chain_check.sh). The writer starts with the least region, 1 MB of records. A small file goes into the run, and
 # then a file of 2 MB that has no room. The run then stops. The writer ends with 1, and the small file is not in its

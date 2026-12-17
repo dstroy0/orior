@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // fits_read_check.c: the FITS reader against files of known elements. Each case writes a file of its own, with cards
 // in fixed format, its data big-endian and every structure filled to whole blocks of 2880 bytes. The describe and the
 // read then give the extent and the elements, little-endian, which must equal the words drawn.

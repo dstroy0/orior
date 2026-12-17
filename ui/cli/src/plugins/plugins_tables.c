@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // plugins_tables.c: the grammar of a language plugin, made whole before the colorer stores it. Each word list that a
 // table of the tree fills reads from that table. `{name}` in the paths of the tables is the name of the plugin's
 // folder. A rule whose pattern is a word list takes the words of the list as its pattern. Also the folders of a plugin

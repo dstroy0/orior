@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gate_lists_check.c: the two lists of the gate, the gated encodings and the encodings that a conference admitted
 //
 //   gated      The gate blocks an encoding of the gated list, whatever its scheduler bits. It blocks no encoding

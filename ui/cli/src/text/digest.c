@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // digest.c: SHA-256 as FIPS 180-4 sets it out, taken over pieces as they come. Also its HMAC as RFC 2104 sets it out,
 // and PBKDF2 as RFC 8018 does. Then SHA-1 as FIPS 180-4 and MD5 as RFC 1321 set them out, each over the bytes whole.
 // Their padding goes block by block, with no copy of the bytes

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gui_definitions.c: the Definitions pane's head and rows as the displayed file's definitions are. Its head's shape
 // copies the Git pane's buttons (changes.c) and the Search pane's field (search.c).
 #include "definitions.h"

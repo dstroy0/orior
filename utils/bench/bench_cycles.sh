@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # Builds bench_cycles against orior and the tree's SHA-256, and runs it: each of orior's engines timed over three
 # corpora and seven needle lengths, every engine's count held against the naive one's, and the engine orior_choose
 # picks read against the fastest. Exit 0 where every engine agrees.

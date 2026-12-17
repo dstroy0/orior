@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // x11_xlib_keys.c: the reference for the keys mode of x11_wire_test. Xlib's XLookupString translates every keycode in
 // every state of the same list, and prints the same lines. x11_wire_test.py runs it with XKB_DISABLE=1. Then Xlib
 // takes its keysyms from _XTranslateKey of KeyBind.c, the core protocol's. Its text still goes through

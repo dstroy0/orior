@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // plugin_panels_test.c: the Plugins pane's check through its table's hooks. The Plugins tool's table is in the panel
 // at the work's foot. No panels draw a head of the choices' row and no rows. A panel of tabs, actions and rows draws a
 // head of three rows and its rows.

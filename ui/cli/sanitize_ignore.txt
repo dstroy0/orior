@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # The sources and the functions the address and memory sanitizers do not instrument, read by ui/cli/build.sh. MMgr's string scans read whole aligned
 # words. A word that holds a string's terminator can extend past the string's last byte, inside one aligned word and one page. The
 # bytes past the terminator are no part of the string, and the memory sanitizer reads them as not set.

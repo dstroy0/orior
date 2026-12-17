@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // version_catalog_complete.c: what completes the word before the cursor in a version catalog. That is a section's name
 // after `[`. In a string, it is the versions' aliases after `version.ref =` or `ref =`, and in a bundle the libraries'.
 // Also a table's keys after its `{` or a `,`, by the section that the cursor's line is under

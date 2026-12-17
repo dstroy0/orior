@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_reports.c: what a Python process reports of its tests, read. That is pytest's report in JUnit's form, each test
 // with how long it took. Also a failure's and a skip's message, and the line that its traceback last names. Last, the
 // reading of a report's text that both forms share

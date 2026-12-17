@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // keyed.c: texts stored by a key, every store's entries in the modules' shared cells. Each entry holds its key, the
 // text beside it, and its text, each ended by a 0. They go one after another in a movable cell of its own. The entries
 // themselves go in pages, each a movable cell. The call finds an entry by its key's hash and then its key

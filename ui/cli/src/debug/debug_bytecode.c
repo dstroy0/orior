@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // debug_bytecode.c: the bytecode of the function of a Python file that contains a line, as the tree's Python compiles
 // it. A shim reads it. The call gives the shim to that Python as its input, with the file, then the line, counted from
 // 1, as its words

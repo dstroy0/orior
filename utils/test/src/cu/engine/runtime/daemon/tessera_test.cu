@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 //
 // The two tesseras checked against each other: the device's tessera (tessera_device.h) makes the host daemon's ledger's
 // decisions (tessera_ledger.c), one source for both (tessera_ledger_core.h). Each round draws a stream of calls,

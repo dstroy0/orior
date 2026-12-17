@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // git.h: what git reports about the tree. That is the branch that it is on, the files that differ from the last commit
 // and how, and the commits that touched a file. It is also the commits of every branch as a graph, with the files that
 // each changed. Also the commit that last changed each line of a file, and the text of a file as one of those commits

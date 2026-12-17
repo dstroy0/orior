@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // quick.h: the quick open's box near the top of the work, over every part. That is its field with the typed text and
 // the caret. Under it go the rows as the CLI lists them (editor/quick.h). A row has its label with the matched
 // characters marked, its detail quieter after it, and a command's keys at its right end. A heading is quiet and bold,

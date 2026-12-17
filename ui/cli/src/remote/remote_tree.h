@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // remote_tree.h: the far host's tree in the remote mode. The far host's imp lists its whole tree, each file that git
 // tracks or would track. It sends the paths in one body, in the order of their bytes. The near end keeps them, and its
 // explorer lists a folder from them. The near end asks for the tree as the mode begins, and again where the far host

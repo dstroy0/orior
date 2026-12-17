@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // carrier.c: the carrier. It holds the channel opened with the carrier's words, a line added to the list, and the list
 // written. Also an answer read back, and a dry run's answer written.
 #include "../../../../../../../includes/parsers/line_read.h"

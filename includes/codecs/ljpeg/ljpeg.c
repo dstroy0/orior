@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // ljpeg.c: lossless JPEG (ITU-T T.81 Annex H, process 14, Huffman coding). The decoder is here. The record and replay
 // here give a stream back byte for byte from its samples
 #include "ljpeg.h"
