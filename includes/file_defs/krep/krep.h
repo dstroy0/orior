@@ -108,7 +108,12 @@ extern "C"
     // few bytes
     int krep_construction_path(char *out, size_t capacity, const char *crystal);
 
+    // The bytes of the construction set in its file, its members coded (kcr_bytes.c). 0 where the set has no leaf or
+    // the code fails
     unsigned long long krep_construction_bytes(const EngineSideBytes *side);
+
+    // the bytes that the construction set holds in memory, its members before their code
+    unsigned long long krep_construction_held(const EngineSideBytes *side);
 
     // The parent's construction set of `side` written at `path`: 1, or 0 with the error set. `side` has leaves
     int krep_construction_write(const char *path, const EngineSideBytes *side, EngineError *error);

@@ -88,6 +88,21 @@ extern "C"
     int kcr_signa_decode(const unsigned char *bytes, unsigned long long length, unsigned char *signa,
                          unsigned long long count);
 
+    // The coder of a run of bytes (kcr_bytes.c): the matches of deflate's matcher, coded in adaptive contexts by the
+    // range coder. The answer is the bytes of the code of the `count` bytes at `in` into `out`, which holds
+    // `capacity`. It is ~0 where the pool refuses a cell. A code past `capacity` writes no byte past it, and the answer
+    // then passes `capacity`
+    unsigned long long kcr_bytes_encode(const unsigned char *in, unsigned long long count, unsigned char *out,
+                                        unsigned long long capacity);
+
+    // the most bytes that the code of `count` bytes takes
+    unsigned long long kcr_bytes_bound(unsigned long long count);
+
+    // `count` bytes into `out` from the `length` bytes of their code. 1, or 0 where a match reaches before the first
+    // byte or past the last, or the pool refuses a cell
+    int kcr_bytes_decode(const unsigned char *code, unsigned long long length, unsigned char *out,
+                         unsigned long long count);
+
 // The context coder's model. A class is a floor class and a subband orientation on the tower path, and an activity
 // class on the plane path. A bucket is the quantized magnitude of the values coded around the one coded
 #define KCR_LEVEL_CLASSES 5u

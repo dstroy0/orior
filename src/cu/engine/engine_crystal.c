@@ -386,7 +386,7 @@ static int entry_tiff_grid(const char *source, unsigned long long lanes_most, En
             return 1;
         }
         const unsigned long long working = tiff_grid_working(side, 0ULL);
-        held = krep_construction_bytes(side) + working;
+        held = krep_construction_held(side) + working;
         const unsigned long long held_lanes = (held + ENTRY_TILE_LANE_BYTES - 1ULL) / ENTRY_TILE_LANE_BYTES;
         const unsigned long long left = (held_lanes < lanes_most) ? (lanes_most - held_lanes) : 0ULL;
         cut_side = (left != 0ULL) ? entry_tile_side(&extent, left) : 0ULL;
