@@ -652,6 +652,22 @@ int program_main(int count, char **words)
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_final_machine.part,
                                .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "sm_86", .ci = EMBED_FALSE)),
                "final: where the pass found no machine file, the machine begins with no form, for the part");
+    // The branch form as the branch pass writes it. It is the self branch of the `measuring_stick` at a distance of 0.
+    // Its one run is the distance, from bit 34 into the high word
+    const HandRun branch_runs[1] = {{34u, 81u, 0u, KHW_TYPE_IMMEDIATE}};
+    KhwForm branch;
+    hand_form(&branch, "frame.branch", 0x0000000000007947ULL, 0x000fc00003800000ULL, branch_runs, 1u);
+    check_text(&branch, "BRA 0x0", "a branch form takes its name from the BRA row and prints its distance");
+    static SassMachine s_branch_machine;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_branch_machine, .bytes = sizeof(s_branch_machine), .val = 0);
+    khw_text_composed(&branch, text, sizeof(text));
+    check_that(khw_form_store(&s_branch_machine, &branch, text) && (s_branch_machine.forms == 1u) &&
+                   (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_branch_machine.form[0].relation,
+                               .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "frame.branch", .ci = EMBED_FALSE)) &&
+                   (s_branch_machine.form[0].runs == 1u) && (s_branch_machine.form[0].run[0].operand == 0u) &&
+                   (s_branch_machine.form[0].run[0].first == 34u) && (s_branch_machine.form[0].run[0].last == 81u) &&
+                   (s_branch_machine.form[0].run[0].place == 0u),
+               "branch: the form is stored under frame.branch, its distance the first operand from bit 34 to 81");
     gate_checks(&s_final_machine);
     qualified_checks();
     {

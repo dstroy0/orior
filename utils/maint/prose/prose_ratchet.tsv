@@ -874,7 +874,6 @@ utils/test/src/cu/engine/runtime/obsignatio/obsignatio_test_streams.cu	2
 utils/test/src/cu/transpiler/lstar/interface/interface_probe.c	4
 utils/test/src/cu/transpiler/lstar/interface/interface_test.c	10
 utils/test/src/cu/transpiler/lstar/interface/interface_test.sh	4
-utils/test/src/cu/transpiler/lstar/parser/frame_relation_check.c	2
 utils/test/src/cu/transpiler/lstar/protocol/answer_read_check.c	2
 utils/test/src/cu/transpiler/lstar/protocol/branch_side_check.c	27
 utils/test/src/cu/transpiler/lstar/protocol/bus_enum_check.c	8

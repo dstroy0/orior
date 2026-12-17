@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // branch.c: the branch pass. A whole code sets R0 to the first word and branches with no guard. The place after the
 // branch sets R0 to the second word. Each thread stores R0. A branch that goes over that place leaves the first word,
-// and a branch to that place leaves the second
+// and a branch to that place leaves the second. Where both answers agree with the `measuring_stick`, the machine file
+// takes the branch form, relation frame.branch
 #include "../../../../../../includes/file_defs/kernel_blob/assembled_blob.h"
 #include "../../../../../../includes/parsers/who.h"
 #include "../../../../../../includes/platform/platform.h"
@@ -222,9 +223,11 @@ static int khw_branch_composed(const char *ruleset, size_t ruleset_size, const c
 
 // The branch questions put: a distance of 0, and a distance over the place after the branch. Each answered question
 // is a row of the .ksc at `path`: `run answers <taken> branch <distance> <reads>`, each number in hex as every run row
-// writes it. The result is the count of rows
-static unsigned int khw_branch_queried(const char *path, const char *krs_path, const char *schema_path)
+// writes it. The result is the count of rows. `*agreed` is 1 where both questions answered as the `measuring_stick`
+// says. At a distance of 0, no read gives the first word. At the distance over the place, every read gives it
+static unsigned int khw_branch_queried(const char *path, const char *krs_path, const char *schema_path, int *agreed)
 {
+    *agreed = 0;
     const unsigned char *ruleset = NULL;
     unsigned long long ruleset_size = 0ULL;
     const unsigned char *schema = NULL;
@@ -251,6 +254,7 @@ static unsigned int khw_branch_queried(const char *path, const char *krs_path, c
                                              (unsigned long long)s_branch_places[KHW_BRANCH_SKIP] * KHW_INSTRUCTION};
     khw_plan_passed("branch", 2ULL);
     unsigned int rows = 0u;
+    unsigned int alike = 0u;
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
         unsigned int taken = 0u;
@@ -259,6 +263,7 @@ static unsigned int khw_branch_queried(const char *path, const char *krs_path, c
         {
             continue;
         }
+        alike += ((reads == KHW_BRANCH_CASES) && (taken == ((at == 0u) ? 0u : reads))) ? 1u : 0u;
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "  branch: distance 0x");
@@ -288,7 +293,42 @@ static unsigned int khw_branch_queried(const char *path, const char *krs_path, c
         khw_branch_written(path, question, row);
         rows += 1u;
     }
+    *agreed = (alike == 2u);
     return rows;
+}
+
+// The branch form put in the working set, for the final mode to write into the machine file. It is the branch word at
+// a distance of 0, as the part ran it. Its one run is the distance, from bit CUBIN_BRANCH_FIRST, at its place in the
+// tuple of the branch. The text of the form is then `BRA 0x0`. The result is 1 where the working set holds the form
+static int khw_branch_named(void)
+{
+    unsigned long long low = 0ULL;
+    unsigned long long high = 0ULL;
+    khw_branch_word(0ULL, &low, &high);
+    if (khw_named_already(low, high))
+    {
+        return 1;
+    }
+    if (s_names >= KHW_FORMS)
+    {
+        return 0;
+    }
+    KhwAnswered *const form = &s_named[s_names];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = form, .bytes = sizeof(*form), .val = 0);
+    form->low = low;
+    form->high = high;
+    form->anchor = (unsigned int)LADDER_ANCHOR_COUNT;
+    form->frame = (unsigned int)FRAME_BRANCH;
+    form->wide = (unsigned int)WIDE_RELATION_COUNT;
+    form->runs = 1u;
+    form->first[0] = CUBIN_BRANCH_FIRST;
+    form->last[0] = CUBIN_BRANCH_FIRST + CUBIN_BRANCH_BITS - 1u;
+    form->place[0] = frame_place_number((unsigned int)FRAME_BRANCH);
+    form->type[0] = KHW_TYPE_IMMEDIATE;
+    form->survivors = 1u;
+    form->phase = KHW_PHASE_CLASSIFIED;
+    s_names += 1u;
+    return 1;
 }
 
 int khw_branch_run(const char *ksc_path, const char *krs_path, const char *schema_path)
@@ -316,9 +356,12 @@ int khw_branch_run(const char *ksc_path, const char *krs_path, const char *schem
         run_channel_close();
         return 1;
     }
-    const unsigned int rows = khw_branch_queried(ksc_path, krs_path, schema_path);
+    int agreed = 0;
+    const unsigned int rows = khw_branch_queried(ksc_path, krs_path, schema_path, &agreed);
     run_channel_close();
     s_names = working;
+    // where the part answered as the `measuring_stick` says, the final mode writes the branch form
+    const int put = agreed && khw_branch_named();
     if (!khw_answers_written() || !khw_vendor_run("final", KHW_FORMS_NAME))
     {
         return 1;
@@ -328,6 +371,8 @@ int khw_branch_run(const char *ksc_path, const char *krs_path, const char *schem
         mmgr_line_put(output_line, "  branch: ");
         mmgr_line_decimal(output_line, rows, 1u);
         mmgr_line_put(output_line, " question(s) answered, ");
+        mmgr_line_put(output_line, put ? "the branch form written as frame.branch, "
+                                       : "no branch form written, the answers not those of the stick, ");
         mmgr_line_decimal(output_line, named, 1u);
         mmgr_line_put(output_line, " form(s) of the machine file put in the gate's file, ");
         mmgr_line_decimal(output_line, s_query_count, 1u);

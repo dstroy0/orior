@@ -239,8 +239,9 @@ void khw_frame_nothing_read(const RunQuestion *question)
     s_nothing_known = 1;
 }
 
-// the frame relations' candidates: each relation once, and the load twice, of the case's first word and its second
-#define KHW_FRAME_CANDIDATES (FRAME_RELATION_COUNT + 1u)
+// the frame relations' candidates: each relation that the round asks once, and the load twice, of the case's first
+// word and its second
+#define KHW_FRAME_CANDIDATES (FRAME_ROUND_RELATIONS + 1u)
 
 // The frame relation that `question` answered, read by the gate as it reads that of the ladder (khw_relation_of). The
 // call compares the answer of each candidate to each case with that of the host (frame_answer). A candidate fails a

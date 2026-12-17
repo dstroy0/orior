@@ -1,12 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// frame_relation_check.c: the frame relations checked against what the teacher reads of them (frame_relation.h)
+// frame_relation_check.c: the check holds the frame relations against what the teacher reads of them
+// (frame_relation.h). It holds these:
 //
-//   names      each relation's name, in its order
-//   answers    the host's answer of each relation for a thread, from the launch and the case alone
-//   read at    the thread a frame form's fields are read at has a lane and a block that differ, both past 0
-//   places     each relation's tuple places, the destination where the relation writes one
-//   carrier    the words the channel names for the carrier's fill and its block are the carrier's own
+// - names: the name of each relation, in its order.
+// - answers: the answer of the host for each relation at a thread, from the launch and the case alone.
+// - read at: the thread where the teacher reads the fields of a frame form. Its lane and its block differ, and both
+//   are past 0.
+// - places: the tuple places of each relation, with the destination where the relation writes one.
+// - carrier: the words that the channel names for the fill and the block of the carrier. They are those of the
+//   carrier.
 //
 //     frame_relation_check
 #include "../../../../../../../includes/platform/platform.h"
@@ -38,7 +41,9 @@ int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    check_that((FRAME_RELATION_COUNT == 8u) &&
+    check_that((FRAME_RELATION_COUNT == 9u) && (FRAME_ROUND_RELATIONS == 8u) &&
+                   (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_frame_text[FRAME_BRANCH],
+                               .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "branch", .ci = EMBED_FALSE)) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_frame_text[FRAME_LANE],
                                .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "lane", .ci = EMBED_FALSE)) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_frame_text[FRAME_BLOCK],
@@ -55,7 +60,7 @@ int program_main(int argc, char **argv)
                                .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "dim", .ci = EMBED_FALSE)) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_frame_text[FRAME_PARAMETER],
                                .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "parameter", .ci = EMBED_FALSE)),
-               "the eight relations are named in their order");
+               "the nine relations are named in their order, and the frame round asks the eight before the branch");
     const unsigned int word[2] = {3u, 5u};
     unsigned long long answered = 0ULL;
     check_that(frame_answer(FRAME_LANE, 258u, word, 0ULL, &answered) && (answered == 2ULL),
@@ -86,8 +91,9 @@ int program_main(int argc, char **argv)
     check_that((FRAME_LAUNCHED >= FRAME_CASES) && ((FRAME_LAUNCHED % RUN_THREADS_A_BLOCK) == 0u) &&
                    ((FRAME_LAUNCHED - FRAME_CASES) < RUN_THREADS_A_BLOCK),
                "and that count is the fewest whole blocks that give every frame case a thread");
-    check_that(!frame_answer(FRAME_RELATION_COUNT, 7u, word, 0ULL, &answered),
-               "and no relation past the eight answers");
+    check_that(!frame_answer(FRAME_BRANCH, 7u, word, 0ULL, &answered) &&
+                   !frame_answer(FRAME_RELATION_COUNT, 7u, word, 0ULL, &answered),
+               "the branch has no answer of the host on a frame case, and no relation past the nine answers");
     check_that(((FRAME_READ_AT % RUN_THREADS_A_BLOCK) != (FRAME_READ_AT / RUN_THREADS_A_BLOCK)) &&
                    ((FRAME_READ_AT % RUN_THREADS_A_BLOCK) != 0u) && ((FRAME_READ_AT / RUN_THREADS_A_BLOCK) != 0u),
                "the thread the fields are read at has a lane and a block that differ, both past 0");
@@ -102,8 +108,12 @@ int program_main(int argc, char **argv)
     check_that((frame_place_address(FRAME_LOAD) == 0u) && (frame_place_address(FRAME_STORE) == FRAME_PLACE_NONE) &&
                    (frame_place_number(FRAME_NUMBER) == 0u) && (frame_place_number(FRAME_LOAD) == 1u) &&
                    (frame_place_number(FRAME_STORE) == 0u) && (frame_place_register(FRAME_STORE) == 1u) &&
-                   (frame_place_guard(FRAME_EXIT) == 0u) && (frame_place_guard(FRAME_LANE) == FRAME_PLACE_NONE),
-               "the address, number, register and guard places are the relations'");
+                   (frame_place_guard(FRAME_EXIT) == 0u) && (frame_place_guard(FRAME_LANE) == FRAME_PLACE_NONE) &&
+                   (frame_place_number(FRAME_BRANCH) == 0u) &&
+                   (frame_place_destination(FRAME_BRANCH) == FRAME_PLACE_NONE) &&
+                   (frame_place_guard(FRAME_BRANCH) == FRAME_PLACE_NONE),
+               "the address, number, register and guard places are the relations', and the branch's distance is its "
+               "one place");
     check_that((RUN_UNWRITTEN_WORD == CUBIN_RUN_FILL_WORD) && (RUN_THREADS_A_BLOCK == CUBIN_RUN_THREADS) &&
                    (RUN_COUNT_PLACE == CUBIN_RUN_COUNT_PLACE),
                "the channel's fill word, block and count's place are the carrier's own");

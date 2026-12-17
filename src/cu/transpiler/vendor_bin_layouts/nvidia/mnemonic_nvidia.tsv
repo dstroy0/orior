@@ -52,7 +52,7 @@ operation	LD	verb_coherence frame.load wide.load wide.parameter	a load
 operation	ST	verb_coherence frame.store wide.store	a store
 operation	S2R	verb_coherence frame.lane frame.block	a special register read into a register
 operation	EXIT	control_coherence frame.exit	the thread's end
-operation	BRA	control_coherence	a branch
+operation	BRA	control_coherence frame.branch	a branch
 
 # the count of sources
 count	3	ladder.add ladder.take hol.bitand	three sources, the third added or tabled in

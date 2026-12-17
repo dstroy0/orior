@@ -235,7 +235,8 @@ unsigned int khw_forms_untied(KhwAnswered **forms, unsigned int count);
 // return is the count with them
 unsigned int khw_forms_parted(KhwAnswered **forms, unsigned int count);
 // 1 where `kept`, a form of the machine file that the pass keeps, goes into the working set again. It is a ladder form
-// or a frame form that the working set does not hold. It has a register run at a place in part of a register field
+// or a frame form of the frame round that the working set does not hold. It has a register run at a place in part of a
+// register field
 int khw_form_kept_asked(const KhwAnswered *kept);
 // 1 where `asked`, the answer of the part for `kept`, answers a relation. `answered` is 1 where a read answered. A copy
 // is the answer of the plain read where the probe writes no register. Thus a predicate line that answers a register
@@ -459,7 +460,8 @@ int khw_late_run(const char *ksc_path, const char *krs_path, const char *schema_
 // The branch pass (learn branch). A whole code sets a register, branches with no guard, and sets it again at the place
 // after the branch. The branch word is the self branch of the `measuring_stick` with its distance set. A distance of 0
 // runs the second set, and a distance over that place skips it. The texts come as for khw_late_run, and each row goes
-// in the .ksc at `ksc_path`: `run answers <taken> branch <distance> <reads>`. The result is the exit code of the program
+// in the .ksc at `ksc_path`: `run answers <taken> branch <distance> <reads>`. The result is the exit code of the
+// program
 int khw_branch_run(const char *ksc_path, const char *krs_path, const char *schema_path);
 
 #endif

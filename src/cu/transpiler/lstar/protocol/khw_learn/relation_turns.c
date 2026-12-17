@@ -341,8 +341,10 @@ static int khw_form_parted(const KhwAnswered *form, int inside)
 
 int khw_form_kept_asked(const KhwAnswered *kept)
 {
-    const int framed = (kept->frame != (unsigned int)FRAME_RELATION_COUNT);
-    const int ladder = !framed && (kept->anchor < (unsigned int)LADDER_ANCHOR_COUNT);
+    // the frame round asks a frame form again. It does not ask a branch, which the branch pass answers
+    const int framed = (kept->frame < FRAME_ROUND_RELATIONS);
+    const int ladder =
+        (kept->frame == (unsigned int)FRAME_RELATION_COUNT) && (kept->anchor < (unsigned int)LADDER_ANCHOR_COUNT);
     return (ladder || framed) && !khw_named_already(kept->low, kept->high) && khw_form_parted(kept, framed);
 }
 

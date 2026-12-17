@@ -13,11 +13,12 @@ extern "C"
 {
 #endif
 
-// the frame relations and their names, in the order that the program reads the candidates. The first survivor is
-// that of the form
+// The frame relations and their names, in the order that the program reads the candidates. The first survivor is
+// that of the form. The branch is last. The frame round does not ask it, and the branch pass answers it (branch.c)
 #define FRAME_RELATIONS(relation_)                                                                                     \
     relation_(LANE, "lane") relation_(BLOCK, "block") relation_(LOAD, "load") relation_(STORE, "store")                \
-        relation_(EXIT, "exit") relation_(NUMBER, "number") relation_(DIM, "dim") relation_(PARAMETER, "parameter")
+        relation_(EXIT, "exit") relation_(NUMBER, "number") relation_(DIM, "dim") relation_(PARAMETER, "parameter")    \
+            relation_(BRANCH, "branch")
 
 #define FRAME_NAMED(name_, text_) FRAME_##name_,
 
@@ -27,6 +28,9 @@ extern "C"
     } FrameRelation;
 
 #undef FRAME_NAMED
+
+// the count of the relations that the frame round asks: every relation before the branch
+#define FRAME_ROUND_RELATIONS ((unsigned int)FRAME_BRANCH)
 
 #define FRAME_TEXT(name_, text_) text_,
 
@@ -65,7 +69,10 @@ extern "C"
     // - the word of a parameter, `parameter`, is the count that the launch passes the kernel on every case. Its
     //   reading is the place of the count among the parameters.
     //
-    // The return is 1, or 0 where the relation is none of the eight
+    // A branch has no answer of the host on a frame case. The branch pass compares the stores of the part against
+    // the word before the branch and the word after it.
+    //
+    // The return is 1, or 0 for the branch and for a relation that is none of the nine
     static inline int frame_answer(unsigned int relation, unsigned int at, const unsigned int *word,
                                    unsigned long long reading, unsigned long long *answered)
     {
@@ -104,8 +111,8 @@ extern "C"
     //
     // - the destination, last where the relation writes a register
     // - the address that a load reads through
-    // - the number: the value of a number, the offset of a load or a store, or the place of a parameter among the
-    //   parameters
+    // - the number: the value of a number, or the offset of a load or a store. It is also the place of a parameter
+    //   among the parameters, or the distance of a branch
     // - the register that a store stores
     // - the guard that an exit reads
     //
@@ -125,9 +132,11 @@ extern "C"
 
     static inline unsigned int frame_place_number(unsigned int relation)
     {
-        return ((relation == FRAME_NUMBER) || (relation == FRAME_STORE) || (relation == FRAME_PARAMETER)) ? 0u
-               : (relation == FRAME_LOAD)                                                                 ? 1u
-                                                                                                          : FRAME_PLACE_NONE;
+        return ((relation == FRAME_NUMBER) || (relation == FRAME_STORE) || (relation == FRAME_PARAMETER) ||
+                (relation == FRAME_BRANCH))
+                   ? 0u
+               : (relation == FRAME_LOAD) ? 1u
+                                          : FRAME_PLACE_NONE;
     }
 
     static inline unsigned int frame_place_register(unsigned int relation)
