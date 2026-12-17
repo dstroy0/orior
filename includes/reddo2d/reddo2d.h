@@ -36,11 +36,14 @@
 #define REDDO2D_PAGES 32u
 #define REDDO2D_REGIONS 16384u
 
-// The records of a game at most: its objects, its events, its instances at once, and its maps
+// The records of a game at most: its objects, its events, its instances at once, its maps, and its sounds. Then the
+// sounds that one step plays at most
 #define REDDO2D_OBJECTS 256u
 #define REDDO2D_EVENTS 2048u
 #define REDDO2D_INSTANCES 4096u
 #define REDDO2D_MAPS 64u
+#define REDDO2D_SOUNDS 64u
+#define REDDO2D_SOUNDS_PLAYED 16u
 
 // The answers of each read, bake and check. The first is a whole result. Each other is the reason of a refusal, with
 // the line where it is, 0 where it names no line:
@@ -50,7 +53,8 @@
 // - a text past its bound, a name that comes twice, and a name that names nothing.
 // - a block left open or an `end` at the top, a result past its budget, and a table past its bound.
 // - markup that does not close, or an end tag that names another element.
-// - a file that does not write, and a file that does not read
+// - a file that does not write, and a file that does not read.
+// - a sound that is not a WAV file of PCM that the read of sounds takes
 #define REDDO2D_READ 0u
 #define REDDO2D_NO_CELL 1u
 #define REDDO2D_TOO_LARGE 2u
@@ -69,6 +73,7 @@
 #define REDDO2D_MARKUP 15u
 #define REDDO2D_UNWRITTEN 16u
 #define REDDO2D_UNREAD 17u
+#define REDDO2D_SOUND_FORMAT 18u
 
 // the place that names no record of a table
 #define REDDO2D_NONE 0xffffffffu

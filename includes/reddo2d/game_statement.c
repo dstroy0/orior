@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // game_statement.c: the statements of the top of a game, and the names that they give found after the sort of the
-// names. The walk reads the head, the atlases, the maps and the objects. It keeps the place of the line of each
-// variable and each instance. After the sort, each of those lines reads again for the object that it names
+// names. The walk reads the head, the atlases, the maps, the sounds and the objects. It keeps the place of the line of
+// each variable and each instance. After the sort, each of those lines reads again for the object that it names
 #include "../arith/arith.h"
 #include "../font/font_program.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -11,7 +11,7 @@
 
 // the words of the statements, in the order of their codes
 static const char *const s_statements[GAME_STATEMENTS] = {"game",   "view",     "speed",    "atlas", "map",
-                                                          "object", "variable", "instance", "font"};
+                                                          "object", "variable", "instance", "font",  "sound"};
 const StatementWords g_game_statements = {s_statements, GAME_STATEMENTS};
 
 // the words that the name of an object must not begin with
@@ -45,8 +45,8 @@ static const StatementKey s_object_keys[] = {
 
 // The values of an object with no parent, in 16.16: visible, an image speed of 1, a scale of 1, full opacity, and a
 // gravity that goes down. An object has no pushbox, and its root motion and its ragdoll are off. The springs of a
-// ragdoll pull a quarter of the way, and its damping takes a quarter of its speed. Each joint keeps half of the strength
-// of the joint above it. The tint is white
+// ragdoll pull a quarter of the way, and its damping takes a quarter of its speed. Each joint keeps half of the
+// strength of the joint above it. The tint is white
 static const embed_i32 s_object_defaults[REDDO2D_OBJECT_VALUES] = {0,
                                                                    REDDO2D_FIXED(1),
                                                                    0,
@@ -287,6 +287,8 @@ unsigned int game_statement_read(GameRead *read, const StatementWord *words, uns
         return game_file_read(read, words, count, game->atlases, &game->count.atlases, game->room.atlases);
     case GAME_STATEMENT_MAP:
         return game_file_read(read, words, count, game->maps, &game->count.maps, game->room.maps);
+    case GAME_STATEMENT_SOUND:
+        return game_file_read(read, words, count, game->sounds, &game->count.sounds, game->room.sounds);
     case GAME_STATEMENT_OBJECT:
         return game_object_read(read, words, count);
     case GAME_STATEMENT_FONT:

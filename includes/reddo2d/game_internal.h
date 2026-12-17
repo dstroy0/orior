@@ -30,7 +30,8 @@ typedef struct
 #define GAME_STATEMENT_VARIABLE 6u
 #define GAME_STATEMENT_INSTANCE 7u
 #define GAME_STATEMENT_FONT 8u
-#define GAME_STATEMENTS 9u
+#define GAME_STATEMENT_SOUND 9u
+#define GAME_STATEMENTS 10u
 
 // the words of the statements, in the order of their codes (game_statement.c)
 extern const StatementWords g_game_statements;

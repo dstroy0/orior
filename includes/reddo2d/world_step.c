@@ -315,6 +315,7 @@ unsigned int reddo2d_world_stepped(const Reddo2dWorldCfg *args)
 {
     Reddo2dWorld *const world = args->world;
     const unsigned int count = world->count;
+    world->sounds_played = 0u;
     world->view_xprevious = world->view_x;
     world->view_yprevious = world->view_y;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = world->layer_xprevious, .src = world->layer_x,

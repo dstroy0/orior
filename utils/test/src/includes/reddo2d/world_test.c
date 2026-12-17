@@ -11,7 +11,8 @@
 // Two worlds with the same keys give the same digest at each step, and a world with other keys does not. Last, the
 // solid tiles of a room stop a solid instance and its speed. A walker pushes a stander through their pushboxes, at half
 // its speed, and an instance with no pushbox walks through them. The root motion of a sprite moves an instance across.
-// It moves between the frames and past the end of the loop, and a scale of -1 turns the move round
+// It moves between the frames and past the end of the loop, and a scale of -1 turns the move round. Last, the world
+// keeps the sounds that each step plays
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/reddo2d/world.h"
 #include "../../ui/cli/cli_check.h"
@@ -23,14 +24,16 @@ static double s_cell_walls[CHECK_CELL_DOUBLES];
 static double s_cell_grown[CHECK_CELL_DOUBLES];
 static double s_cell_pushes[CHECK_CELL_DOUBLES];
 static double s_cell_roots[CHECK_CELL_DOUBLES];
+static double s_cell_sounds[CHECK_CELL_DOUBLES];
 static Reddo2dGame s_game;
 static Reddo2dGame s_game_walls;
 static Reddo2dGame s_game_grown;
 static Reddo2dGame s_game_pushes;
 static Reddo2dGame s_game_roots;
+static Reddo2dGame s_game_sounds;
 
-// The worlds of the check: the world of the hero, its twin, and another with other keys. Then the world of the walls,
-// the world of the grown grammar, the world of the pushes, and the world of the root motion
+// The worlds of the check: the world of the hero, its twin, and another with other keys. The worlds of the walls, the
+// grown grammar, the pushes, the root motion and the sounds follow
 static Reddo2dWorld s_world;
 static Reddo2dWorld s_twin;
 static Reddo2dWorld s_other;
@@ -38,6 +41,7 @@ static Reddo2dWorld s_walls;
 static Reddo2dWorld s_grown;
 static Reddo2dWorld s_pushes;
 static Reddo2dWorld s_roots;
+static Reddo2dWorld s_sounds;
 
 // the game of the hero
 static const char s_text[] = "game check\n"
@@ -371,6 +375,37 @@ static void roots_checked(void)
               "a blend goes one step on in each step, to 0");
 }
 
+// A game with two sounds, which plays both as the key `Right` goes down
+static const char s_sounds_text[] = "game sounds\n"
+                                    "view 32 24\n"
+                                    "sound hit hit.wav\n"
+                                    "sound clash clash.wav\n"
+                                    "key.Right.pressed audio_play_sound(clash)\n"
+                                    "key.Right.pressed audio_play_sound(hit)\n";
+
+// The world keeps the sounds that a step plays, in their order, and the next step starts with none. A sound that the
+// game does not name, and two sounds in one action, each stop the read
+static void sounds_checked(void)
+{
+    cli_check(read_of(s_sounds_text, &s_game_sounds, s_cell_sounds, sizeof(s_cell_sounds)) == REDDO2D_READ,
+              "a game with sounds reads");
+    cli_check((EMBED_CALL(reddo2d_world.begun, Reddo2dWorldCfg, .world = &s_sounds, .game = &s_game_sounds,
+                          .sprites = s_sprites, .sprites_count = 2u) == REDDO2D_READ) &&
+                  (s_sounds.sounds_played == 0u),
+              "the world begins with no sound");
+    stepped(&s_sounds, 1u, 1u);
+    cli_check((s_sounds.sounds_played == 2u) && (s_sounds.sound_played[0] == 1u) && (s_sounds.sound_played[1] == 0u),
+              "a step keeps the sounds that it plays, in their order");
+    stepped(&s_sounds, 1u, 1u);
+    cli_check(s_sounds.sounds_played == 0u, "the next step starts with no sound");
+    cli_check(read_of("game sounds\nview 32 24\nsound hit hit.wav\nstep audio_play_sound(gone)\n", &s_game_sounds,
+                      s_cell_sounds, sizeof(s_cell_sounds)) == REDDO2D_NAME_UNKNOWN,
+              "a sound that the game does not name stops the read");
+    cli_check(read_of("game sounds\nview 32 24\nsound hit hit.wav\nstep audio_play_sound(hit hit)\n", &s_game_sounds,
+                      s_cell_sounds, sizeof(s_cell_sounds)) == REDDO2D_WORD_COUNT,
+              "an action with two sounds stops the read");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -383,5 +418,6 @@ int program_main(int word_count, char **words)
     walls_checked();
     pushes_checked();
     roots_checked();
+    sounds_checked();
     return cli_on_check();
 }

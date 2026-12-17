@@ -22,7 +22,7 @@
       "root": [
         ["^\\s*;.*$","comment"],
         [
-          "^(\\s*)(game|atlas|map|object|variable|instance|font)(\\s+)([^\\s\"]+)",
+          "^(\\s*)(game|atlas|map|sound|object|variable|instance|font)(\\s+)([^\\s\"]+)",
           ["","keyword","","variable"]
         ],
         ["^\\s*(?:view|speed)\\b","keyword"],
@@ -39,7 +39,7 @@
           ["delimiter","keyword"]
         ],
         [
-          "\\b(draw_healthbar|draw_text|physics_apply_impulse|skeleton_bone_state_set)(\\()",
+          "\\b(audio_play_sound|draw_healthbar|draw_text|physics_apply_impulse|skeleton_bone_state_set)(\\()",
           ["keyword","delimiter.bracket.depth.open"]
         ],
         ["\\b(?:self|other|instance|view|room|layer)\\b","keyword"],

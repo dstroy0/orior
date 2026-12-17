@@ -6,7 +6,8 @@
 // each image, and the drawn set comes again at the scale 2 and at the scale 1.
 //
 // A tileset with an SVG image paints it once at each scale. Last, a file that is not there and a line that does not
-// read each stop the play at the path and the line
+// read each stop the play at the path and the line. A sound reads from its WAV file, and a sound that does not read
+// stops the play at its path
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/reddo2d/play.h"
 #include "../../../../../includes/reddo2d/png_write.h"
@@ -248,6 +249,36 @@ static void refusals_checked(void)
               "a line of the game that does not read stops the play at its line");
 }
 
+// A WAV file of PCM in 16 bits, one channel at 48000 frames a second, with the samples 100, -100 and 7
+static const unsigned char s_wave[] = {'R', 'I', 'F', 'F',  42u, 0u,   0u, 0u,   'W',  'A', 'V', 'E',  'f',
+                                       'm', 't', ' ', 16u,  0u,  0u,   0u, 1u,   0u,   1u,  0u,  0x80, 0xbb,
+                                       0u,  0u,  0u,  0x77, 1u,  0u,   2u, 0u,   16u,  0u,  'd', 'a',  't',
+                                       'a', 6u,  0u,  0u,   0u,  100u, 0u, 0x9c, 0xff, 7u,  0u};
+
+// Each sound of the game reads from its WAV file into frames of two channels at 48000 a second. A file that is not a
+// WAV file, and a file that is not there, each stop the play at its path
+static void sounds_checked(void)
+{
+    char path[CLI_PATH_MAX_LEN];
+    path_of("hit.wav", path);
+    (void)platform_file_written(path, s_wave, sizeof(s_wave));
+    text_written("game.game", "game play\nview 32 24\nsound hit hit.wav\n");
+    const unsigned int answer = play_of();
+    const embed_i16 *const frames = s_play.sounds[0].frames;
+    cli_check((answer == REDDO2D_READ) && (s_play.sounds_read == 1u) && (s_play.sounds[0].count == 3u) &&
+                  (frames[0] == 100) && (frames[1] == 100) && (frames[2] == -100) && (frames[5] == 7),
+              "a sound reads into frames of two channels, its one channel in both");
+    EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &s_play, .owner = g_cli_view_owner);
+    cli_check((s_play.sounds_read == 0u) && (s_play.sound_cells[0] == NULL),
+              "the end of the play gives back each sound");
+    text_written("hit.wav", "not a sound\n");
+    cli_check((play_of() == REDDO2D_SOUND_FORMAT) && refused_at("hit.wav"),
+              "a sound that is not a WAV file stops the play at its path");
+    text_written("game.game", "game play\nview 32 24\nsound hit gone.wav\n");
+    cli_check((play_of() == REDDO2D_UNREAD) && refused_at("gone.wav"),
+              "a sound that is not there stops the play at its path");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -256,5 +287,6 @@ int program_main(int word_count, char **words)
     made_checked();
     painted_checked();
     refusals_checked();
+    sounds_checked();
     return cli_on_check();
 }

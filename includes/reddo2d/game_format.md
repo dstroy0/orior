@@ -60,6 +60,8 @@ and the world keeps its fraction to 1/65536.
 | conditions of an event | 4 |
 | instances | 4096 |
 | atlases and maps | 64 |
+| sounds | 64 |
+| sounds that one step plays | 16 |
 
 ## The head
 
@@ -72,6 +74,7 @@ The first statement is `game` and a name. These statements can follow it at the 
 | `atlas <name> <path>` | an atlas of reddo2d, or a skeleton that the game bakes at its start | none |
 | `map <name> <path>` | a map of Tiled, a `.tmx` or a `.tmj` file | none |
 | `font <path> <size>` | the `.pen` font of the texts of the game, at its size in pixels, from 4 to 256 | none |
+| `sound <name> <path>` | a sound, a `.wav` file of PCM | none |
 
 A path goes from the folder of the game. The first map is the room where the game starts. A game with no map has a
 room the size of its view.
@@ -99,6 +102,19 @@ index. The bake of a skeleton names each region `<skeleton>.<animation>`. Thus a
 The origin of a frame is the pivot of its region. A region with no pivot has its origin at the top left of its
 frame before the trim. The `duration` of the first region gives the time of each frame, and a sprite with none
 moves a frame each step. A region that turns does not draw, and the game stops at its start.
+
+## Sounds
+
+A sound is a WAV file of PCM, in 8 or 16 bits, in one or two channels, from 8000 to 192000 frames a second. The game
+reads each sound once as it starts. It takes the frames to 48000 a second in two channels, and one channel goes to
+both. A sound plays for 10 minutes at most.
+
+`audio_play_sound` plays the sound once, in a voice of its own, and 32 voices play at once. Where all of them play,
+the sound takes the voice that is furthest into its sound. The sounds of a step play after the step, in their order.
+A step plays 16 sounds at most, and a sound after them does not play.
+
+The world keeps the sounds of each step, and the digest of the step holds them. The sound device does not change the
+world. Thus a replay gives the same digests on a machine with no sound device.
 
 ## The draw
 
@@ -340,6 +356,7 @@ These actions name no instance.
 | `physics_apply_impulse(px <x> <y>)` | the ragdoll of `self` takes the speed across and down |
 | `skeleton_bone_state_set(<bone> [relative] px <x> <y>)` | the limb of the `ik` whose target is the bone reaches the place for one step |
 | `room.goto(<map>)` | the game goes to the room of the map |
+| `audio_play_sound(<sound>)` | the sound plays once from its start |
 | `game.end` | the game ends |
 | `draw_text(<value> px <x> <y>)` | the value draws with its top left at the place in the view |
 | `draw_healthbar(<amount> px <x1> <y1> <x2> <y2>)` | a bar of the amount, from 0 to 100, draws between the corners |
@@ -396,3 +413,4 @@ the view does not draw.
 | `REDDO2D_NAME_UNKNOWN` | a chain or a name names nothing, or an object comes before its parent |
 | `REDDO2D_TABLE_FULL` | the records of a table pass its bound |
 | `REDDO2D_UNREAD` | a file does not read |
+| `REDDO2D_SOUND_FORMAT` | a sound is not a WAV file of PCM in 8 or 16 bits, in 1 or 2 channels, from 8000 to 192000 frames a second |

@@ -23,9 +23,10 @@ static const char *const s_reasons[] = {
     "markup does not close, or an end tag names another element",
     "a file does not write",
     "a file does not read",
+    "a sound is not a WAV file of PCM in 8 or 16 bits, in 1 or 2 channels, from 8000 to 192000 frames a second",
 };
 
-_Static_assert((sizeof(s_reasons) / sizeof(s_reasons[0])) == (REDDO2D_UNREAD + 1u),
+_Static_assert((sizeof(s_reasons) / sizeof(s_reasons[0])) == (REDDO2D_SOUND_FORMAT + 1u),
                "each answer of reddo2d.h must have its reason");
 
 // The reason of each answer of the read of a game, as the answers table of game_format.md gives it. NULL is an answer
@@ -49,9 +50,10 @@ static const char *const s_game_reasons[] = {
     NULL,
     NULL,
     "a file does not read",
+    NULL,
 };
 
-_Static_assert((sizeof(s_game_reasons) / sizeof(s_game_reasons[0])) == (REDDO2D_UNREAD + 1u),
+_Static_assert((sizeof(s_game_reasons) / sizeof(s_game_reasons[0])) == (REDDO2D_SOUND_FORMAT + 1u),
                "each answer of reddo2d.h must have its place in the reasons of a game");
 
 const char *reddo2d_answer_reason(const Reddo2dAnswerCfg *args)

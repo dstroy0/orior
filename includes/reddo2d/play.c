@@ -371,6 +371,7 @@ unsigned int reddo2d_play_made(const Reddo2dPlayCfg *args)
         answer = play_map_read(play, file, args->owner);
         play->map_list[file] = &play->maps[file];
     }
+    answer = (answer == REDDO2D_READ) ? play_sounds_read(play, args->owner) : answer;
     unsigned int scene_line = 0u;
     answer = (answer == REDDO2D_READ)
                  ? EMBED_CALL(reddo2d_scene.made, Reddo2dSceneCfg, .scene = &play->scene, .game_read = &play->game,
@@ -425,6 +426,7 @@ void reddo2d_play_ended(const Reddo2dPlayCfg *args)
         EMBED_CALL(font_program.release, FontProgramCfg, .program = &play->font);
     }
     play->font_read = 0u;
+    play_sounds_ended(play, args->owner);
     g_platform_guard->buf_release(play->game_cell, args->owner);
     play->game_cell = NULL;
     play->maps_read = 0u;

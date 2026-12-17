@@ -1,18 +1,20 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // play.h: a game made ready to play from the path of its `.game` file. The play reads the game and the font of its
-// texts. Then it reads each atlas with its regions, and each map with the files of its tilesets. An atlas that is a
-// `.skeleton` bakes once, as the play begins. Then the scene of the game comes, and each of its images reads once. The
-// play multiplies the colors of each image by their alpha, except the pages of an atlas whose pages hold them so.
+// texts. Then it reads each atlas with its regions, each map with the files of its tilesets, and each sound. An atlas
+// that is a `.skeleton` bakes once, as the play begins. Then the scene of the game comes, and each of its images reads
+// once. The play multiplies the colors of each image by their alpha, except the pages of an atlas whose pages hold them
+// so.
 //
 // Last, the play makes its drawn set at the scale of the window, where the caller gives that scale. Each input file
 // reads once into one cell at its size, and that cell goes back after the read. What the play keeps, it keeps on the
 // persistent tier: the process reads it once and keeps it while it runs. The game compositor, the run of impero and the
-// preview of TABVLA each make a play through this one call (play.c, play_image.c, play_scale.c)
+// preview of TABVLA each make a play through this one call (play.c, play_image.c, play_scale.c, play_sound.c)
 #ifndef REDDO2D_PLAY_H
 #define REDDO2D_PLAY_H
 #include "scene.h"
 #include "sheet.h"
+#include "../audio/audio.h"
 
 typedef struct Reddo2dPlayCfg Reddo2dPlayCfg;
 
@@ -23,8 +25,9 @@ typedef struct Reddo2dPlayCfg Reddo2dPlayCfg;
 //
 // It holds the scene, and the raster of each of its images at the scale 1, with whether the play took its cell. Then
 // it holds the drawn images at the drawn scale of the scene, with whether the play took each cell and their count. It
-// holds the sheet that a bake works through, and the atlases and the maps that it read. Then it holds the path of the
-// file of a refusal and its line. Last, it holds the font of the texts of the game, and whether the play read it
+// holds the sheet that a bake works through, and the atlases and the maps that it read. It holds each sound of the game
+// at AUDIO_RATE, its cell, and the count of the sounds that it read. Then it holds the path of the file of a refusal
+// and its line. Last, it holds the font of the texts of the game, and whether the play read it
 typedef struct
 {
     char game_path[REDDO2D_MAP_PATH_BYTES];
@@ -50,6 +53,9 @@ typedef struct
     Reddo2dSheet sheet;
     unsigned int atlases_read;
     unsigned int maps_read;
+    AudioSound sounds[REDDO2D_SOUNDS];
+    void *sound_cells[REDDO2D_SOUNDS];
+    unsigned int sounds_read;
     char path[REDDO2D_MAP_PATH_BYTES];
     unsigned int line;
 } Reddo2dPlay;

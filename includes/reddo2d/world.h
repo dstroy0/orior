@@ -101,9 +101,9 @@ _Static_assert(REDDO2D_EVENTS <= 65535u, "the place of a rule must fit a run");
 // its sprite. Each ragdoll then keeps the place of each reach that an action sets for the next step, with a bit for
 // each. Then come the place of each planted foot and a bit for each.
 //
-// Then the view, with its place before the step, the room and the step. Last are the keys, and what the world works
-// out once from its game. That is the objects that each object descends from, and the rules of each kind of each
-// object
+// Then the view, with its place before the step, the room and the step. The sounds that the step plays come next, in
+// their order, REDDO2D_SOUNDS_PLAYED at most. Last are the keys, and what the world works out once from its game. That
+// is the objects that each object descends from, and the rules of each kind of each object
 typedef struct
 {
     const Reddo2dGame *game;
@@ -173,6 +173,8 @@ typedef struct
     unsigned int room_next;
     unsigned int ended;
     unsigned long long step;
+    unsigned int sounds_played;
+    unsigned int sound_played[REDDO2D_SOUNDS_PLAYED];
     unsigned int keys;
     char key[REDDO2D_KEYS][REDDO2D_CHAIN_BYTES];
     embed_u64 key_down;

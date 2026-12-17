@@ -207,6 +207,14 @@ static void rule_world_put(Reddo2dWorld *world, unsigned int rule, unsigned int 
     case REDDO2D_VERB_ROOM_GOTO:
         world->room_next = (world->maps != NULL) ? action->object : REDDO2D_NONE;
         break;
+    case REDDO2D_VERB_AUDIO_PLAY_SOUND:
+        // a sound past the most of one step does not play, as the sound does not move the world
+        if (world->sounds_played < REDDO2D_SOUNDS_PLAYED)
+        {
+            world->sound_played[world->sounds_played] = REDDO2D_GAME_INDEX(action->object);
+            world->sounds_played += 1u;
+        }
+        break;
     case REDDO2D_VERB_LAYER_SET:
     case REDDO2D_VERB_LAYER_ADD:
         rule_layer_put(world, rule, action);

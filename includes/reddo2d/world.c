@@ -309,6 +309,7 @@ unsigned int reddo2d_world_begun(const Reddo2dWorldCfg *args)
     world->room_next = REDDO2D_NONE;
     world->ended = 0u;
     world->step = 0ULL;
+    world->sounds_played = 0u;
     world->key_down = 0u;
     world->key_pressed = 0u;
     world->key_released = 0u;
@@ -410,6 +411,7 @@ void reddo2d_world_digest(const Reddo2dWorldCfg *args)
     blake3_taken(&hash, &world->ragdolls_limp, sizeof(world->ragdolls_limp));
     blake3_taken(&hash, world->plant_place, sizeof(world->plant_place));
     blake3_taken(&hash, world->reaches_planted, sizeof(world->reaches_planted));
+    blake3_taken(&hash, world->sound_played, (unsigned long long)world->sounds_played * sizeof(unsigned int));
     blake3_taken(&hash, &world->step, sizeof(world->step));
     blake3_digest(&hash, args->digest_out);
 }

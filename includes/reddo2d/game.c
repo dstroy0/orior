@@ -7,12 +7,12 @@
 //
 // Last, game_rule.c reads each rule against the sorted names, and the read sorts the rules once by their event. Each
 // find is a binary search (chain.c)
-#include "cellularum_laboro/cellularum_laboro.h"
 #include "../platform/platform_pool.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "game_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
-// the names of the targets, which the table of names holds beside the objects, the atlases and the maps
+// the names of the targets, which the table of names holds beside the objects, the atlases, the maps and the sounds
 static const char *const s_targets[2] = {"self", "other"};
 
 // the room of a table at its count, at most its bound
@@ -55,8 +55,9 @@ unsigned int reddo2d_game_counted(const Reddo2dGameCfg *args)
     room.placements = game_room(counts[GAME_STATEMENT_INSTANCE], REDDO2D_INSTANCES);
     room.atlases = game_room(counts[GAME_STATEMENT_ATLAS], REDDO2D_MAPS);
     room.maps = game_room(counts[GAME_STATEMENT_MAP], REDDO2D_MAPS);
+    room.sounds = game_room(counts[GAME_STATEMENT_SOUND], REDDO2D_SOUNDS);
     room.rules = game_room(counts[GAME_STATEMENTS], REDDO2D_EVENTS);
-    room.names = room.objects + room.atlases + room.maps + 2u;
+    room.names = room.objects + room.atlases + room.maps + room.sounds + 2u;
     *args->counts_out = room;
     return REDDO2D_READ;
 }
@@ -68,7 +69,7 @@ static unsigned long long game_table_bytes(unsigned int count, unsigned long lon
 }
 
 // the bytes of each table of `counts`, in the order that the lay gives them their places
-#define GAME_TABLES 7u
+#define GAME_TABLES 8u
 static void game_tables_measured(const Reddo2dGameCounts *counts, unsigned long long *bytes)
 {
     bytes[0] = game_table_bytes(counts->objects, sizeof(Reddo2dObject));
@@ -78,6 +79,7 @@ static void game_tables_measured(const Reddo2dGameCounts *counts, unsigned long 
     bytes[4] = game_table_bytes(counts->maps, sizeof(Reddo2dGameFile));
     bytes[5] = game_table_bytes(counts->rules, sizeof(Reddo2dRule));
     bytes[6] = game_table_bytes(counts->names, sizeof(Reddo2dNameKey));
+    bytes[7] = game_table_bytes(counts->sounds, sizeof(Reddo2dGameFile));
 }
 
 unsigned long long reddo2d_game_bytes(const Reddo2dGameCfg *args)
@@ -111,6 +113,7 @@ void reddo2d_game_laid(const Reddo2dGameCfg *args)
     game->maps = (Reddo2dGameFile *)tables[4];
     game->rules = (Reddo2dRule *)tables[5];
     game->names = (Reddo2dNameKey *)tables[6];
+    game->sounds = (Reddo2dGameFile *)tables[7];
     game->room = *args->counts;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &game->count, .val = 0, .bytes = sizeof(game->count));
 }
@@ -188,6 +191,9 @@ static const char *game_place_name(const Reddo2dGame *game, unsigned int place, 
     case REDDO2D_GAME_MAP:
         *line = game->maps[index].line;
         return game->maps[index].name;
+    case REDDO2D_GAME_SOUND:
+        *line = game->sounds[index].line;
+        return game->sounds[index].name;
     default:
         *line = 0u;
         return s_targets[index];
@@ -198,12 +204,13 @@ static const char *game_place_name(const Reddo2dGame *game, unsigned int place, 
 // the later line. The answer is REDDO2D_READ, or a refusal at `line_out`
 static unsigned int game_names_sorted(Reddo2dGame *game, const CellOwner *owner, unsigned int *line_out)
 {
-    const unsigned int kinds[4][2] = {{REDDO2D_GAME_OBJECT, game->count.objects},
+    const unsigned int kinds[5][2] = {{REDDO2D_GAME_OBJECT, game->count.objects},
                                       {REDDO2D_GAME_ATLAS, game->count.atlases},
                                       {REDDO2D_GAME_MAP, game->count.maps},
+                                      {REDDO2D_GAME_SOUND, game->count.sounds},
                                       {REDDO2D_GAME_TARGET, 2u}};
     unsigned int at = 0u;
-    for (unsigned int kind = 0u; kind < 4u; kind += 1u)
+    for (unsigned int kind = 0u; kind < 5u; kind += 1u)
     {
         for (unsigned int each = 0u; each < kinds[kind][1]; each += 1u)
         {
@@ -327,8 +334,8 @@ unsigned int reddo2d_game_found(const Reddo2dGameCfg *args)
 unsigned int reddo2d_game_checked(const Reddo2dGameCfg *args)
 {
     Reddo2dGameCounts counts;
-    unsigned int answer =
-        EMBED_CALL(reddo2d_game.counted, Reddo2dGameCfg, .text = args->text, .length = args->length, .counts_out = &counts);
+    unsigned int answer = EMBED_CALL(reddo2d_game.counted, Reddo2dGameCfg, .text = args->text, .length = args->length,
+                                     .counts_out = &counts);
     const unsigned long long bytes =
         (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_game.bytes, Reddo2dGameCfg, .counts = &counts) : 0ULL;
     void *const cell = (answer == REDDO2D_READ) ? g_platform_guard->temporary_buf_alloc(bytes, args->owner) : NULL;

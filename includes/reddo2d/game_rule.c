@@ -22,7 +22,7 @@ static const char s_links_end[] = " \t\r(";
 #define GAME_LAYER_VERBS 4u
 
 // The rows of the verbs, in the order of their bytes, which the check of the rows holds
-#define GAME_VERBS 21u
+#define GAME_VERBS 22u
 static const Reddo2dVerbRow s_verbs[GAME_VERBS] = {{"*.above", REDDO2D_VERB_ABOVE},
                                                    {"*.add", REDDO2D_VERB_ADD},
                                                    {"*.below", REDDO2D_VERB_BELOW},
@@ -30,6 +30,7 @@ static const Reddo2dVerbRow s_verbs[GAME_VERBS] = {{"*.above", REDDO2D_VERB_ABOV
                                                    {"*.multiply", REDDO2D_VERB_MULTIPLY},
                                                    {"*.set", REDDO2D_VERB_SET},
                                                    {"alarm.*.set", GAME_VERB_ALARM},
+                                                   {"audio_play_sound", REDDO2D_VERB_AUDIO_PLAY_SOUND},
                                                    {"destroy", REDDO2D_VERB_DESTROY},
                                                    {"draw_healthbar", REDDO2D_VERB_DRAW_HEALTHBAR},
                                                    {"draw_text", REDDO2D_VERB_DRAW_TEXT},

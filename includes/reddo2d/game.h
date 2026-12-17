@@ -18,12 +18,13 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 #define REDDO2D_CONDITIONS 4u
 #define REDDO2D_PATH_BYTES 256u
 
-// The kinds of a name of a game: an object, an atlas, a map, and `self` or `other`. The place of a name holds its
-// kind in the top 8 bits and its index below them
+// The kinds of a name of a game: an object, an atlas, a map, `self` or `other`, and a sound. The place of a name
+// holds its kind in the top 8 bits and its index below them
 #define REDDO2D_GAME_OBJECT 1u
 #define REDDO2D_GAME_ATLAS 2u
 #define REDDO2D_GAME_MAP 3u
 #define REDDO2D_GAME_TARGET 4u
+#define REDDO2D_GAME_SOUND 5u
 #define REDDO2D_GAME_PLACE(kind_, index_) (((kind_) << 24u) | (index_))
 #define REDDO2D_GAME_KIND(place_) ((place_) >> 24u)
 #define REDDO2D_GAME_INDEX(place_) ((place_) & 0xffffffu)
@@ -128,6 +129,8 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 // The verb that puts the target bone of an `ik` of the sprite of `self` at a place of the room for one step. GameMaker
 // sets the state of a bone in the same way. A relative place goes from the place of `self`, across to the side it faces
 #define REDDO2D_VERB_SKELETON_BONE_STATE_SET 17u
+// the verb that plays a sound of the game once, as GameMaker plays one
+#define REDDO2D_VERB_AUDIO_PLAY_SOUND 18u
 
 // whether the verb `verb` is an action of the game, which names no instance
 #define REDDO2D_VERB_OF_GAME(verb_) (((verb_) >= REDDO2D_VERB_INSTANCE_CREATE) && ((verb_) != REDDO2D_VERB_MULTIPLY))
@@ -184,7 +187,7 @@ typedef struct
     unsigned int at;
 } Reddo2dPlacement;
 
-// An atlas or a map: its name, its path from the folder of the game, and its line
+// An atlas, a map or a sound: its name, its path from the folder of the game, and its line
 typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
@@ -249,6 +252,7 @@ typedef struct
     unsigned int placements;
     unsigned int atlases;
     unsigned int maps;
+    unsigned int sounds;
     unsigned int rules;
     unsigned int names;
 } Reddo2dGameCounts;
@@ -274,6 +278,7 @@ typedef struct
     Reddo2dPlacement *placements;
     Reddo2dGameFile *atlases;
     Reddo2dGameFile *maps;
+    Reddo2dGameFile *sounds;
     Reddo2dRule *rules;
     Reddo2dNameKey *names;
 } Reddo2dGame;
