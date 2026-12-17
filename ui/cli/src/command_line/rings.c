@@ -4,8 +4,8 @@
 // its module's header gives, and each part is on the block's boundary
 #include "rings.h"
 
-#include "../../../gui/src/thread.h"
-#include "../../../gui/src/window.h"
+#include "../../../../includes/gui_thread/gui_thread_calls.h"
+#include "../../../../includes/gui_window/gui_window_calls.h"
 #include "../comms/comms_internal.h"
 #include "../comms/interface_internal.h"
 #include "../comms/interface_serve.h"

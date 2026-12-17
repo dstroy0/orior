@@ -75,4 +75,52 @@ typedef struct
 #define GUI_ICON_SMALL 32u
 #define GUI_ICON_LARGE 128u
 
+// the window's surfaces: the main window, Preferences' window, the dialog's window and the floated tool's window
+#define CLI_VIEW_MAIN 0u
+#define CLI_VIEW_PREFERENCES 1u
+#define CLI_VIEW_DIALOG 2u
+#define CLI_VIEW_FLOATED 3u
+#define CLI_VIEW_SURFACES 4u
+
+// What a pixel of a surface is on, as the view last set it out: the client's size and the resize border's width. Also
+// the three controls, empty on a surface with none, the rectangles that the caption gives way to, and the caption. A
+// surface of no width is the client everywhere
+typedef struct
+{
+    unsigned int width;
+    unsigned int height;
+    int border;
+    GuiRect minimize;
+    GuiRect maximize;
+    GuiRect close;
+    GuiRect *client;
+    unsigned int clients;
+    GuiRect caption;
+} CliViewHits;
+
+// the events that the ring holds, a power of two, and the bytes of an event's segment. Also the bytes of the events'
+// names and text on their way, and the bytes that one event's name or text may take. Last, the orders that the ring
+// holds, a power of two, and the bytes of an order's segment
+#define CLI_VIEW_EVENTS 256u
+#define CLI_VIEW_EVENT_SEGMENT 128u
+#define CLI_VIEW_EVENT_BYTES 4096u
+#define CLI_VIEW_EVENT_TEXT 512u
+#define CLI_VIEW_ORDERS 16u
+#define CLI_VIEW_ORDER_SEGMENT 256u
+// the maps of a surface on their way over at once, a power of two
+#define CLI_VIEW_HITS_SHIFT 2u
+#define CLI_VIEW_HITS_SLOTS (1u << CLI_VIEW_HITS_SHIFT)
+// the bytes that the view's rings and maps take with `clients` rectangles a map. They are the events ring, the event
+// bytes ring and the orders ring. Also each surface's maps: one for each entry of its ring, and one that the system's
+// thread keeps. Last, each surface's map ring's entries. This is the view's part of the rings block
+#define CLI_VIEW_RING_BYTES(clients_)                                                                                  \
+    (((unsigned long long)CLI_VIEW_EVENTS * CLI_VIEW_EVENT_SEGMENT) + CLI_VIEW_EVENT_BYTES +                           \
+     ((unsigned long long)CLI_VIEW_ORDERS * CLI_VIEW_ORDER_SEGMENT) +                                                  \
+     ((unsigned long long)CLI_VIEW_SURFACES * ((unsigned long long)CLI_VIEW_HITS_SLOTS + 1ULL) *                       \
+      (sizeof(CliViewHits) + ((unsigned long long)(clients_) * sizeof(GuiRect)))) +                                    \
+     ((unsigned long long)CLI_VIEW_SURFACES * CLI_VIEW_HITS_SLOTS * sizeof(EmbedTicketRingSlot)))
+
+// What wakes the system's thread, from any thread
+typedef void (*CliViewWoken)(void *context);
+
 #endif

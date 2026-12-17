@@ -6,6 +6,7 @@
 // the module it is for (window.c and the window_*.c files)
 #ifndef GUI_WINDOW_H
 #define GUI_WINDOW_H
+#include "../../../includes/gui_window/gui_window_calls.h"
 #include "../../../includes/window/base.h"
 #include "../../../includes/window/block.h"
 #include "../../../includes/window/busy.h"
@@ -55,34 +56,6 @@ typedef struct GuiWindowInputTypeCfg GuiWindowInputTypeCfg;
 typedef struct GuiWindowReducedCfg GuiWindowReducedCfg;
 typedef struct GuiWindowPointerCfg GuiWindowPointerCfg;
 typedef struct GuiWindowDisplayedCfg GuiWindowDisplayedCfg;
-
-// The resize border's width in the page's pixels. Then the rectangles a map of what a pixel is on holds: each title,
-// each open menu and the eye. Then the milliseconds of one refresh of a monitor before the system sends its own. Last,
-// the
-#define GUI_BORDER 5
-#define GUI_WINDOW_HIT_CLIENTS (GUI_MENUBAR_TITLES + GUI_MENU_LEVELS + 1u + GUI_TOP_MENU_TOOLS + 1u)
-#define GUI_VIEW_FRAME_MS 17u
-// The least milliseconds between two releases of the cellblock's free pages to the system, on ticks that run for other
-// reasons. Then the bytes of the RAM readout's last digit, a tenth of a megabyte
-#define GUI_MEMORY_MS 2000ULL
-#define GUI_MEMORY_TENTH (1024ULL * 1024ULL / 10ULL)
-// the growth of the working set after the last release that starts the next release: the pool's least released span
-#define GUI_MEMORY_GROWN (64ULL << 10u)
-// the inputs the window's own pointer drives that wait for the view's thread at once: a drag's press, its places and
-// its release
-#define GUI_WINDOW_DRIVEN 64u
-// The hands: the pointers beside the window's own, each driven through the door under a name. Each has a surface of
-// the system's own and a mark. A hand's mark is the palette's mark color at the hand's place in the ring. Its picture
-// is the pointer's sprite baked in that color. The hands and the window's own pointer take the system's surfaces, one
-// each
-#define GUI_WINDOW_HANDS 8u
-// the bytes of a hand's name: a sender's name, which a host name of 255 bytes fills
-#define GUI_WINDOW_HAND_NAME 256u
-// A glide's speed in the client's pixels a second, if the pointer command gives none, and the longest time a frame
-// counts toward it. A stall moves the pointer no further than that.
-#define GUI_GLIDE_SPEED 1600u
-#define GUI_GLIDE_STALL_MS 100ULL
-_Static_assert(GUI_WINDOW_HANDS <= GUI_MARKS, "each hand has a mark color of the palette's ring");
 
 // A hand: its name, whether it is in use, and where its hot point is in the client's pixels. Then its shape, whether
 // it is on the window, and its picture as baked
