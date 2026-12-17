@@ -2456,3 +2456,46 @@ A and B differ by 10,501 bytes at most. One model for all bands thus costs nothi
 The 8 HST frames are separate exposures. The lift on t then mixes frames that share little, and C is 7,336,227 bytes under A. The JWST ramp reads the same pixels 12 times. Its lift on t takes most of each read away, and C is 20,506,118 bytes over A. The CT slices are near neighbors on z, and C is over there too.
 
 No fixed choice of the axes is right for every set. An encoder can code a crystal both ways and keep the smaller, as the flat code keeps the smaller of two. That choice reads the file alone and sets no constant. On these 7 sets it gains 8,535,938 bytes, and it costs nothing where the lift wins. Status: measured. arto does not make this choice yet, and the head holds no word for it.
+
+\section{\texorpdfstring{arto loses on every image of an adversarial set (R6)}{arto loses on every image of an adversarial set (R6)}}
+
+\texttt{gen\_\allowbreak{}adverse.\allowbreak{}py} makes 13 images of 2048 x 2048 16-bit samples, each made to defeat a wavelet coder or to favor a byte coder. Fixed seeds make the same bytes on each run. The images and their SHA-256 sums are on the NAS (\texttt{orior\_\allowbreak{}compression/\allowbreak{}corpus/\allowbreak{}adverse/\allowbreak{}generated}). \texttt{gray16\_\allowbreak{}bench.\allowbreak{}py} writes each image as an uncompressed TIFF, 8,388,864 bytes. arto takes the TIFF, and its bridge writes it back. The other codecs take the samples. The bench holds each decode to the samples.
+
+The arto column is the crystal and its construction set. The seal beside them (\texttt{.\allowbreak{}ksg}) is its own column. In bytes:
+
+{\tiny
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1247\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.0880\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.0872\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.0872\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.0881\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.0877\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.0882\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.0872\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.0872\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.0873\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.0872\linewidth-2\tabcolsep\relax}}
+\toprule
+image & arto & its seal & JPEG XL e9 & JPEG 2000 & JPEG-LS & HTJ2K & xz -9e & zstd -22 & bzip2 -9 & brotli 11 \\
+\midrule
+\endhead
+noise16: uniform over 16 bits & 8,582,171 & 1,093,680 & 8,763,146 & 8,944,300 & refused & 8,967,203 & 8,389,344 & 8,389,072 & 8,426,412 & 8,388,881 \\
+noise12: uniform over 12 bits & 6,479,843 & 824,304 & 6,558,848 & 6,753,206 & 6,731,688 & 6,870,415 & 6,634,616 & 7,181,943 & 6,397,111 & 6,355,435 \\
+shifted: a smooth field times 16 & 2,045,094 & 259,120 & 546,246 & 2,066,682 & 3,221,077 & 2,495,467 & 1,494,892 & 1,909,220 & 1,687,097 & 1,742,360 \\
+palette: a smooth field mapped onto 1,000 random values & 8,147,682 & 1,035,920 & 2,255,974 & 8,413,764 & 8,008,257 & 8,458,637 & 811,428 & 888,477 & 854,484 & 840,767 \\
+labels: 600 Voronoi cells of random labels & 1,015,871 & 125,232 & 41,539 & 1,045,152 & 176,795 & 1,195,189 & 63,256 & 78,953 & 87,574 & 68,165 \\
+tile: one 64 x 64 noise tile repeated & 8,453,443 & 1,073,712 & 521,877 & 8,865,552 & refused & 8,969,438 & 9,944 & 16,451 & 178,267 & 8,630 \\
+checker: 0 and 65535 in a one-pixel checkerboard & 1,836,820 & 171,440 & 518 & 7,967 & 560,249 & 2,630,482 & 1,480 & 873 & 771 & 155 \\
+constant: every sample 12345 & 431 & 208 & 304 & 196 & 683 & 8,878 & 1,472 & 861 & 473 & 139 \\
+ramp: y + x & 8,864 & 976 & 639 & 33,012 & 563,175 & 64,632 & 9,128 & 10,474 & 100,781 & 10,068 \\
+mask: 2 percent ones in clusters & 21,176 & 2,928 & 14,703 & 23,677 & 25,407 & 35,516 & 23,296 & 24,613 & 19,061 & 23,782 \\
+swapped: a smooth field with its bytes swapped & 7,621,582 & 963,184 & 4,527,805 & 7,528,220 & 7,566,301 & 8,620,261 & 5,592,936 & 7,384,822 & 6,235,713 & 6,466,217 \\
+impulse: 1 sample in 200 at 0 or 65535 & 1,881,058 & 237,712 & 1,449,954 & 2,002,083 & 4,051,141 & 2,904,657 & 4,871,112 & 6,680,493 & 5,449,602 & 5,978,794 \\
+stripes: each row one random value & 2,207,939 & 280,272 & 33,330 & 1,870,182 & 563,543 & 3,026,194 & 8,040 & 16,261 & 18,179 & 11,061 \\
+\bottomrule
+\end{longtable}
+}
+
+All 13 TIFFs come back from arto byte for byte. On size, another codec is smaller than arto on all 13. CharLS refuses noise16 and tile: its output passes the buffer it sizes for it.
+
+What the losses show:
+
+\begin{itemize}
+\item arto grows noise16. Its crystal is 193,563 bytes over the samples, and the seal adds 1,093,680. The bar that no crystal grows thus fails. The coder has no code that stores a lattice as it is.
+\item arto finds no repeat. A byte coder finds the tile, the stripes and the checkerboard by its matches. brotli codes each of them in under 11,100 bytes.
+\item arto reads no sparse histogram. On shifted, every sample's low 4 bits are 0, and JPEG XL takes a quarter of arto's bytes. On palette and labels, a byte coder or JPEG XL takes a tenth or less.
+\item The seal takes about an eighth of the samples' bytes wherever the crystal is large: 1,093,680 on 8,388,608 for noise16.
+\end{itemize}
+
+Status: measured. Each loss is a test of a change to the coder. arto has none of these changes yet.
