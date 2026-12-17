@@ -263,13 +263,14 @@ folder. The bridge hands each piece to `EntryFileHeard` as the piece reaches the
 of 64 KiB that it covers is whole.
 
 A TIFF shard writes its full images' tiles in file order. The bridge rebuilds a COG's overviews from the image above
-them (`tiff_derived.c`), and they reach the disk after the full image. On B05.tif in tiles, the full image starts at
-27% of the file. A MiB at 30% came in 1.0 s, and a MiB at 99% in 7.0 s. The first MiB holds the overviews and came
-in 9.3 s, with the whole file.
+them (`tiff_derived.c`), and they reach the disk after the full image. In B05.tif, the full image starts at byte
+12,500,559 of 47,586,267. Through the mount, the MiB from byte 13,631,488 came in 1,044 ms, and the MiB from byte
+46,137,344 in 7,007 ms. The first MiB holds the overviews and came in 9,304 ms. `arto -d` writes the whole file in
+9,085 ms.
 
 A FITS grid writes each tile's rows at their places, and each tile spans every frame of the image. A read of the
-file's start thus waits for the top row of tiles. On a JWST cube of 2 x 2 tiles, the first MiB came in 4.0 s, and the
-whole parent in 8.1 s.
+file's start thus waits for the top row of tiles. On a JWST cube of 2 x 2 tiles, the first MiB came in 4,010 ms, and
+`arto -d` writes the whole parent in 8,050 ms.
 
 The construction set of a TIFF keeps the file less its strips and tiles, and a part for each chunk. The part holds
 the chunk's samples outside the image and the bytes that its samples do not give. A writer most often fills the

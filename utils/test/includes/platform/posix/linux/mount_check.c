@@ -5,6 +5,9 @@
 //     Serve: mount_check serve <folder>. It serves the tree below at <folder> until an unmount ends it, with exit 0.
 //     Expect: mount_check expect <index> <out>. It writes the bytes that file <index> of the tree holds to <out>.
 //
+//     Named: mount_check named <kind> <folder>. It serves one file of 10 bytes at a path of the kind. The kind is
+//     255 or 256, a name of that many bytes, or dot for "a/./b", dotdot for "a/../b" and empty for "a//b".
+//
 // The tree: small.txt of 1000 bytes, deep/a/b.bin of 300000, more than one read takes, and later.bin of 100000. A
 // worker makes later.bin 10000 bytes at a time, one step each 50 ms, and wakes the mount after each step. A read of
 // later.bin past what it made waits. Byte `at` of file `index` is (at * 31 + index * 7) mod 251
@@ -91,11 +94,77 @@ static int check_expect(const char *index_text, const char *path)
     return written ? 0 : 1;
 }
 
+static int check_named_opened(void *context, unsigned long long index)
+{
+    (void)context;
+    (void)index;
+    return 1;
+}
+
+static long long check_named_read(void *context, unsigned long long index, unsigned long long at, unsigned char *out,
+                                  unsigned long long count)
+{
+    (void)context;
+    for (unsigned long long one = 0ULL; one < count; one += 1ULL)
+    {
+        out[one] = check_byte(index, at + one);
+    }
+    // a read of this file is at max its 10 bytes
+    return (long long)count;
+}
+
+// One file at a path of the kind that `kind` names, served at `folder`. 0 where the mount served and an unmount ended
+// it, 1 where the mount refused the tree or failed, 2 where the kind is none of them
+static int check_named(const char *kind, const char *folder)
+{
+    static char s_path[300];
+    const char *path = NULL;
+    const unsigned int length = ((kind[0] == '2') && (kind[1] == '5')) ? ((kind[2] == '5') ? 255u : 256u) : 0u;
+    if (length != 0u)
+    {
+        for (unsigned int at = 0u; at < length; at += 1u)
+        {
+            s_path[at] = 'x';
+        }
+        s_path[length] = '\0';
+        path = s_path;
+    }
+    else
+    {
+        path = (kind[0] == 'e') ? "a//b" : ((kind[3] == 'd') ? "a/../b" : "a/./b");
+    }
+    static PlatformMountFile s_one[1];
+    s_one[0].path = path;
+    s_one[0].bytes = 10ULL;
+    static PlatformMount s_named;
+    s_named.files = s_one;
+    s_named.file_count = 1ULL;
+    s_named.opened = check_named_opened;
+    s_named.read = check_named_read;
+    char said[512];
+    VerbaLinea err_msg = mmgr_line_over(said, sizeof(said));
+    const int served = platform_mount_served(&s_named, folder, &err_msg);
+    if (!served)
+    {
+        (void)mmgr_line_finish(&err_msg);
+        VerbaLinea *const line = platform_line_out();
+        mmgr_line_put(line, "mount_check: ");
+        mmgr_line_put(line, said);
+        mmgr_line_ch(line, '\n');
+        platform_line_out_ended();
+    }
+    return served ? 0 : 1;
+}
+
 int program_main(int count, char **words)
 {
     if ((count == 4) && (words[1][0] == 'e'))
     {
         return check_expect(words[2], words[3]);
+    }
+    if ((count == 4) && (words[1][0] == 'n'))
+    {
+        return check_named(words[2], words[3]);
     }
     if ((count != 3) || (words[1][0] != 's'))
     {

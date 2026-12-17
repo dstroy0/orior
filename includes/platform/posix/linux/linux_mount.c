@@ -42,6 +42,10 @@
 // the node of the tree that FUSE names the root
 #define MOUNT_ROOT 1ULL
 
+// The bytes of one name at max: NAME_MAX of the system, which a lookup's walk refuses past, and the namelen of the
+// mount's statfs
+#define MOUNT_NAME_MAX 255ULL
+
 // One node of the tree: a folder or a file. A node's name is a span of a file's path. A folder's children are a
 // list of their own, the first by `child` and each next by `next`. 0 ends each list, as node 0 is no node
 typedef struct
@@ -179,10 +183,15 @@ static int mount_tree_made(MountCtx *ctx)
             const unsigned long long name_bytes = (unsigned long long)(at - start);
             const unsigned long long found = mount_child(ctx, folder, path + start, name_bytes);
             const int last = (at == length);
-            if ((name_bytes == 0ULL) || (last && (found != 0ULL)) ||
-                (!last && (found != 0ULL) && (ctx->nodes[found].file != ~0ULL)))
+            // The system walks "." and ".." itself and never asks the mount for them. It also looks up no name past
+            // MOUNT_NAME_MAX bytes. A folder would list such a name, and no reader could open it
+            const int named = (name_bytes != 0ULL) && (name_bytes <= MOUNT_NAME_MAX) &&
+                              !mount_same(path + start, name_bytes, ".", 1ULL) &&
+                              !mount_same(path + start, name_bytes, "..", 2ULL);
+            if (!named || (last && (found != 0ULL)) || (!last && (found != 0ULL) && (ctx->nodes[found].file != ~0ULL)))
             {
-                return mount_failed(ctx, "two files share a path, or a path is not one: ", path);
+                return mount_failed(ctx,
+                                    "two files share a path, or a path names a file that no reader can reach: ", path);
             }
             folder =
                 (found != 0ULL) ? found : mount_node_put(ctx, folder, path + start, name_bytes, last ? file : ~0ULL);
@@ -358,9 +367,12 @@ static void mount_waiting_asked(MountCtx *ctx)
     }
     ctx->waiting_count = kept;
 }
-
-// An interrupt of a read that waits ends it with EINTR. The loop answered any other read already. The kernel takes no
-// reply to the interrupt itself
+// An interrupt of a read that waits ends it with EINTR (Documentation/filesystems/fuse.rst, the section on interrupts).
+// The kernel sends an interrupt only once the loop read its request. The loop reads one request at a time. A request
+// that no longer waits thus has its answer. The kernel ignores a reply to such an interrupt, and the loop sends none.
+//
+// A server that reads on many threads may see an interrupt before its request. It replies EAGAIN, and the kernel
+// sends the interrupt again. This loop never sees that case
 static void mount_interrupt(MountCtx *ctx, const struct fuse_interrupt_in *interrupt)
 {
     for (unsigned int at = 0u; at < ctx->waiting_count; at += 1u)
@@ -442,7 +454,7 @@ static void mount_statfs(MountCtx *ctx, const struct fuse_in_header *in)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = sizeof(*out), .val = 0);
     out->st.bsize = 4096u;
     out->st.frsize = 4096u;
-    out->st.namelen = 255u;
+    out->st.namelen = (uint32_t)MOUNT_NAME_MAX;
     out->st.files = ctx->node_count - 1ULL;
     mount_replied(ctx, in->unique, 0, sizeof(*out));
 }
@@ -544,6 +556,8 @@ static int mount_request(MountCtx *ctx, size_t bytes)
         mount_replied(ctx, in->unique, 0, 0u);
         return MOUNT_GOES_ON;
     case FUSE_DESTROY:
+        // The kernel sends DESTROY to a mount of a block device alone (fs/fuse/inode.c). A mount of fusermount3 ends
+        // when a read of the descriptor gives ENODEV. libfuse gives this reply too
         mount_replied(ctx, in->unique, 0, 0u);
         return MOUNT_UNMOUNTED;
     default:
@@ -654,7 +668,9 @@ int platform_mount_served(PlatformMount *mount, const char *folder, VerbaLinea *
         const kernel_ssize got = kernel_read(ctx.device, ctx.request, MOUNT_REQUEST_MAX);
         if (got < 0)
         {
-            // ENODEV is the unmount. ENOENT is a request the kernel ended before the read, and EINTR a signal
+            // ENODEV is the unmount. ENOENT is a request that an abort ended as the kernel copied it, and the next
+            // read gives the abort. EINTR is a signal. ECONNABORTED is an abort through /sys/fs/fuse/connections, and
+            // it fails the mount (fs/fuse/dev.c, fuse_dev_do_read; libfuse treats each the same)
             const int error = kernel_error_last();
             state = (error == KERNEL_ENODEV) ? MOUNT_UNMOUNTED
                     : ((error == KERNEL_ENOENT) || (error == KERNEL_EINTR) || (error == KERNEL_EAGAIN)) ? MOUNT_GOES_ON

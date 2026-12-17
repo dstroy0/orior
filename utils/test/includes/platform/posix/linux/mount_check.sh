@@ -11,6 +11,8 @@
 #   - `unmount`   fusermount3 -u ends the server, which exits 0.
 #   - `killed`    a server killed with SIGKILL leaves no mount: fusermount3 unmounts the folder.
 #   - `refused`   a mount on a folder that is not there fails with exit 1.
+#   - `names`     a name of 255 bytes mounts and reads. The tree refuses a name of 256 bytes, ".", "..", and an
+#                 empty part.
 #
 # Linux alone, with /dev/fuse and fusermount3.
 #
@@ -118,6 +120,25 @@ check_that $? "killed: the folder is no mount after the server is killed"
 "$OUT/mount_check" serve "$OUT/not_there" > "$OUT/refused.txt" 2>&1
 [ $? -eq 1 ]
 check_that $? "refused: a mount on a folder that is not there exits 1"
+
+for kind in 256 dot dotdot empty; do
+    "$OUT/mount_check" named "$kind" "$MOUNTED" > "$OUT/named_$kind.txt" 2>&1
+    [ $? -eq 1 ] && ! is_mount "$MOUNTED"
+    check_that $? "names: a tree whose path is $kind is refused, and nothing mounts"
+done
+"$OUT/mount_check" named 255 "$MOUNTED" > "$OUT/named_255.txt" 2>&1 &
+server=$!
+long="$(printf 'x%.0s' $(seq 1 255))"
+waited=0
+until [ -f "$MOUNTED/$long" ] || [ "$waited" -ge 200 ]; do
+    sleep 0.05
+    waited=$((waited + 1))
+done
+[ "$(head -c 10 "$MOUNTED/$long" | wc -c)" -eq 10 ]
+check_that $? "names: a name of 255 bytes mounts, and its file reads"
+fusermount3 -u "$MOUNTED"
+wait "$server"
+check_that $? "names: the server of the 255-byte name exits 0 after fusermount3 -u"
 
 echo "mount_check: $checks checks, $failed failed"
 [ "$failed" -eq 0 ]
