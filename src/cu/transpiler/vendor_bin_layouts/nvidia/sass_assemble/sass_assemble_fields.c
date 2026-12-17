@@ -237,14 +237,12 @@ int sass_places_find(const SassForm *form, SassPlace *places, unsigned int *unpl
             places[place].value.scale = SASS_BRANCH_STEP;
             continue;
         }
-        // A number in the bits where the distance of a branch sits is that distance. The probe found its run, which
-        // starts there and goes into the high word. A run that starts there and ends inside the low word is a field of
-        // its own. The code of BPT.TRAP is such a field, three bits from bit 34
+        // a number in the bits where the distance of a branch sits is that distance (sass_branch_run)
         int distance = 0;
         for (unsigned int number = 0u; (type == SASS_OPERAND_IMMEDIATE) && (number < form->runs); number += 1u)
         {
             distance = distance || ((form->run[number].operand == place) &&
-                                    (form->run[number].first == SASS_BRANCH_FIRST) && (form->run[number].last >= 63u));
+                                    sass_branch_run(form->run[number].first, form->run[number].last));
         }
         if (distance)
         {

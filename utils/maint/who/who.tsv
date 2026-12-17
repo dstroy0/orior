@@ -3236,3 +3236,5 @@ number	source
 0x0ca6	src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/cubin_safe_check_launch.c
 0x0ca7	src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/cubin_safe_check_constant.c
 0x0ca8	src/cu/transpiler/lstar/protocol/khw_learn/branch.c
+0x0ca9	src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine/branch_field.c
+0x0caa	includes/file_defs/khw/khw_machine_write/form_text.c

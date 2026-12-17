@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// sass_assemble_internal.h: what the modules of the assembler share. They are its includes, the guard and branch
-// fields, and the fields of each operand type. Also the places, labels, holders and placed forms, and the functions one
+// sass_assemble_internal.h: what the modules of the assembler share. They are its includes, the guard field, and the
+// fields of each operand type. Also the places, labels, holders and placed forms, and the functions one
 // module reads from another (sass_assemble.h).
 #ifndef SASS_ASSEMBLE_INTERNAL_H
 #define SASS_ASSEMBLE_INTERNAL_H
@@ -14,14 +14,6 @@
 #define SASS_GUARD_BITS 3u
 
 #define SASS_GUARD_NOT 15u
-
-// the distance of a branch in four-byte steps, from bit 34 to bit 81. Bits 32 and 33 below it belong to the operation,
-// as BRA, BRA.U and BRA.DIV show, with the same distance and 0, 1 and 2 there
-#define SASS_BRANCH_FIRST 34u
-
-#define SASS_BRANCH_BITS 48u
-
-#define SASS_BRANCH_STEP 4u
 
 // one place where a value sits: its first bit, how many bits it holds, and what one of them counts. Then 1 where the
 // field holds the value with every bit inverted

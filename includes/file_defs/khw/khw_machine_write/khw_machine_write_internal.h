@@ -101,6 +101,11 @@ extern SassMachine s_machine;
 
 int khw_pieces_read(const char *path);
 const char *khw_piece_reading(const char *type, const char *word);
+// the bits `first` to `last` of the instruction `low` and `high` make (pieces.c)
+unsigned long long khw_bits_read(unsigned long long low, unsigned long long high, unsigned int first,
+                                 unsigned int last);
+// the name of a form that the part answered `form` of, into `written`, which has room for `room` (pieces.c)
+void khw_name_composed(const KhwForm *form, char *written, size_t room);
 // the field that the .ksc of the part names the guard, `first` and `bits`. A predicate run inside it prints as the
 // guard. A predicate run outside it prints as an operand in its order. With neither set, each predicate run is the
 // guard

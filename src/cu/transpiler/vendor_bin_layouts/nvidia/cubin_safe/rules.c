@@ -135,16 +135,6 @@ static int cubin_exit_ends(const SassInstructionParts *parts)
     return 1;
 }
 
-long long cubin_branch_distance(unsigned long long low, unsigned long long high)
-{
-    // the distance starts in the low word and goes on into the high word
-    const unsigned long long field =
-        ((low >> CUBIN_BRANCH_FIRST) | (high << (64u - CUBIN_BRANCH_FIRST))) & ((1ULL << CUBIN_BRANCH_BITS) - 1ULL);
-    const unsigned long long sign = 1ULL << (CUBIN_BRANCH_BITS - 1u);
-    // Explicit cast takes the field as a signed count. The subtraction carries its sign bit up through the word
-    return (long long)((field ^ sign) - sign) * CUBIN_BRANCH_STEP;
-}
-
 // The branch that the gate reads a branch against, through `low` and `high`. It is the branch form of `machine` where
 // the machine has one, else the self branch of the `measuring_stick`
 static void cubin_branch_reference(const SassMachine *machine, unsigned long long *low, unsigned long long *high)
@@ -178,8 +168,8 @@ int cubin_branch_plain(const SassMachine *machine, unsigned long long low, unsig
     unsigned long long form_high = 0ULL;
     cubin_branch_reference(machine, &form_low, &form_high);
     // the bits of the distance in each word, and the bits of the high word under the schedule
-    const unsigned long long distance_low = ~0ULL << CUBIN_BRANCH_FIRST;
-    const unsigned long long distance_high = (1ULL << (CUBIN_BRANCH_FIRST + CUBIN_BRANCH_BITS - 64u)) - 1ULL;
+    const unsigned long long distance_low = ~0ULL << SASS_BRANCH_FIRST;
+    const unsigned long long distance_high = (1ULL << (SASS_BRANCH_FIRST + SASS_BRANCH_BITS - 64u)) - 1ULL;
     const int same_low = ((low ^ form_low) & ~distance_low) == 0ULL;
     const int same_high = ((high ^ form_high) & CUBIN_SAFE_SCHED_MASK_HIGH & ~distance_high) == 0ULL;
     return same_low && same_high;
@@ -196,7 +186,7 @@ static int cubin_branch_forward(const SassMachine *machine, unsigned long long l
     {
         return 0;
     }
-    const long long distance = cubin_branch_distance(low, high);
+    const long long distance = sass_branch_distance(low, high);
     if ((distance < 0LL) || ((distance % 16LL) != 0LL))
     {
         return 0;

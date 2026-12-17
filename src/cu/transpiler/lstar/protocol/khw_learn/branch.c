@@ -74,12 +74,12 @@ static unsigned char s_branch_code[((KHW_BRANCH_TEXTS * KHW_COMPOSED_PLACES) + 1
 static void khw_branch_word(unsigned long long distance, unsigned long long *low, unsigned long long *high)
 {
     const unsigned long long steps =
-        (distance / (unsigned long long)CUBIN_BRANCH_STEP) & ((1ULL << CUBIN_BRANCH_BITS) - 1ULL);
-    const unsigned long long low_bits = ~0ULL << CUBIN_BRANCH_FIRST;
-    const unsigned long long high_bits = (1ULL << (CUBIN_BRANCH_FIRST + CUBIN_BRANCH_BITS - 64u)) - 1ULL;
+        (distance / (unsigned long long)SASS_BRANCH_STEP) & ((1ULL << SASS_BRANCH_BITS) - 1ULL);
+    const unsigned long long low_bits = ~0ULL << SASS_BRANCH_FIRST;
+    const unsigned long long high_bits = (1ULL << (SASS_BRANCH_FIRST + SASS_BRANCH_BITS - 64u)) - 1ULL;
     const unsigned long long schedule = ~0ULL << (SASS_STALL_FIRST - 64u);
-    *low = (CUBIN_BRANCH_STICK_LOW & ~low_bits) | (steps << CUBIN_BRANCH_FIRST);
-    *high = (CUBIN_BRANCH_STICK_HIGH & ~(high_bits | schedule)) | (steps >> (64u - CUBIN_BRANCH_FIRST)) |
+    *low = (CUBIN_BRANCH_STICK_LOW & ~low_bits) | (steps << SASS_BRANCH_FIRST);
+    *high = (CUBIN_BRANCH_STICK_HIGH & ~(high_bits | schedule)) | (steps >> (64u - SASS_BRANCH_FIRST)) |
             ((unsigned long long)SASS_STALL_MAX_LEN << (SASS_STALL_FIRST - 64u)) |
             ((unsigned long long)SASS_BARRIER_NONE << (SASS_WRITE_BARRIER_FIRST - 64u)) |
             ((unsigned long long)SASS_BARRIER_NONE << (SASS_READ_BARRIER_FIRST - 64u)) |
@@ -298,7 +298,7 @@ static unsigned int khw_branch_queried(const char *path, const char *krs_path, c
 }
 
 // The branch form put in the working set, for the final mode to write into the machine file. It is the branch word at
-// a distance of 0, as the part ran it. Its one run is the distance, from bit CUBIN_BRANCH_FIRST, at its place in the
+// a distance of 0, as the part ran it. Its one run is the distance, from bit SASS_BRANCH_FIRST, at its place in the
 // tuple of the branch. The text of the form is then `BRA 0x0`. The result is 1 where the working set holds the form
 static int khw_branch_named(void)
 {
@@ -321,8 +321,8 @@ static int khw_branch_named(void)
     form->frame = (unsigned int)FRAME_BRANCH;
     form->wide = (unsigned int)WIDE_RELATION_COUNT;
     form->runs = 1u;
-    form->first[0] = CUBIN_BRANCH_FIRST;
-    form->last[0] = CUBIN_BRANCH_FIRST + CUBIN_BRANCH_BITS - 1u;
+    form->first[0] = SASS_BRANCH_FIRST;
+    form->last[0] = SASS_BRANCH_FIRST + SASS_BRANCH_BITS - 1u;
     form->place[0] = frame_place_number((unsigned int)FRAME_BRANCH);
     form->type[0] = KHW_TYPE_IMMEDIATE;
     form->survivors = 1u;

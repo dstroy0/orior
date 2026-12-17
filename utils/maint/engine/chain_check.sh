@@ -193,7 +193,8 @@ chain_programs()
         "$NVIDIA/tables/nvidia_read.c" "$NVIDIA/tables/choices.c" "$NVIDIA/tables/nvidia_print.c" "$TOP/includes/parsers/line_read.c" "$TOP/includes/file_defs/qry/writer/qry_member.c" \
         "${PLATFORM_QRY_RUN[@]}" "$TOP/includes/file_defs/qry/qry_read.c" "${CHAIN_BASE[@]}"
     chain_program naming_check "$CHECKS/vendor_bin_layouts/nvidia/naming_check.c" \
-        "$TOP/includes/file_defs/khw/khw_machine_write/pieces.c" "$TOP/includes/file_defs/khw/khw_machine_write/kernel.c" \
+        "$TOP/includes/file_defs/khw/khw_machine_write/pieces.c" "$TOP/includes/file_defs/khw/khw_machine_write/form_text.c" \
+        "$TOP/includes/file_defs/khw/khw_machine_write/kernel.c" \
         "$TOP/includes/file_defs/khw/khw_machine_write/opening.c" "$NVIDIA/tables/nvidia_read.c" "$NVIDIA/tables/choices.c" \
         "$NVIDIA"/sass_machine/*.c "$NVIDIA"/sass_assemble/*.c "$NVIDIA/cubin_write.c" "$LAYOUTS/container_write.c" \
         "$LAYOUTS/container_pattern.c" "$LAYOUTS/container_layout.c" "${CHAIN_FORMATS[@]}"

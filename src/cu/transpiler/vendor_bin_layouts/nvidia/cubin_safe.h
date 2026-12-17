@@ -179,18 +179,8 @@ const char *cubin_safe_mnemonic(unsigned long long low, unsigned long long high)
 #define CUBIN_BRANCH_STICK_LOW 0xfffffff000007947ULL
 #define CUBIN_BRANCH_STICK_HIGH 0x000fc0000383ffffULL
 
-// The distance of a branch: its first bit and its count of bits. It is a signed count of steps of 4 bytes from the
-// place after the branch. The three branches of the `measuring_stick` agree with it. `@!P0 BRA 0x210` at 0x1c0 holds
-// 0x10 at bit 34, a distance of 0x40
-#define CUBIN_BRANCH_FIRST 34u
-#define CUBIN_BRANCH_BITS 48u
-#define CUBIN_BRANCH_STEP 4LL
-
-// The relation of the branch form that the part answered
+// The relation of the branch form that the part answered. Its distance is the field of sass_machine.h
 #define CUBIN_BRANCH_RELATION "frame.branch"
-
-// The signed distance in bytes of the branch `low` and `high` from the place after it
-long long cubin_branch_distance(unsigned long long low, unsigned long long high);
 
 // 1 where `low` and `high` is a branch that the gate passes, read against `machine`. The reference is the branch form
 // of the machine, else the self branch of the `measuring_stick`. Only the distance and the schedule of the branch can

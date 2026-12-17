@@ -658,6 +658,14 @@ int program_main(int count, char **words)
     KhwForm branch;
     hand_form(&branch, "frame.branch", 0x0000000000007947ULL, 0x000fc00003800000ULL, branch_runs, 1u);
     check_text(&branch, "BRA 0x0", "a branch form takes its name from the BRA row and prints its distance");
+    // The distance prints as its signed count of bytes, as the assembler reads it. The self branch of the
+    // `measuring_stick` goes back 16 bytes. The branch at 0x1c0 of the `measuring_stick` holds 0x10 steps
+    KhwForm back;
+    hand_form(&back, "frame.branch", 0xfffffff000007947ULL, 0x000fc0000383ffffULL, branch_runs, 1u);
+    check_text(&back, "BRA -0x10", "a branch back prints its distance as a negative count of bytes");
+    KhwForm forward;
+    hand_form(&forward, "frame.branch", 0x0000004000007947ULL, 0x000fc00003800000ULL, branch_runs, 1u);
+    check_text(&forward, "BRA 0x40", "a branch forward prints its distance as a count of bytes, four to a step");
     static SassMachine s_branch_machine;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_branch_machine, .bytes = sizeof(s_branch_machine), .val = 0);
     khw_text_composed(&branch, text, sizeof(text));

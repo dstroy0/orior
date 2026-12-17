@@ -204,6 +204,22 @@ unsigned long long sass_exit_encoding(const SassMachine *machine);
 // the bits of the low word that name an operation and its operands' types, its operation key
 #define SASS_OPERATION_MASK 0xfffULL
 
+// The distance of a branch: a signed count of steps of 4 bytes from the place after the branch, from bit 34 to bit 81.
+// Bits 32 and 33 below it belong to the operation. BRA, BRA.U and BRA.DIV hold the same distance and 0, 1 and 2 there.
+// The three branches of the `measuring_stick` agree with it. `@!P0 BRA 0x210` at 0x1c0 holds 0x10 at bit 34, a
+// distance of 0x40
+#define SASS_BRANCH_FIRST 34u
+#define SASS_BRANCH_BITS 48u
+#define SASS_BRANCH_STEP 4u
+
+// 1 where a number run from bit `first` to bit `last` is the distance of a branch. The run starts at the distance and
+// goes on into the high word. A run that starts there and ends inside the low word is a field of its own. The code of
+// BPT.TRAP is such a field, three bits from bit 34
+int sass_branch_run(unsigned int first, unsigned int last);
+
+// the signed distance in bytes of the branch `low` and `high` from the place after it
+long long sass_branch_distance(unsigned long long low, unsigned long long high);
+
 // 1 where `operation` transfers control or waits. Such an operation can loop or stall the part: a branch, a call, a
 // return, a barrier, a sleep and a trap. A straight instruction falls through to the next and cannot loop by itself
 int sass_operation_control_or_wait(const char *operation);

@@ -181,11 +181,11 @@ static void check_branch(long long distance, unsigned long long *low, unsigned l
     const unsigned long long form_high = (learned != NULL) ? learned->high : CUBIN_BRANCH_STICK_HIGH;
     // Explicit cast takes the signed count of steps as its bits, two's complement, kept to the width of the field
     const unsigned long long steps =
-        (unsigned long long)(distance / CUBIN_BRANCH_STEP) & ((1ULL << CUBIN_BRANCH_BITS) - 1ULL);
-    const unsigned long long low_bits = ~0ULL << CUBIN_BRANCH_FIRST;
-    const unsigned long long high_bits = (1ULL << (CUBIN_BRANCH_FIRST + CUBIN_BRANCH_BITS - 64u)) - 1ULL;
-    *low = (form_low & ~low_bits) | (steps << CUBIN_BRANCH_FIRST);
-    *high = check_safe_high((form_high & ~high_bits) | (steps >> (64u - CUBIN_BRANCH_FIRST)));
+        (unsigned long long)(distance / SASS_BRANCH_STEP) & ((1ULL << SASS_BRANCH_BITS) - 1ULL);
+    const unsigned long long low_bits = ~0ULL << SASS_BRANCH_FIRST;
+    const unsigned long long high_bits = (1ULL << (SASS_BRANCH_FIRST + SASS_BRANCH_BITS - 64u)) - 1ULL;
+    *low = (form_low & ~low_bits) | (steps << SASS_BRANCH_FIRST);
+    *high = check_safe_high((form_high & ~high_bits) | (steps >> (64u - SASS_BRANCH_FIRST)));
 }
 
 // the cases of rule 2 for a branch, each with an EXIT that ends the code at `exit_low` and `exit_high`. `straight` is
