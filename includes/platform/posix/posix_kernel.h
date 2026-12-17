@@ -74,6 +74,7 @@ void kernel_error_set(int number);
 #define KERNEL_ENOSYS 38
 #define KERNEL_ENOTEMPTY 39
 #define KERNEL_ELOOP 40
+#define KERNEL_EPROTO 71
 #define KERNEL_EWOULDBLOCK 11
 #define KERNEL_EADDRINUSE 98
 #define KERNEL_ECONNRESET 104
@@ -133,6 +134,7 @@ void kernel_error_set(int number);
 #define KERNEL_LOCK_NB 4
 #define KERNEL_LOCK_UN 8
 #if defined(__linux__)
+#define KERNEL_O_ACCMODE 3
 #define KERNEL_O_RDONLY 0
 #define KERNEL_O_WRONLY 1
 #define KERNEL_O_RDWR 2
@@ -595,6 +597,9 @@ static inline embed_u32 kernel_htonl(embed_u32 value)
 #define kernel_ntohl kernel_htonl
 
 int kernel_socket(int family, int kind, int protocol);
+// two sockets joined to each other into `ends`: 0, or -1. A child process takes one end and passes a descriptor back
+// over it (kernel_send_descriptors), as fusermount3 hands back the descriptor of a mount of FUSE
+int kernel_socketpair(int family, int kind, int protocol, int ends[2]);
 int kernel_bind(int socket, const void *address, kernel_socklen length);
 int kernel_listen(int socket, int backlog);
 

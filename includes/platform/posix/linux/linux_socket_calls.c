@@ -16,6 +16,14 @@ int kernel_socket(int family, int kind, int protocol)
     return linux_answered_int(linux_call3(LINUX_CALL_SOCKET, (long)family, (long)kind, (long)protocol));
 }
 
+int kernel_socketpair(int family, int kind, int protocol, int ends[2])
+{
+    // Explicit casts carry the words of the call as the words of the instruction
+    const long answer = linux_call4(LINUX_CALL_SOCKETPAIR, (long)family, (long)kind, (long)protocol, (long)ends);
+    linux_written(answer, ends, 2u * sizeof(int));
+    return linux_answered_int(answer);
+}
+
 int kernel_bind(int socket, const void *address, kernel_socklen length)
 {
     // Explicit casts carry the words of the call as the words of the instruction

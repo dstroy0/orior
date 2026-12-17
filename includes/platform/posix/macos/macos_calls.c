@@ -501,6 +501,11 @@ int kernel_listen(int socket, int backlog)
     return listen(socket, backlog);
 }
 
+int kernel_socketpair(int family, int kind, int protocol, int ends[2])
+{
+    return socketpair(family, kind, protocol, ends);
+}
+
 int kernel_accept(int socket, void *address, kernel_socklen *length)
 {
     // Explicit cast reads the address as the head of an address of a socket
