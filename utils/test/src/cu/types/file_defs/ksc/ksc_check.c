@@ -291,6 +291,34 @@ int program_main(int count, char **words)
     check_that((ksc_reach_count(&s_reach, 10u, 13u) == 13u) && (ksc_reach_count(&s_reach, 11u, 13u) == 14u),
                "reach: the least count at or above the one given");
 
+    // Each count is a question of its own. The rows of `register past 1` go, and the rows of `register past 12` and
+    // `register past 13` stay. Thus pairs past and the reach pass each keep the counts of the other
+    static KscFile s_counts;
+    ksc_line_add(&s_counts, "ksc part");
+    ksc_line_add(&s_counts, "run answers 00000002 register past 12");
+    ksc_line_add(&s_counts, "run answers 00000003 register past 13");
+    ksc_line_add(&s_counts, "run answers 00000001 register past 1");
+    const char *const count_rows[1] = {"run answers 00000001 register past 1"};
+    KfileLineTable counts_removed = {0};
+    check_that(
+        ksc_rows_replaced_traced_by(&s_counts, "run", "register past 1", count_rows, 0u, WHO_HERE, &counts_removed) &&
+            (counts_removed.lines == 1u),
+        "reach: a count's question lets go its own row");
+    kfile_line_table_free(&counts_removed);
+    check_that(
+        ksc_rows_replaced_traced_by(&s_counts, "run", "register past 1", count_rows, 1u, WHO_HERE, &counts_removed) &&
+            (counts_removed.lines == 0u),
+        "reach: a count's row goes again with no row let go");
+    kfile_line_table_free(&counts_removed);
+    unsigned int counts_kept = 0u;
+    for (unsigned int at = 0u; at < s_counts.lines; at += 1u)
+    {
+        const char *const line = line_of(&s_counts, at);
+        counts_kept += (ksc_row_read(line, "run", &s_row) && ksc_reach_read(&s_row, &s_reach)) ? 1u : 0u;
+    }
+    check_that(counts_kept == 3u, "reach: the rows of counts 12 and 13 stay beside the row of count 1");
+    ksc_free(&s_counts);
+
     if (count >= 3)
     {
         check_that(ksc_read(&s_file, words[2]) && (s_file.lines != 0u), "a part's .ksc reads");

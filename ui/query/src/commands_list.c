@@ -92,8 +92,8 @@ static const char *s_part[QUERY_NAMES_MAX];
 
 static const char *const s_leave_choices[] = {"all", "none"};
 static const char *const s_dry_choices[] = {"dry"};
-static const char *const s_learn_steps[] = {"discover", "seed",   "turns",  "registers", "costs",     "stale",
-                                            "late",     "branch", "rounds", "dry",       "enumerate", "clock"};
+static const char *const s_learn_steps[] = {"discover", "seed",  "turns",  "registers", "costs",     "stale", "late",
+                                            "branch",   "reach", "rounds", "dry",       "enumerate", "clock"};
 static const char *const s_writers[] = {"bridge", "krs", "gsm"};
 static const char *const s_pairs_modes[] = {"frame", "fixed", "pair",  "cost",          "stall", "register",
                                             "past",  "queue", "curve", "text_identity", "stick", "writings"};

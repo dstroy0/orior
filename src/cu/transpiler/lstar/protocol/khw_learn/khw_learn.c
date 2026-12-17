@@ -100,6 +100,8 @@ static int khw_learn_run(int count, char **word)
     //     --stale (khw_late_run).
     //   - [--branch <schema>] asks whether a branch that every thread takes goes over the place that it names, with
     //     the forms filled as for --stale (khw_branch_run).
+    //   - [--reach <schema>] asks how far a code reaches at each count below the least count that the .ksc answers.
+    //     The forms fill as for --stale (khw_reach_run).
     // A cross-check reads the questions of each round before the carry (run_channel.h). The turns or register-runs of
     // a form reach the part only after the vendor read them
     unsigned int rounds = 1u;
@@ -117,6 +119,7 @@ static int khw_learn_run(int count, char **word)
     const char *stale = NULL;
     const char *late = NULL;
     const char *branch = NULL;
+    const char *reaching = NULL;
     for (int at = 7; at < split; at += 1)
     {
         if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -180,6 +183,13 @@ static int khw_learn_run(int count, char **word)
                  ((at + 1) < split))
         {
             branch = word[at + 1];
+            at += 1;
+        }
+        else if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                             .other = "--reach", .ci = EMBED_FALSE)) &&
+                 ((at + 1) < split))
+        {
+            reaching = word[at + 1];
             at += 1;
         }
         else
@@ -305,7 +315,7 @@ static int khw_learn_run(int count, char **word)
     // part only after the vendor read them. The working set is the blob KHW_WORK_NAME of the run, which the passes
     // hand each other. Each pass finds the position again, from the code of the kernel
     if ((discover != 0) || (turns != 0) || (registers != 0) || (costs != 0) || (stale != NULL) || (late != NULL) ||
-        (branch != NULL))
+        (branch != NULL) || (reaching != NULL))
     {
         KhwAnswered kernel;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &kernel, .bytes = sizeof(kernel), .val = 0);
@@ -469,7 +479,7 @@ static int khw_learn_run(int count, char **word)
             }
             return 0;
         }
-        if ((stale != NULL) || (late != NULL) || (branch != NULL))
+        if ((stale != NULL) || (late != NULL) || (branch != NULL) || (reaching != NULL))
         {
             // the part's ruleset beside the machine file, its .krs, and its .ksc for the rows
             char krs_path[1024];
@@ -479,9 +489,10 @@ static int khw_learn_run(int count, char **word)
                 mmgr_line_put(&buffer_line, ".krs");
                 (void)mmgr_line_finish(&buffer_line);
             }
-            return (branch != NULL) ? khw_branch_run(reach, krs_path, branch)
-                   : (late != NULL) ? khw_late_run(reach, krs_path, late)
-                                    : khw_stale_run(reach, krs_path, stale);
+            return (reaching != NULL) ? khw_reach_run(reach, krs_path, reaching)
+                   : (branch != NULL) ? khw_branch_run(reach, krs_path, branch)
+                   : (late != NULL)   ? khw_late_run(reach, krs_path, late)
+                                      : khw_stale_run(reach, krs_path, stale);
         }
         if (costs != 0)
         {

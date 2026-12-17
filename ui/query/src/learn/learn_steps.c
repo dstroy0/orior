@@ -122,13 +122,14 @@ EMBED_INLINE int query_learn_pass(const LearnStepsCtx *args)
     mmgr_line_finish(&step_line);
     EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_words,
                .word_text = step_word);
-    // the stale, late and branch passes take the schema's ruleset, whose fixed registers fill the forms of the part's
-    // ruleset
+    // the stale, late, branch and reach passes take the schema's ruleset, whose fixed registers fill the forms of the
+    // part's ruleset
     static char s_schema[QUERY_PATH_MAX_LEN];
     if ((args->step->type == QUERY_LEARN_PASS) &&
         (cellul.eq(&(CatenaFinitaCfg){.src = args->step->word_text, .other = "stale", .cap = CLI_POOL_BYTES}) ||
          cellul.eq(&(CatenaFinitaCfg){.src = args->step->word_text, .other = "late", .cap = CLI_POOL_BYTES}) ||
-         cellul.eq(&(CatenaFinitaCfg){.src = args->step->word_text, .other = "branch", .cap = CLI_POOL_BYTES})))
+         cellul.eq(&(CatenaFinitaCfg){.src = args->step->word_text, .other = "branch", .cap = CLI_POOL_BYTES}) ||
+         cellul.eq(&(CatenaFinitaCfg){.src = args->step->word_text, .other = "reach", .cap = CLI_POOL_BYTES})))
     {
         EMBED_CALL(query_context_under_internal.at, QueryContextUnderCtx, .context_read = context,
                    .under = QUERY_TABLE "/sass.krs", .path_out = s_schema);

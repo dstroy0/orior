@@ -374,7 +374,7 @@
       "items": [
         { "label": "menu.protocol.course", "command": "course", "args": "[--from <step>] [--leave all|none]", "console": true },
         { "label": "menu.protocol.query", "command": "query", "args": "--<from> --<to> [--<part>] [--dry] [--leave all|none]", "console": true, "hidden": true },
-        { "label": "menu.protocol.learn", "command": "learn", "args": "discover|turns|registers|costs|stale [--base <cu>] | seed <listing.sass> | rounds [<n>] | dry [<n>] | enumerate <place> | clock [<from> [<words>]] [--leave all|none]", "console": true, "hidden": true },
+        { "label": "menu.protocol.learn", "command": "learn", "args": "discover|turns|registers|costs|stale|late|branch|reach [--base <cu>] | seed <listing.sass> | rounds [<n>] | dry [<n>] | enumerate <place> | clock [<from> [<words>]] [--leave all|none]", "console": true, "hidden": true },
         { "label": "menu.protocol.cross", "command": "cross", "args": "[--base <cu>] [--leave all|none]", "console": true, "hidden": true },
         { "label": "menu.protocol.write", "command": "write", "args": "bridge [<ruleset>...] | krs | gsm [--leave all|none]", "console": true, "hidden": true },
         { "label": "menu.protocol.pairs", "command": "pairs", "args": "<mode> [<words>] [--part <part>] [--to <language>] [--dry] [--seed <n>] [--trace <folder>] [--leave all|none]", "console": true, "hidden": true },

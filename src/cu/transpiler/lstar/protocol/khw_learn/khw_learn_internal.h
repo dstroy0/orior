@@ -464,4 +464,10 @@ int khw_late_run(const char *ksc_path, const char *krs_path, const char *schema_
 // program
 int khw_branch_run(const char *ksc_path, const char *krs_path, const char *schema_path);
 
+// The reach pass (learn reach). A whole code of the fewest registers stores one word from each thread. At each count
+// below the least count that the .ksc at `ksc_path` answers, the register of the word walks down from the count. The
+// highest register that answers gives the reach of the count. The texts come as for khw_late_run, and each row goes
+// in that .ksc: `run answers <past> register past <count>`. The result is the exit code of the program
+int khw_reach_run(const char *ksc_path, const char *krs_path, const char *schema_path);
+
 #endif

@@ -55,6 +55,40 @@ static int past_code_read(const char *engine, const char *number, unsigned int f
     return 1;
 }
 
+// The rows of the counts `first` to `last` put in the .ksc at `ksc`. The row of a count is row_of[count], and a count
+// whose row is NULL keeps no row. Each count is its own question, `register past <count>`. Thus a count that the walk
+// does not ask keeps the row that another pass wrote (khw_reach_run). The rows let go go in the .krf beside the .ksc.
+// The result is 1, or 0 where the .ksc did not read or write
+static int past_rows_written(const char *ksc, unsigned int first, unsigned int last, const char *const *row_of)
+{
+    KscFile file = {};
+    const Who who = WHO_HERE;
+    char krf[1200];
+    krf_path_beside(ksc, krf, sizeof(krf));
+    int written = ksc_read(&file, ksc);
+    for (unsigned int count = first; written && (count <= last); count += 1u)
+    {
+        char question[64];
+        VerbaLinea question_line = mmgr_line_over(question, sizeof(question));
+        mmgr_line_put(&question_line, "register past ");
+        mmgr_line_decimal(&question_line, count, 1u);
+        (void)mmgr_line_finish(&question_line);
+        const char *const rows[1] = {row_of[count]};
+        KfileLineTable removed = {};
+        written =
+            ksc_rows_replaced_traced_by(&file, "run", question, rows, (row_of[count] != NULL) ? 1u : 0u, who, &removed);
+        if (written && (removed.lines != 0u) &&
+            !krf_removed_by(krf, "ksc", "replaced", removed.line, removed.lines, who))
+        {
+            walk_said("past", ": the rows let go could not be recorded in ", krf, "");
+        }
+        kfile_line_table_free(&removed);
+    }
+    written = written && ksc_write_by(&file, ksc, who);
+    ksc_free(&file);
+    return written;
+}
+
 // How far a container's code reaches, queried of the part at each count it declares (P11 Step 9, the fewest
 // registers). A container that declares d registers gives code R0 through R(d - past) and no other. One past that
 // faults the part with a register out of range (sass_machine.h, `register past <count>`). The past can differ from
@@ -73,8 +107,9 @@ static int past_code_read(const char *engine, const char *number, unsigned int f
 // faults the part ends its carrier, and the channel carries the questions before it again on a new one
 // (run_channel.h).
 //
-// Each answered count goes to the .ksc as `run answers <past> register past <count>`, and the rows replace every row
-// of the question. The run's blob past.txt contains every query with what came back
+// Each answered count goes to the .ksc as `run answers <past> register past <count>`. The rows replace the rows of the
+// counts that the walk asks, and no other (past_rows_written). The run's blob past.txt contains every query with what
+// came back
 int identity_past(const char *engine, const char *answers, const char *ksc, const char *folder,
                   const char *const *carrier)
 {
@@ -177,8 +212,10 @@ int identity_past(const char *engine, const char *answers, const char *ksc, cons
         mmgr_line_ch(line, '\n');
         return alike;
     };
+    // the row of each count that the walk answers, by count, and NULL at a count with no answer
     static char s_rows[PAST_FIRSTS][64];
-    static const char *s_row_texts[PAST_FIRSTS];
+    static const char *s_row_of[PAST_FIRSTS];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_row_of, .bytes = sizeof(s_row_of), .val = 0);
     unsigned int rows = 0u;
     for (unsigned int count = fewest + 1u; count <= highest; count += 1u)
     {
@@ -197,13 +234,13 @@ int identity_past(const char *engine, const char *answers, const char *ksc, cons
         {
             continue;
         }
-        VerbaLinea row_line = mmgr_line_over(s_rows[rows], sizeof(s_rows[rows]));
+        VerbaLinea row_line = mmgr_line_over(s_rows[count], sizeof(s_rows[count]));
         mmgr_line_put(&row_line, "run answers ");
         mmgr_line_hex(&row_line, count - reached, 8u);
         mmgr_line_put(&row_line, " register past ");
         mmgr_line_decimal(&row_line, count, 1u);
         (void)mmgr_line_finish(&row_line);
-        s_row_texts[rows] = s_rows[rows];
+        s_row_of[count] = s_rows[count];
         rows += 1u;
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  declaring ");
@@ -229,7 +266,7 @@ int identity_past(const char *engine, const char *answers, const char *ksc, cons
         walk_said("past", ": no chain answers alike declaring any count, and no answer", "", "");
         return 1;
     }
-    if (!ksc_answers_write(ksc, "register past", s_row_texts, rows))
+    if (!past_rows_written(ksc, fewest + 1u, highest, s_row_of))
     {
         walk_said("past", ": ", ksc, " could not be written");
         return 1;
