@@ -71,7 +71,7 @@ LINEA_OBJECTS=("${EXACT_TYPES_DEVICE_LINE[@]}")
 # the formats with the line: the ruleset reader reads a ruleset's .ksc as the run stores it (qry_member.h)
 shared_objects_built SHARED_WORDS "${FILE_DEFS_FORMATS[@]}" "${EXACT_TYPES_INTEGERS[@]}" "${EXACT_TYPES_PLATFORM[@]}" \
     "$INTEGERS/exact_record/exact_record.c" "$TOP/includes/exact_types/integerfloats/edouble/edouble_record.c" "$CYCLE/cycle.c" "$SNAPPY"/*.c "$ZSTD"/*.c \
-    "$ROOT/src/parquet/parquet.c" "$TOWER/tower_host.c" "$COMPRESSION/compression_context.c" "$COMPRESSION"/kcr_*.c \
+    "$ROOT/src/parquet/parquet.c" "$TOP/includes/codecs/tower/tower_host.c" "$COMPRESSION/compression_context.c" "$COMPRESSION"/kcr_*.c \
     || exit 1
 OBJECTS=("${LINEA_OBJECTS[@]}" "${SHARED_OBJECTS[@]}")
 tessera_build "${LINEA_OBJECTS[@]}" || exit 1

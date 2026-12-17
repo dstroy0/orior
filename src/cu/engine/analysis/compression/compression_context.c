@@ -10,15 +10,15 @@
 //
 // The file is C and reads no device. A program codes and decodes a crystal's stream with this file, the coder and the
 // host's tower, and with no other part of the engine
+#include "../../../../../includes/codecs/tower/tower_lifting.h"
 #include "../../../../../includes/platform/platform.h"
-#include "compression_internal.h"
-#include "kcr_codec.h"
-#include "kcr_strip.h"
-#include "../tower/tower_lifting.h"
+#include "../../../../../includes/ticket_order/ticket_order.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "compression_internal.h"
 #include "embed_atomic.h"
 #include "embed_ticket_ring.h"
-#include "../../../../../includes/ticket_order/ticket_order.h"
+#include "kcr_codec.h"
+#include "kcr_strip.h"
 #include "memoria_operor/memoria_operor.h"
 
 #define COMPRESSION_CONTEXT_PLACE platform_place_g_program_owner

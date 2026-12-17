@@ -7,7 +7,7 @@
 #include "compression_internal.h"
 
 #include "../../../../../includes/platform/platform_device.h"
-#include "../tower/tower_lifting.h"
+#include "../../../../../includes/codecs/tower/tower_lifting.h"
 #include "kcr_strip.h"
 #include "memoria_operor/memoria_operor.h"
 

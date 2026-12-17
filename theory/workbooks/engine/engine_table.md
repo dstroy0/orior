@@ -992,7 +992,7 @@ A number in this table is a debt unless it is the width of a word or the specifi
 | `UNIT_SWEEP_INPUT_BITS` 16, unsigned 8 and 16 bit input only | unit_sweep.cu, `engine_source_read` | the input's depth | a source deeper or signed needs a representation, not a refusal (the RSNA ruling: signed stored + 2^15 into the u16 lane, Doug to confirm). The unit sweep takes planes of any declared width (M2); its volume path and `engine_source_read` stay at 16 |
 | `ENGINE_AXES` 3 | engine_config.h | three spatial axes | a word of the problem, but the residual, the tree and C are separable per axis |
 | `ENGINE_HISTORY_WINDOW` 11, `ENGINE_HISTORY_WINDOWS_MAX` 16 | engine_config.h | the entropy window and how many fit | a window is a scale; it belongs in the request |
-| `ENGINE_COEFFICIENT_LIMIT` 2^30 | engine_config.h, read by tower | the largest lifted coefficient | a word's width; an overflow is a request error, not a silent clip |
+| `ENGINE_COEFFICIENT_LIMIT` 2^30 | includes/codecs/tower/tower_format.h, read by tower | the largest lifted coefficient | a word's width; an overflow is a request error, not a silent clip |
 | `COMPRESSION_BLOCK` 64, 64 blocks a chunk, `COMPRESSION_K_BITS` 5, `COMPRESSION_ESCAPE` 24 | compression.cu | the Rice coder's block and chunk | chosen; measure them against the data, or let the file carry them |
 | `CRC_SEGMENT_PIXELS` 64 | crc.h | the CRC's parallel segment | no longer read by the tower (the seal replaced its CRC); crc.h goes with stage B |
 | free / 3 · 2 | schedule.cu | the share of free device memory the schedule plans against | chosen (flagged in the RSNA work); ingest, prove and flatten consult no free memory at all; tessera arbitrates the device between processes (M14) |

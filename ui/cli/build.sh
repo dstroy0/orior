@@ -191,7 +191,7 @@ done
 # from here
 for source in "$TOP/src/cu/engine/analysis/compression"/kcr_*.c \
     "$TOP/src/cu/engine/analysis/compression/compression_context.c" \
-    "$TOP/src/cu/engine/analysis/tower/tower_host.c"; do
+    "$TOP/includes/codecs/tower/tower_host.c"; do
     SOURCES+=("$source")
 done
 # the read of a PNG image, which a theme shows behind the window's editor. Its data comes through the inflate, and the

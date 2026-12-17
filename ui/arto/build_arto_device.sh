@@ -52,7 +52,7 @@ source "$TOP/includes/file_defs/file_defs.sh"
 source "$TOP/includes/exact_types/exact_types.sh"
 
 # the folders whose C arto links, as build_arto.sh names them
-PORTABLE=(cu/engine/analysis/tower cu/engine/analysis/compression ../includes/file_defs/krep ../includes/formats/stack
+PORTABLE=(../includes/codecs/tower cu/engine/analysis/compression ../includes/file_defs/krep ../includes/formats/stack
           ../includes/formats/cfg_json ../includes/formats/zarr ../includes/codecs/zstd ../includes/codecs/inflate
           ../includes/codecs/deflate ../includes/codecs/lz4 ../includes/codecs/snappy ../includes/codecs/blosc
           ../includes/formats/tiff ../includes/formats/hdf5 ../includes/codecs/zip ../includes/formats/dicom ../includes/codecs/ljpeg

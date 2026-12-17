@@ -8,7 +8,7 @@
 #include "kcr_codec.h"
 #include "kcr_core.h"
 // the floor of a shift, toward minus infinity, as the tower rounds on the host and the device alike
-#include "../tower/tower_lifting.h"
+#include "../../../../../includes/codecs/tower/tower_lifting.h"
 
 // One value in its contexts: encoded from `*value`, or decoded into it
 void kcr_value_code(KcrRange *range, KcrModel *model, const KcrContexts *contexts, int *value);

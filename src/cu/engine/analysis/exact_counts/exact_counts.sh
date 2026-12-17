@@ -37,7 +37,7 @@ INGEST=("$TOP/includes/formats/dicom"/dicom_*.c "$TOP/includes/codecs/ljpeg/ljpe
 # the static voxels are the noise detector's, in C
 STATIC="$HERE/../noise_detector/noise_detector_static"
 SOURCES=("$HERE/exact_counts_frames.c" "$HERE/exact_counts.c" "$HERE/exact_counts_transfer.c"
-    "$HERE/exact_counts_code.c" "$HERE/exact_counts_arith.c" "$STATIC.c" "$KCR"/kcr_*.c "$TOWER/tower_host.c"
+    "$HERE/exact_counts_code.c" "$HERE/exact_counts_arith.c" "$STATIC.c" "$KCR"/kcr_*.c "$TOP/includes/codecs/tower/tower_host.c"
     "${INGEST[@]}"
     "${EXACT_TYPES_INTEGERS[@]}"
     "${EXACT_TYPES_PLATFORM_PROGRAM[@]}")
@@ -46,7 +46,7 @@ built="$BINARY"
 stale=0
 [ -f "$built" ] || stale=1
 for source in "${SOURCES[@]}" "$HERE/exact_counts.h" "$STATIC.h" "$KCR/kcr_codec.h" "$KCR/kcr_internal.h" \
-    "$TOWER/tower.h" "$TOWER/tower_lifting.h"; do
+    "$TOWER/tower.h" "$TOP/includes/codecs/tower/tower_lifting.h" "$TOP/includes/codecs/tower/tower_format.h"; do
     [ "$source" -nt "$built" ] && stale=1
 done
 if [ "$stale" -eq 1 ]; then

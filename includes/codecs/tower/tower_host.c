@@ -4,7 +4,7 @@
 // tower_lifting.h's, the one that the device's kernels run, in the order of tower_lift and tower_lower. Thus a host
 // with no device gives the engine's coefficients, and no second transform exists. The host also lifts by a ruleset of
 // TowerLiftingStep, which the device does not
-#include "tower.h"
+#include "tower_format.h"
 #include "tower_lifting.h"
 
 void tower_floors(const unsigned long long *extent, TowerFloors *floors)

@@ -4,9 +4,9 @@
 #ifndef TOWER_INTERNAL_H
 #define TOWER_INTERNAL_H
 
+#include "../../../../../includes/codecs/tower/tower_lifting.h"
 #include "../../../../../includes/platform/platform_device.h"
 #include "tower.h"
-#include "tower_lifting.h"
 
 #include "../../../../../includes/platform/platform.h"
 #include "../../runtime/daemon/tessera_job.h"

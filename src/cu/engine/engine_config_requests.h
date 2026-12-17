@@ -105,8 +105,6 @@ extern "C"
 
 #define ENGINE_RESIDUAL_BOTH_PROVED 2u
 
-#define ENGINE_COEFFICIENT_LIMIT (1LL << 30)
-
     // A program resident on the device keeps a block: what it is, what the scheduler sends it, where it is and how it
     // left. The program runs on its own, and checks in to its block as it goes. It yields before its time to live runs
     // out, and leaves in the block all that a launch needs to resume it. The scheduler writes only the command.

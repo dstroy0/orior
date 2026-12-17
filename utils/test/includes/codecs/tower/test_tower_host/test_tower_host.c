@@ -3,8 +3,8 @@
 // test_tower_host.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // src/cu/engine/analysis/tower/tower_host.c
-#include "src/cu/engine/analysis/tower/tower.h"
-#include "src/cu/engine/analysis/tower/tower_lifting.h"
+#include "includes/codecs/tower/tower_format.h"
+#include "includes/codecs/tower/tower_lifting.h"
 #include "unity.h"
 
 #define TOWER_HOST_TEST_LANES 168000u

@@ -3430,3 +3430,8 @@ number	source
 0x0d68	utils/test/src/includes/reddo2d/edit_test.c
 0x0d69	includes/codecs/obsignatio/obsignatio.h
 0x0d6a	includes/codecs/obsignatio/obsignatio_internal.h
+0x0d6b	includes/codecs/tower/tower_format.h
+0x0d6c	includes/codecs/tower/tower_host.c
+0x0d6d	includes/codecs/tower/tower_lifting.h
+0x0d6e	utils/test/includes/codecs/tower/test_tower_host/test_tower_host.c
+0x0d6f	utils/test/includes/codecs/tower/test_tower_host/unity_runner.c

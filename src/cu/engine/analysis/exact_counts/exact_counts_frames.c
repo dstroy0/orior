@@ -7,11 +7,11 @@
 //
 //     exact_counts <frames.u16le> <width> <height> <first frame> <frames>
 #include "../../../../../includes/codecs/inflate/inflate.h"
+#include "../../../../../includes/codecs/tower/tower_lifting.h"
 #include "../../../../../includes/exact_types/integers/exact_integer.h"
-#include "../compression/kcr_codec.h"
-#include "../tower/tower_lifting.h"
 #include "../../../../../includes/formats/dicom/dicom.h"
 #include "../../../../../includes/platform/platform.h"
+#include "../compression/kcr_codec.h"
 #include "../noise_detector/noise_detector_static.h"
 #include "exact_counts.h"
 

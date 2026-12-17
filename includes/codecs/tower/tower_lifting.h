@@ -6,8 +6,8 @@
 #ifndef TOWER_LIFTING_H
 #define TOWER_LIFTING_H
 
-#include "../../engine_config.h"
 #include "embed_types.h"
+#include "tower_format.h"
 
 // One step of the tower. It holds the region of a floor over the strides of the whole extent, its values, and the axis
 // that the step lifts
