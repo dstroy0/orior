@@ -13,6 +13,12 @@ speed 60
 atlas raze raze.skeleton
 atlas fx fx.skeleton
 map stage stage.tmx
+sound impact sounds/impact.wav
+sound block sounds/block.wav
+sound swing sounds/swing.wav
+sound jump sounds/jump.wav
+sound land sounds/land.wav
+sound knockout sounds/knockout.wav
 font ../../ui/plugins/latin/font.pen 12
 object fighter solid true gravity 0.4 sprite_index raze.raze.idle mask_index raze.raze.idle depth -2 pushbox 14 root_motion true ragdoll true strength 0.9 damping 0.6 falloff 0.85
 object fighter.p1 image_blend 4aa8ff
@@ -78,6 +84,7 @@ create.hit self.alarm.0.set(self.active)
 create.hit self.hspeed.set(self.image_xscale)
 create.hit self.hspeed.multiply(self.rush)
 create.hit self.vspeed.set(self.drop)
+create.hit audio_play_sound(swing)
 alarm.0.hit self.destroy
 animation_end.spark self.destroy
 create.ghost self.image_index.set(6)
@@ -90,6 +97,7 @@ step self.state.below(3) self.x.above(fighter.p1.x) fighter.p2.image_xscale.set(
 step.fighter self.move.equal(10) self.state.below(2) self.vspeed.set(-6.6)
 step.fighter self.move.equal(10) self.state.below(2) self.sprite_index.set(raze.raze.jump)
 step.fighter self.move.equal(10) self.state.below(2) self.image_index.set(0)
+step.fighter self.move.equal(10) self.state.below(2) audio_play_sound(jump)
 step.fighter self.move.equal(10) self.state.below(2) self.state.set(2)
 step.fighter self.move.equal(10) self.state.equal(2) self.move.set(0)
 step.fighter self.move.equal(11) self.state.equal(0) self.hspeed.set(0)
@@ -218,9 +226,11 @@ animation_end.fighter self.state.equal(7) self.state.set(0)
 animation_end.fighter self.state.equal(6) self.sprite_index.set(raze.raze.down)
 step.fighter self.state.equal(2) self.vspeed.equal(0) self.y.above(150) self.sprite_index.set(raze.raze.idle)
 step.fighter self.state.equal(2) self.vspeed.equal(0) self.y.above(150) self.hspeed.set(0)
+step.fighter self.state.equal(2) self.vspeed.equal(0) self.y.above(150) audio_play_sound(land)
 step.fighter self.state.equal(2) self.vspeed.equal(0) self.y.above(150) self.state.set(0)
 step.fighter self.state.equal(3) self.move.equal(22) self.vspeed.equal(0) self.y.above(150) self.sprite_index.set(raze.raze.idle)
 step.fighter self.state.equal(3) self.move.equal(22) self.vspeed.equal(0) self.y.above(150) self.hspeed.set(0)
+step.fighter self.state.equal(3) self.move.equal(22) self.vspeed.equal(0) self.y.above(150) audio_play_sound(land)
 step.fighter self.state.equal(3) self.move.equal(22) self.vspeed.equal(0) self.y.above(150) self.state.set(0)
 step.fighter self.state.equal(0) self.move.equal(22) self.move.set(0)
 step.fighter self.state.equal(4) self.y.above(150) self.hspeed.multiply(0.85)
@@ -233,6 +243,7 @@ alarm.2.fighter self.state.equal(4) self.y.above(150) self.strength.set(0.9)
 alarm.2.fighter self.state.equal(4) self.y.above(150) self.state.set(0)
 alarm.3.fighter self.image_speed.set(1)
 step.fighter self.state.above(0) self.image_speed.below(0) self.image_speed.set(1)
+step.fighter self.health.below(1) self.state.below(6) audio_play_sound(knockout)
 step.fighter self.health.below(1) self.state.below(6) self.sprite_index.set(raze.raze.fall)
 step.fighter self.health.below(1) self.state.below(6) self.image_index.set(0)
 step.fighter self.health.below(1) self.state.below(6) self.image_speed.set(1)
@@ -251,6 +262,7 @@ step.fighter self.health.below(1) self.state.below(6) self.state.set(6)
 collision.fighter.p2.hit.p1 self.state.equal(5) other.throw.equal(1) self.state.set(0)
 collision.fighter.p2.hit.p1 self.state.equal(5) self.hspeed.set(other.image_xscale)
 collision.fighter.p2.hit.p1 self.state.equal(5) self.hspeed.multiply(2)
+collision.fighter.p2.hit.p1 self.state.equal(5) audio_play_sound(block)
 collision.fighter.p2.hit.p1 self.state.equal(5) instance.create(spark.block contact)
 collision.fighter.p2.hit.p1 self.state.below(5) self.health.add(fighter.p1.power)
 collision.fighter.p2.hit.p1 self.state.below(5) self.hspeed.set(other.image_xscale)
@@ -263,6 +275,7 @@ collision.fighter.p2.hit.p1 self.state.below(5) self.image_speed.set(0)
 collision.fighter.p2.hit.p1 self.state.below(5) self.alarm.3.set(5)
 collision.fighter.p2.hit.p1 self.state.below(5) self.move.set(0)
 collision.fighter.p2.hit.p1 self.state.below(5) self.image_alpha.set(1)
+collision.fighter.p2.hit.p1 self.state.below(5) audio_play_sound(impact)
 collision.fighter.p2.hit.p1 self.state.below(5) instance.create(spark contact)
 collision.fighter.p2.hit.p1 self.state.below(5) fighter.p1.image_speed.set(0)
 collision.fighter.p2.hit.p1 self.state.below(5) fighter.p1.alarm.3.set(5)
@@ -274,6 +287,7 @@ collision.fighter.p2.hit.p1 self.state.below(6) other.destroy
 collision.fighter.p1.hit.p2 self.state.equal(5) other.throw.equal(1) self.state.set(0)
 collision.fighter.p1.hit.p2 self.state.equal(5) self.hspeed.set(other.image_xscale)
 collision.fighter.p1.hit.p2 self.state.equal(5) self.hspeed.multiply(2)
+collision.fighter.p1.hit.p2 self.state.equal(5) audio_play_sound(block)
 collision.fighter.p1.hit.p2 self.state.equal(5) instance.create(spark.block contact)
 collision.fighter.p1.hit.p2 self.state.below(5) self.health.add(fighter.p2.power)
 collision.fighter.p1.hit.p2 self.state.below(5) self.hspeed.set(other.image_xscale)
@@ -286,6 +300,7 @@ collision.fighter.p1.hit.p2 self.state.below(5) self.image_speed.set(0)
 collision.fighter.p1.hit.p2 self.state.below(5) self.alarm.3.set(5)
 collision.fighter.p1.hit.p2 self.state.below(5) self.move.set(0)
 collision.fighter.p1.hit.p2 self.state.below(5) self.image_alpha.set(1)
+collision.fighter.p1.hit.p2 self.state.below(5) audio_play_sound(impact)
 collision.fighter.p1.hit.p2 self.state.below(5) instance.create(spark contact)
 collision.fighter.p1.hit.p2 self.state.below(5) fighter.p2.image_speed.set(0)
 collision.fighter.p1.hit.p2 self.state.below(5) fighter.p2.alarm.3.set(5)
