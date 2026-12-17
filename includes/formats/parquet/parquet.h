@@ -35,7 +35,7 @@
 #ifndef PARQUET_H
 #define PARQUET_H
 
-#include "../../../src/cu/engine/engine_config.h"
+#include "../../ingest/ingest.h"
 
 #ifdef __cplusplus
 extern "C"

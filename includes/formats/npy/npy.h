@@ -3,7 +3,7 @@
 #ifndef NPY_H
 #define NPY_H
 
-#include "../../../src/cu/engine/engine_config.h"
+#include "../../ingest/ingest.h"
 
 #ifdef __cplusplus
 extern "C"

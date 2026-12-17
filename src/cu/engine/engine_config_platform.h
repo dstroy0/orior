@@ -16,9 +16,6 @@ extern "C"
 
 #define ENGINE_AXES 3u
 
-// the bytes of the longest path, as the platform bounds a path of the environment
-#define ENGINE_PATH_CAPACITY PLATFORM_ENVIRONMENT_PATH_BYTES
-
 #if defined(__has_builtin)
 #define ENGINE_HAS_BUILTIN(builtin_) __has_builtin(builtin_)
 #else

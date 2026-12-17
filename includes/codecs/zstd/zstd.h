@@ -3,7 +3,7 @@
 #ifndef ZSTD_H
 #define ZSTD_H
 
-#include "../../../src/cu/engine/engine_config.h"
+#include "../../ingest/ingest.h"
 
 #ifdef __cplusplus
 extern "C"

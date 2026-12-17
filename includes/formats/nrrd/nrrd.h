@@ -3,7 +3,7 @@
 #ifndef NRRD_H
 #define NRRD_H
 
-#include "../../../src/cu/engine/engine_config.h"
+#include "../../ingest/ingest.h"
 
 #ifdef __cplusplus
 extern "C"

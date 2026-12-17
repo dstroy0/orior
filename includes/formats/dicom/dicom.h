@@ -3,8 +3,8 @@
 #ifndef DICOM_H
 #define DICOM_H
 
-#include "../../../src/cu/engine/engine_config.h"
 #include "../../exact_types/integers/exact_integer.h"
+#include "../../ingest/ingest.h"
 
 #ifdef __cplusplus
 extern "C"

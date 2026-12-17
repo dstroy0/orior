@@ -3,7 +3,7 @@
 #ifndef DECIMAL_DOUBLE_H
 #define DECIMAL_DOUBLE_H
 
-#include "../../../../src/cu/engine/engine_config.h"
+#include "../../../error_frame/error_frame.h"
 #include "../../integers/exact_integer.h"
 
 #ifdef __cplusplus

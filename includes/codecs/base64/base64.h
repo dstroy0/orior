@@ -6,7 +6,7 @@
 #ifndef BASE64_H
 #define BASE64_H
 
-#include "../../../src/cu/engine/engine_config.h"
+#include "../../ingest/ingest.h"
 
 #ifdef __cplusplus
 extern "C"
