@@ -3,8 +3,9 @@
 #ifndef KREP_H
 #define KREP_H
 
-#include "../../../src/cu/engine/engine_config.h"
+#include "../../ingest/ingest.h"
 #include "../../platform/platform.h"
+#include "krep_sections.h"
 
 #include "../kbo/kbo.h"
 #include "../kcr/kcr.h"
