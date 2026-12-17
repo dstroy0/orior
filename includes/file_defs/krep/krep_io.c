@@ -507,23 +507,26 @@ int krep_shard_begun(const char *path, unsigned int parent, EngineError *error)
     }
     // A shard goes to the disk a part at a time, each part after the last, and so it holds one part in memory. A run
     // keeps each of its files whole, and so it holds no shard yet
-    unsigned char head[KREP_HEAD_BYTES + (4u * KSH_HEAD_LIMBS)];
-    VerbaLinea line = mmgr_line_over((char *)head, sizeof(head) + 1u);
+    // The head's bytes, then one byte for the terminator. Each write of the line stores that terminator after its
+    // bytes, and so the line's room holds it
+    unsigned char head[KREP_HEAD_BYTES + (4u * KSH_HEAD_LIMBS) + 1u];
+    VerbaLinea line = mmgr_line_over((char *)head, sizeof(head));
     const unsigned int limbs[KSH_HEAD_LIMBS] = {KSH_FORMAT_PARTS, parent};
     return KREP_CHECK(qry_member_run() == NULL, path, error, ENGINE_ERROR_REQUEST) &&
            KREP_IO(krep_head_write(&line, KREP_TYPE_SHARD) != 0, &line, error) &&
            KREP_IO(krep_limbs_write(&line, limbs, KSH_HEAD_LIMBS) != 0, &line, error) &&
-           KREP_IO(platform_file_written(path, head, sizeof(head)) != 0, path, error);
+           KREP_IO(platform_file_written(path, head, sizeof(head) - 1u) != 0, path, error);
 }
 
 // a part's tag, its kind and its bytes, after the parts before it
 static int krep_shard_tagged(const char *path, unsigned long long kind, unsigned long long count, EngineError *error)
 {
-    unsigned char tag[KSH_TAG_WORDS * 8u];
-    VerbaLinea line = mmgr_line_over((char *)tag, sizeof(tag) + 1u);
+    // the tag's bytes, then one byte for the terminator that each write of the line stores
+    unsigned char tag[(KSH_TAG_WORDS * 8u) + 1u];
+    VerbaLinea line = mmgr_line_over((char *)tag, sizeof(tag));
     const unsigned long long words[KSH_TAG_WORDS] = {kind, count};
     return KREP_IO(krep_words_write(&line, words, KSH_TAG_WORDS) != 0, &line, error) &&
-           KREP_IO(platform_file_appended(path, tag, sizeof(tag)) != 0, path, error);
+           KREP_IO(platform_file_appended(path, tag, sizeof(tag) - 1u) != 0, path, error);
 }
 
 int krep_shard_appended(const char *path, const KrepShardPart *part, EngineError *error)
