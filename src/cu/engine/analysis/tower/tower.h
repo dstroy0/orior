@@ -74,13 +74,13 @@ extern "C"
 
     long tower_capacity(const unsigned long long extent[4], int **coefficients, EngineError *error);
 
-    // The device bytes that the tower takes for a lattice of `lanes` values, rounded to the page. That is its one
-    // pool: the coefficients and the scratch as ints, the flag and the mismatch count. 0 for no lanes or a count that
-    // no pool can use. The tower keeps the pool at the most lanes that a call asked for. A job that lifts or lowers
-    // several lattices keeps it for the largest.
+    // The device bytes that the tower takes for a lattice of `lanes` values. That is its cells: the coefficients and
+    // the scratch as ints, the flag and the mismatch count. 0 for no lanes, or for a count past 2^60. The tower keeps
+    // its cells at the most lanes that a call asked for. A job that lifts or lowers several lattices keeps them for the
+    // largest.
     unsigned long long tower_reserve_bytes(unsigned long long lanes);
 
-    // frees the pool and the edge table the tower retains between calls
+    // gives back the cells and the edge table that the tower keeps between calls
     void tower_resident_release(void);
 
     typedef struct

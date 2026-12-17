@@ -32,7 +32,6 @@
 
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/platform/platform_device.h"
-#include "../../../../../../src/cu/engine/runtime/device_pool/device_pool.h"
 #include "periodic_energy.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -69,18 +68,12 @@ static int probe_header(PlatformFile *file, ProbeRecord *record)
     return ok ? 1 : -1;
 }
 
-static unsigned long long probe_pages(unsigned long long bytes)
-{
-    return (bytes + DEVICE_POOL_PAGE_BYTES - 1ULL) / DEVICE_POOL_PAGE_BYTES;
-}
-
-// The bytes that the job declares. That is the max that any one call places on the device, with each of its cells
-// rounded up to pages. The call energy_phase_sums stores the values and the phase sums. The call energy_welford
-// stores the values and two arrays of one entry for each phase. Each gives them back before it returns. 0 where a
-// record breaks the format.
+// The bytes that the job declares. That is the max that any one call places on the device in its cells. The call
+// energy_phase_sums stores the values and the phase sums. The call energy_welford stores the values and two arrays of
+// one entry for each phase. Each gives them back before it returns. 0 where a record breaks the format.
 static unsigned long long probe_declared(PlatformFile *file)
 {
-    unsigned long long pages_max = 1ULL;
+    unsigned long long bytes_max = 0ULL;
     for (;;)
     {
         ProbeRecord record;
@@ -102,23 +95,23 @@ static unsigned long long probe_declared(PlatformFile *file)
                 return 0ULL;
             }
         }
-        const unsigned long long value_pages = probe_pages(record.length * sizeof(long long));
+        const unsigned long long value_bytes = record.length * sizeof(long long);
         // energy_recover's own bound: a range below 2 or fewer than 4 values never reaches the device
         if ((record.length >= 4ULL) && (record.reach >= 2ULL))
         {
             const unsigned long long top =
                 (record.reach < (record.length - 1ULL)) ? record.reach : (record.length - 1ULL);
             const unsigned long long phase_count = energy_phase_base(top + 1ULL);
-            const unsigned long long pages = value_pages + probe_pages(phase_count * sizeof(long long));
-            pages_max = (pages > pages_max) ? pages : pages_max;
+            const unsigned long long bytes = value_bytes + (phase_count * sizeof(long long));
+            bytes_max = (bytes > bytes_max) ? bytes : bytes_max;
         }
         if ((record.period != 0ULL) && (record.length != 0ULL))
         {
-            const unsigned long long pages = value_pages + (2ULL * probe_pages(record.period * sizeof(long long)));
-            pages_max = (pages > pages_max) ? pages : pages_max;
+            const unsigned long long bytes = value_bytes + (2ULL * record.period * sizeof(long long));
+            bytes_max = (bytes > bytes_max) ? bytes : bytes_max;
         }
     }
-    return pages_max * DEVICE_POOL_PAGE_BYTES;
+    return bytes_max;
 }
 
 static void probe_exact(const OriorExactInteger *value)

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #include "../../../../../includes/platform/platform.h"
 #include "../../runtime/daemon/tessera_job.h"
-#include "../../runtime/device_pool/device_pool.h"
 #include "memoria_operor/memoria_operor.h"
 #include "unit_sweep.h"
 
@@ -581,9 +580,8 @@ extern "C" unsigned long long unit_sweep_bytes(const UnitSweepRequest *request)
     const unsigned long long wide_bits = unit_sweep_bits(request) - 1ULL;
     const unsigned long long narrow = voxels * ((narrow_bits + 31ULL) / 32ULL) * sizeof(unsigned int);
     const unsigned long long wide = voxels * ((wide_bits + 31ULL) / 32ULL) * sizeof(unsigned int);
-    // The pool maps each cell in whole pages: the two planes, and a page for each counter
-    const unsigned long long page = DEVICE_POOL_PAGE_BYTES - 1ULL;
-    return ((narrow + page) & ~page) + ((wide + page) & ~page) + (2ULL * DEVICE_POOL_PAGE_BYTES);
+    // the two planes, the flag of the load, and the count of the comparison
+    return narrow + wide + sizeof(unsigned int) + sizeof(unsigned long long);
 }
 
 extern "C" long unit_sweep_residual(const UnitSweepRequest *request)

@@ -20,7 +20,6 @@ KEYMATH="$SOURCE/engine/analysis/keymath"
 KEY_SCHEDULE="$SOURCE/engine/analysis/key_schedule"
 TOWER="$SOURCE/engine/analysis/tower"
 COMPRESSION="$SOURCE/engine/analysis/compression"
-DEVICE_POOL="$SOURCE/engine/runtime/device_pool"
 source "$TOP/includes/file_defs/file_defs.sh"
 source "$TOP/includes/exact_types/exact_types.sh"
 INTEGERS="$TOP/includes/exact_types/integers"
@@ -55,7 +54,7 @@ for one in $ARCHES; do
 done
 
 INCLUDES=(-I "$SOURCE/engine" -I "$TOP/src/sims/cu" -I "$CYCLE" -I "$KEYMATH" -I "$KEY_SCHEDULE" -I "$TOWER"
-          -I "$COMPRESSION" -I "$DEVICE_POOL" -I "$INTEGERS" "${FILE_DEFS_MMGR_FLAGS[@]}" -I "$SNAPPY" -I "$ZSTD" -I "$ROOT/src"
+          -I "$COMPRESSION" -I "$INTEGERS" "${FILE_DEFS_MMGR_FLAGS[@]}" -I "$SNAPPY" -I "$ZSTD" -I "$ROOT/src"
           "${TESSERA_INCLUDES[@]}")
 rm -f "$BINARY"
 # The sources that the program links, each compiled one time for these words (shared_objects.sh). The line of
@@ -78,7 +77,7 @@ OBJECTS=("${LINEA_OBJECTS[@]}" "${SHARED_OBJECTS[@]}")
 tessera_build "${LINEA_OBJECTS[@]}" || exit 1
 
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
-exact_types_split_link "$BINARY" "$ROOT/src/check/lane_check.cu" "$TOP/src/sims/cu/sim_job.cu" "$CYCLE"/cycle*.cu "$CODEGEN"/*.cu "$PARSER"/*.cu "$TOP/includes/file_defs/krs/ruleset_flat"/*.cu "$KEYMATH/keymath.cu" "$KEY_SCHEDULE/key_schedule.cu" "$TOWER"/tower*.cu "$DEVICE_POOL/device_pool.cu" "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${TESSERA_SEAL[@]}" "${PLATFORM_LINUX_LINK[@]+"${PLATFORM_LINUX_LINK[@]}"}"
+exact_types_split_link "$BINARY" "$ROOT/src/check/lane_check.cu" "$TOP/src/sims/cu/sim_job.cu" "$CYCLE"/cycle*.cu "$CODEGEN"/*.cu "$PARSER"/*.cu "$TOP/includes/file_defs/krs/ruleset_flat"/*.cu "$KEYMATH/keymath.cu" "$KEY_SCHEDULE/key_schedule.cu" "$TOWER"/tower*.cu "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${TESSERA_SEAL[@]}" "${PLATFORM_LINUX_LINK[@]+"${PLATFORM_LINUX_LINK[@]}"}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build lane_check"; exit 1; }
 echo "  built $BINARY"
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) DAEMON="$OUT/tessera_daemon.exe" ;; *) DAEMON="$OUT/tessera_daemon" ;; esac

@@ -7,8 +7,6 @@ TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$TEST/../../../../../../.." && pwd)"
 SHIFT="$TOP/src/cu/engine/analysis/shift_agreement"
 SHIFT_CU="$TOP/src/cu/engine/analysis/shift_agreement"
-DEVICE_POOL="$TOP/src/cu/engine/runtime/device_pool"
-DEVICE_POOL_CU="$TOP/src/cu/engine/runtime/device_pool"
 source "$TOP/utils/maint/engine/build_stamp.sh"
 build_stamp shift_agreement_reserve_test
 
@@ -42,11 +40,11 @@ done
 source "$TOP/includes/exact_types/exact_types.sh"
 # the program is a program of the platform, and links what exact_types_platform_link compiles
 exact_types_device_platform_link || exit 1
-INCLUDES=(-I "$TOP/src/cu/engine" -I "$SHIFT" -I "$SHIFT_CU" -I "$DEVICE_POOL" "${FILE_DEFS_MMGR_FLAGS[@]}")
+INCLUDES=(-I "$TOP/src/cu/engine" -I "$SHIFT" -I "$SHIFT_CU" "${FILE_DEFS_MMGR_FLAGS[@]}")
 rm -f "$BINARY"
 # the test is host arithmetic: it links the module's device code but asks nothing of the device, and is no job
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
-exact_types_split_link "$BINARY" "$TEST/shift_agreement_reserve_test.cu" "$SHIFT_CU/shift_agreement.cu" "$SHIFT_CU/shift_agreement_run.cu" "$DEVICE_POOL_CU/device_pool.cu" "${PLATFORM_LINK[@]}"
+exact_types_split_link "$BINARY" "$TEST/shift_agreement_reserve_test.cu" "$SHIFT_CU/shift_agreement.cu" "$SHIFT_CU/shift_agreement_run.cu" "${PLATFORM_LINK[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build the test"; exit 1; }
 if [ "${BUILD_ONLY:-0}" = "1" ]; then
     echo "  built $BINARY"

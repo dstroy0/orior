@@ -6,7 +6,7 @@
 
 #include "../../../../../includes/platform/platform_device.h"
 #include "../../runtime/daemon/tessera_job.h"
-#include "../../runtime/device_pool/device_pool.h"
+#include "../../engine_config.h"
 #include "max_tree.h"
 
 #define MAX_TREE_BLOCK 256u

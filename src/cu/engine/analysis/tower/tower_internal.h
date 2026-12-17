@@ -10,7 +10,7 @@
 
 #include "../../../../../includes/platform/platform.h"
 #include "../../runtime/daemon/tessera_job.h"
-#include "../../runtime/device_pool/device_pool.h"
+#include "../../engine_config.h"
 
 // the status of a call of the platform: 0 for success, and 1 for a refusal
 #define TOWER_STATUS_CHECK(call_, evacaddr_, error_)                                                                   \

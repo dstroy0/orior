@@ -8,7 +8,7 @@
 #include "shift_agreement.h"
 
 #include "../../runtime/daemon/tessera_job.h"
-#include "../../runtime/device_pool/device_pool.h"
+#include "../../engine_config.h"
 
 #define SHIFT_AGREEMENT_BLOCK 256u
 

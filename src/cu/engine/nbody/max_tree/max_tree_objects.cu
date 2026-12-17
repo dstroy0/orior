@@ -290,12 +290,6 @@ extern "C" void max_tree_resident_release(void)
     max_tree_release_resident(&g_max_tree_resident);
 }
 
-// an allocation's device bytes: the driver maps it in whole pages
-static unsigned long long max_tree_paged(unsigned long long bytes)
-{
-    return (bytes + (DEVICE_POOL_PAGE_BYTES - 1ULL)) & ~(DEVICE_POOL_PAGE_BYTES - 1ULL);
-}
-
 extern "C" unsigned long long max_tree_objects_bytes(size_t voxels, size_t bodies)
 {
     const size_t chunks = (voxels + MAX_TREE_CHUNK - 1u) / MAX_TREE_CHUNK;
@@ -309,18 +303,16 @@ extern "C" unsigned long long max_tree_objects_bytes(size_t voxels, size_t bodie
     const unsigned long long scratch = PLATFORM_DEVICE_SORT_CELL_BYTES;
     const unsigned long long lanes = (unsigned long long)voxels;
     const unsigned long long words4 = lanes * sizeof(unsigned int);
-    // max_tree_reserve's buffers in its order, then the bodies max_tree_grow_bodies allocates for `bodies`
-    unsigned long long bytes = max_tree_paged(words4) + (4ULL * max_tree_paged(words4)) + max_tree_paged(scratch) +
-                               max_tree_paged(lanes) + max_tree_paged(words4) +
-                               max_tree_paged(lanes * sizeof(unsigned long long)) + max_tree_paged(words4) +
-                               max_tree_paged(lanes * 3ULL) + max_tree_paged(lanes) + max_tree_paged(words4) +
-                               (2ULL * max_tree_paged((lanes + 2ULL) * sizeof(int))) + (4ULL * DEVICE_POOL_PAGE_BYTES) +
-                               max_tree_paged((unsigned long long)chunks * sizeof(unsigned int)) +
-                               max_tree_paged((unsigned long long)words * sizeof(unsigned long long));
+    // the four small cells: the max, the level, the three moved counts and the roots
+    const unsigned long long small = sizeof(int) + sizeof(unsigned int) + (3ULL * sizeof(unsigned int)) +
+                                     sizeof(unsigned int);
     const unsigned long long capacity =
         ((unsigned long long)bodies + 1ULL) + (((unsigned long long)bodies + 1ULL) / 2ULL);
-    bytes += max_tree_paged(capacity * sizeof(EngineBody));
-    return bytes;
+    // max_tree_reserve's buffers in its order, then the bodies max_tree_grow_bodies allocates for `bodies`
+    return words4 + (4ULL * words4) + scratch + lanes + words4 + (lanes * sizeof(unsigned long long)) + words4 +
+           (lanes * 3ULL) + lanes + words4 + (2ULL * (lanes + 2ULL) * sizeof(int)) + small +
+           ((unsigned long long)chunks * sizeof(unsigned int)) +
+           ((unsigned long long)words * sizeof(unsigned long long)) + (capacity * sizeof(EngineBody));
 }
 
 int max_tree_grow_bodies(size_t bodies, EngineError *error)

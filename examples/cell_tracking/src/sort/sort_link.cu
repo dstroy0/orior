@@ -3,7 +3,6 @@
 #include "../../../../includes/platform/platform.h"
 #include "../../../../includes/error_frame/error_note.h"
 #include "../../../../src/cu/engine/nbody/heaviest_matching/heaviest_matching.h"
-#include "../../../../src/cu/engine/runtime/device_pool/device_pool.h"
 #include "drift.h"
 #include "scan.h"
 #include "sort.h"
@@ -45,7 +44,6 @@ typedef struct
 
 typedef struct
 {
-    DevicePool pool;
     unsigned int capacity;
     int *places[SORT_DIRECTIONS];
     unsigned long long *least[SORT_DIRECTIONS];
@@ -149,34 +147,47 @@ PLATFORM_DEVICE_KERNEL(sort_ties_kernel, const int *from, unsigned int first, un
 }
 #endif
 
-// the pool's slices for frames of `capacity` points, in the order they are arranged and taken: each direction's places,
-// least lengths, tie counts, offsets and tie list
-static DevicePoolPlan sort_plan(unsigned long long capacity, EngineError *error,
-                                DevicePoolTakeRequest takes[SORT_SLICES])
+// the cells of frames of `capacity` points, in their order: each direction's places, least lengths, tie counts, offsets
+// and tie list. `cells` takes the address of each cell in the resident, and `bytes` the bytes of each
+static void sort_cells(unsigned long long capacity, void **cells[SORT_SLICES], unsigned long long bytes[SORT_SLICES])
 {
     SortResident *const resident = &s_sort_resident;
-    DevicePoolPlan plan = {0ULL, 0ULL, 0};
     unsigned int at = 0u;
     for (unsigned int direction = 0u; direction < SORT_DIRECTIONS; direction += 1u)
     {
-        const DevicePoolTakeRequest requests[SORT_SLICES_A_DIRECTION] = {
-            {&resident->pool, ENGINE_AXES * capacity * sizeof(int), (void **)&resident->places[direction], error},
-            {&resident->pool, capacity * sizeof(unsigned long long), (void **)&resident->least[direction], error},
-            {&resident->pool, capacity * sizeof(unsigned int), (void **)&resident->ties[direction], error},
-            {&resident->pool, capacity * sizeof(unsigned int), (void **)&resident->offsets[direction], error},
-            {&resident->pool, SORT_LIST_CAPACITY(capacity) * sizeof(unsigned int), (void **)&resident->list[direction],
-             error}};
-        for (unsigned int slice = 0u; slice < SORT_SLICES_A_DIRECTION; slice += 1u)
+        // Explicit casts take the address of each typed cell of the resident as the address of a cell
+        void **const own[SORT_SLICES_A_DIRECTION] = {
+            (void **)&resident->places[direction], (void **)&resident->least[direction],
+            (void **)&resident->ties[direction], (void **)&resident->offsets[direction],
+            (void **)&resident->list[direction]};
+        const unsigned long long own_bytes[SORT_SLICES_A_DIRECTION] = {
+            ENGINE_AXES * capacity * sizeof(int), capacity * sizeof(unsigned long long),
+            capacity * sizeof(unsigned int), capacity * sizeof(unsigned int),
+            SORT_LIST_CAPACITY(capacity) * sizeof(unsigned int)};
+        for (unsigned int cell = 0u; cell < SORT_SLICES_A_DIRECTION; cell += 1u)
         {
-            takes[at] = requests[slice];
-            device_pool_plan_slice(&plan, requests[slice].bytes);
+            cells[at] = own[cell];
+            bytes[at] = own_bytes[cell];
             at += 1u;
         }
     }
-    return plan;
 }
 
-// the pool only grows: a pair within the capacity it has takes it as it is
+// every cell of the resident back to the pool of the device, and the resident then holds none
+static void sort_given(void)
+{
+    void **cells[SORT_SLICES];
+    unsigned long long bytes[SORT_SLICES];
+    sort_cells(0ULL, cells, bytes);
+    for (unsigned int at = 0u; at < SORT_SLICES; at += 1u)
+    {
+        platform_device_given(*cells[at], platform_place_g_program_owner);
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_sort_resident, .bytes = sizeof(s_sort_resident), .val = 0);
+}
+
+// The cells only grow: a pair within the capacity that the resident has takes them as they are. The cells are on the
+// persistent tier of the pool of the device, as they last from one pair to the next
 static int sort_reserve(unsigned int capacity)
 {
     SortResident *const resident = &s_sort_resident;
@@ -184,24 +195,19 @@ static int sort_reserve(unsigned int capacity)
     {
         return 1;
     }
-    device_pool_release(&resident->pool);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = resident, .bytes = sizeof(*resident), .val = 0);
-    // the pair errors as a refusal, and the pool's error is recorded here and dropped
-    EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    DevicePoolTakeRequest takes[SORT_SLICES];
-    const DevicePoolPlan plan = sort_plan(capacity, &error, takes);
-    const DevicePoolReserveRequest reserve = {&plan, &resident->pool, &error};
-    int ok = device_pool_reserve(&reserve) == 0L;
-    // the slices are taken in the plan's order, and each lands where the plan positioned it out with none errored
+    sort_given();
+    void **cells[SORT_SLICES];
+    unsigned long long bytes[SORT_SLICES];
+    sort_cells(capacity, cells, bytes);
+    // the pair errors as a refusal where the pool of the device refuses a cell
+    int ok = 1;
     for (unsigned int at = 0u; (ok != 0) && (at < SORT_SLICES); at += 1u)
     {
-        ok = device_pool_take(&takes[at]) == 0L;
+        ok = platform_device_room_taken(bytes[at], platform_place_g_program_owner, 0, cells[at]);
     }
     if (ok == 0)
     {
-        device_pool_release(&resident->pool);
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = resident, .bytes = sizeof(*resident), .val = 0);
+        sort_given();
         return 0;
     }
     resident->capacity = capacity;
@@ -211,15 +217,20 @@ static int sort_reserve(unsigned int capacity)
 extern "C" unsigned long long sort_reserve_bytes(unsigned int max)
 {
     // a frame past the matching's bound errors and stores nothing
-    DevicePoolTakeRequest takes[SORT_SLICES];
-    const DevicePoolPlan plan = sort_plan((max <= SORT_COUNT_MAX) ? max : 0u, NULL, takes);
-    return device_pool_plan_bytes(&plan);
+    void **cells[SORT_SLICES];
+    unsigned long long bytes[SORT_SLICES];
+    sort_cells((max <= SORT_COUNT_MAX) ? max : 0u, cells, bytes);
+    unsigned long long sum = 0ULL;
+    for (unsigned int at = 0u; at < SORT_SLICES; at += 1u)
+    {
+        sum += bytes[at];
+    }
+    return sum;
 }
 
 extern "C" void sort_release(void)
 {
-    device_pool_release(&s_sort_resident.pool);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_sort_resident, .bytes = sizeof(s_sort_resident), .val = 0);
+    sort_given();
 }
 
 extern "C" void sort_links_release(SortLinks *links)

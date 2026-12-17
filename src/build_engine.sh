@@ -63,7 +63,7 @@ DEFINES=(-DBODY_OVERLAP_BUILD_DLL=1 -DHEAVIEST_MATCHING_BUILD_DLL=1
          -DSHIFT_AGREEMENT_BUILD_DLL=1)
 MODULES=(engine/formats/stack ../includes/formats/stack ../includes/file_defs/krep
          engine/analysis/compression cu/engine/analysis/compression engine/analysis/tower
-         cu/engine/analysis/tower engine/runtime/device_pool cu/engine/runtime/device_pool
+         cu/engine/analysis/tower
          engine/analysis/entropy_history cu/engine/analysis/entropy_history engine/analysis/noise_detector
          cu/engine/analysis/noise_detector engine/runtime/schedule cu/engine/runtime/schedule
          engine/compiler/keymath cu/engine/analysis/keymath engine/compiler/key_schedule

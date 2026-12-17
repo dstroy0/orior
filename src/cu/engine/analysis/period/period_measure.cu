@@ -321,10 +321,10 @@ extern "C" unsigned long long period_reserve_bytes(unsigned long long voxels, un
     // the agreement's slice contains one entry at the least, as the calls size it
     unsigned long long bytes[PERIOD_SLICES];
     period_slices(voxels, (entries != 0ULL) ? entries : 1ULL, bytes);
-    DevicePoolPlan plan = {0ULL, 0ULL, 0};
+    unsigned long long sum = 0ULL;
     for (unsigned int at = 0u; at < PERIOD_SLICES; at += 1u)
     {
-        device_pool_plan_slice(&plan, bytes[at]);
+        sum += bytes[at];
     }
-    return device_pool_plan_bytes(&plan);
+    return sum;
 }

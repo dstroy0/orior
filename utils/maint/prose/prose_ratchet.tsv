@@ -215,8 +215,8 @@ examples/cell_tracking/src/scan/drift.h	1
 examples/cell_tracking/src/score_sample/score_sample.cu	2
 examples/cell_tracking/src/slide/slide_score.cu	3
 examples/cell_tracking/src/sort/sort.h	14
-examples/cell_tracking/src/sort/sort_link.cu	36
-examples/cell_tracking/src/track_driver/track_driver.cu	16
+examples/cell_tracking/src/sort/sort_link.cu	32
+examples/cell_tracking/src/track_driver/track_driver.cu	12
 examples/chemistry/1_represent/build_molecules.py	19
 examples/chemistry/3_reference/two_nulls_two_questions.py	20
 examples/chemistry/4_measure/a_histogram_cannot_see_structure.py	8
@@ -832,7 +832,6 @@ utils/test/src/cu/engine/analysis/period/period_record_test.cu	9
 utils/test/src/cu/engine/analysis/period/period_test_main.cu	3
 utils/test/src/cu/engine/analysis/residual/residual_odd_test.cu	16
 utils/test/src/cu/engine/analysis/shift_agreement/shift_agreement_paths_test.cu	2
-utils/test/src/cu/engine/analysis/shift_agreement/shift_agreement_reserve_test.cu	1
 utils/test/src/cu/engine/analysis/tower/tower_edge_test.cu	6
 utils/test/src/cu/engine/analysis/tower/tower_job_test.cu	1
 utils/test/src/cu/engine/analysis/tower/tower_job_test.sh	2
@@ -866,7 +865,6 @@ utils/test/src/cu/engine/runtime/daemon/tessera_crossing_test.sh	1
 utils/test/src/cu/engine/runtime/daemon/tessera_run_test.sh	2
 utils/test/src/cu/engine/runtime/daemon/tessera_socket_probe.c	2
 utils/test/src/cu/engine/runtime/daemon/tessera_test.sh	1
-utils/test/src/cu/engine/runtime/device_pool/device_pool_test.cu	11
 utils/test/src/cu/engine/runtime/obsignatio/obsignatio_job_test.sh	2
 utils/test/src/cu/engine/runtime/obsignatio/obsignatio_test_properties.cu	2
 utils/test/src/cu/engine/runtime/obsignatio/obsignatio_test_streams.cu	2

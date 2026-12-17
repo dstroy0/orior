@@ -21,7 +21,6 @@
 
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/engine/analysis/period/period.h"
-#include "../../../../../../../src/cu/engine/runtime/device_pool/device_pool.h"
 #include "sim.h"
 
 #include "../../../../../../../includes/platform/platform_device.h"
@@ -89,7 +88,7 @@ static int probe_skip(PlatformFile *file, unsigned long long bytes)
     return 1;
 }
 
-// The bytes the job declares: the device lanes the largest record copies, rounded up to pages, beside
+// The bytes the job declares: the device lanes the largest record copies, beside
 // period_reserve_bytes for the max voxels and the max agreement entries of the records it can contain (a job over
 // several extents declares the pool for the max of each). 0 when a record is malformed.
 static unsigned long long probe_declared(PlatformFile *file)
@@ -126,8 +125,7 @@ static unsigned long long probe_declared(PlatformFile *file)
             entries_max = (entries > entries_max) ? entries : entries_max;
         }
     }
-    const unsigned long long lane_pages = (lane_bytes_max + DEVICE_POOL_PAGE_BYTES - 1ULL) / DEVICE_POOL_PAGE_BYTES;
-    return (lane_pages * DEVICE_POOL_PAGE_BYTES) + period_reserve_bytes(voxels_max, entries_max);
+    return lane_bytes_max + period_reserve_bytes(voxels_max, entries_max);
 }
 
 static void probe_margin(const char *name, const PeriodMargin *margin)

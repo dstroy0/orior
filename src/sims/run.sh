@@ -29,8 +29,6 @@ PERIOD="$TOP/cu/engine/analysis/period"
 PERIOD_CU="$TOP/cu/engine/analysis/period"
 TOWER="$TOP/cu/engine/analysis/tower"
 TOWER_CU="$TOP/cu/engine/analysis/tower"
-DEVICE_POOL="$TOP/cu/engine/runtime/device_pool"
-DEVICE_POOL_CU="$TOP/cu/engine/runtime/device_pool"
 COMPRESSION="$TOP/cu/engine/analysis/compression"
 COMPRESSION_CU="$TOP/cu/engine/analysis/compression"
 CYCLE="$TOP/cu/engine/analysis/cycle"
@@ -63,10 +61,10 @@ NOISE_DETECTOR_SOURCES=("$NOISE_DETECTOR_CU"/noise_detector_{flicker,lines,lines
                         "$NOISE_DETECTOR_CU"/noise_detector_{moments,ladder,crosstalk,structure,halves,root}.cu)
 MODULE_SOURCES=()
 if [ "$SIM" = "period_power" ]; then
-    MODULE_SOURCES+=("$PERIOD_CU"/period_{measure,select}.cu "$DEVICE_POOL_CU/device_pool.cu")
+    MODULE_SOURCES+=("$PERIOD_CU"/period_{measure,select}.cu)
 fi
 if [ "$SIM" = "root_universal" ]; then
-    MODULE_SOURCES+=("$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu" "$TOWER_CU/tower_run.cu" "$DEVICE_POOL_CU/device_pool.cu")
+    MODULE_SOURCES+=("$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu" "$TOWER_CU/tower_run.cu")
 fi
 if [ "$SIM" = "knf_identity" ]; then
     MODULE_SOURCES+=("$ENTROPY_HISTORY_CU/entropy_history.cu")
@@ -78,10 +76,10 @@ if [ "$SIM" = "noise_terms" ] || [ "$SIM" = "noise_floor" ]; then
 fi
 # noise_root finds each planted term as a box's root noise, and prices it through the tower and the crystal's code
 if [ "$SIM" = "noise_root" ]; then
-    MODULE_SOURCES+=("${NOISE_DETECTOR_SOURCES[@]}" "$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu" "$TOWER_CU/tower_run.cu" "$DEVICE_POOL_CU/device_pool.cu")
+    MODULE_SOURCES+=("${NOISE_DETECTOR_SOURCES[@]}" "$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu" "$TOWER_CU/tower_run.cu")
 fi
 if [ "$SIM" = "floor_match" ] || [ "$SIM" = "floor_track" ]; then
-    MODULE_SOURCES+=("$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu" "$TOWER_CU/tower_run.cu" "$DEVICE_POOL_CU/device_pool.cu")
+    MODULE_SOURCES+=("$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu" "$TOWER_CU/tower_run.cu")
 fi
 # chaitin_omega runs its reduction and pi_tower its BBP terms, as programs on the engine's record machine
 HOST_SOURCES=()
@@ -134,7 +132,7 @@ done
 DAEMON_DIRECTORY="$TOP/cu/engine/runtime/daemon"
 OBSIGNATIO="$TOP/cu/engine/runtime/obsignatio"
 OBSIGNATIO_CU="$TOP/cu/engine/runtime/obsignatio"
-INCLUDES=(-I "$TOP/cu/engine" -I "$SIMS" -I "$SIMS_CU" "${FILE_DEFS_MMGR_FLAGS[@]}" -I "$NO_ROUNDING" -I "$PERIOD" -I "$PERIOD_CU" -I "$TOWER" -I "$TOWER_CU" -I "$DEVICE_POOL"
+INCLUDES=(-I "$TOP/cu/engine" -I "$SIMS" -I "$SIMS_CU" "${FILE_DEFS_MMGR_FLAGS[@]}" -I "$NO_ROUNDING" -I "$PERIOD" -I "$PERIOD_CU" -I "$TOWER" -I "$TOWER_CU"
           -I "$COMPRESSION" -I "$CYCLE" -I "$CYCLE_CU" -I "$KEYMATH" -I "$KEYMATH_CU" -I "$KEY_SCHEDULE" -I "$KEY_SCHEDULE_CU" -I "$DAEMON_DIRECTORY" -I "$OBSIGNATIO" -I "$OBSIGNATIO_CU")
 if [ "$SIM" = "knf_identity" ]; then
     INCLUDES+=(-I "$TOP/../includes/codecs/crc" -I "$TOP/../includes/codecs/crc" -I "$ENTROPY_HISTORY")

@@ -5,7 +5,6 @@
 #include "engine_internal.h"
 #include "memoria_operor/memoria_operor.h"
 #include "runtime/daemon/tessera_job.h"
-#include "runtime/device_pool/device_pool.h"
 
 static EngineResidualResident s_residual_resident;
 
@@ -144,10 +143,8 @@ extern "C" unsigned long long engine_residual_bytes(const EngineResidualRequest 
 {
     const unsigned long long voxels = (unsigned long long)request->depth * request->height * request->width;
     const unsigned long long limbs = (request->limbs != 0u) ? request->limbs : ENGINE_RESIDUAL_LIMBS;
-    // The pool maps each cell in whole pages
-    const unsigned long long page = DEVICE_POOL_PAGE_BYTES - 1ULL;
-    const unsigned long long lanes = ((voxels * sizeof(unsigned short)) + page) & ~page;
-    const unsigned long long residual = ((voxels * limbs * sizeof(unsigned int)) + page) & ~page;
+    const unsigned long long lanes = voxels * sizeof(unsigned short);
+    const unsigned long long residual = voxels * limbs * sizeof(unsigned int);
     UnitSweepRequest sweep;
     engine_residual_sweep_of(request, &sweep);
     const int proving = (request->unit_sweep == ENGINE_RESIDUAL_BOTH_PROVED) ? 1 : 0;

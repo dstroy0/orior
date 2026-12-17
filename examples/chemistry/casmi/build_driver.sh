@@ -57,7 +57,7 @@ EXACT_FLAGS=(-I "$EXACT_ROOT" "-DORIOR_EXACT_LIMBS=${FITTED_LIMBS}u" "-DORIOR_EX
 
 # the engine's core reaches every module here; the reader formats are its sources
 MODULES=(../includes/formats/cfg_json ../includes/formats/stack ../includes/file_defs/krep
-         cu/engine/analysis/compression cu/engine/analysis/tower cu/engine/runtime/device_pool
+         cu/engine/analysis/compression cu/engine/analysis/tower
          cu/engine/analysis/entropy_history cu/engine/analysis/noise_detector cu/engine/runtime/schedule
          cu/engine/analysis/keymath cu/engine/analysis/key_schedule cu/engine/analysis/cycle
          cu/engine/rmc ../includes/parsers ../includes/file_defs/krs/ruleset_flat ../includes/file_defs/klq

@@ -206,8 +206,7 @@ extern "C"
     long max_tree_objects(const MaxTreeObjectsRequest *request);
 
     // the device bytes that max_tree_objects allocates over `voxels` lanes with no frames kept, and the room of its
-    // bodies for `bodies` with them. Each allocation is in whole pages (DEVICE_POOL_PAGE_BYTES). It is 0 where the
-    // caller gives no workspace for the sort
+    // bodies for `bodies` with them. It is 0 where the caller gives no workspace for the sort
     unsigned long long max_tree_objects_bytes(size_t voxels, size_t bodies);
 
     // frees the buffers max_tree_objects allocates between calls

@@ -64,7 +64,6 @@ echo "  exact integer: $((EXACT_LIMBS * 32)) bits, $EXACT_DIGITS digits, for a q
 FUNCTIONALS=(cell_tracking/src/run_cfg ../includes/formats/cfg_json cell_tracking/src/run_log
              ../includes/formats/stack ../includes/file_defs/krep
              cu/engine/analysis/compression cu/engine/analysis/tower
-             cu/engine/runtime/device_pool
              cu/engine/analysis/entropy_history
              cu/engine/analysis/noise_detector cu/engine/runtime/schedule
              cu/engine/analysis/keymath

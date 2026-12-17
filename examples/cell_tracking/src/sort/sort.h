@@ -105,7 +105,7 @@ extern "C"
     // the device bytes the gate allocates for frames of at max `max` points
     unsigned long long sort_reserve_bytes(unsigned int max);
 
-    // gives back the gate's device pool
+    // gives back the cells of the gate on the device
     void sort_release(void);
 
     // the max points a frame over the samples' .points, read by their counts. Returns 1, or 0 when a .points is

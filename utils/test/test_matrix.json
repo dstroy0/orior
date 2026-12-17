@@ -187,18 +187,6 @@
         "src/cu/engine/runtime/daemon"
       ]
     },
-    "device_pool": {
-      "desc": "The device pool.",
-      "script": "utils/test/src/cu/engine/runtime/device_pool/device_pool_test.sh",
-      "src": [
-        "+<../includes/exact_types/integers/*>",
-        "+<cu/engine/runtime/device_pool/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "src/cu/engine/runtime/device_pool"
-      ]
-    },
     "atomic_device": {
       "desc": "embedded_types' atomics on the GPU: a grid adding to counters in global memory, each block adding to a counter in shared memory, and the grid claiming slots by compare-and-swap, every add counted and every slot taken once; and the host arm compiled as C++ beside the device arm.",
       "script": "utils/test/includes/embedded_types/atomic_device_test.sh",
@@ -309,7 +297,6 @@
       "src": [
         "+<cu/engine/analysis/period/*>",
         "+<../includes/exact_types/integers/*>",
-        "+<cu/engine/runtime/device_pool/*>",
         "+<../includes/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
@@ -959,7 +946,6 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<cu/engine/runtime/device_pool/*>",
         "+<../includes/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
@@ -983,7 +969,6 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<cu/engine/runtime/device_pool/*>",
         "+<../includes/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
@@ -1050,8 +1035,7 @@
       "desc": "Shift agreement held.",
       "script": "utils/test/src/cu/engine/analysis/shift_agreement/shift_agreement_reserve_test.sh",
       "src": [
-        "+<cu/engine/analysis/shift_agreement/*>",
-        "+<cu/engine/runtime/device_pool/*>"
+        "+<cu/engine/analysis/shift_agreement/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/shift_agreement"
@@ -1250,8 +1234,7 @@
       "desc": "The tower's lookup edges.",
       "script": "utils/test/src/cu/engine/analysis/tower/tower_edge_test.sh",
       "src": [
-        "+<cu/engine/analysis/tower/*>",
-        "+<cu/engine/runtime/device_pool/*>"
+        "+<cu/engine/analysis/tower/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/tower"

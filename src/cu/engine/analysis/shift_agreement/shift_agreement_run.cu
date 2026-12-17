@@ -100,20 +100,20 @@ static VolumesResident s_volumes_resident;
 
 #define SHIFT_AGREEMENT_SLICES (2u + SHIFT_AGREEMENT_VOLUMES)
 
-// The bytes of the slices for `total` padded elements and `words` bit words, in the order that the run takes them.
-// First the before and after words, then the four volumes. The reserve of a caller plans them in this order
-static DevicePoolPlan plan_volumes(size_t total, size_t words)
+// The bytes of the cells for `total` padded elements and `words` bit words: the before and after words, then the four
+// volumes
+static unsigned long long volumes_bytes(size_t total, size_t words)
 {
     const unsigned long long bytes[SHIFT_AGREEMENT_SLICES] = {
         (unsigned long long)words * sizeof(unsigned long long), (unsigned long long)words * sizeof(unsigned long long),
         (unsigned long long)total * sizeof(unsigned int),       (unsigned long long)total * sizeof(unsigned int),
         (unsigned long long)total * sizeof(unsigned int),       (unsigned long long)total * sizeof(unsigned int)};
-    DevicePoolPlan plan = {0ULL, 0ULL, 0};
+    unsigned long long sum = 0ULL;
     for (unsigned int at = 0u; at < SHIFT_AGREEMENT_SLICES; at += 1u)
     {
-        device_pool_plan_slice(&plan, bytes[at]);
+        sum += bytes[at];
     }
-    return plan;
+    return sum;
 }
 
 // the six cells of the volumes given back to the pool of the device, the newest first, and the record empty
@@ -222,7 +222,7 @@ extern "C" unsigned long long shift_agreement_reserve_bytes(unsigned int axes, c
     {
         return 0ULL;
     }
-    const DevicePoolPlan plan = plan_volumes((size_t)layout.total, ((size_t)layout.voxels + 63u) / 64u);
+    const unsigned long long volumes = volumes_bytes((size_t)layout.total, ((size_t)layout.voxels + 63u) / 64u);
     // the negation table, one entry past every padded coordinate, and each distinct length's two root tables
     unsigned long long tables = 1ULL;
     for (unsigned int axis = 0u; axis < axes; axis += 1u)
@@ -235,11 +235,7 @@ extern "C" unsigned long long shift_agreement_reserve_bytes(unsigned int axes, c
         }
         tables += ((earlier == axis) && (layout.padded[axis] >= 2u)) ? (2ULL * layout.padded[axis]) : 0ULL;
     }
-    // The tables are small allocations beside the pool, which the device maps into shared pages. The count takes them
-    // together, rounded up to the page
-    DevicePoolPlan tables_plan = {0ULL, 0ULL, 0};
-    device_pool_plan_slice(&tables_plan, tables * sizeof(unsigned int));
-    return device_pool_plan_bytes(&plan) + device_pool_plan_bytes(&tables_plan);
+    return volumes + (tables * sizeof(unsigned int));
 }
 
 extern "C" long shift_agreement_run(ShiftAgreementRequest *args)

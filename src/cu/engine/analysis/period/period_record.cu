@@ -298,12 +298,12 @@ extern "C" unsigned long long period_record_reserve_bytes(unsigned long long vox
     }
     unsigned long long bytes[PERIOD_RECORD_SLICES];
     period_record_slices(voxels, bytes);
-    DevicePoolPlan plan = {0ULL, 0ULL, 0};
+    unsigned long long sum = 0ULL;
     for (unsigned int at = 0u; at < PERIOD_RECORD_SLICES; at += 1u)
     {
-        device_pool_plan_slice(&plan, bytes[at]);
+        sum += bytes[at];
     }
-    return device_pool_plan_bytes(&plan);
+    return sum;
 }
 
 extern "C" void period_record_release(void)

@@ -283,9 +283,9 @@ reads changes.
    program into clock states and `vhdl.krs` writes a clocked entity. In progress, uncommitted, and the device
    writes where the host refuses.
 
-6. **Not proved.** Of the 57 suites of the matrix, 43 hold each check on the current tree:
+6. **Not proved.** Of the 56 suites of the matrix, 42 hold each check on the current tree:
    - daemon, web_check, interface, interface_sass, interface_ptx, ruleset_read, cubin_safe, record_host, record_c;
-   - codegen_device, engine_c, exact_divide, exact_transform, max_tree, device_pool, period, python_period;
+   - codegen_device, engine_c, exact_divide, exact_transform, max_tree, period, python_period;
    - python_periodic_energy, double_fields, obsignatio, qasm, record_sum, vhdl_construction_set, record_bitwise;
    - record_coherence, record_divide, record_gaussian, record_guide, record_lane, record_speed, record_order;
    - record_table (16 checks), record_tower (210 checks), and the four parts of record_boundary;

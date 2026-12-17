@@ -145,10 +145,10 @@ int program_main(int count, char **arguments)
     char line_buffer[SIM_LINE_CAPACITY];
     SimResults results;
     sim_open(&results, line_buffer);
-    // the max the test places on the device at once: one volume's lanes, an allocation under a page, beside the period
-    // pool grown for the largest volume and the max agreement entries
+    // the max the test places on the device at once: the lanes of one volume, beside the cells of the period for the
+    // largest volume and the max agreement entries
     const unsigned long long declared =
-        DEVICE_POOL_PAGE_BYTES + period_reserve_bytes(TEST_VOXELS_MAX, TEST_ENTRIES_MAX);
+        (TEST_VOXELS_MAX * sizeof(unsigned short)) + period_reserve_bytes(TEST_VOXELS_MAX, TEST_ENTRIES_MAX);
     const int admitted = sim_job_submit(&results, "period_test", count, arguments, declared);
     if (admitted == 0)
     {
@@ -329,7 +329,7 @@ int program_main(int count, char **arguments)
     sim_check(&results, period_reserve_bytes(0ULL, 1ULL) == 0ULL, "a pool for no voxels is 0 bytes");
     sim_check(&results, period_reserve_bytes(0x100000000ULL, 1ULL) == 0ULL,
               "a pool for 2^32 voxels, which the calls error, is 0 bytes");
-    sim_check(&results, period_reserve_bytes(TEST_VOXELS_MAX, TEST_ENTRIES_MAX) == DEVICE_POOL_PAGE_BYTES,
-              "the test's largest pool, 528 KiB of slices, is one page");
+    sim_check(&results, period_reserve_bytes(TEST_VOXELS_MAX, TEST_ENTRIES_MAX) == (528ULL << 10u),
+              "the test's largest cells are 528 KiB");
     return sim_close(&results, "period test");
 }

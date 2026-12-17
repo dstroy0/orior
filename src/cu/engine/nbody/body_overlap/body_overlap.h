@@ -49,10 +49,8 @@ extern "C"
     BODY_OVERLAP_EXPORT long body_overlap_run_on_device(const BodyOverlapRequest *args);
 
     // the device bytes that body_overlap_run allocates over `voxels` with room for `runs` runs. They are the labels and
-    // sign words of both frames, the count and offset of each chunk, and the pairs and lengths of the runs. Each
-    // allocation is in whole pages of `page` bytes
-    BODY_OVERLAP_EXPORT unsigned long long body_overlap_bytes(unsigned long long voxels, unsigned long long runs,
-                                                              unsigned long long page);
+    // sign words of both frames, the count and offset of each chunk, and the pairs and lengths of the runs
+    BODY_OVERLAP_EXPORT unsigned long long body_overlap_bytes(unsigned long long voxels, unsigned long long runs);
 
     // frees the buffers body_overlap_run and body_overlap_run_on_device allocate between calls
     BODY_OVERLAP_EXPORT void body_overlap_release(void);

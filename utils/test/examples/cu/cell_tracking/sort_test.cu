@@ -25,7 +25,6 @@
 // are built by the restatement here: a change to either format must be made in both. The test prints one path it
 // builds.
 #include "../../../../../includes/platform/platform.h"
-#include "../../../../../src/cu/engine/runtime/device_pool/device_pool.h"
 #include "scan.h"
 #include "sim.h"
 #include "sort.h"
@@ -899,8 +898,10 @@ static void sort_test_errors(SimResults *results, SortLinks *links)
 static void sort_test_reserve_bytes(SimResults *results)
 {
     const unsigned long long max = sort_reserve_bytes(SORT_TEST_POINTS_MAX);
-    sim_check(results, (max != 0ULL) && ((max % DEVICE_POOL_PAGE_BYTES) == 0ULL),
-              "the gate's pool for 6031 points is whole pages");
+    // each direction holds 3 places, a least length, a tie count, an offset and 2 list entries for each point
+    const unsigned long long point = 2ULL * ((3ULL * sizeof(int)) + sizeof(unsigned long long) +
+                                            (2ULL * sizeof(unsigned int)) + (2ULL * sizeof(unsigned int)));
+    sim_check(results, max == (point * SORT_TEST_POINTS_MAX), "the gate's cells for 6031 points are 72 bytes a point");
     sim_check(results, sort_reserve_bytes(0u) == 0ULL, "no points reserve nothing");
     sim_check(results, sort_reserve_bytes(SORT_COUNT_MAX + 1u) == 0ULL,
               "points past the matching's bound reserve nothing");

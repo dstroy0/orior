@@ -16,7 +16,6 @@
 #include "../../../../src/cu/engine/nbody/print_pair/print_pair.h"
 #include "../../../../src/cu/engine/nbody/velocity/velocity.h"
 #include "../../../../src/cu/engine/runtime/daemon/tessera.h"
-#include "../../../../src/cu/engine/runtime/device_pool/device_pool.h"
 #include "../../../../src/cu/engine/runtime/obsignatio/obsignatio.h"
 #include "../../../../src/cu/engine/runtime/schedule/schedule.h"
 #include "crc.h"
@@ -114,17 +113,14 @@ typedef struct
     unsigned long long total;
 } RunJob;
 
-// what a part allocates on the device for its largest lattice of `lanes`: the lattice in 16-bit lanes, as one
-// allocation rounded to the page, where the part allocates it there (`lattice`); and where it lifts or lowers its
-// lattices (`tower`), the tower's pool and compression's chunk pool, each retained for the largest lattice the job has
-// requested. The stream, sized by the values, and the seal's passing buffers are left to the peak the daemon tracks.
+// The cells of a part on the device for its largest lattice of `lanes`. The lattice is one cell of 16-bit lanes, where
+// the part keeps it there (`lattice`). The cells of the tower come where the part lifts or lowers its lattices
+// (`tower`), for the largest lattice of the job. The peak that the daemon tracks holds the stream and the seal.
 static unsigned long long run_job_lattice_bytes(unsigned long long lanes, int lattice, int tower)
 {
-    DevicePoolPlan plan = {0ULL, 0ULL, 0};
-    device_pool_plan_slice(&plan, (lattice != 0) ? (lanes * sizeof(unsigned short)) : 0ULL);
-    const unsigned long long lowered =
-        (tower != 0) ? tower_reserve_bytes(lanes) : 0ULL;
-    return device_pool_plan_bytes(&plan) + lowered;
+    const unsigned long long kept = (lattice != 0) ? (lanes * sizeof(unsigned short)) : 0ULL;
+    const unsigned long long lowered = (tower != 0) ? tower_reserve_bytes(lanes) : 0ULL;
+    return kept + lowered;
 }
 
 static unsigned long long run_job_declared(const RunInputs *inputs, const char *name, int lattice, int tower, int drift,

@@ -194,23 +194,15 @@ extern "C" void body_overlap_release(void)
     release_overlap(&s_overlap_resident);
 }
 
-static unsigned long long overlap_paged(unsigned long long bytes, unsigned long long page)
-{
-    return ((bytes + page) - 1ULL) / page * page;
-}
-
-extern "C" unsigned long long body_overlap_bytes(unsigned long long voxels, unsigned long long runs,
-                                                 unsigned long long page)
+extern "C" unsigned long long body_overlap_bytes(unsigned long long voxels, unsigned long long runs)
 {
     const unsigned long long words = (voxels + 63ULL) / 64ULL;
     const unsigned long long chunks = (voxels + BODY_OVERLAP_CHUNK - 1ULL) / BODY_OVERLAP_CHUNK;
     // the room of the runs as reserve_overlap grows it: half again over the request
     const unsigned long long capacity = (runs + 1ULL) + ((runs + 1ULL) / 2ULL);
-    return (2ULL * overlap_paged(words * sizeof(unsigned long long), page)) +
-           (2ULL * overlap_paged(voxels * sizeof(unsigned int), page)) +
-           (2ULL * overlap_paged(chunks * sizeof(unsigned int), page)) +
-           overlap_paged(capacity * sizeof(unsigned long long), page) +
-           overlap_paged(capacity * sizeof(unsigned int), page);
+    return (2ULL * words * sizeof(unsigned long long)) + (2ULL * voxels * sizeof(unsigned int)) +
+           (2ULL * chunks * sizeof(unsigned int)) + (capacity * sizeof(unsigned long long)) +
+           (capacity * sizeof(unsigned int));
 }
 
 static int reserve_overlap(size_t voxels, unsigned int chunks, int uploads, size_t runs)

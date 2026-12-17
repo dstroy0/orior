@@ -7,8 +7,6 @@ TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$TEST/../../../../../../.." && pwd)"
 TOWER="$TOP/src/cu/engine/analysis/tower"
 TOWER_CU="$TOP/src/cu/engine/analysis/tower"
-DEVICE_POOL="$TOP/src/cu/engine/runtime/device_pool"
-DEVICE_POOL_CU="$TOP/src/cu/engine/runtime/device_pool"
 source "$TOP/utils/maint/engine/build_stamp.sh"
 build_stamp tower_edge_test
 
@@ -45,10 +43,10 @@ exact_types_device_platform_link || exit 1
 # the plan of the tower's floors, which its launches read, is the host tower's C
 exact_types_compile "$TOWER/tower_host.c" || exit 1
 TOWER_HOST=("${EXACT_TYPES_OBJECTS[@]}")
-INCLUDES=(-I "$TOP/src/cu/engine" -I "$TOWER" -I "$TOWER_CU" -I "$DEVICE_POOL" "${FILE_DEFS_MMGR_FLAGS[@]}")
+INCLUDES=(-I "$TOP/src/cu/engine" -I "$TOWER" -I "$TOWER_CU" "${FILE_DEFS_MMGR_FLAGS[@]}")
 rm -f "$BINARY"
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
-exact_types_split_link "$BINARY" "$TEST/tower_edge_test.cu" "$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu" "$TOWER_CU/tower_run.cu" "$DEVICE_POOL_CU/device_pool.cu" "${TOWER_HOST[@]}" "${PLATFORM_LINK[@]}"
+exact_types_split_link "$BINARY" "$TEST/tower_edge_test.cu" "$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu" "$TOWER_CU/tower_run.cu" "${TOWER_HOST[@]}" "${PLATFORM_LINK[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build the test"; exit 1; }
 
 "$BINARY"

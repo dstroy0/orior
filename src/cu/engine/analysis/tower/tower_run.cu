@@ -35,21 +35,20 @@ static int tower_reserve(size_t lanes, EngineError *error)
 
 extern "C" unsigned long long tower_reserve_bytes(unsigned long long lanes)
 {
-    // past 2^60 lanes the two int slices alone pass the plan's 2^62 bytes, which spoils it; errored here before the
-    // product could wrap
+    // past 2^60 lanes the two int cells alone pass 2^62 bytes, and the call gives 0 before the product can wrap
     if ((lanes == 0ULL) || (lanes > (1ULL << 60u)))
     {
         return 0ULL;
     }
     unsigned long long bytes[TOWER_SLICES];
-    // a size_t represents 64 bits, which device_pool asserts. The lane count converts exactly
+    // Explicit cast takes the lane count as a size_t. The device build holds 64 bits in a size_t, and the cast is exact
     tower_slices((size_t)lanes, bytes);
-    DevicePoolPlan plan = {0ULL, 0ULL, 0};
+    unsigned long long sum = 0ULL;
     for (unsigned int at = 0u; at < TOWER_SLICES; at += 1u)
     {
-        device_pool_plan_slice(&plan, bytes[at]);
+        sum += bytes[at];
     }
-    return device_pool_plan_bytes(&plan);
+    return sum;
 }
 
 unsigned long long tower_lanes(const unsigned long long *extent)

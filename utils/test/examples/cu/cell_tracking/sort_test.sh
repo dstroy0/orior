@@ -10,8 +10,6 @@ source "$TOP/cell_tracking/maint/tessera_build.sh"
 SORT="$TOP/cell_tracking/src/sort"
 SCAN="$TOP/cell_tracking/src/scan"
 HEAVIEST="$ENGINE/nbody/heaviest_matching"
-DEVICE_POOL="$ENGINE/runtime/device_pool"
-DEVICE_POOL_CU="$ENGINE/../../cu/engine/runtime/device_pool"
 NO_ROUNDING="$ENGINE/../../../includes/exact_types/integers"
 source "$ENGINE/../../../includes/file_defs/file_defs.sh"
 source "$ENGINE/../../../includes/exact_types/exact_types.sh"
@@ -44,7 +42,7 @@ for one in $ARCHES; do
     GENCODE+=(-gencode "arch=compute_${one#sm_},code=${one}")
 done
 
-INCLUDES=(-I "$ENGINE" -I "$SORT" -I "$SCAN" -I "$HEAVIEST" -I "$DEVICE_POOL" -I "$NO_ROUNDING" "${FILE_DEFS_MMGR_FLAGS[@]}"
+INCLUDES=(-I "$ENGINE" -I "$SORT" -I "$SCAN" -I "$HEAVIEST" -I "$NO_ROUNDING" "${FILE_DEFS_MMGR_FLAGS[@]}"
           "${TESSERA_INCLUDES[@]}")
 rm -f "$BINARY"
 # The sources that the program links, each compiled one time for these words (shared_objects.sh). The line of
@@ -65,7 +63,7 @@ OBJECTS=("${LINEA_OBJECTS[@]}" "${SHARED_OBJECTS[@]}")
 tessera_build "${LINEA_OBJECTS[@]}" || exit 1
 
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
-exact_types_split_link "$BINARY" "$TEST/sort_test.cu" "$ENGINE/../../sims/cu/sim_job.cu" "$SORT/sort_link.cu" "$SCAN/drift.cu" "$DEVICE_POOL_CU/device_pool.cu" "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${TESSERA_SEAL[@]}" "${PLATFORM_LINUX_LINK[@]+"${PLATFORM_LINUX_LINK[@]}"}"
+exact_types_split_link "$BINARY" "$TEST/sort_test.cu" "$ENGINE/../../sims/cu/sim_job.cu" "$SORT/sort_link.cu" "$SCAN/drift.cu" "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${TESSERA_SEAL[@]}" "${PLATFORM_LINUX_LINK[@]+"${PLATFORM_LINUX_LINK[@]}"}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build the test"; exit 1; }
 # BUILD_ONLY=1 builds and stops. The device run can be its own launch
 if [ "${BUILD_ONLY:-}" = "1" ]; then
