@@ -12,6 +12,9 @@
 #include "bake_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
+// the distance in the units of the skeleton inside which the origin of a bone shares the point of its parent
+#define LIVE_NEAR 4.0
+
 // a value of the units of the skeleton in 16.16, rounded
 static embed_i32 live_fixed(float value)
 {
@@ -156,8 +159,9 @@ static void live_far_kept(LiveRig *made, const Bake *bake, unsigned int at)
     }
 }
 
-// The points at the origins of the bones under `top`, the root of the drawn bones. A bone at the origin of its parent
-// shares the point of its parent
+// The points at the origins of the bones under `top`, the root of the drawn bones. A bone near the origin of its parent
+// shares the point of its parent. The spring of a joint turns its bone by the bone above it. A bone of a pixel or two
+// has no direction that holds
 static void live_origins_put(LiveRig *made, const Reddo2dSkeleton *skeleton, unsigned int top)
 {
     made->origin[top] = (unsigned char)live_point_put(made, top, 0, 0, REDDO2D_LIVE_NO_POINT);
@@ -169,7 +173,9 @@ static void live_origins_put(LiveRig *made, const Reddo2dSkeleton *skeleton, uns
         {
             continue;
         }
-        const int shared = (read->value[REDDO2D_BONE_X] == 0.0) && (read->value[REDDO2D_BONE_Y] == 0.0);
+        const double across = read->value[REDDO2D_BONE_X];
+        const double down = read->value[REDDO2D_BONE_Y];
+        const int shared = ((across * across) + (down * down)) < (LIVE_NEAR * LIVE_NEAR);
         // a point is below 256, which a byte holds
         made->origin[bone] =
             shared ? made->origin[parent] : (unsigned char)live_point_put(made, bone, 0, 0, made->origin[parent]);

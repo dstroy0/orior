@@ -104,10 +104,7 @@ void physics_ragdoll_reached_lanes(PhysicsRagdoll *ragdoll, const PhysicsReach *
     const RagdollWides along = ((upper * upper) - (lower * lower) + (length * length)) / (2 * chord);
     const RagdollWides rise_square = (upper * upper) - (along * along);
     const RagdollWides rise = lanes_length(__builtin_elementwise_max(rise_square, lanes_splat(0)));
-    const RagdollWides turn = (upper_x * (end_y - root_y)) - (upper_y * (end_x - root_x));
-    const RagdollWides side =
-        lanes_select((RagdollWides)(turn > 0), lanes_splat(1),
-                     lanes_select((RagdollWides)(turn < 0), lanes_splat(-1), lanes_wide(lanes.bend)));
+    const RagdollWides side = lanes_wide(lanes.bend);
     const RagdollWides lift = rise * side;
     const RagdollWides divisor = distance + ((RagdollWides)(distance == 0) & 1);
     const RagdollWords joint_across =

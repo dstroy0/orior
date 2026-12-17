@@ -132,8 +132,7 @@ static void reach_solved(PhysicsRagdoll *ragdoll, const PhysicsReach *reach, emb
     const embed_i64 rise_square = (upper * upper) - (along * along);
     // a square at least 0 and below 2 to the power 51 has a root that holds with a sign
     const embed_i64 rise = (embed_i64)physics_root((embed_u64)((rise_square > 0) ? rise_square : 0));
-    const embed_i64 turn = (upper_x * (end_y - root_y)) - (upper_y * (end_x - root_x));
-    const embed_i64 side = (turn > 0) ? 1 : ((turn < 0) ? -1 : (embed_i64)reach->bend);
+    const embed_i64 side = (embed_i64)reach->bend;
     const embed_i64 lift = rise * side;
     const embed_i64 divisor = distance + ((distance == 0) ? 1 : 0);
     // each new place lies inside 1024 pixels of the root, and each change of a target fits 32 bits

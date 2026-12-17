@@ -16,7 +16,7 @@ bone raze.hip.body.neck.arm.back.fore y 10 rotation -115
 bone raze.hip.body.neck.arm.front rotation -40
 bone raze.hip.body.neck.arm.front.fore y 10 rotation -100
 bone raze.hip.leg.back rotation 24
-bone raze.hip.leg.back.shin y 13 rotation -6
+bone raze.hip.leg.back.shin y 13 rotation 6
 bone raze.hip.leg.front rotation -22
 bone raze.hip.leg.front.shin y 13 rotation 26
 bone raze.target.leg.back
@@ -37,7 +37,7 @@ slot raze.hip.body.neck.arm.front.art attachment limb
 slot raze.hip.body.neck.arm.front.fore.art attachment fist
 slot raze.hip.leg.back.shin.toe
 slot raze.hip.leg.front.shin.toe
-ik raze.hip.leg.back.ik bones raze.hip.leg.back raze.hip.leg.back.shin target raze.target.leg.back mix 0 bendPositive false
+ik raze.hip.leg.back.ik bones raze.hip.leg.back raze.hip.leg.back.shin target raze.target.leg.back mix 0
 ik raze.hip.leg.front.ik bones raze.hip.leg.front raze.hip.leg.front.shin target raze.target.leg.front mix 0
 ik raze.hip.body.neck.arm.back.ik bones raze.hip.body.neck.arm.back raze.hip.body.neck.arm.back.fore target raze.target.arm.back mix 0 bendPositive false
 ik raze.hip.body.neck.arm.front.ik bones raze.hip.body.neck.arm.front raze.hip.body.neck.arm.front.fore target raze.target.arm.front mix 0 bendPositive false

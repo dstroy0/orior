@@ -143,7 +143,7 @@ typedef struct
 //
 // `mix` is the share of the way from the pose to the reach. `softness` is the pixels short of the whole length where
 // the limb begins to slow. Each is in 16.16.
-// `bend` is 1 or -1, the side of the bend where the limb of the pose lies straight
+// `bend` is 1 or -1, the side of the joint, as the bend direction of Spine gives it
 typedef struct
 {
     unsigned char root;
@@ -224,10 +224,9 @@ void physics_ragdoll_stepped_scalar(const PhysicsCfg *args);
 // The targets of `ragdoll` moved by the `count` reaches at `reaches`, at most PHYSICS_REACHES, before its step. Each
 // reach turns its limb in the pose toward its place, and each point below the end of the limb moves as the end moves.
 //
-// A limb of two bones keeps the lengths of its bones in the pose. Its joint goes on the side where it bends in the
-// pose, else on the side of `bend`. A limb that cannot reach its place points at it. With a softness, the end slows
-// as it comes near the whole length, as the softness of Spine gives it. A reach whose place is on its root moves
-// nothing.
+// A limb of two bones keeps the lengths of its bones in the pose. Its joint goes on the side of `bend`, as the joint of
+// an IK of Spine does. A limb that cannot reach its place points at it. With a softness, the end slows as it comes
+// near the whole length, as the softness of Spine gives it. A reach whose place is on its root moves nothing.
 //
 // The reaches that share no point go in one batch, and the vector form solves a batch in lanes. A reach must stay
 // inside 16384 pixels of its root, and a bone of its limb inside 512 pixels
