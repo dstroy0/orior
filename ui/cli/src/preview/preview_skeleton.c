@@ -271,6 +271,35 @@ unsigned long long cli_preview_skeleton_press(const CliPreviewSkeletonCfg *args)
     return line;
 }
 
+int cli_preview_skeleton_picked(const CliPreviewSkeletonCfg *args)
+{
+    PreviewSkeleton *const state = &g_preview_skeleton;
+    unsigned int found = PREVIEW_SKELETON_WORDS;
+    for (unsigned int at = 0u; at < state->words_shown; at += 1u)
+    {
+        const CliPreviewItem item = preview_skeleton_word_placed(at);
+        const int inside = (args->x >= item.x) && (args->x < item.x + item.width) && (args->y >= item.y) &&
+                           (args->y < item.y + item.height);
+        found = inside ? at : found;
+    }
+    if (found == PREVIEW_SKELETON_WORDS)
+    {
+        return 0;
+    }
+    state->tool = (found < PREVIEW_SKELETON_TOOLS) ? found : state->tool;
+    state->axes = (found < PREVIEW_SKELETON_TOOLS) ? state->axes : found - PREVIEW_SKELETON_TOOLS;
+    for (unsigned int at = 0u; at < state->words_shown; at += 1u)
+    {
+        const CliPreviewItem item = preview_skeleton_word_placed(at);
+        (void)g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = args->items->cell,
+                                .offset = CLI_PREVIEW_ITEM_AT(state->word_item + at),
+                                .src = &item,
+                                .bytes = sizeof(item)});
+    }
+    return 1;
+}
+
 int cli_preview_skeleton_row(const CliPreviewImageCfg *args)
 {
     const PreviewSkeleton *const state = &g_preview_skeleton;

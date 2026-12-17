@@ -298,6 +298,9 @@ The preview draws each bone over the frame that plays, as a line from its origin
 of each bone in each frame (`bake.h`), and the frames play from the bake. The bone whose statement holds the cursor is
 lit. A press on a bone puts the cursor on its statement.
 
+Over the frame stands the tool row of Spine: the tools Rotate, Translate, Scale and Shear, then the axes Local, Parent
+and World. A press on a word picks it, and the word of each pick is lit.
+
 ## The answers
 
 | Answer | Reason |

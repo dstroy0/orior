@@ -9,6 +9,8 @@
 // and its page stands under the name of the page. The bone lies over the frame as a segment from its origin to its tip.
 // The frame draws in its red, and the bone in the link color.
 //
+// The tool row stands over the frame with Rotate and Local lit. A press on a word picks it and lights it in place.
+//
 // A cursor on the statement of the bone lights the bone in place. A press beside the bone puts the cursor on its
 // statement, and a press far from it takes nothing. No frame of the setup pose is due. A cursor in an animation plays
 // it, and its next frame is due at the end of the duration of the frame. The preview is due at the earlier of that and
@@ -195,10 +197,9 @@ int program_main(int word_count, char **words)
     const CliPreviewItem first = item_found(CLI_PREVIEW_ITEM_IMAGE, 0u, text, sizeof(text));
     cli_check((first.type == CLI_PREVIEW_ITEM_IMAGE) && (first.width > 0) && (first.height > 0),
               "the frame is an image item");
-    (void)item_found(CLI_PREVIEW_ITEM_TEXT, 1u, text, sizeof(text));
     const CliPreviewItem page = item_found(CLI_PREVIEW_ITEM_IMAGE, 1u, text, sizeof(text));
     char page_name[CLI_PATH_MAX_LEN + 256u];
-    (void)item_found(CLI_PREVIEW_ITEM_TEXT, 1u, page_name, sizeof(page_name));
+    (void)item_found(CLI_PREVIEW_ITEM_TEXT, 8u, page_name, sizeof(page_name));
     cli_check(text_is(page_name, "dot.png") && (page.type == CLI_PREVIEW_ITEM_IMAGE), "the page stands under its name");
 
     const CliPreviewItem bone = item_found(CLI_PREVIEW_ITEM_SEGMENT, 0u, text, sizeof(text));
@@ -217,6 +218,30 @@ int program_main(int word_count, char **words)
     const unsigned int bone_y = (unsigned int)(frame.preview.y + bone.y);
     cli_check(raster.pixels[(bone_y * raster.width) + bone_x] == palette->link, "the bone draws in the link color");
 
+    const CliPreviewItem rotate = item_found(CLI_PREVIEW_ITEM_TEXT, 1u, text, sizeof(text));
+    cli_check(text_is(text, "Rotate") && (rotate.role == CLI_PREVIEW_ROLE_HERE) && (rotate.y > title.y) &&
+                  (rotate.y + rotate.height <= first.y),
+              "the tool row stands over the frame, with Rotate lit");
+    const CliPreviewItem local = item_found(CLI_PREVIEW_ITEM_TEXT, 5u, text, sizeof(text));
+    cli_check(text_is(text, "Local") && (local.role == CLI_PREVIEW_ROLE_HERE) && (local.x > rotate.x),
+              "the axes follow the tools, with Local lit");
+    CliPreviewOpen open;
+    const CliPreviewItem translate = item_found(CLI_PREVIEW_ITEM_TEXT, 2u, text, sizeof(text));
+    cli_check(EMBED_CALL(cli_preview_mark.press, CliPreviewMarkCfg, .x = translate.x + 2, .y = translate.y + 2,
+                         .open_out = &open) == CLI_PREVIEW_OPEN_TOOL,
+              "a press on a word of the tool row picks it");
+    cli_check((item_found(CLI_PREVIEW_ITEM_TEXT, 2u, text, sizeof(text)).role == CLI_PREVIEW_ROLE_HERE) &&
+                  (item_found(CLI_PREVIEW_ITEM_TEXT, 1u, text, sizeof(text)).role == CLI_PREVIEW_ROLE_LINK),
+              "Translate is lit in place, and Rotate goes out");
+    const CliPreviewItem world = item_found(CLI_PREVIEW_ITEM_TEXT, 7u, text, sizeof(text));
+    cli_check(text_is(text, "World") &&
+                  (EMBED_CALL(cli_preview_mark.press, CliPreviewMarkCfg, .x = world.x + 2, .y = world.y + 2,
+                              .open_out = &open) == CLI_PREVIEW_OPEN_TOOL) &&
+                  (item_found(CLI_PREVIEW_ITEM_TEXT, 7u, text, sizeof(text)).role == CLI_PREVIEW_ROLE_HERE) &&
+                  (item_found(CLI_PREVIEW_ITEM_TEXT, 5u, text, sizeof(text)).role == CLI_PREVIEW_ROLE_LINK) &&
+                  (item_found(CLI_PREVIEW_ITEM_TEXT, 2u, text, sizeof(text)).role == CLI_PREVIEW_ROLE_HERE),
+              "a press on World picks the axes and keeps the tool");
+
     const CliViewInput on_bone = {.type = CLI_VIEW_POSITION, .row = 5ULL, .column = 0ULL};
     view_input(key, &on_bone);
     cli_check(stepped(key, &frame, now_ms), "a cursor moved onto the statement of a bone draws anew");
@@ -226,7 +251,6 @@ int program_main(int word_count, char **words)
     const CliViewInput off_bone = {.type = CLI_VIEW_POSITION, .row = 0ULL, .column = 0ULL};
     view_input(key, &off_bone);
     cli_check(stepped(key, &frame, now_ms), "a cursor moved off the bone draws anew");
-    CliPreviewOpen open;
     cli_check(EMBED_CALL(cli_preview_mark.press, CliPreviewMarkCfg, .x = bone.x + (bone.width / 2), .y = bone.y + 2,
                          .open_out = &open) == CLI_PREVIEW_OPEN_LINE,
               "a press beside a bone takes the bone");

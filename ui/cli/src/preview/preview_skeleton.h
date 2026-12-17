@@ -8,6 +8,9 @@
 // origin to its tip. The bone whose statement holds the cursor is lit. A press on a bone puts the cursor on its
 // statement.
 //
+// Over the frame stands the tool row of Spine: Rotate, Translate, Scale and Shear, then the axes Local, Parent and
+// World. A press on a word picks it, and the word of each pick is lit.
+//
 // Under the frame stands each page under its name. A refusal is one run of text: the path, the line and the reason, as
 // a compiler gives a fault (preview_skeleton.c)
 #ifndef CLI_PREVIEW_SKELETON_H
@@ -37,6 +40,9 @@ int cli_preview_skeleton_step(const CliPreviewSkeletonCfg *args);
 // The line of the statement of the bone nearest the press at `x`, `y` in the units of the items, from 1. 0 where no
 // bone of the frame is inside CLI_PREVIEW_SKELETON_GRIP of the press
 unsigned long long cli_preview_skeleton_press(const CliPreviewSkeletonCfg *args);
+// The word of the tool row under the press at `x`, `y` in the units of the items picked, and the row of `items` lit
+// again in place. 1, or 0 where the press is on no word
+int cli_preview_skeleton_picked(const CliPreviewSkeletonCfg *args);
 // the time of the next frame, 0 where nothing plays
 unsigned long long cli_preview_skeleton_deadline_ms(const CliPreviewSkeletonCfg *args);
 // The `width` pixels of the row `y` of the page `page` of the sheet from the pixel `x`, copied into `out`. 1, or 0
@@ -65,15 +71,17 @@ typedef struct
     int (*step)(const CliPreviewSkeletonCfg *args);
     unsigned long long (*deadline_ms)(const CliPreviewSkeletonCfg *args);
     unsigned long long (*press)(const CliPreviewSkeletonCfg *args);
+    int (*picked)(const CliPreviewSkeletonCfg *args);
     int (*row)(const CliPreviewImageCfg *args);
     void (*ended)(const CliPreviewSkeletonCfg *args);
 } CliPreviewSkeletonNs;
-EMBED_TABLE_LAYOUT(CliPreviewSkeletonNs, layout, step, deadline_ms, press, row, ended);
+EMBED_TABLE_LAYOUT(CliPreviewSkeletonNs, layout, step, deadline_ms, press, picked, row, ended);
 EMBED_TABLE_STORAGE CliPreviewSkeletonNs cli_preview_skeleton EMBED_UNUSED = {
     .layout = cli_preview_skeleton_layout,
     .step = cli_preview_skeleton_step,
     .deadline_ms = cli_preview_skeleton_deadline_ms,
     .press = cli_preview_skeleton_press,
+    .picked = cli_preview_skeleton_picked,
     .row = cli_preview_skeleton_row,
     .ended = cli_preview_skeleton_ended,
 };
