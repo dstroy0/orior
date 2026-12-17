@@ -6,8 +6,12 @@
 // text puts nothing.
 //
 // With the cursor in no animation, the first animation plays under its name. Its frame is an image, and its page
-// stands under the name of the page. The frame draws in its red. The next frame is due at the end of the duration of
-// the frame. The preview is due at the earlier of that and the next look. The step at that time moves the image.
+// stands under the name of the page. The bone lies over the frame as a segment from its origin to its tip. The frame
+// draws in its red, and the bone in the link color.
+//
+// A cursor on the statement of the bone lights the bone in place. A press beside the bone puts the cursor on its
+// statement, and a press far from it takes nothing. The next frame is due at the end of the duration of the frame. The
+// preview is due at the earlier of that and the next look. The step at that time moves the image and the bone.
 //
 // A cursor in the block of another animation plays that animation. A text that the read refuses shows one run: the
 // path, the line and the reason. Its diagnostic is at its line
@@ -27,7 +31,7 @@ static const char s_square[] = "skeleton dot\n"
                                "y -8\n"
                                "size 16 16\n"
                                "fps 2\n"
-                               "bone root\n"
+                               "bone root length 4\n"
                                "slot root.body attachment square\n"
                                "skin default\n"
                                "attachment root.body.square region\n"
@@ -196,11 +200,44 @@ int program_main(int word_count, char **words)
     (void)item_found(CLI_PREVIEW_ITEM_TEXT, 1u, page_name, sizeof(page_name));
     cli_check(text_is(page_name, "dot.png") && (page.type == CLI_PREVIEW_ITEM_IMAGE), "the page stands under its name");
 
+    const CliPreviewItem bone = item_found(CLI_PREVIEW_ITEM_SEGMENT, 0u, text, sizeof(text));
+    cli_check((bone.x == first.x + (first.width / 2)) && (bone.y == first.y + (first.height / 2)) &&
+                  (bone.width == first.width / 2) && (bone.height == 0) && (bone.role == CLI_PREVIEW_ROLE_LINK) &&
+                  (bone.line == 6u),
+              "the bone lies over the frame from its origin to its tip, in the role of a link");
+
     drawn(&raster, &glyphs, palette, &frame);
-    // the middle of the frame is inside the raster, as the preview is
-    const unsigned int middle_x = (unsigned int)(frame.preview.x + first.x + (first.width / 2));
-    const unsigned int middle_y = (unsigned int)(frame.preview.y + first.y + (first.height / 2));
-    cli_check(raster.pixels[(middle_y * raster.width) + middle_x] == 0xffff0000u, "the frame draws in its red");
+    // a quarter of the way into the frame is inside the raster, as the preview is, and off the bone
+    const unsigned int quarter_x = (unsigned int)(frame.preview.x + first.x + (first.width / 4));
+    const unsigned int quarter_y = (unsigned int)(frame.preview.y + first.y + (first.height / 4));
+    cli_check(raster.pixels[(quarter_y * raster.width) + quarter_x] == 0xffff0000u, "the frame draws in its red");
+    // the middle of the bone is inside the raster, as the frame is
+    const unsigned int bone_x = (unsigned int)(frame.preview.x + bone.x + (bone.width / 2));
+    const unsigned int bone_y = (unsigned int)(frame.preview.y + bone.y);
+    cli_check(raster.pixels[(bone_y * raster.width) + bone_x] == palette->link, "the bone draws in the link color");
+
+    const CliViewInput on_bone = {.type = CLI_VIEW_POSITION, .row = 5ULL, .column = 0ULL};
+    view_input(key, &on_bone);
+    cli_check(stepped(key, &frame, now_ms), "a cursor moved onto the statement of a bone draws anew");
+    const CliPreviewItem lit = item_found(CLI_PREVIEW_ITEM_SEGMENT, 0u, text, sizeof(text));
+    cli_check((lit.role == CLI_PREVIEW_ROLE_HERE) && (lit.x == bone.x),
+              "the bone whose statement holds the cursor is lit in place");
+    const CliViewInput off_bone = {.type = CLI_VIEW_POSITION, .row = 0ULL, .column = 0ULL};
+    view_input(key, &off_bone);
+    cli_check(stepped(key, &frame, now_ms), "a cursor moved off the bone draws anew");
+    CliPreviewOpen open;
+    cli_check(EMBED_CALL(cli_preview_mark.press, CliPreviewMarkCfg, .x = bone.x + (bone.width / 2), .y = bone.y + 2,
+                         .open_out = &open) == CLI_PREVIEW_OPEN_LINE,
+              "a press beside a bone takes the bone");
+    CliPosition cursor = {0ULL, 0ULL};
+    (void)EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = key, .cursor = &cursor);
+    cli_check((open.line == 5ULL) && (cursor.line == 5ULL), "the press puts the cursor on the statement of the bone");
+    cli_check(EMBED_CALL(cli_preview_mark.press, CliPreviewMarkCfg, .x = bone.x + (bone.width / 2), .y = bone.y + 40,
+                         .open_out = &open) == CLI_PREVIEW_OPEN_NONE,
+              "a press far from every bone takes none");
+    cli_check(stepped(key, &frame, now_ms) &&
+                  (item_found(CLI_PREVIEW_ITEM_SEGMENT, 0u, text, sizeof(text)).role == CLI_PREVIEW_ROLE_HERE),
+              "the step after the press lights the bone");
 
     const unsigned long long due =
         EMBED_CALL(cli_preview_skeleton.deadline_ms, CliPreviewSkeletonCfg, .now_ms = now_ms);
@@ -211,6 +248,8 @@ int program_main(int word_count, char **words)
     cli_check(stepped(key, &frame, due), "the step at that time draws anew");
     const CliPreviewItem second = item_found(CLI_PREVIEW_ITEM_IMAGE, 0u, text, sizeof(text));
     cli_check(second.x > first.x, "the next frame moves the image across");
+    const CliPreviewItem moved = item_found(CLI_PREVIEW_ITEM_SEGMENT, 0u, text, sizeof(text));
+    cli_check((moved.x > bone.x) && (moved.width == bone.width), "the next frame moves the bone across with it");
 
     const CliViewInput placed = {.type = CLI_VIEW_POSITION, .row = 19ULL, .column = 0ULL};
     view_input(key, &placed);

@@ -288,6 +288,12 @@ Skins, Constraints, Events and Animations. A bone and a `slot` show the last lin
 A press on a row puts the cursor on its statement, and the row of the statement that holds the cursor is lit. A text
 that does not read keeps the tree of its last read.
 
+## The viewport
+
+The preview draws each bone over the frame that plays, as a line from its origin to its tip. The bake gives the place
+of each bone in each frame (`bake.h`), and the frames play from the bake. The bone whose statement holds the cursor is
+lit. A press on a bone puts the cursor on its statement.
+
 ## The answers
 
 | Answer | Reason |

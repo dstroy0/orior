@@ -45,8 +45,9 @@ typedef struct
 } CliSheetSpan;
 
 // The head of a sheet. It holds the count of puts of its file, the name of the skeleton and the size of its frames.
-// Then come the name and the size of each page, and the count of the pages, of the animations and of the frames. Last
-// come the text of a refusal and its bytes, 0 where the bake reads whole
+// Then come the name and the size of each page, and the count of the pages, of the animations and of the frames. Then
+// come the count of the bones and the line of each bone, from 1. Last come the text of a refusal and its bytes, 0
+// where the bake reads whole
 typedef struct
 {
     unsigned long long puts;
@@ -59,6 +60,8 @@ typedef struct
     unsigned int pages;
     unsigned int spans;
     unsigned int frames;
+    unsigned int bones;
+    unsigned int bone_lines[REDDO2D_BONES];
     char refusal[CLI_SHEETS_REFUSAL];
     unsigned int refusal_length;
 } CliSheetHead;
@@ -83,6 +86,9 @@ int cli_servers_sheets_frame(const CliServersSheetsCfg *args);
 // The `width` pixels from `x` of the row `y` of the page `page` of the sheet of `path` into `row_out`. 1, or 0 where
 // the puts of the file are not `puts` or the row passes the page
 int cli_servers_sheets_row(const CliServersSheetsCfg *args);
+// The bones of the frame `at` of the sheet of `path` into `bones_out`, which has room for the bones of the head. Each
+// is in the pixels of the frame before its trim (bake.h). 1, or 0 as for a span
+int cli_servers_sheets_bones(const CliServersSheetsCfg *args);
 // every sheet given back, with none kept
 void cli_servers_sheets_ended(void);
 
@@ -104,6 +110,7 @@ struct CliServersSheetsCfg
     CliSheetSpan *span_out;
     CliSheetFrame *frame_out;
     embed_u32 *row_out;
+    Reddo2dBakeBone *bones_out;
 };
 
 typedef struct
@@ -113,14 +120,16 @@ typedef struct
     int (*span)(const CliServersSheetsCfg *args);
     int (*frame)(const CliServersSheetsCfg *args);
     int (*row)(const CliServersSheetsCfg *args);
+    int (*bones)(const CliServersSheetsCfg *args);
 } CliServersSheetsNs;
-EMBED_TABLE_LAYOUT(CliServersSheetsNs, baked, head, span, frame, row);
+EMBED_TABLE_LAYOUT(CliServersSheetsNs, baked, head, span, frame, row, bones);
 EMBED_TABLE_STORAGE CliServersSheetsNs cli_servers_sheets EMBED_UNUSED = {
     .baked = cli_servers_sheets_baked,
     .head = cli_servers_sheets_head,
     .span = cli_servers_sheets_span,
     .frame = cli_servers_sheets_frame,
     .row = cli_servers_sheets_row,
+    .bones = cli_servers_sheets_bones,
 };
 
 #endif

@@ -6,6 +6,7 @@
 //
 // A refusal of the read gives its line and its step. A refusal of the art names its step. A folder that is not there
 // is a file that does not write
+#include "../../../../../includes/arith/arith.h"
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/platform/platform_pool.h"
 #include "../../../../../includes/reddo2d/sheet.h"
@@ -40,6 +41,26 @@ static const char s_square[] = "skeleton dot\n"
                                "time 1\n"
                                "root.translate(px 4 0)\n"
                                "end\n";
+
+// the square on a bone of length 4 at the middle of the frame, in an animation of two frames
+static const char s_long[] = "skeleton dot\n"
+                             "x -8\n"
+                             "y -8\n"
+                             "size 16 16\n"
+                             "fps 2\n"
+                             "bone root length 4\n"
+                             "slot root.body attachment square\n"
+                             "skin default\n"
+                             "attachment root.body.square region\n"
+                             "rect -4 -4 8 8 color ff0000ff\n"
+                             "end\n"
+                             "end\n"
+                             "animation move\n"
+                             "time 0\n"
+                             "root.translate(px 0 0)\n"
+                             "time 1\n"
+                             "root.translate(px 4 0)\n"
+                             "end\n";
 
 // a skeleton with a word that the grammar does not hold at its line 2, and one whose art is not there
 static const char s_bad[] = "skeleton bad\nwobble 3\n";
@@ -83,6 +104,38 @@ static unsigned int sheet_of(const char *text, const char *out, unsigned int *li
     return EMBED_CALL(reddo2d_sheet.written, Reddo2dSheetCfg, .text = text, .length = length_of(text), .folder = s_root,
                       .page_side = 64u, .sheet = &s_sheet, .owner = g_cli_view_owner, .line_out = line,
                       .step_out = step, .out = out);
+}
+
+// 1 where the bone `bone` is at `x0`, `y0` with its tip at `x1`, `y1`, inside a hundredth of a pixel
+static int bone_at(const Reddo2dBakeBone *bone, float x0, float y0, float x1, float y1)
+{
+    const float far = arith_abs_f32(bone->x0 - x0) + arith_abs_f32(bone->y0 - y0) + arith_abs_f32(bone->x1 - x1) +
+                      arith_abs_f32(bone->y1 - y1);
+    return far < 0.01f;
+}
+
+// The bones of each frame of a sheet that asks for them. The second frame is half a second on, and the bone is two
+// pixels across from the first
+static void bones_checked(void)
+{
+    unsigned int line = 0u;
+    unsigned int step = 0u;
+    const unsigned int answer =
+        EMBED_CALL(reddo2d_sheet.made, Reddo2dSheetCfg, .text = s_long, .length = length_of(s_long), .folder = s_root,
+                   .page_side = 64u, .bones = 1u, .page_put = page_counted, .sheet = &s_sheet,
+                   .owner = g_cli_view_owner, .line_out = &line, .step_out = &step);
+    const Reddo2dAtlasRegion *const regions = s_sheet.atlas.regions;
+    const int made = (answer == REDDO2D_READ) && (s_sheet.bones != NULL) && (s_sheet.atlas.regions_count == 2u);
+    const Reddo2dBakeBone *const first = made ? &s_sheet.bones[regions[0].frame] : NULL;
+    const Reddo2dBakeBone *const second = made ? &s_sheet.bones[regions[1].frame] : NULL;
+    cli_check(made && (regions[0].index == 0) && (regions[1].index == 1) && bone_at(first, 8.0f, 8.0f, 12.0f, 8.0f) &&
+                  bone_at(second, 10.0f, 8.0f, 14.0f, 8.0f),
+              "a sheet with bones holds the origin and the tip of each bone of each frame");
+    EMBED_CALL(reddo2d_sheet.ended, Reddo2dSheetCfg, .sheet = &s_sheet, .owner = g_cli_view_owner);
+    cli_check(s_sheet.bones == NULL, "the end of a sheet gives back the cell of its bones");
+    cli_check((sheet_of(s_long, NULL, &line, &step) == REDDO2D_READ) && (s_sheet.bones == NULL),
+              "a sheet that asks for no bones takes no cell for them");
+    EMBED_CALL(reddo2d_sheet.ended, Reddo2dSheetCfg, .sheet = &s_sheet, .owner = g_cli_view_owner);
 }
 
 // the file `relative` of the folder of the check read into the file of the check, with its bytes into `size`
@@ -152,6 +205,7 @@ int program_main(int word_count, char **words)
     (void)cli_pool_made(CLI_POOL_BYTES);
     cli_check_folder("sheet_tree", s_root);
     made_checked();
+    bones_checked();
     written_checked();
     return cli_on_check();
 }

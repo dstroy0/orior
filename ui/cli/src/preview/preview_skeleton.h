@@ -4,7 +4,10 @@
 // once, and keep it in their store (sheets.h). Each frame plays from the store.
 //
 // The animation whose block holds the cursor's line plays alone. With the cursor outside every animation, the first
-// plays. Under it stands each page under its name. A refusal is one run of text: the path, the line and the reason, as
+// plays. Each bone of its frame lies over the frame as a line from its origin to its tip. The bone whose statement
+// holds the cursor is lit. A press on a bone puts the cursor on its statement.
+//
+// Under the frame stands each page under its name. A refusal is one run of text: the path, the line and the reason, as
 // a compiler gives a fault (preview_skeleton.c)
 #ifndef CLI_PREVIEW_SKELETON_H
 #define CLI_PREVIEW_SKELETON_H
@@ -17,6 +20,8 @@ typedef struct CliPreviewSkeletonCfg CliPreviewSkeletonCfg;
 #define CLI_PREVIEW_SKELETON_TEXT 14u
 #define CLI_PREVIEW_SKELETON_LINE 22
 #define CLI_PREVIEW_SKELETON_ZOOM 8
+// the unscaled pixels from a bone within which a press takes it
+#define CLI_PREVIEW_SKELETON_GRIP 6.0f
 
 // The skeleton at the path `path` from the top of the tree `root`, set out `width_px` unscaled pixels wide into
 // `items`, which holds no cell, with the cursor at `line`. The store of the servers keeps the sheet of the file. Where
@@ -24,9 +29,13 @@ typedef struct CliPreviewSkeletonCfg CliPreviewSkeletonCfg;
 // items
 int cli_preview_skeleton_layout(const CliPreviewSkeletonCfg *args);
 // The step at `now_ms` with the cursor at the line `line`, from 0, and the rectangle `width_px` wide. A new sheet of
-// the file, a move of the cursor into another animation, or a new width sets the items out again into `items`. The
-// time of the next frame moves the frame on. 1 where the items changed
+// the file, a move of the cursor into another animation, or a new width sets the items out again into `items`. Another
+// move of the cursor lights its bone in place. The time of the next frame moves the frame and its bones on. 1 where
+// the items changed
 int cli_preview_skeleton_step(const CliPreviewSkeletonCfg *args);
+// The line of the statement of the bone nearest the press at `x`, `y` in the units of the items, from 1. 0 where no
+// bone of the frame is inside CLI_PREVIEW_SKELETON_GRIP of the press
+unsigned long long cli_preview_skeleton_press(const CliPreviewSkeletonCfg *args);
 // the time of the next frame, 0 where nothing plays
 unsigned long long cli_preview_skeleton_deadline_ms(const CliPreviewSkeletonCfg *args);
 // The `width` pixels of the row `y` of the page `page` of the sheet from the pixel `x`, copied into `out`. 1, or 0
@@ -45,6 +54,8 @@ struct CliPreviewSkeletonCfg
     CliPreviewItems *items;
     unsigned long long line;
     unsigned long long now_ms;
+    int x;
+    int y;
 };
 
 typedef struct
@@ -52,14 +63,16 @@ typedef struct
     int (*layout)(const CliPreviewSkeletonCfg *args);
     int (*step)(const CliPreviewSkeletonCfg *args);
     unsigned long long (*deadline_ms)(const CliPreviewSkeletonCfg *args);
+    unsigned long long (*press)(const CliPreviewSkeletonCfg *args);
     int (*row)(const CliPreviewImageCfg *args);
     void (*ended)(const CliPreviewSkeletonCfg *args);
 } CliPreviewSkeletonNs;
-EMBED_TABLE_LAYOUT(CliPreviewSkeletonNs, layout, step, deadline_ms, row, ended);
+EMBED_TABLE_LAYOUT(CliPreviewSkeletonNs, layout, step, deadline_ms, press, row, ended);
 EMBED_TABLE_STORAGE CliPreviewSkeletonNs cli_preview_skeleton EMBED_UNUSED = {
     .layout = cli_preview_skeleton_layout,
     .step = cli_preview_skeleton_step,
     .deadline_ms = cli_preview_skeleton_deadline_ms,
+    .press = cli_preview_skeleton_press,
     .row = cli_preview_skeleton_row,
     .ended = cli_preview_skeleton_ended,
 };

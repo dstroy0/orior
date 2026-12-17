@@ -2,6 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "includes/arith/arith.h"
 #include "ui/cli/src/servers/servers_internal.h"
 #include "ui/cli/src/servers/servers_sheets_internal.h"
 
@@ -14,6 +15,7 @@ extern void test_a_check_of_the_tree_takes_no_place_of_an_open_file(void);
 extern void test_the_reads_of_a_sheet_give_its_animation_its_frame_and_its_rows(void);
 extern void test_a_read_under_the_count_of_an_older_put_refuses(void);
 extern void test_a_skeleton_bakes_once_for_each_text(void);
+extern void test_a_bake_keeps_the_line_of_each_bone_and_its_place_in_each_frame(void);
 extern void test_a_refusal_is_a_diagnostic_at_its_line_and_a_text_of_the_head(void);
 
 
@@ -96,6 +98,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_skeleton_bakes_once_for_each_text");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_bake_keeps_the_line_of_each_bone_and_its_place_in_each_frame");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_refusal_is_a_diagnostic_at_its_line_and_a_text_of_the_head");
       UNITY_PRINT_EOL();
       return 0;
@@ -104,13 +108,14 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/servers/test_servers_sheets/test_servers_sheets.c");
-  run_test(test_a_put_sheet_reads_back_under_the_count_of_its_put, "test_a_put_sheet_reads_back_under_the_count_of_its_put", 80);
-  run_test(test_a_put_of_a_lower_check_puts_nothing, "test_a_put_of_a_lower_check_puts_nothing", 92);
-  run_test(test_a_check_of_the_tree_takes_no_place_of_an_open_file, "test_a_check_of_the_tree_takes_no_place_of_an_open_file", 101);
-  run_test(test_the_reads_of_a_sheet_give_its_animation_its_frame_and_its_rows, "test_the_reads_of_a_sheet_give_its_animation_its_frame_and_its_rows", 121);
-  run_test(test_a_read_under_the_count_of_an_older_put_refuses, "test_a_read_under_the_count_of_an_older_put_refuses", 144);
-  run_test(test_a_skeleton_bakes_once_for_each_text, "test_a_skeleton_bakes_once_for_each_text", 172);
-  run_test(test_a_refusal_is_a_diagnostic_at_its_line_and_a_text_of_the_head, "test_a_refusal_is_a_diagnostic_at_its_line_and_a_text_of_the_head", 187);
+  run_test(test_a_put_sheet_reads_back_under_the_count_of_its_put, "test_a_put_sheet_reads_back_under_the_count_of_its_put", 81);
+  run_test(test_a_put_of_a_lower_check_puts_nothing, "test_a_put_of_a_lower_check_puts_nothing", 93);
+  run_test(test_a_check_of_the_tree_takes_no_place_of_an_open_file, "test_a_check_of_the_tree_takes_no_place_of_an_open_file", 102);
+  run_test(test_the_reads_of_a_sheet_give_its_animation_its_frame_and_its_rows, "test_the_reads_of_a_sheet_give_its_animation_its_frame_and_its_rows", 122);
+  run_test(test_a_read_under_the_count_of_an_older_put_refuses, "test_a_read_under_the_count_of_an_older_put_refuses", 145);
+  run_test(test_a_skeleton_bakes_once_for_each_text, "test_a_skeleton_bakes_once_for_each_text", 173);
+  run_test(test_a_bake_keeps_the_line_of_each_bone_and_its_place_in_each_frame, "test_a_bake_keeps_the_line_of_each_bone_and_its_place_in_each_frame", 188);
+  run_test(test_a_refusal_is_a_diagnostic_at_its_line_and_a_text_of_the_head, "test_a_refusal_is_a_diagnostic_at_its_line_and_a_text_of_the_head", 205);
 
   return UNITY_END();
 }

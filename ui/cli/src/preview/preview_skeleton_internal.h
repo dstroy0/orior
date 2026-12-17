@@ -16,7 +16,8 @@
 //
 // The play holds the width of the items, the line of the cursor, the animation that plays and its record, and its
 // frame. It holds the time of the next frame and whether the play has one. Then it holds the box of the frame in
-// unscaled pixels. Last come the item of the image of the frame, and the place of its source in the text cell
+// unscaled pixels. Then come the item of the image of the frame, and the place of its source in the text cell. Last
+// come the item of the first bone, the count of the bones on show, and the bones of the frame on show
 typedef struct
 {
     char path[CLI_PATH_MAX_LEN];
@@ -36,12 +37,21 @@ typedef struct
     int box_height;
     unsigned int image_item;
     unsigned int image_text;
+    unsigned int bone_item;
+    unsigned int bones_shown;
+    Reddo2dBakeBone bones[REDDO2D_BONES];
 } PreviewSkeleton;
 
 extern PreviewSkeleton g_preview_skeleton;
 
 // The frame `frame` of the animation that plays, read from the store. A frame that does not read is all 0
 CliSheetFrame preview_skeleton_frame_read(unsigned int frame);
+// The bones of the frame `frame` of the animation that plays read from the store into the state. Bones that do not
+// read are all 0
+void preview_skeleton_bones_read(unsigned int frame);
+// The item of the bone `at` of the state: a segment from its origin to its tip in the box of the frame. The bone whose
+// statement holds the cursor takes the role of the place, and each other bone takes the role of a link
+CliPreviewItem preview_skeleton_bone_placed(unsigned int at);
 // The image item of `frame` and its source, at the place in the box of the frame where the trim cut it
 void preview_skeleton_frame_placed(const CliSheetFrame *frame, CliPreviewItem *item_out, CliPreviewImage *source_out);
 // The items of the preview set out into `items`, and the last cells of `items` given back. 1, or 0 where the call

@@ -348,10 +348,32 @@ static unsigned int frame_trimmed(Bake *bake, BakeFrame *frame)
     return REDDO2D_READ;
 }
 
+// Each bone of the pose into the bones of the caller at the frame `frame`. A bone holds its origin, and its tip one
+// length along its matrix, times the scale of the bake
+static void frame_bones_put(const Bake *bake, unsigned int frame)
+{
+    const unsigned int count = bake->skeleton->count.bones;
+    Reddo2dBakeBone *const bones = bake->args->bones_out + ((size_t)frame * count);
+    const float scale = bake->scale;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const Reddo2dPoseBone *const bone = &bake->pose.bones[at];
+        // a length of a bone is far inside the range of a float
+        const float length = (float)bake->skeleton->bones[at].value[REDDO2D_BONE_LENGTH];
+        bones[at] = (Reddo2dBakeBone){bone->world_x * scale, bone->world_y * scale,
+                                      (bone->world_x + (bone->a * length)) * scale,
+                                      (bone->world_y + (bone->c * length)) * scale};
+    }
+}
+
 unsigned int bake_frame_drawn(Bake *bake, unsigned int animation, unsigned int index, double time)
 {
     (void)EMBED_CALL(reddo2d_track.stepped, Reddo2dPoseCfg, .track = &bake->track, .pose = &bake->pose,
                      .pose_read = &bake->setup, .physics = &bake->physics, .time = time);
+    if (bake->args->bones_out != NULL)
+    {
+        frame_bones_put(bake, bake->frames_count);
+    }
     BakeFrame *const frame = &bake->frames[bake->frames_count];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = frame, .val = 0u, .bytes = sizeof(BakeFrame));
     frame->animation = animation;

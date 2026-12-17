@@ -22,7 +22,8 @@ typedef struct
 } CliSheetMark;
 
 // A sheet as the bake makes it. It holds its mark and its head. Then it holds the movable cell of each page, of the
-// frames and of the animations. A cell is NULL where its table is empty
+// frames and of the animations. Last is the cell of the bones of each frame, the frames in the order of their table. A
+// cell is NULL where its table is empty
 typedef struct
 {
     CliSheetMark mark;
@@ -30,6 +31,7 @@ typedef struct
     const CarcerMovableEntry *pages[REDDO2D_PAGES];
     const CarcerMovableEntry *frames;
     const CarcerMovableEntry *spans;
+    const CarcerMovableEntry *bones;
 } CliSheetMade;
 
 // The mark of the sheet of the file of `key` into `mark_out`. 1, or 0 where the store keeps no sheet of the file

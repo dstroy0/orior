@@ -309,7 +309,7 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
     }
     case CLI_HIT_PREVIEW: {
         // a link pressed: a file of the tree opened, or a place of the preview already scrolled to, the view it led
-        // taken anew
+        // taken anew. A bone pressed put the cursor on its line, and the window takes the view anew
         CliPreviewOpen open;
         const unsigned int target = EMBED_CALL(gui_preview.press, GuiPreviewCfg, .frame = &window->frame, .x = hit->x,
                                                .y = hit->y, .open_out = &open);
@@ -319,7 +319,7 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
             EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = open.path,
                        .place = open.placed ? &place : NULL);
         }
-        else if (target == CLI_PREVIEW_OPEN_PLACE)
+        else if ((target == CLI_PREVIEW_OPEN_PLACE) || (target == CLI_PREVIEW_OPEN_LINE))
         {
             EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0);
         }

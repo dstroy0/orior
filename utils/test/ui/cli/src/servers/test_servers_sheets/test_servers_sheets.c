@@ -7,6 +7,7 @@
 //
 // A sheet of a case has one page of 2 by 2 pixels, one frame and one animation, each in a movable cell. The store and
 // the bake are real, and a job of the ring runs at once on the case's thread
+#include "includes/arith/arith.h"
 #include "ui/cli/src/servers/servers_internal.h"
 #include "ui/cli/src/servers/servers_sheets_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
@@ -182,6 +183,23 @@ void test_a_skeleton_bakes_once_for_each_text(void)
     baked("/t/dot.skeleton", s_square, 2ULL, found, sizeof(found));
     TEST_ASSERT_EQUAL_UINT64(count, cli_servers_sheets_count());
     TEST_ASSERT_EQUAL_STRING("[]", found);
+}
+
+void test_a_bake_keeps_the_line_of_each_bone_and_its_place_in_each_frame(void)
+{
+    char found[1024];
+    baked("/t/bones.skeleton", s_square, 1ULL, found, sizeof(found));
+    CliSheetHead head;
+    TEST_ASSERT_TRUE(head_of("/t/bones.skeleton", &head));
+    TEST_ASSERT_EQUAL_UINT(1u, head.bones);
+    TEST_ASSERT_EQUAL_UINT(4u, head.bone_lines[0]);
+    Reddo2dBakeBone bones[1];
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_servers_sheets.bones, CliServersSheetsCfg, .path = "/t/bones.skeleton",
+                                .puts = head.puts, .at = 1u, .bones_out = bones));
+    TEST_ASSERT_TRUE(arith_abs_f32(bones[0].x0 - 2.0f) < 0.01f);
+    TEST_ASSERT_TRUE(arith_abs_f32(bones[0].y0) < 0.01f);
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_servers_sheets.bones, CliServersSheetsCfg, .path = "/t/bones.skeleton",
+                                 .puts = head.puts, .at = 2u, .bones_out = bones));
 }
 
 void test_a_refusal_is_a_diagnostic_at_its_line_and_a_text_of_the_head(void)

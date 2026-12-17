@@ -28,6 +28,16 @@ typedef struct Reddo2dBakeCfg Reddo2dBakeCfg;
 // until the call returns
 typedef void (*Reddo2dBakePagePut)(void *context, unsigned int page, const GuiRaster *raster);
 
+// A bone in a frame: the place of its origin, then the place of its tip one length along its matrix. Both are in the
+// pixels of the frame before its trim, down from its top
+typedef struct
+{
+    float x0;
+    float y0;
+    float x1;
+    float y1;
+} Reddo2dBakeBone;
+
 // The frames of all the animations of `skeleton_read`: one for each step of its fps, and one at least for each
 unsigned int reddo2d_bake_frames(const Reddo2dBakeCfg *args);
 // The bytes of the cells that the bake of `skeleton_read` takes at most, for pages of `page_side`. They are the frame,
@@ -53,7 +63,11 @@ unsigned long long reddo2d_bake_bytes(const Reddo2dBakeCfg *args);
 //
 // Where `live` is not NULL, the skeleton plays live, and `live` holds its tables at their counts (live.h). The bake
 // then paints no frame. It fills the capsules and the joints of each frame instead. Each region still holds its pivot,
-// its box, its root and its time, on a page of one clear pixel
+// its box, its root and its time, on a page of one clear pixel.
+//
+// Where `bones_out` is not NULL, it takes each bone of each frame, the bones of a frame in the order of the skeleton.
+// The frames are in the order of the bake, and the region of a frame holds its place in that order. Its room is the
+// count of the frames times the count of the bones
 unsigned int reddo2d_bake_baked(const Reddo2dBakeCfg *args);
 
 struct Reddo2dBakeCfg
@@ -73,6 +87,7 @@ struct Reddo2dBakeCfg
     const CellOwner *owner;
     unsigned int *refused_out;
     Reddo2dLive *live;
+    Reddo2dBakeBone *bones_out;
 };
 
 typedef struct

@@ -794,20 +794,19 @@ unsigned long long cli_preview_deadline_ms(const CliPreviewCfg *args)
         (s_preview.type == CLI_PREVIEW_SKELETON)
             ? EMBED_CALL(cli_preview_skeleton.deadline_ms, CliPreviewSkeletonCfg, .items = NULL)
             : 0ULL;
-    const unsigned long long frame =
-        (s_preview.type == CLI_PREVIEW_GAME) ? EMBED_CALL(cli_preview_game.deadline_ms, CliPreviewGameCfg, .items = NULL)
-                                             : skeleton;
+    const unsigned long long frame = (s_preview.type == CLI_PREVIEW_GAME)
+                                         ? EMBED_CALL(cli_preview_game.deadline_ms, CliPreviewGameCfg, .items = NULL)
+                                         : skeleton;
     return ((frame != 0ULL) && (frame < look)) ? frame : look;
 }
 
 int cli_preview_image_row(const CliPreviewImageCfg *args)
 {
-    return (s_preview.type == CLI_PREVIEW_GAME) ? EMBED_CALL(cli_preview_game.row, CliPreviewImageCfg, .page = args->page,
-                                                             .x = args->x, .y = args->y, .width = args->width,
-                                                             .out = args->out)
-                                                : EMBED_CALL(cli_preview_skeleton.row, CliPreviewImageCfg,
-                                                             .page = args->page, .x = args->x, .y = args->y,
-                                                             .width = args->width, .out = args->out);
+    return (s_preview.type == CLI_PREVIEW_GAME)
+               ? EMBED_CALL(cli_preview_game.row, CliPreviewImageCfg, .page = args->page, .x = args->x, .y = args->y,
+                            .width = args->width, .out = args->out)
+               : EMBED_CALL(cli_preview_skeleton.row, CliPreviewImageCfg, .page = args->page, .x = args->x,
+                            .y = args->y, .width = args->width, .out = args->out);
 }
 
 unsigned int cli_preview_item_count(const CliPreviewItemCfg *args)
@@ -1043,6 +1042,21 @@ unsigned int cli_preview_mark_press(const CliPreviewMarkCfg *args)
     const int pad = (items->pages != 0u) ? CLI_PREVIEW_PAD : 0;
     const int x = EMBED_CALL(pixels_units, PreviewCtx, .pixels = args->x - pad);
     const int y = EMBED_CALL(pixels_units, PreviewCtx, .pixels = args->y) + s_preview.top_px;
+    // a press on a bone of a skeleton puts the cursor of its view on the statement of the bone
+    const unsigned long long bone = (s_preview.type == CLI_PREVIEW_SKELETON) && s_preview.bound
+                                        ? EMBED_CALL(cli_preview_skeleton.press, CliPreviewSkeletonCfg, .x = x, .y = y)
+                                        : 0ULL;
+    if (bone != 0ULL)
+    {
+        const CliViewInput placed = {.type = CLI_VIEW_POSITION, .row = bone - 1ULL, .column = 0ULL};
+        char why[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = s_preview.key, .input = &placed,
+                         .err_msg = &err_msg);
+        open->line = bone - 1ULL;
+        open->target = CLI_PREVIEW_OPEN_LINE;
+        return CLI_PREVIEW_OPEN_LINE;
+    }
     for (unsigned int at = EMBED_CALL(cli_preview_item.first, CliPreviewItemCfg, .top_px = y); at < items->items;
          at += 1u)
     {

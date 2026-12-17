@@ -69,8 +69,10 @@ void cli_servers_sheets_released(CliSheetMade *made)
     }
     sheets_cell_released(made->frames);
     sheets_cell_released(made->spans);
+    sheets_cell_released(made->bones);
     made->frames = NULL;
     made->spans = NULL;
+    made->bones = NULL;
 }
 
 // the place of the file of `key`, else NULL. The table holds CLI_SHEETS places, and each read walks it whole
@@ -259,6 +261,18 @@ static void sheets_row_job(void *context)
                             .bytes = (size_t)args->width * sizeof(embed_u32)});
 }
 
+// the job of the bones of a frame: the run of its bones read from the cell of the bones
+static void sheets_bones_job(void *context)
+{
+    SheetsJob *const job = (SheetsJob *)context;
+    const SheetsPlace *const place = sheets_read(job);
+    const size_t bytes = (place != NULL) ? (size_t)place->made.head.bones * sizeof(Reddo2dBakeBone) : 0u;
+    job->answer =
+        (place != NULL) && (place->made.bones != NULL) && (job->args->at < place->made.head.frames) &&
+        g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+            .cell = place->made.bones, .offset = job->args->at * bytes, .dst = job->args->bones_out, .bytes = bytes});
+}
+
 // The job `run` of the store for the file of the path of `args`. Its answer
 static int sheets_ran(const CliServersSheetsCfg *args, void (*run)(void *context))
 {
@@ -287,6 +301,11 @@ int cli_servers_sheets_frame(const CliServersSheetsCfg *args)
 int cli_servers_sheets_row(const CliServersSheetsCfg *args)
 {
     return sheets_ran(args, sheets_row_job);
+}
+
+int cli_servers_sheets_bones(const CliServersSheetsCfg *args)
+{
+    return sheets_ran(args, sheets_bones_job);
 }
 
 // the job of the end: each place given back

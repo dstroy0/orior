@@ -108,11 +108,12 @@ extern const unsigned short g_cli_preview_advance[95];
 #define CLI_PREVIEW_ROLE_SLICE 9u
 
 // what a press answers: nothing, or a file of the tree to open. Also a place in the preview, already scrolled to, or an
-// address opened in the reader's browser
+// address opened in the reader's browser. Last, a line of the file of the preview, with the cursor already on it
 #define CLI_PREVIEW_OPEN_NONE 0u
 #define CLI_PREVIEW_OPEN_FILE 1u
 #define CLI_PREVIEW_OPEN_PLACE 2u
 #define CLI_PREVIEW_OPEN_OUT 3u
+#define CLI_PREVIEW_OPEN_LINE 4u
 
 // One item, a row of the items cell: its type, and its rectangle in unscaled pixels from the preview's top left. A
 // segment's rectangle is its run across and down. Also a run's text, `length` bytes from `text` in the text cell, its
@@ -374,7 +375,8 @@ EMBED_TABLE_STORAGE CliPreviewScrollNs cli_preview_scroll EMBED_UNUSED = {
 int cli_preview_mark_line(const CliPreviewMarkCfg *args);
 // a press at `x`, `y` unscaled pixels from the preview's top left, resolved into `open_out`. A link to a place of the
 // preview scrolls there, and one to a file of the tree answers the file. The call opens one to an address out of the
-// tree in the reader's browser. The target, CLI_PREVIEW_OPEN_NONE where the press is on no link
+// tree in the reader's browser. A press on a bone of a skeleton puts the cursor of the view on the statement of the
+// bone, and answers its line. The target, CLI_PREVIEW_OPEN_NONE where the press is on no link or bone
 unsigned int cli_preview_mark_press(const CliPreviewMarkCfg *args);
 struct CliPreviewMarkCfg
 {

@@ -67,31 +67,42 @@ static CliSheetSpan bake_span(const Reddo2dSheet *sheet, unsigned int at)
     return span;
 }
 
-// The frames of the atlas of the sheet, its animations and its head. Each table fills a cell of the temporary tier,
-// and goes once into its movable cell. 1, or 0 where the call finds no cell
+// The frames of the atlas of the sheet, its animations, the bones of each frame and its head. Each table fills a cell
+// of the temporary tier, and goes once into its movable cell. The bones of a frame come from its place in the bake,
+// and go at its place in the atlas. 1, or 0 where the call finds no cell
 static int bake_kept(SheetsBake *bake)
 {
     const Reddo2dSheet *const sheet = &bake->sheet;
     const Reddo2dAtlas *const atlas = &sheet->atlas;
     CliSheetMade *const made = &bake->made;
+    const unsigned int bones_count = (sheet->bones != NULL) ? sheet->skeleton.count.bones : 0u;
     const size_t frames_bytes = (size_t)atlas->regions_count * sizeof(CliSheetFrame);
     const size_t spans_bytes = (size_t)sheet->skeleton.count.animations * sizeof(CliSheetSpan);
+    const size_t bones_bytes = (size_t)atlas->regions_count * bones_count * sizeof(Reddo2dBakeBone);
     unsigned char *const laid =
-        g_platform_guard->temporary_buf_alloc(frames_bytes + spans_bytes + 8u, g_cli_servers_owner);
+        g_platform_guard->temporary_buf_alloc(frames_bytes + spans_bytes + bones_bytes + 8u, g_cli_servers_owner);
     made->frames = (frames_bytes != 0u) ? g_platform_guard->movable_buf_alloc(frames_bytes, g_cli_servers_owner) : NULL;
     made->spans = (spans_bytes != 0u) ? g_platform_guard->movable_buf_alloc(spans_bytes, g_cli_servers_owner) : NULL;
+    made->bones = (bones_bytes != 0u) ? g_platform_guard->movable_buf_alloc(bones_bytes, g_cli_servers_owner) : NULL;
     if ((laid == NULL) || ((frames_bytes != 0u) && (made->frames == NULL)) ||
-        ((spans_bytes != 0u) && (made->spans == NULL)))
+        ((spans_bytes != 0u) && (made->spans == NULL)) || ((bones_bytes != 0u) && (made->bones == NULL)))
     {
         g_platform_guard->buf_release(laid, g_cli_servers_owner);
         return 0;
     }
     CliSheetFrame *const frames = (CliSheetFrame *)(void *)laid;
+    Reddo2dBakeBone *const bones = (Reddo2dBakeBone *)(void *)(laid + frames_bytes + spans_bytes);
+    const size_t frame_bones = (size_t)bones_count * sizeof(Reddo2dBakeBone);
     for (unsigned int at = 0u; at < atlas->regions_count; at += 1u)
     {
         const Reddo2dAtlasRegion *const region = &atlas->regions[at];
         frames[at] = (CliSheetFrame){region->page,   region->x,        region->y,        region->width,
                                      region->height, region->offset_x, region->offset_y, region->duration};
+        if (bones_count != 0u)
+        {
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bones + ((size_t)at * bones_count),
+                       .src = sheet->bones + ((size_t)region->frame * bones_count), .bytes = frame_bones);
+        }
     }
     CliSheetSpan *const spans = (CliSheetSpan *)(void *)(laid + frames_bytes);
     for (unsigned int at = 0u; at < sheet->skeleton.count.animations; at += 1u)
@@ -108,9 +119,19 @@ static int bake_kept(SheetsBake *bake)
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = made->spans, .offset = 0u, .src = spans, .bytes = spans_bytes});
     }
+    if (bones_bytes != 0u)
+    {
+        (void)g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = made->bones, .offset = 0u, .src = bones, .bytes = bones_bytes});
+    }
     g_platform_guard->buf_release(laid, g_cli_servers_owner);
     made->head.frames = atlas->regions_count;
     made->head.spans = sheet->skeleton.count.animations;
+    made->head.bones = bones_count;
+    for (unsigned int at = 0u; at < bones_count; at += 1u)
+    {
+        made->head.bone_lines[at] = sheet->skeleton.bones[at].line;
+    }
     for (unsigned int page = 0u; page < atlas->pages_count; page += 1u)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = made->head.page_names[page], .src = atlas->pages[page].name,
@@ -175,7 +196,7 @@ static void bake_made(const CliServersSheetsCfg *args, SheetsBake *bake, const c
     answer = (answer == REDDO2D_READ)
                  ? EMBED_CALL(reddo2d_sheet.made, Reddo2dSheetCfg, .text = args->text,
                               .length = (unsigned int)args->size, .folder = folder, .page_side = REDDO2D_BAKE_SIDE,
-                              .budget = CLI_SHEETS_BUDGET, .page_put = bake_page_put, .context = bake,
+                              .budget = CLI_SHEETS_BUDGET, .bones = 1u, .page_put = bake_page_put, .context = bake,
                               .sheet = &bake->sheet, .owner = g_cli_servers_owner, .line_out = &line, .step_out = &step)
                  : answer;
     if (answer == REDDO2D_READ)

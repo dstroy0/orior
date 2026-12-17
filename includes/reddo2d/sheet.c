@@ -10,6 +10,10 @@
 void reddo2d_sheet_ended(const Reddo2dSheetCfg *args)
 {
     Reddo2dSheet *const sheet = args->sheet;
+    if (sheet->bones != NULL)
+    {
+        g_platform_guard->buf_release(sheet->bones, args->owner);
+    }
     if (sheet->live_cell != NULL)
     {
         g_platform_guard->buf_release(sheet->live_cell, args->owner);
@@ -23,6 +27,7 @@ void reddo2d_sheet_ended(const Reddo2dSheetCfg *args)
     {
         g_platform_guard->buf_release(sheet->skeleton_cell, args->owner);
     }
+    sheet->bones = NULL;
     sheet->live_cell = NULL;
     sheet->live = (Reddo2dLive){0};
     sheet->regions_cell = NULL;
@@ -100,6 +105,14 @@ static unsigned int sheet_baked(const Reddo2dSheetCfg *args)
     {
         return laid;
     }
+    // the frames and the bones of a skeleton inside its bounds fit a size
+    const size_t bones = (size_t)frames * skeleton->count.bones * sizeof(Reddo2dBakeBone);
+    sheet->bones =
+        ((args->bones != 0u) && (bones != 0u)) ? g_platform_guard->temporary_buf_alloc(bones, args->owner) : NULL;
+    if ((args->bones != 0u) && (bones != 0u) && (sheet->bones == NULL))
+    {
+        return REDDO2D_NO_CELL;
+    }
     sheet->atlas = (Reddo2dAtlas){.regions = (Reddo2dAtlasRegion *)sheet->regions_cell, .regions_room = frames};
     const Reddo2dArt *const art = &sheet->art;
     return EMBED_CALL(reddo2d_bake.baked, Reddo2dBakeCfg, .skeleton_read = skeleton,
@@ -108,7 +121,7 @@ static unsigned int sheet_baked(const Reddo2dSheetCfg *args)
                       .page_side = args->page_side, .scale = args->scale, .budget = args->budget,
                       .atlas = &sheet->atlas, .page_put = args->page_put, .context = args->context,
                       .owner = args->owner, .refused_out = args->line_out,
-                      .live = (sheet->live_cell != NULL) ? &sheet->live : NULL);
+                      .live = (sheet->live_cell != NULL) ? &sheet->live : NULL, .bones_out = sheet->bones);
 }
 
 unsigned int reddo2d_sheet_made(const Reddo2dSheetCfg *args)

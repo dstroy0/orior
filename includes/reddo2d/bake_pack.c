@@ -205,7 +205,7 @@ static unsigned int pack_region_made(const Bake *bake, const BakeFrame *frame, R
     region->root[0] = (embed_i32)arith_round_whole_f32(frame->root[0] * 65536.0f);
     region->root[1] = (embed_i32)arith_round_whole_f32(frame->root[1] * 65536.0f);
     // the place of a frame among the frames of the bake is far fewer than an unsigned int counts
-    region->frame = (bake->args->live != NULL) ? (unsigned int)(frame - bake->frames) : 0u;
+    region->frame = (unsigned int)(frame - bake->frames);
     return named;
 }
 

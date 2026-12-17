@@ -18,8 +18,9 @@ typedef struct Reddo2dSheetCfg Reddo2dSheetCfg;
 #define REDDO2D_SHEET_ART 1u
 #define REDDO2D_SHEET_BAKE 2u
 
-// A sheet as the make gives it: the skeleton and its cell, the art, and the atlas with the cell of its regions. Last
-// come the live limbs with their cell, NULL where the skeleton does not play live (live.h)
+// A sheet as the make gives it: the skeleton and its cell, the art, and the atlas with the cell of its regions. Then
+// come the live limbs with their cell, NULL where the skeleton does not play live (live.h). Last come the bones of each
+// frame in a cell of their own, NULL where the caller asks for none (bake.h)
 typedef struct
 {
     Reddo2dSkeleton skeleton;
@@ -29,6 +30,7 @@ typedef struct
     void *regions_cell;
     Reddo2dLive live;
     void *live_cell;
+    Reddo2dBakeBone *bones;
 } Reddo2dSheet;
 
 // The `length` bytes at `text`, the text of a skeleton in the folder `folder`, made into `sheet`. The text stays in
@@ -36,8 +38,8 @@ typedef struct
 // with `context`, at the whole scale `scale` (bake.h). It refuses a bake past `budget` bytes, 0 for no bound.
 //
 // Where `live` is 1 and the skeleton is of strokes alone, the bake fills the live limbs of the sheet in place of
-// pixels. The cells come from `owner` on the temporary tier. They last until reddo2d_sheet_ended, which the caller
-// calls before it returns.
+// pixels. Where `bones` is 1, the bake fills the bones of each frame of the sheet. The cells come from `owner` on the
+// temporary tier. They last until reddo2d_sheet_ended, which the caller calls before it returns.
 //
 // The answer is REDDO2D_READ, or the refusal of a step at the line in `line_out`, with the step in `step_out`. A
 // refusal gives back each cell that the make took
@@ -64,6 +66,7 @@ struct Reddo2dSheetCfg
     unsigned int scale;
     unsigned long long budget;
     unsigned int live;
+    unsigned int bones;
     Reddo2dBakePagePut page_put;
     void *context;
     Reddo2dSheet *sheet;
