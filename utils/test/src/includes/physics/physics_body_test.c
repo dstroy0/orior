@@ -163,6 +163,12 @@ static void mass_checked(void)
     EMBED_CALL(physics_body.massed, PhysicsCfg, .ragdoll = &s_ragdoll, .mass_out = &mass);
     cli_check((mass.mass == 0) && (mass.inverse_mass == 0) && (mass.inverse_inertia == 0) && (mass.x == 0),
               "a ragdoll with no mass has its center at its first point and inverses of 0");
+    // a box of 10 by 20 pixels at a density of 0.5: a mass of 100, and an inertia of 100 * (100 + 400) / 12 = 4166.67
+    PhysicsBox box = {.left = 0, .top = 0, .right = CHECK_PIXELS(10), .bottom = CHECK_PIXELS(20)};
+    EMBED_CALL(physics_body.boxed, PhysicsCfg, .box = &box, .density = PHYSICS_ONE / 2, .mass_out = &mass);
+    cli_check((mass.mass == CHECK_PIXELS(100)) && (mass.x == CHECK_PIXELS(5)) && (mass.y == CHECK_PIXELS(10)) &&
+                  near_to(mass.inertia, 273066667, 4096) && near_to(mass.inverse_mass, 167772, 1),
+              "a box has the mass of its area and the inertia of a box about its middle");
 }
 
 static void turn_checked(void)

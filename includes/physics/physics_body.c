@@ -214,3 +214,24 @@ void physics_body_turned(const PhysicsCfg *args)
         ragdoll->target_y[at] = args->center_y + (embed_i32)(((sine * across) + (cosine * down)) / fine);
     }
 }
+
+void physics_body_boxed(const PhysicsCfg *args)
+{
+    const PhysicsBox *const box = args->box;
+    // a side inside 1024 pixels is 2^14 in 1/16 of a pixel
+    const embed_i64 width = ((embed_i64)box->right - (embed_i64)box->left) / BODY_COARSE;
+    const embed_i64 height = ((embed_i64)box->bottom - (embed_i64)box->top) / BODY_COARSE;
+    // the area fits 28 bits in 1/256 of a square pixel, and the density times it fits 59 bits
+    const embed_i64 whole = ((embed_i64)args->density * width * height) / BODY_INERTIA_DIVISOR;
+    const embed_i64 mass = (whole < PHYSICS_WORD_MOST) ? whole : PHYSICS_WORD_MOST;
+    PhysicsMass *const out = args->mass_out;
+    // the mass is kept inside 32 bits
+    out->mass = (embed_i32)mass;
+    out->inverse_mass = physics_inverse(mass);
+    // the middle of a box inside 32 bits is inside 32 bits
+    out->x = (embed_i32)(((embed_i64)box->left + (embed_i64)box->right) / 2);
+    out->y = (embed_i32)(((embed_i64)box->top + (embed_i64)box->bottom) / 2);
+    // a mass below 2^31 times the squares of the sides below 2^29 fits 60 bits
+    out->inertia = ((mass * ((width * width) + (height * height))) / 12) / BODY_INERTIA_DIVISOR;
+    out->inverse_inertia = physics_inverse(out->inertia);
+}

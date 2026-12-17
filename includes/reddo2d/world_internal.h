@@ -65,8 +65,9 @@ void world_room_left(Reddo2dWorld *world);
 unsigned int world_ragdoll_taken(Reddo2dWorld *world, unsigned int object);
 void world_ragdolls_given(Reddo2dWorld *world);
 void world_ragdolls_stepped(Reddo2dWorld *world, unsigned int count);
-// The impulse `x`, `y` in 16.16 added to the ragdoll of the row `row`, from the row `other`, REDDO2D_NONE for none
-// (world_ragdoll.c)
+// The impulse `x`, `y` in 16.16 on the row `row`, at the place of the row `other`, REDDO2D_NONE for the center of its
+// mass. The speed takes the impulse over the mass, and the spin takes its turn about the center over the inertia. The
+// points of a ragdoll near the place take the speed once more (world_ragdoll.c)
 void world_ragdoll_pushed(Reddo2dWorld *world, unsigned int row, unsigned int other, embed_i32 x, embed_i32 y);
 // The place `x`, `y` of the room in 16.16 for one step of the target bone `bone` of an ik of the ragdoll of the row
 // `row`. A row with no ragdoll, or a bone that is the target of no reach of its rig, takes nothing (world_ragdoll.c)

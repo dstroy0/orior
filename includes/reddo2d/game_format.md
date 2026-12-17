@@ -198,6 +198,7 @@ value of its parent, and of the default where it has no parent.
 | `strength` | the pull of the ragdoll toward the pose in each step, from 0 to 1 | 0.25 |
 | `damping` | the part of the speed of the ragdoll that each step takes off, from 0 to 1 | 0.25 |
 | `falloff` | the part of the strength that each joint of the ragdoll keeps from the joint above it, from 0 to 1 | 0.5 |
+| `density` | the mass of each square pixel of the body, from 0 to 16 | 0.5 |
 
 A pushbox goes across by its width, and down from the top to the bottom of the mask. In each step, after the motion
 and before the solid tiles, two instances whose pushboxes overlap move apart across. Each moves by half of the
@@ -244,6 +245,25 @@ root. At the step its strength comes back, the instance moves across to the root
 The `damping` takes a part of the speed that the pose does not give. A low `damping` lets the limbs swing past the pose
 and back. The live limbs draw from the points of the ragdoll, each bone turned from the pose to its bone in the
 ragdoll. A game has 16 ragdolls at most, and an instance past them draws its pose.
+
+Each instance is a body, as a fixture of GameMaker is. Its mass comes from its `density`. Each bone of a ragdoll is a
+rod with the mass of its length at that density, and each end of the bone takes half of the mass. A spring and a link
+share the pull between their two points by their masses. Thus a light hand moves more than the heavy body that it
+hangs from. An instance with no ragdoll has the mass of the area of its mask.
+
+The body also has a moment of inertia about the center of its mass. Each rod adds its own inertia, and the parallel
+axis adds its mass times the square of the way to the center. In each step the inertia comes from the pose. The spin
+then changes as the inertia changes, and the angular momentum stays. Thus a tuck turns faster.
+
+An impulse adds the impulse over the mass to the speed. It acts at the place of `other`, or at the center where the
+event has no `other`. Its turn about the center, over the inertia, adds to the spin. The speed across turns to the
+side that `other` faces, else to the side that `self` faces. Points of a ragdoll inside 12 pixels of the place take
+the speed once more, and the body bends there. Thus the same impulse moves a heavy body less, and a hit high on the
+body turns it.
+
+The spin turns the body, and the pose of a ragdoll turns about its center. A body on the floor has no spin, and a
+body that stands springs back upright by its `strength`. At the step that a ragdoll falls limp, each point takes the
+speed and the spin of the body. At the step that it rises, the body is upright with no spin.
 
 Each `ik` of the skeleton is a reach of its limb, as `skeleton_format.md` gives it. In each step, before the springs,
 the reach turns the pose of the limb toward a place. The end goes to the place, and the joint keeps the length of each
@@ -328,9 +348,12 @@ An action or a condition is a chain: who it moves, a dot, the verb, and the valu
 
 The variables that the world keeps are `x`, `y`, `hspeed`, `vspeed`, `speed`, `direction`, `gravity`,
 `gravity_direction`, `friction`, `image_index`, `image_speed`, `image_xscale`, `image_yscale`, `image_alpha`, `depth`,
-`visible`, `sprite_index`, `mask_index`, `strength` and `damping`. `sprite_index` and `mask_index` take a sprite, and
-they take `set` alone. A `strength` or a `damping` stays from 0 to 1. A place or a speed can have `px` before it, and a
-turn can have `deg` or `rad` before it.
+`visible`, `sprite_index`, `mask_index`, `strength`, `damping`, `phy_mass`, `phy_rotation` and
+`phy_angular_velocity`. `sprite_index` and `mask_index` take a sprite, and they take `set` alone. A `strength` or a
+`damping` stays from 0 to 1. A place or a speed can have `px` before it, and a turn can have `deg` or `rad` before it.
+
+`phy_mass` is the mass of the body, and a write does not change it. `phy_rotation` is the angle of the body in
+degrees, and `phy_angular_velocity` is its spin in degrees for each second.
 
 A value can be a variable, in place of a number:
 
@@ -356,7 +379,8 @@ These actions name no instance.
 | `view.set(px <x> <y>)` | the view moves its top left corner to the place |
 | `layer.<layer>.hspeed.set(<speed>)`, `.add` | the layer of the room moves across by the speed in each step |
 | `layer.<layer>.vspeed.set(<speed>)`, `.add` | the layer of the room moves down by the speed in each step |
-| `physics_apply_impulse(px <x> <y>)` | the ragdoll of `self` takes the speed across and down |
+| `physics_apply_impulse(px <x> <y>)` | `self` takes the impulse across and down, at the place of `other` |
+| `physics_apply_impulse(<value> <value>)` | the same, with each value a number or a variable |
 | `skeleton_bone_state_set(<bone> [relative] px <x> <y>)` | the limb of the `ik` whose target is the bone reaches the place for one step |
 | `room.goto(<map>)` | the game goes to the room of the map |
 | `audio_play_sound(<sound>)` | the sound plays once from its start |

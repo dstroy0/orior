@@ -53,9 +53,14 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 #define REDDO2D_OBJECT_STRENGTH 15u
 #define REDDO2D_OBJECT_DAMPING 16u
 #define REDDO2D_OBJECT_FALLOFF 17u
+// the mass of each square pixel of the body, as the density of a fixture of GameMaker gives it. A ragdoll takes the
+// mass of each bone from it by the length of the bone
+#define REDDO2D_OBJECT_DENSITY 18u
+// the most density of an object, which keeps the mass of a bone of 1024 pixels inside 16.16
+#define REDDO2D_DENSITY_MOST 16
 // the tint of the sprite: the bits 0x00rrggbb of a color, outside the 16.16 of the other values. It is the last value
-#define REDDO2D_OBJECT_IMAGE_BLEND 18u
-#define REDDO2D_OBJECT_VALUES 19u
+#define REDDO2D_OBJECT_IMAGE_BLEND 19u
+#define REDDO2D_OBJECT_VALUES 20u
 
 // The variables that the world keeps, then the count of the instances of an object. The alarms go from
 // REDDO2D_VARIABLE_ALARM, and the variables of an object from REDDO2D_VARIABLE_OWN, each by its place
@@ -80,6 +85,10 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 #define REDDO2D_VARIABLE_NUMBER 18u
 #define REDDO2D_VARIABLE_STRENGTH 19u
 #define REDDO2D_VARIABLE_DAMPING 20u
+// the mass of the body, which a write does not change, then its angle in degrees and its spin in degrees for each step
+#define REDDO2D_VARIABLE_PHY_MASS 21u
+#define REDDO2D_VARIABLE_PHY_ROTATION 22u
+#define REDDO2D_VARIABLE_PHY_ANGULAR_VELOCITY 23u
 #define REDDO2D_VARIABLE_ALARM 24u
 #define REDDO2D_VARIABLE_OWN 32u
 #define REDDO2D_ALARMS 8u
@@ -143,8 +152,8 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 #define REDDO2D_SOURCE_OBJECT 3u
 
 // Where an instance that an action makes comes. It comes at a place of the room, or at a place from `self`. It can also
-// come at the end of the limb of an `ik` of `self` that its target bone names. In a collision, it can come at the middle
-// of the overlap of the masks of `self` and `other`
+// come at the end of the limb of an `ik` of `self` that its target bone names. In a collision, it can come at the
+// middle of the overlap of the masks of `self` and `other`
 #define REDDO2D_PLACE_ROOM 0u
 #define REDDO2D_PLACE_RELATIVE 1u
 #define REDDO2D_PLACE_BONE 2u
@@ -208,8 +217,9 @@ typedef struct
 // is the object or the map that it names. An action of a layer takes the name of the layer, and hspeed or vspeed.
 //
 // The first value can come from a variable. Then `source` says whose variable it is, with the object of
-// REDDO2D_SOURCE_OBJECT and the code of the variable. `place` says where a new instance comes. A place at a bone
-// takes the bone as its name.
+// REDDO2D_SOURCE_OBJECT and the code of the variable. The second value of an impulse can also come from a variable,
+// and `second_source`, `second_object` and `second_variable` say which. `place` says where a new instance comes. A
+// place at a bone takes the bone as its name.
 //
 // A text takes the word that it draws as its name, and REDDO2D_NONE as its variable. A text of a variable takes its
 // name, and its source gives the variable. Its values are its place in the view, in whole pixels. A health bar takes
@@ -226,6 +236,9 @@ typedef struct
     unsigned int source;
     unsigned int source_object;
     unsigned int source_variable;
+    unsigned int second_source;
+    unsigned int second_object;
+    unsigned int second_variable;
     unsigned int place;
     embed_i32 box[4];
 } Reddo2dAction;

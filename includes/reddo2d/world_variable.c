@@ -3,7 +3,10 @@
 // world_variable.c: the read and the write of a variable of an instance, as GameMaker gives each one. Most variables
 // are a row of their table. `speed` and `direction` come from `hspeed` and `vspeed`, and a write of either keeps the
 // other. A write of the gravity or its direction works out the pull of the gravity across and down once. A strength
-// or a damping stays from 0 to 1
+// or a damping stays from 0 to 1.
+//
+// `phy_mass` reads the mass of the body, and a write leaves it. `phy_rotation` is its angle in degrees, and
+// `phy_angular_velocity` is its spin in degrees for each second
 #include "../arith/arith.h"
 #include "world_internal.h"
 
@@ -31,6 +34,32 @@ static double variable_direction(const Reddo2dWorld *world, unsigned int row)
     const double turn = arith_atan2(-variable_pixels(world->vspeed[row]), variable_pixels(world->hspeed[row])) *
                         (180.0 / 3.14159265358979323846);
     return (turn < 0.0) ? (turn + 360.0) : turn;
+}
+
+// the degrees of a turn of one radian
+#define VARIABLE_DEGREES (180.0 / 3.14159265358979323846)
+
+// the steps of the game in each second, at least 1
+static double variable_steps(const Reddo2dWorld *world)
+{
+    return (world->game->speed != 0u) ? (double)world->game->speed : 1.0;
+}
+
+// The mass of the row in 16.16. A row whose inverse mass the world keeps has the inverse of it. Else the row has the
+// mass of the box of its mask at the density of its object
+static embed_i32 variable_mass(const Reddo2dWorld *world, unsigned int row)
+{
+    const embed_i32 inverse = world->inverse_mass[row];
+    if (inverse > 0)
+    {
+        // an inverse in 8.24 gives a mass of 2 to the power 24 over it, in pixels
+        return variable_fixed(16777216.0 / (double)inverse);
+    }
+    PhysicsBox box = world_box(world, row, world->x[row], world->y[row]);
+    PhysicsMass mass = {0};
+    EMBED_CALL(physics_body.boxed, PhysicsCfg, .box = &box,
+               .density = world->game->objects[world->object[row]].value[REDDO2D_OBJECT_DENSITY], .mass_out = &mass);
+    return mass.mass;
 }
 
 // the speed `speed` toward the direction `direction` in degrees, put in the speed across and down of the row
@@ -92,6 +121,13 @@ embed_i32 world_variable(const Reddo2dWorld *world, unsigned int row, unsigned i
         return world->strength[row];
     case REDDO2D_VARIABLE_DAMPING:
         return world->damping[row];
+    case REDDO2D_VARIABLE_PHY_MASS:
+        return variable_mass(world, row);
+    case REDDO2D_VARIABLE_PHY_ROTATION:
+        return variable_fixed(variable_pixels(world->phy_rotation[row]) * VARIABLE_DEGREES);
+    case REDDO2D_VARIABLE_PHY_ANGULAR_VELOCITY:
+        return variable_fixed(variable_pixels(world->phy_angular_velocity[row]) * VARIABLE_DEGREES *
+                              variable_steps(world));
     default:
         // the place of a sprite is far below 32768, and REDDO2D_NONE reads as -1
         return REDDO2D_FIXED((embed_i32)world->mask[row]);
@@ -193,6 +229,16 @@ void world_variable_put(Reddo2dWorld *world, unsigned int row, unsigned int vari
         break;
     case REDDO2D_VARIABLE_DAMPING:
         world->damping[row] = (value < 0) ? 0 : ((value > REDDO2D_FIXED(1)) ? REDDO2D_FIXED(1) : value);
+        break;
+    case REDDO2D_VARIABLE_PHY_MASS:
+        // the mass comes from the density and the bones, as GameMaker reads phy_mass alone
+        break;
+    case REDDO2D_VARIABLE_PHY_ROTATION:
+        world->phy_rotation[row] = variable_fixed(variable_pixels(value) / VARIABLE_DEGREES);
+        break;
+    case REDDO2D_VARIABLE_PHY_ANGULAR_VELOCITY:
+        world->phy_angular_velocity[row] =
+            variable_fixed(variable_pixels(value) / (VARIABLE_DEGREES * variable_steps(world)));
         break;
     default:
         // the write of a mask gives the place of its sprite in the table of sprites

@@ -263,6 +263,11 @@ void physics_body_spun(const PhysicsCfg *args);
 // The targets of `ragdoll` turned by `angle` radians in 16.16 about the place `center_x`, `center_y`. A positive
 // angle turns from x toward y. Each target must stay inside 16384 pixels of the place
 void physics_body_turned(const PhysicsCfg *args);
+// The mass of the box `box` into `mass_out`, of `density` mass for each square pixel in 16.16, as GameMaker gives the
+// mass of a fixture. The center is the middle of the box. The inertia of a box about its middle is its mass times the
+// sum of the squares of its sides, over 12. A side must stay inside 1024 pixels. A mass past the most of 16.16 stays at
+// that most
+void physics_body_boxed(const PhysicsCfg *args);
 
 // The box `box` moved by `dx` across, then by `dy` down, against `tiles`. Each move stops at the edge of the first
 // solid tile on its way. The answer holds a PHYSICS_HIT_* bit for each side that stops
@@ -351,6 +356,7 @@ struct PhysicsCfg
     embed_i32 angle;
     embed_i32 center_x;
     embed_i32 center_y;
+    embed_i32 density;
 };
 
 typedef struct
@@ -360,14 +366,16 @@ typedef struct
     void (*massed)(const PhysicsCfg *args);
     void (*spun)(const PhysicsCfg *args);
     void (*turned)(const PhysicsCfg *args);
+    void (*boxed)(const PhysicsCfg *args);
 } PhysicsBodyNs;
-EMBED_TABLE_LAYOUT(PhysicsBodyNs, impulsed, impulsed_scalar, massed, spun, turned);
+EMBED_TABLE_LAYOUT(PhysicsBodyNs, impulsed, impulsed_scalar, massed, spun, turned, boxed);
 EMBED_TABLE_STORAGE PhysicsBodyNs physics_body EMBED_UNUSED = {
     .impulsed = physics_body_impulsed,
     .impulsed_scalar = physics_body_impulsed_scalar,
     .massed = physics_body_massed,
     .spun = physics_body_spun,
     .turned = physics_body_turned,
+    .boxed = physics_body_boxed,
 };
 
 typedef struct

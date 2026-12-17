@@ -145,6 +145,48 @@ static unsigned int world_bone_read(const Reddo2dRule *rule, const Reddo2dChain 
     return ((answer == REDDO2D_READ) && !self) ? REDDO2D_UNKNOWN : answer;
 }
 
+// The two values of an impulse of the rule `rule`, from the chain `chain` into `action`. Each is a number, or a
+// variable as a source gives it. Numbers can have px before them, and a value from a variable has no unit. An impulse
+// moves `self`, which the event of the rule must have. The answer is REDDO2D_READ, or a refusal
+static unsigned int world_impulse_read(const Reddo2dGame *game, const Reddo2dRule *rule, const Reddo2dChain *chain,
+                                       Reddo2dAction *action)
+{
+    if (chain->arguments != 2u)
+    {
+        return REDDO2D_WORD_COUNT;
+    }
+    if ((rule->object == REDDO2D_NONE) && (rule->subject == REDDO2D_NONE))
+    {
+        return REDDO2D_UNKNOWN;
+    }
+    Reddo2dAction second = {0};
+    const unsigned int first_answer = game_source_read(game, rule, chain->argument[0], action);
+    const unsigned int second_answer = game_source_read(game, rule, chain->argument[1], &second);
+    action->second_source = second.source;
+    action->second_object = second.source_object;
+    action->second_variable = second.source_variable;
+    const int sourced = (action->source != REDDO2D_SOURCE_NUMBER) || (second.source != REDDO2D_SOURCE_NUMBER);
+    const unsigned int unit = chain->unit;
+    unsigned int answer = (first_answer != REDDO2D_NONE) ? first_answer : REDDO2D_READ;
+    answer = ((answer == REDDO2D_READ) && (second_answer != REDDO2D_NONE)) ? second_answer : answer;
+    answer = ((answer == REDDO2D_READ) && (unit != REDDO2D_UNIT_NONE) && (sourced || (unit != REDDO2D_UNIT_PX)))
+                 ? REDDO2D_UNKNOWN
+                 : answer;
+    const unsigned int sources[2] = {action->source, second.source};
+    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < 2u); at += 1u)
+    {
+        double number = 0.0;
+        answer = (sources[at] != REDDO2D_SOURCE_NUMBER)
+                     ? REDDO2D_READ
+                     : EMBED_CALL(reddo2d_chain.number, Reddo2dChainCfg, .chain_read = chain, .argument = at,
+                                  .low = -32768.0, .high = 32767.0, .value_out = &number);
+        answer = ((answer == REDDO2D_READ) && (sources[at] == REDDO2D_SOURCE_NUMBER))
+                     ? statement_fixed(number, &action->value[at])
+                     : answer;
+    }
+    return answer;
+}
+
 // The values of an action of the game of the rule `rule`. The answer is REDDO2D_READ, or a refusal
 unsigned int game_world_read(const Reddo2dGame *game, const Reddo2dRule *rule, const Reddo2dChain *chain,
                              Reddo2dAction *action)
@@ -186,17 +228,12 @@ unsigned int game_world_read(const Reddo2dGame *game, const Reddo2dRule *rule, c
     case REDDO2D_VERB_LAYER_SET:
     case REDDO2D_VERB_LAYER_ADD:
         return world_layer_read(chain, action);
-    case REDDO2D_VERB_VIEW_SET:
     case REDDO2D_VERB_PHYSICS_APPLY_IMPULSE:
+        return world_impulse_read(game, rule, chain, action);
+    case REDDO2D_VERB_VIEW_SET:
         if ((count != 2u) || ((chain->unit != REDDO2D_UNIT_NONE) && (chain->unit != REDDO2D_UNIT_PX)))
         {
             return (count != 2u) ? REDDO2D_WORD_COUNT : REDDO2D_UNKNOWN;
-        }
-        // an impulse moves the ragdoll of `self`, which the event of the rule must have
-        if ((action->verb == REDDO2D_VERB_PHYSICS_APPLY_IMPULSE) && (rule->object == REDDO2D_NONE) &&
-            (rule->subject == REDDO2D_NONE))
-        {
-            return REDDO2D_UNKNOWN;
         }
         break;
     default:

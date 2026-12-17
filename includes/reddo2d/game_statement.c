@@ -40,13 +40,15 @@ static const StatementKey s_object_keys[] = {
     {"strength", REDDO2D_OBJECT_STRENGTH, STATEMENT_NUMBER, 0u},
     {"damping", REDDO2D_OBJECT_DAMPING, STATEMENT_NUMBER, 0u},
     {"falloff", REDDO2D_OBJECT_FALLOFF, STATEMENT_NUMBER, 0u},
+    {"density", REDDO2D_OBJECT_DENSITY, STATEMENT_NUMBER, 0u},
     {"image_blend", REDDO2D_OBJECT_IMAGE_BLEND, STATEMENT_DARK, 0u},
 };
 
 // The values of an object with no parent, in 16.16: visible, an image speed of 1, a scale of 1, full opacity, and a
 // gravity that goes down. An object has no pushbox, and its root motion and its ragdoll are off. The springs of a
 // ragdoll pull a quarter of the way, and its damping takes a quarter of its speed. Each joint keeps half of the
-// strength of the joint above it. The tint is white
+// strength of the joint above it. The density is half a mass for each square pixel, as GameMaker gives a fixture. The
+// tint is white
 static const embed_i32 s_object_defaults[REDDO2D_OBJECT_VALUES] = {0,
                                                                    REDDO2D_FIXED(1),
                                                                    0,
@@ -64,6 +66,7 @@ static const embed_i32 s_object_defaults[REDDO2D_OBJECT_VALUES] = {0,
                                                                    0,
                                                                    REDDO2D_FIXED(1) / 4,
                                                                    REDDO2D_FIXED(1) / 4,
+                                                                   REDDO2D_FIXED(1) / 2,
                                                                    REDDO2D_FIXED(1) / 2,
                                                                    0x00ffffff};
 
@@ -133,7 +136,8 @@ static unsigned int game_font_read(const GameRead *read, const StatementWord *wo
 }
 
 // The values of the keys that an object gives, as the read of the keys put them in `number`, put in 16.16. A scale is
-// 1 or -1, an opacity, a strength, a damping and a falloff are from 0 to 1, and a pushbox is not below 0. The answer is
+// 1 or -1, an opacity, a strength, a damping and a falloff are from 0 to 1, and a pushbox is not below 0. A density is
+// from 0 to REDDO2D_DENSITY_MOST. The answer is
 // REDDO2D_READ, or REDDO2D_RANGE
 static unsigned int game_object_values(Reddo2dObject *object, const double *number)
 {
@@ -154,9 +158,11 @@ static unsigned int game_object_values(Reddo2dObject *object, const double *numb
     const double strength = number[REDDO2D_OBJECT_STRENGTH];
     const double damping = number[REDDO2D_OBJECT_DAMPING];
     const double falloff = number[REDDO2D_OBJECT_FALLOFF];
+    const double density = number[REDDO2D_OBJECT_DENSITY];
     const int shares = (alpha >= 0.0) && (alpha <= 1.0) && (strength >= 0.0) && (strength <= 1.0) && (damping >= 0.0) &&
                        (damping <= 1.0) && (falloff >= 0.0) && (falloff <= 1.0);
-    return ((answer == REDDO2D_READ) && (!scales || !pushes || !shares)) ? REDDO2D_RANGE : answer;
+    const int weighs = (density >= 0.0) && (density <= (double)REDDO2D_DENSITY_MOST);
+    return ((answer == REDDO2D_READ) && (!scales || !pushes || !shares || !weighs)) ? REDDO2D_RANGE : answer;
 }
 
 // An object: its chain and its keys. The answer is REDDO2D_READ, or a refusal
@@ -184,8 +190,8 @@ static unsigned int game_object_read(const GameRead *read, const StatementWord *
     {
         return REDDO2D_UNKNOWN;
     }
-    double number[REDDO2D_OBJECT_VALUES] = {0.0,   1.0, 0.0, 1.0, 1.0, 1.0,  1.0,  0.0, 0.0,       0.0,
-                                            270.0, 0.0, 0.0, 0.0, 0.0, 0.25, 0.25, 0.5, 16777215.0};
+    double number[REDDO2D_OBJECT_VALUES] = {0.0,   1.0, 0.0, 1.0, 1.0, 1.0,  1.0,  0.0, 0.0, 0.0,
+                                            270.0, 0.0, 0.0, 0.0, 0.0, 0.25, 0.25, 0.5, 0.5, 16777215.0};
     unsigned int text[4] = {0u, 0u, 0u, 0u};
     StatementRecord record = statement_record(STATEMENT_KEYS(s_object_keys), number, &object->given);
     record.text = text;

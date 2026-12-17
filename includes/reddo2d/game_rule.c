@@ -67,8 +67,13 @@ static const char *const s_kept[] = {"x",
                                      "mask_index",
                                      "number",
                                      "strength",
-                                     "damping"};
+                                     "damping",
+                                     "phy_mass",
+                                     "phy_rotation",
+                                     "phy_angular_velocity"};
 static const StatementWords s_kept_words = {s_kept, (unsigned int)(sizeof(s_kept) / sizeof(s_kept[0]))};
+_Static_assert((sizeof(s_kept) / sizeof(s_kept[0])) <= REDDO2D_VARIABLE_ALARM,
+               "the codes of the variables that the world keeps must stay below the codes of the alarms");
 
 // the events, each in the order of its code, and the states of a key or a button
 static const char *const s_events[] = {"create",       "destroy",      "step", "alarm",

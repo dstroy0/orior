@@ -52,16 +52,40 @@ static unsigned int rule_first(const Reddo2dWorld *world, unsigned int object)
     return REDDO2D_NONE;
 }
 
+// The row of the source `source` of the object `object`, for the rows `self` and `other` of the event. A number has no
+// row, and REDDO2D_NONE is the answer
+static unsigned int rule_source_row(const Reddo2dWorld *world, unsigned int source, unsigned int object,
+                                    unsigned int self, unsigned int other)
+{
+    return (source == REDDO2D_SOURCE_SELF)     ? self
+           : (source == REDDO2D_SOURCE_OTHER)  ? other
+           : (source == REDDO2D_SOURCE_OBJECT) ? rule_first(world, object)
+                                               : REDDO2D_NONE;
+}
+
 int world_sourced(const Reddo2dWorld *world, const Reddo2dAction *action, unsigned int self, unsigned int other,
                   embed_i32 *value)
 {
     const unsigned int source = action->source;
-    const unsigned int row = (source == REDDO2D_SOURCE_SELF)     ? self
-                             : (source == REDDO2D_SOURCE_OTHER)  ? other
-                             : (source == REDDO2D_SOURCE_OBJECT) ? rule_first(world, action->source_object)
-                                                                 : REDDO2D_NONE;
+    const unsigned int row = rule_source_row(world, source, action->source_object, self, other);
     *value = (row != REDDO2D_NONE) ? world_variable(world, row, action->source_variable) : action->value[0];
     return (source == REDDO2D_SOURCE_NUMBER) || (row != REDDO2D_NONE);
+}
+
+// The impulse of the action `action` on `self`, at the place of `other`. Each value comes from its source, and a
+// source with no instance gives no impulse
+static void rule_impulse_put(Reddo2dWorld *world, const Reddo2dAction *action, unsigned int self, unsigned int other)
+{
+    embed_i32 across = 0;
+    const int first = world_sourced(world, action, self, other, &across);
+    const unsigned int source = action->second_source;
+    const unsigned int row = rule_source_row(world, source, action->second_object, self, other);
+    const embed_i32 down =
+        (row != REDDO2D_NONE) ? world_variable(world, row, action->second_variable) : action->value[1];
+    if (first && ((source == REDDO2D_SOURCE_NUMBER) || (row != REDDO2D_NONE)))
+    {
+        world_ragdoll_pushed(world, self, other, across, down);
+    }
 }
 
 // whether the condition `condition` holds for the rows `self` and `other`. A source with no instance holds nothing
@@ -225,7 +249,7 @@ static void rule_world_put(Reddo2dWorld *world, unsigned int rule, unsigned int 
         world->view_y = action->value[1];
         break;
     case REDDO2D_VERB_PHYSICS_APPLY_IMPULSE:
-        world_ragdoll_pushed(world, self, other, action->value[0], action->value[1]);
+        rule_impulse_put(world, action, self, other);
         break;
     case REDDO2D_VERB_SKELETON_BONE_STATE_SET:
         if (self != REDDO2D_NONE)
