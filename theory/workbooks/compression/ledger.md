@@ -1332,3 +1332,42 @@ The seconds of each run, encode and test, of the six files. The PC had another l
 | `B8A.tif` | 29.50 / 13.81 | 24.87 / 11.44 |
 
 Status: measured.
+
+## The crystal holds its seal's roots alone (R3)
+
+The organoid zarr store (`organoid_001_mini.ome.zarr`, uint16, 5 levels of 2 channels) went through arto, one crystal for each level and channel. The store's own zstd chunks were smaller than the crystals at levels 2, 3 and 4. A parse of each crystal showed the cause. The seal's lane nodes took 285,903 of the 362,367 bytes of the level 4 crystal of channel 0. The coded samples took 75,684.
+
+The seal stored a 32-byte node for each row, plane and volume of samples and for the lanes. It stored a 32-byte leaf for each chunk of the stream. A node is a signum, and it looks random to every coder. `kcr_signa.c` holds a repeated node once, but few nodes repeat. The decoded lanes and the stream give each node and leaf again, and the four roots seal them all.
+
+Now the crystal holds its head, the four roots and the stream. The reader makes the leaves again from the stream and the nodes from the decoded lanes, and then it compares each root. The tree no longer holds `kcr_signa.c`. The place of a change goes to the `.ksg` beside the file. A file of a type that ksg seals now takes its `.ksg` as it reaches the disk, with no run as with one.
+
+Each new crystal is the old crystal with its nodes and leaves cut out, byte for byte. Its sample root does not change. The runs are on the Raspberry Pi 5, with the host build:
+
+| level, channel | crystal before | crystal now | the store's zstd chunks |
+|---|---|---|---|
+| 0, 0 | 37,782,779 | 32,907,607 | 44,300,011 |
+| 0, 1 | 36,955,703 | 32,086,963 | 43,182,057 |
+| 1, 0 | 9,366,725 | 7,001,343 | 9,866,961 |
+| 1, 1 | 9,184,573 | 6,820,599 | 9,590,692 |
+| 2, 0 | 2,715,189 | 1,550,222 | 2,245,315 |
+| 2, 1 | 2,678,676 | 1,513,998 | 2,176,354 |
+| 3, 0 | 905,289 | 331,000 | 479,809 |
+| 3, 1 | 896,442 | 322,216 | 458,483 |
+| 4, 0 | 362,367 | 75,850 | 105,062 |
+| 4, 1 | 356,445 | 71,314 | 95,340 |
+| all ten | 101,204,188 | 82,681,112 | 112,500,084 |
+
+xz `-9e`, zstd `-19 --long=27`, bzip2 `-9` and brotli `-q 11` each make every new crystal larger. The ten crystals are ten coders' contexts, and no crystal uses another's samples. One crystal of the whole store, with each channel and level in the context of the others, is the next step.
+
+The recheck passes: ksg 2, ljpeg 67, dicom_write 53, fits_read 288, tiff_bridge 275, tiff_shard 464 and tiff_subfile 11 checks, 0 failed. Each of its 28 files gives main's crystal less the nodes, with a `.ksg` that checks, and comes back byte for byte.
+
+A flip of one bit in a root, in the middle of the stream, and in the last byte each failed `arto -t` and `ksg check`. The last byte has only bits past the stream's end. The old seal did not cover them, and a flip there passed `arto -t` before. The reader now refuses a last limb with any bit past the stream's bits.
+
+The level 0 crystal of channel 0, three runs of each build, alternated:
+
+| build | ms | max resident KB | `.ksg` bytes |
+|---|---|---|---|
+| before | 22,181, 22,378, 22,301 | 929,840 | none |
+| now | 21,195, 21,276, 21,352 | 927,296 | 4,177,224 |
+
+A `.ksg` leaf ends at a line feed or at 1,024 bytes. A binary crystal holds a line feed about once in 256 bytes, and so its `.ksg` holds four times the leaves of fixed 1,024-byte leaves. Status: built and measured.
