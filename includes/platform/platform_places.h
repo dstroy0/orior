@@ -110,6 +110,7 @@
     owner_(g_gui_framebuffer_owner, "gui_framebuffer")                   \
     owner_(g_gui_icons_owner, "gui_icons")                               \
     owner_(g_gui_lattice_owner, "gui_lattice")                           \
+    owner_(g_gui_pads_owner, "gui_pads")                                 \
     owner_(g_gui_raster_owner, "gui_raster")                             \
     owner_(g_query_owner, "cli_query")
 // clang-format on

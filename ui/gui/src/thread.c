@@ -395,7 +395,11 @@ static void view_hits_publish(const ViewThreadCtx *args)
 
 void cli_view_event(const CliViewThreadCfg *args)
 {
-    const int keyed = (args->event->type == CLI_VIEW_EVENT_INPUT) && (args->event->input.type == GUI_INPUT_KEY);
+    // a key by its whole name, and a key pressed or let go by its bare name, each carry the bytes of the name
+    const unsigned int input_type = args->event->input.type;
+    const int keyed = (args->event->type == CLI_VIEW_EVENT_INPUT) &&
+                      ((input_type == GUI_INPUT_KEY) || (input_type == GUI_INPUT_KEY_PRESSED) ||
+                       (input_type == GUI_INPUT_KEY_RELEASED));
     const int typed = (args->event->type == CLI_VIEW_EVENT_INPUT) && (args->event->input.type == GUI_INPUT_TEXT);
     const char *bytes;
     if (keyed)

@@ -62,7 +62,8 @@ typedef struct
 
 // The game at `path` made into `play`, with its cells from `owner`. Its drawn set comes at the whole scale `scale` as
 // reddo2d_play_scaled makes it. A scale of 0 makes no drawn set, and the caller makes it through reddo2d_play_scaled
-// when it knows the scale of its window.
+// when it knows the scale of its window. Where `text` is not NULL, its `length` bytes are the game in place of the
+// file at `path`. The other files of the game still read from beside `path`, as an editor gives a text before a save.
 //
 // The answer is REDDO2D_READ, or a refusal of a read of game_format.md, of atlas.h, of map.h, of sheet.h or of
 // scene.h. A refusal puts the path of its file into the path of the play. It puts its line into the line of the play,
@@ -90,6 +91,8 @@ struct Reddo2dPlayCfg
     Reddo2dPlay *play;
     const Reddo2dPlay *play_read;
     const char *path;
+    const char *text;
+    unsigned int length;
     const CellOwner *owner;
     GuiCompositor *compositor;
     unsigned int scale;

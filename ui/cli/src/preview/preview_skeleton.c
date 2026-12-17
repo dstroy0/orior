@@ -197,7 +197,7 @@ unsigned long long cli_preview_skeleton_deadline_ms(const CliPreviewSkeletonCfg 
     return ((state->span.frames > 1u) && state->timed) ? state->next_ms : 0ULL;
 }
 
-int cli_preview_image_row(const CliPreviewImageCfg *args)
+int cli_preview_skeleton_row(const CliPreviewImageCfg *args)
 {
     const PreviewSkeleton *const state = &g_preview_skeleton;
     return EMBED_CALL(cli_servers_sheets.row, CliServersSheetsCfg, .path = state->path, .puts = state->head.puts,

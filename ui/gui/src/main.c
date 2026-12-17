@@ -57,13 +57,10 @@ static void main_sized(const GuiEachWidthHeightScaleCfg *args)
 }
 
 // An input of the system put on the ring of the view. The editor reads a key by its whole name, with its modifiers, as
-// GUI_INPUT_KEY gives it. Thus a key pressed or let go by its bare name does not go on the ring
+// GUI_INPUT_KEY gives it. The game of the preview reads a key by its bare name, and the input of a pad. It takes them
+// while it has the focus
 static void main_input(const GuiEachInputCfg *args)
 {
-    if ((args->input->type == GUI_INPUT_KEY_PRESSED) || (args->input->type == GUI_INPUT_KEY_RELEASED))
-    {
-        return;
-    }
     const CliViewEvent event = {
         .type = CLI_VIEW_EVENT_INPUT, .surface = *(const unsigned int *)args->context, .input = *args->input};
     cli_view_event(&(CliViewThreadCfg){.event = &event});
@@ -462,6 +459,10 @@ int program_main(int word_count, char **words)
         return 1;
     }
     main_motion(NULL);
+    // the pads read for the game of the preview, which takes them while it has the focus. A system with no pads gives
+    // none, and the editor goes on
+    (void)EMBED_CALL(gui_system_gamepads.pads, GuiSystemPadsCfg, .system = s_system, .on = 1,
+                     .owner = g_gui_pads_owner);
     // the orders written before the window was, whose wakes went nowhere
     main_woken(NULL);
     // the call keeps the record here, to give it back after the loop. A close of the window inside the loop lets go of

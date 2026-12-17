@@ -29,6 +29,9 @@ int cli_preview_skeleton_layout(const CliPreviewSkeletonCfg *args);
 int cli_preview_skeleton_step(const CliPreviewSkeletonCfg *args);
 // the time of the next frame, 0 where nothing plays
 unsigned long long cli_preview_skeleton_deadline_ms(const CliPreviewSkeletonCfg *args);
+// The `width` pixels of the row `y` of the page `page` of the sheet from the pixel `x`, copied into `out`. 1, or 0
+// where the store holds no such page, or the row passes the page
+int cli_preview_skeleton_row(const CliPreviewImageCfg *args);
 // the play and the head of the sheet forgotten
 void cli_preview_skeleton_ended(const CliPreviewSkeletonCfg *args);
 
@@ -49,13 +52,15 @@ typedef struct
     int (*layout)(const CliPreviewSkeletonCfg *args);
     int (*step)(const CliPreviewSkeletonCfg *args);
     unsigned long long (*deadline_ms)(const CliPreviewSkeletonCfg *args);
+    int (*row)(const CliPreviewImageCfg *args);
     void (*ended)(const CliPreviewSkeletonCfg *args);
 } CliPreviewSkeletonNs;
-EMBED_TABLE_LAYOUT(CliPreviewSkeletonNs, layout, step, deadline_ms, ended);
+EMBED_TABLE_LAYOUT(CliPreviewSkeletonNs, layout, step, deadline_ms, row, ended);
 EMBED_TABLE_STORAGE CliPreviewSkeletonNs cli_preview_skeleton EMBED_UNUSED = {
     .layout = cli_preview_skeleton_layout,
     .step = cli_preview_skeleton_step,
     .deadline_ms = cli_preview_skeleton_deadline_ms,
+    .row = cli_preview_skeleton_row,
     .ended = cli_preview_skeleton_ended,
 };
 

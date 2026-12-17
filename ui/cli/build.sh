@@ -488,17 +488,19 @@ if [[ "$LIBRARY" = 1 ]]; then
 fi
 # the window: its own sources, with the system's body for the target among them. The code compiles them as it compiles
 # the command line's, and links them with the same objects and the system's own libraries. On Windows, it is a program
-# of the windows subsystem that enters at main, which opens no console with it
+# of the windows subsystem that enters at main, which opens no console with it. The body holds the pads and the sound
+# device of the system, for the game of the preview
 if [[ "$WINDOW" = 1 ]]; then
     case "$TARGET" in
-        *windows*) BODY=("windows/windows_window.c" "windows/windows_pad.c")
+        *windows*) BODY=("windows/windows_window.c" "windows/windows_pad.c" "windows/windows_audio.c")
                    GUI_LIBRARIES=(-lgdi32 -ldwmapi -ld3d12 -ldxgi -ldxguid -lhid -Wl,/SUBSYSTEM:WINDOWS,/ENTRY:mainCRTStartup) ;;
         # the window of macOS reaches AppKit through the runtime of Objective-C, and links the frameworks it calls
-        *darwin*) BODY=("posix/macos/macos_window.c" "posix/macos/macos_pad.c")
+        *darwin*) BODY=("posix/macos/macos_window.c" "posix/macos/macos_pad.c" "posix/macos/macos_audio.c")
                   GUI_LIBRARIES=(-lobjc -framework AppKit -framework QuartzCore -framework CoreGraphics -framework CoreFoundation
-                                 -framework IOKit) ;;
+                                 -framework IOKit -framework AudioToolbox) ;;
         # the window of Linux speaks the X protocol through its own client, and links no library of X
-        *) BODY=("posix/linux/x11_window.c" "posix/linux/x11_wire.c" "posix/linux/x11_wire_requests.c" "posix/linux/linux_pad.c")
+        *) BODY=("posix/linux/x11_window.c" "posix/linux/x11_wire.c" "posix/linux/x11_wire_requests.c" "posix/linux/linux_pad.c"
+                 "posix/linux/linux_audio.c")
            GUI_LIBRARIES=() ;;
     esac
     GUI_SOURCES=()

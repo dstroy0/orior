@@ -32,7 +32,7 @@ typedef struct CliPreviewMarkCfg CliPreviewMarkCfg;
 typedef struct CliPreviewImageCfg CliPreviewImageCfg;
 
 // The types of preview a file has by its path's ending: none, Markdown, HTML, CSS, SVG, Mermaid and LaTeX. Then a
-// file of requests, and a skeleton of reddo2d
+// file of requests, a skeleton of reddo2d, and a game of reddo2d
 #define CLI_PREVIEW_NONE 0u
 #define CLI_PREVIEW_MARKDOWN 1u
 #define CLI_PREVIEW_HTML 2u
@@ -42,6 +42,7 @@ typedef struct CliPreviewImageCfg CliPreviewImageCfg;
 #define CLI_PREVIEW_LATEX 6u
 #define CLI_PREVIEW_REQUESTS 7u
 #define CLI_PREVIEW_SKELETON 8u
+#define CLI_PREVIEW_GAME 9u
 
 // The modes: no preview, the preview beside the text, and the preview alone over the editor's rectangle. Also the
 // setting in orior's folder that holds the mode, and the setting that holds the preview's share of the editor's width
@@ -311,8 +312,8 @@ EMBED_TABLE_STORAGE CliPreviewItemNs cli_preview_item EMBED_UNUSED = {
     .ink = cli_preview_item_ink,
 };
 
-// The `width` pixels of the row `y` of the page `page` of a skeleton's preview from the pixel `x`, copied into `out`.
-// 1, or 0 where the preview has no such page, or the row passes the page
+// The `width` pixels of the row `y` of the page `page` of a skeleton's preview, or of the view of a game's preview,
+// from the pixel `x`, copied into `out`. 1, or 0 where the preview has no such page, or the row passes the page
 int cli_preview_image_row(const CliPreviewImageCfg *args);
 struct CliPreviewImageCfg
 {

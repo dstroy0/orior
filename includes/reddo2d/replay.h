@@ -6,6 +6,7 @@
 //     <step> key <name> pressed
 //     <step> key <name> released
 //     <step> pad <pad> button|axis|joined|left <control> <value>
+//     <step> blur
 //     <step> digest <64 hex digits>
 //
 // A record grows while the game runs, on the movable tier, and goes to its file as the game ends. A play again reads

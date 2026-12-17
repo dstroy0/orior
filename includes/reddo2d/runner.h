@@ -61,7 +61,7 @@ typedef struct
 // The game at `path` made into `runner` with the cells of `owner`, and its world begun. Its view comes at the largest
 // whole scale that fits `width` by `height`, 1 at least, and no larger than `width_max` by `height_max`. The answer is
 // REDDO2D_READ, or a refusal with its file in `path_out` and its line in `line_out`, 0 for none. A refusal gives back
-// each cell that the call took
+// each cell that the call took. Where `text` is not NULL, its `length` bytes are the game in place of its file
 unsigned int reddo2d_runner_begun(const Reddo2dRunnerCfg *args);
 // The view of `runner`, its compositor, the drawn set of its play and its texts made again at the whole scale `scale`.
 // The world goes on. The answer is REDDO2D_READ, or a refusal of the play, and a refusal gives back each cell of the
@@ -74,7 +74,8 @@ unsigned int reddo2d_runner_scale(const Reddo2dRunnerCfg *args);
 void reddo2d_runner_started(const Reddo2dRunnerCfg *args);
 // the whole steps of the time since the last read of the clock of `runner`, at most REDDO2D_RUNNER_STEPS_CAP
 unsigned int reddo2d_runner_due(const Reddo2dRunnerCfg *args);
-// the input `input` given to the world of `runner`, as a key or a pad. A key that repeats gives nothing
+// The input `input` given to the world of `runner`, as a key or a pad. A key that repeats gives nothing. A blur lets go
+// of each key that is down
 void reddo2d_runner_input(const Reddo2dRunnerCfg *args);
 // One step of the world of `runner`, with the sounds of the step put into the mixer. The answer is 1 where the world
 // ends, else 0
@@ -92,6 +93,8 @@ struct Reddo2dRunnerCfg
     Reddo2dRunner *runner;
     const Reddo2dRunner *runner_read;
     const char *path;
+    const char *text;
+    unsigned int length;
     const CellOwner *owner;
     unsigned int width;
     unsigned int height;

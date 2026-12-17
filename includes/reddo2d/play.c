@@ -76,16 +76,20 @@ unsigned int play_refused(Reddo2dPlay *play, const char *path, unsigned int line
     return answer;
 }
 
-// the game of the play read from its path, its tables in a cell of their own
-static unsigned int play_game_read(Reddo2dPlay *play, const CellOwner *owner)
+// The game of the play read from the `given_length` bytes at `given`, else from its path, its tables in a cell of
+// their own. The call gives back only the text that it read from the file
+static unsigned int play_game_read(Reddo2dPlay *play, const char *given, unsigned int given_length,
+                                   const CellOwner *owner)
 {
-    char *text = NULL;
-    unsigned int length = 0u;
-    unsigned int answer = play_file_read(play->game_path, owner, &text, &length);
+    char *read = NULL;
+    unsigned int length = given_length;
+    unsigned int answer =
+        (given != NULL) ? REDDO2D_READ : play_file_read(play->game_path, owner, &read, &length);
     if (answer != REDDO2D_READ)
     {
         return play_refused(play, play->game_path, 0u, answer);
     }
+    const char *const text = (given != NULL) ? given : read;
     Reddo2dGameCounts counts;
     answer = EMBED_CALL(reddo2d_game.counted, Reddo2dGameCfg, .text = text, .length = length, .counts_out = &counts);
     const unsigned long long bytes =
@@ -99,7 +103,10 @@ static unsigned int play_game_read(Reddo2dPlay *play, const CellOwner *owner)
         answer = EMBED_CALL(reddo2d_game.read, Reddo2dGameCfg, .text = text, .length = length, .game = &play->game,
                             .owner = owner, .line_out = &line);
     }
-    g_platform_guard->buf_release(text, owner);
+    if (read != NULL)
+    {
+        g_platform_guard->buf_release(read, owner);
+    }
     return (answer == REDDO2D_READ) ? answer : play_refused(play, play->game_path, line, answer);
 }
 
@@ -358,7 +365,7 @@ unsigned int reddo2d_play_made(const Reddo2dPlayCfg *args)
     {
         return play_refused(play, "", 0u, REDDO2D_TEXT_LONG);
     }
-    unsigned int answer = play_game_read(play, args->owner);
+    unsigned int answer = play_game_read(play, args->text, args->length, args->owner);
     answer = (answer == REDDO2D_READ) ? play_font_read(play, args->owner) : answer;
     for (unsigned int file = 0u; (answer == REDDO2D_READ) && (file < play->game.count.atlases); file += 1u)
     {

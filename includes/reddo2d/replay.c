@@ -35,12 +35,17 @@ void reddo2d_replay_input_put(const Reddo2dReplayCfg *args)
     const int key =
         ((input->type == GUI_INPUT_KEY_PRESSED) && (input->repeat == 0u)) || (input->type == GUI_INPUT_KEY_RELEASED);
     const int pad = (input->type >= GUI_INPUT_PAD_BUTTON) && (input->type <= GUI_INPUT_PAD_LEFT);
-    if (!key && !pad)
+    const int blur = input->type == GUI_INPUT_BLUR;
+    if (!key && !pad && !blur)
     {
         return;
     }
     mmgr_line_decimal(line, args->step, 1u);
-    if (key)
+    if (blur)
+    {
+        mmgr_line_put(line, " blur");
+    }
+    else if (key)
     {
         mmgr_line_put(line, " key ");
         mmgr_line_put(line, input->name);
@@ -110,11 +115,21 @@ static unsigned int replay_run_read(StatementWord word, unsigned int from, unsig
 static unsigned int replay_input_read(const StatementWord *words, unsigned int count, Reddo2dReplayLine *made)
 {
     made->kind = REDDO2D_REPLAY_INPUT;
+    if (statement_word_is(words[1], "blur"))
+    {
+        made->type = GUI_INPUT_BLUR;
+        return (count == 2u) ? REDDO2D_READ : REDDO2D_UNKNOWN;
+    }
     if (statement_word_is(words[1], "key"))
     {
+        // a key reads its name and its state only from a line of its four words
+        if (count != 4u)
+        {
+            return REDDO2D_UNKNOWN;
+        }
         const int pressed = statement_word_is(words[3], s_pressed);
         made->type = pressed ? GUI_INPUT_KEY_PRESSED : GUI_INPUT_KEY_RELEASED;
-        const unsigned int answer = (count == 4u) ? statement_name_set(made->name, words[2]) : REDDO2D_UNKNOWN;
+        const unsigned int answer = statement_name_set(made->name, words[2]);
         return ((answer == REDDO2D_READ) && !pressed && !statement_word_is(words[3], s_released)) ? REDDO2D_UNKNOWN
                                                                                                   : answer;
     }
@@ -150,7 +165,7 @@ static unsigned int replay_line_read(StatementLine line, Reddo2dReplayLine *made
     unsigned int answer = statement_words_split(line.text, line.length, words, &count);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = made, .val = 0, .bytes = sizeof(Reddo2dReplayLine));
     double step = 0.0;
-    answer = (answer != REDDO2D_READ) ? answer : ((count < 3u) ? REDDO2D_UNKNOWN : statement_number(words[0], &step));
+    answer = (answer != REDDO2D_READ) ? answer : ((count < 2u) ? REDDO2D_UNKNOWN : statement_number(words[0], &step));
     if (answer != REDDO2D_READ)
     {
         return answer;

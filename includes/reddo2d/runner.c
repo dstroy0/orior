@@ -101,7 +101,8 @@ unsigned int reddo2d_runner_begun(const Reddo2dRunnerCfg *args)
     Reddo2dPlay *const play = &runner->play;
     runner->owner = args->owner;
     unsigned int answer =
-        EMBED_CALL(reddo2d_play.made, Reddo2dPlayCfg, .play = play, .path = args->path, .owner = args->owner);
+        EMBED_CALL(reddo2d_play.made, Reddo2dPlayCfg, .play = play, .path = args->path, .text = args->text,
+                   .length = args->length, .owner = args->owner);
     *args->path_out = play->path;
     *args->line_out = play->line;
     if (answer != REDDO2D_READ)
@@ -174,6 +175,10 @@ void reddo2d_runner_input(const Reddo2dRunnerCfg *args)
         EMBED_CALL(reddo2d_world.keyed, Reddo2dWorldCfg, .world = &runner->world, .name = input->name,
                    .down = (input->type == GUI_INPUT_KEY_PRESSED) ? 1u : 0u);
     }
+    // a blur takes the keys from the game, and thus each key that is down lets go
+    const embed_u64 blurred = (input->type == GUI_INPUT_BLUR) ? ~(embed_u64)0u : 0u;
+    runner->world.key_released |= runner->world.key_down & blurred;
+    runner->world.key_down &= ~blurred;
     EMBED_CALL(reddo2d_pad.folded, Reddo2dPadCfg, .pads = &runner->pads, .input = input);
 }
 

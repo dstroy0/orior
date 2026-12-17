@@ -7,7 +7,8 @@
 // lays out.
 //
 // A text set on pages draws as its pages on a desk, each white, at the zoom that fits a page's width to the rectangle.
-// Its items draw in the ink that a printed page takes, and each run of text moves its pen at its exact size
+// Its items draw in the ink that a printed page takes, and each run of text moves its pen at its exact size. The edge
+// of the rectangle draws in the signal while the game of the preview has the focus
 #include "preview.h"
 
 #include "../../../includes/arith/arith.h"
@@ -402,6 +403,12 @@ void gui_preview_draw(const GuiPreviewCfg *args)
                    .clip = rect, .top = top, .pages = &pages);
     }
     EMBED_CALL(preview_thumb_draw, PreviewCtx, .preview = args, .top = top, .pages = &pages);
+    // the edge of the rectangle in the signal while the game of the preview has the focus, and thus each key
+    if (EMBED_CALL(cli_preview_game.focused, CliPreviewGameCfg, .focused = 0))
+    {
+        EMBED_CALL(preview_border, PreviewCtx, .preview = args, .place = rect, .clip = rect,
+                   .color = args->palette->signal);
+    }
 }
 
 int gui_preview_wheel(const GuiPreviewCfg *args)

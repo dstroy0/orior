@@ -149,6 +149,12 @@ The window opens at the largest whole scale of the view that fits three quarters
 steps `speed` times each second, and at most 8 steps come between two frames. The game ends where the window
 closes, or where an action ends it.
 
+The preview of the editor also runs a game, beside its text or alone over it. The game runs from the text in the
+editor, and its other files read from beside its file. Each change of the text begins the game again. The view shows
+at the largest whole scale that fits the preview, and the sounds play. A click on the preview gives the keys and the
+pads to the game, and a click outside it gives them back to the editor. The edge of the preview shows in the signal
+color while the game has the keys.
+
 `--record` puts the inputs and the digest of each step into the replay file as the game ends. `--replay` takes the
 inputs from the replay file in place of the keys and the pads. It ends after the last step of the file, or at the
 first step whose digest differs, and it says which.
@@ -169,7 +175,8 @@ replay demo
 ```
 
 A key is `pressed` or `released`. A pad input is `button`, `axis`, `joined` or `left`, with its pad, its control and
-its value. A digest is 64 hex digits. A step with no digest goes on with no check.
+its value. A `blur` is the loss of the focus of the window, and each key that is down lets go. A digest is 64 hex
+digits. A step with no digest goes on with no check.
 
 ## Objects
 

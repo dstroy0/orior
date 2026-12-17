@@ -12,6 +12,7 @@
 #include "../../../includes/window/glyphs.h"
 #include "../../../includes/window/palette.h"
 #include "../../cli/src/preview/preview.h"
+#include "../../cli/src/preview/preview_game.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct GuiPreviewCfg GuiPreviewCfg;

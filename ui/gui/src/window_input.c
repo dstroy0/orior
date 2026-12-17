@@ -1906,6 +1906,23 @@ static void window_input_called(const GuiWindowInputTypeCfg *args)
     GuiWindow *window = args->window;
     const GuiInput *input = args->input;
     window->input_ms = cli_clock_milliseconds();
+    // A press gives the focus to the game of the preview where it lands on the preview, and takes it back elsewhere.
+    // While the game has the focus, it takes each key, each run of text and each input of a pad, and the editor none
+    if (input->type == GUI_INPUT_DOWN)
+    {
+        const int on_preview = EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = window->frame.preview,
+                                          .x = input->x, .y = input->y);
+        const int was = EMBED_CALL(cli_preview_game.focused, CliPreviewGameCfg, .focused = 0);
+        EMBED_CALL(cli_preview_game.focus, CliPreviewGameCfg, .focused = on_preview);
+        if (was != EMBED_CALL(cli_preview_game.focused, CliPreviewGameCfg, .focused = 0))
+        {
+            EMBED_CALL(window_damage_add, GuiWindowCtx, .window = window, .caret = window->frame.preview);
+        }
+    }
+    if (EMBED_CALL(cli_preview_game.input, CliPreviewGameCfg, .input = input))
+    {
+        return;
+    }
     EMBED_CALL(gui_input_event.handle, GuiInputEventCfg, .handlers = &s_window_handlers, .window = window,
                .input = input);
     // The pointer the input names follows each input with a place, in the shape the window is in after the input. A

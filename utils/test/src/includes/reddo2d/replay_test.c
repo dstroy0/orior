@@ -1,12 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // replay_test.c: the check of the record of a play and its play again. A record of two steps goes to a file. It holds
-// a key that goes down, a repeat that does not go, an axis of a pad, and a key that comes up. It also holds the digest
-// of each step. The play again reads it, gives the inputs of each step in their order, and finds a digest that
-// differs.
+// a key that goes down, a repeat that does not go, and a blur. Then it holds an axis of a pad and a key that comes up,
+// and the digest of each step. The play again reads it, gives the inputs of each step in their order, and finds a
+// digest that differs.
 //
-// Last, four records each stop the read at a line. One is of another game, and one has a digest that does not read.
-// One has a step that goes back, and one has a word of no form
+// Last, records each stop the read at a line. One is of another game, and one has a digest that does not read. One has
+// a step that goes back, one has a word of no form, and one has a key with no state. A blur alone reads, and a blur
+// with a word after it stops
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/reddo2d/replay.h"
 #include "../../ui/cli/cli_check.h"
@@ -89,6 +90,8 @@ static void record_checked(void)
     EMBED_CALL(reddo2d_replay.input_put, Reddo2dReplayCfg, .replay = &s_replay, .step = 0u,
                .input = GUI_KEY_PRESSED_INPUT("Left", 0u, 1u));
     EMBED_CALL(reddo2d_replay.input_put, Reddo2dReplayCfg, .replay = &s_replay, .step = 0u,
+               .input = &(GuiInput){.type = GUI_INPUT_BLUR});
+    EMBED_CALL(reddo2d_replay.input_put, Reddo2dReplayCfg, .replay = &s_replay, .step = 0u,
                .input = &(GuiInput){.type = GUI_INPUT_PAD_AXIS, .pad = 1u, .control = 2u, .value = -12000});
     EMBED_CALL(reddo2d_replay.digest_put, Reddo2dReplayCfg, .replay = &s_replay, .step = 0u, .digest = s_digests[0]);
     EMBED_CALL(reddo2d_replay.input_put, Reddo2dReplayCfg, .replay = &s_replay, .step = 1u,
@@ -99,9 +102,9 @@ static void record_checked(void)
     cli_check(EMBED_CALL(reddo2d_replay.written, Reddo2dReplayCfg, .replay = &s_replay, .path = path) == REDDO2D_READ,
               "the record goes to its file");
     unsigned int line = 0u;
-    cli_check((read_of("demo.replay", &line) == REDDO2D_READ) && (s_replay.count == 5u) && (s_replay.last == 1u),
+    cli_check((read_of("demo.replay", &line) == REDDO2D_READ) && (s_replay.count == 6u) && (s_replay.last == 1u),
               "the play again reads each line of the record, and the repeat of a key is not among them");
-    cli_check((given_at(0u) == 2u) && (s_type == GUI_INPUT_PAD_AXIS) && (s_value == -12000),
+    cli_check((given_at(0u) == 3u) && (s_type == GUI_INPUT_PAD_AXIS) && (s_value == -12000),
               "the play again gives the inputs of a step in their order");
     cli_check(EMBED_CALL(reddo2d_replay.checked, Reddo2dReplayCfg, .replay = &s_replay, .step = 0u,
                          .digest = s_digests[0]) == 1u,
@@ -132,6 +135,14 @@ static void refusals_checked(void)
         "a step before the step of the line before it stops at its line");
     cli_check((text_read("word.replay", "replay demo\n0 pad 0 wobble 1 2\n", &line) == REDDO2D_UNKNOWN) && (line == 2u),
               "a word of no form of the record stops at its line");
+    cli_check((text_read("short.replay", "replay demo\n0 key Left\n", &line) == REDDO2D_UNKNOWN) && (line == 2u),
+              "a key with no state stops at its line");
+    cli_check((text_read("blur.replay", "replay demo\n0 blur\n", &line) == REDDO2D_READ) && (given_at(0u) == 1u) &&
+                  (s_type == GUI_INPUT_BLUR),
+              "a blur reads, and the play again gives it at its step");
+    EMBED_CALL(reddo2d_replay.ended, Reddo2dReplayCfg, .replay = &s_replay, .owner = g_cli_view_owner);
+    cli_check((text_read("blurred.replay", "replay demo\n0 blur now\n", &line) == REDDO2D_UNKNOWN) && (line == 2u),
+              "a blur with a word after it stops at its line");
     cli_check((read_of("gone.replay", &line) == REDDO2D_UNREAD) && (s_replay.lines == NULL),
               "a record that is not there takes no cell");
 }
