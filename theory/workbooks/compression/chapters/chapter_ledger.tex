@@ -3003,4 +3003,6 @@ the least form of each channel & 65,048,333 &  \\
 
 The least form of each channel takes 71,169,768 bytes less than arto's crystals and 41,025,359 less than the store's blosc chunks. It takes 2,157,080 less than the best general coder on each channel whole. The crystal is the least on c13 and c21, the two with the fewest zeros. On 4 other dense channels a byte coder beats it, by 108,243 to 356,503 bytes. The order-1 entropy of the bitmap and values is 63,563,998 bytes, a floor for a coder with one byte of context. No coder of orior's reaches it yet.
 
-Status: measured. A crystal that keeps the least of these forms is not in arto. The values left after the bitmap still go through general coders here, and orior has no context coder of its own for them.
+Of these coders orior writes deflate alone at every level, through \texttt{deflate\_\allowbreak{}zlib\_\allowbreak{}encode}. Its zstd writer has libzstd's double-fast search alone, and orior has no xz. With deflate 9 alone, the least of the crystal, the channel whole and the bitmap and values takes 68,854,482 bytes. The bitmap and values are the least on 22 channels, and the crystal on 5. That is 37,219,210 bytes under the store's blosc chunks and 1,649,069 over the best general coder on each channel whole.
+
+Status: measured. A crystal that keeps the least of these forms is not in arto. The values left after the bitmap have no context coder of orior's own.
