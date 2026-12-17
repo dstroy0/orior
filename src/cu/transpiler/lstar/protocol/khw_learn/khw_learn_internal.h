@@ -12,6 +12,7 @@
 #include "../query/answer_read.h"
 #include "../teacher/run_channel.h"
 #include "frame_relation.h"
+#include "wide_relation.h"
 
 #include "../../../../../../includes/file_defs/kernel_blob/kernel_blob.h"
 #include "../../../../../../includes/file_defs/krf/krf.h"

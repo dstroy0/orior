@@ -87,14 +87,16 @@ shared_objects_compiled()
         counted=(-dumpbase "$object")
         [ "$(basename "$1")" = nvcc ] && counted=(-Xcompiler -dumpbase -Xcompiler "$object")
     fi
-    if "$@" "${counted[@]+"${counted[@]}"}" "$depend" -MF "$part.d" -MT object "${SHARED_OBJECTS_PHASE:--c}" "$source" -o "$part" > "$object.log" 2>&1 &&
+    # the words of the compiler go in a log of this script alone. Windows refuses a second write to a file that a
+    # compile of another script holds open
+    if "$@" "${counted[@]+"${counted[@]}"}" "$depend" -MF "$part.d" -MT object "${SHARED_OBJECTS_PHASE:--c}" "$source" -o "$part" > "$part.log" 2>&1 &&
         sed 's|\\\([^ ]\)|/\1|g' "$part.d" | grep -F "$SHARED_OBJECTS_WRITTEN_TOP" > "$part.filtered" &&
         mv -f "$part.filtered" "$object.d" &&
         mv -f "$part" "$object"; then
-        rm -f "$object.log" "$part.d"
+        rm -f "$part.log" "$part.d"
     else
         rm -f "$part" "$part.d" "$part.filtered"
-        echo "$source $object.log" >> "$SHARED_OBJECTS_FAILED"
+        echo "$source $part.log" >> "$SHARED_OBJECTS_FAILED"
     fi
 }
 

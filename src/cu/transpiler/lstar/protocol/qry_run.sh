@@ -40,6 +40,9 @@ qry_writer_built() {
         cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$QRY_WRITER" "${sources[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" ||
             { echo "  build failed: orior_qry_writer did not compile"; exit 1; }
     fi
+    # a Windows compile writes the .exe, and the run starts that file and no other of the same name
+    [ -f "$QRY_WRITER.exe" ] && QRY_WRITER="$QRY_WRITER.exe"
+    return 0
 }
 
 run_started() {
