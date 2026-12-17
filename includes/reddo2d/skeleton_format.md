@@ -1,9 +1,10 @@
 # The skeleton
 
-A skeleton is a text file in UTF-8 with the extension `.skeleton`. It holds the art of one character or one scene: its
+A skeleton is a text file in UTF-8 with the extension `.skeleton`. It holds the art of one character or one scene. Its parts are its
 bones, its `slot` records, its skins and their attachments, its constraints, its events and its animations. The words are the
-words of the Spine JSON format, and a dot chain takes the place of each `parent` and `bone` field. The read
-(`skeleton.c`) checks each statement and refuses the whole file at the first fault. A refusal gives a reason and the
+words of the Spine JSON format, and a dot chain takes the place of each `parent` and `bone` field.
+
+The read (`skeleton.c`) checks each statement and refuses the whole file at the first fault. A refusal gives a reason and the
 number of the line. No part of a refused file stays.
 
 ```text
@@ -52,7 +53,7 @@ above 0 goes clockwise on the screen.
 
 Each bone, `slot` and constraint has a dot chain for a name. The parent of a bone is the bone of the longest front of its
 chain. The bone of a `slot` is the bone of the longest front of the `slot`'s chain. The `slot` of an attachment is the `slot`
-of the longest front of the attachment's chain, and the rest of the chain is the name of the attachment.
+of the longest front of the attachment's chain. The rest of the chain is the name of the attachment.
 
 A bone comes after its parent. A bone takes from its parent through the matrix of the parent alone, as its `inherit`
 gives it. A value that a bone leaves out takes the default of Spine.
@@ -148,14 +149,16 @@ stops.
 The point attachments of a frame give the root motion of the bake, from the first four of them in the draw order. A
 foot on the ground goes back as the body goes forward. Thus the planted foot of a frame is the point that goes
 furthest back across, to the left, toward the next frame. The root of the next frame is the root of the frame, less
-the move across of that foot to the next frame. The first frame has its root at 0, and the last frame goes on to the first. The
-region of each frame holds its root and the root of the next frame in its `root`, in 16.16. An animation with no point
+the move across of that foot to the next frame.
+
+The first frame has its root at 0, and the last frame goes on to the first.
+The region of each frame holds its root and the root of the next frame in its `root`, in 16.16. An animation with no point
 attachment has no `root`.
 
 A game plays a skeleton live where each region draws strokes alone: a `line`, `quad` or `cubic` with a `stroke`, a
 `dot`, or a `circle` with no `stroke`. Each `slot` then blends `normal`, with no `dark`. The other attachments are a
 `boundingbox` or a `point`. The bake keeps the joints of each frame and paints no pixels. Each frame of the game
-draws each stroke as a line with round ends, at the joints between two frames, and between two steps of the game.
+draws each stroke as a line with round ends. The joints of the line are between two frames and between two steps of the game.
 
 `vertices` and its numbers give x and y of each point. More lines of `vertices` add more points. Each list of a body is
 one run of lines, and another list must not come between two of its lines.

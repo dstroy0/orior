@@ -1,8 +1,9 @@
 # The game
 
-A game is a text file in UTF-8 with the extension `.game`. It holds the logic of one game: its view, its atlases and its
-maps, its objects and their variables, the instances at its start, and its events. The words are the words of
+A game is a text file in UTF-8 with the extension `.game`. It holds the logic of one game. Its parts are its view, its atlases
+and its maps, its objects and their variables, the instances at its start, and its events. The words are the words of
 GameMaker, and its maps are the maps of Tiled. A dot chain names each object, as a chain names each bone of a skeleton.
+
 The read (`game.c`) checks each statement and refuses the whole file at the first fault. A refusal gives a reason and
 the number of the line. No part of a refused file stays.
 
@@ -88,8 +89,8 @@ The object layers of a map put an instance of the object that the type of each o
 type the class. An object of no type puts no instance, and a type that names no object stops the game at its start.
 The instance comes at the top left of the object, and a tile object has its place at its bottom left.
 
-A move to another room ends each instance of the room with no destroy event, as GameMaker ends the instances of a
-room that does not persist. Then the objects of the next room come with their create events.
+A move to another room ends each instance of the room with no destroy event. GameMaker ends the instances of a room
+that does not persist in the same way. Then the objects of the next room come with their create events.
 
 A sprite is `<atlas>.<region>`: the regions of that name in the atlas, a frame for each, in the order of their
 index. The bake of a skeleton names each region `<skeleton>.<animation>`. Thus a sprite of a skeleton is
@@ -109,14 +110,16 @@ or an SVG file.
 
 The sprites and the tiles draw at the pixels of the window. The view shows at the largest whole scale that fits the
 window. Each skeleton bakes again at that scale, and each SVG paints at that scale. A PNG takes each pixel as a square
-of that side. The game does this work once at its start, and again where the scale changes. The boxes of the sprites
-stay in the pixels of the view, and thus a replay gives the same steps at each size of the window.
+of that side. The game does this work once at its start, and again where the scale changes.
+
+The boxes of the sprites
+stay in the pixels of the view. Thus a replay gives the same steps at each size of the window.
 
 The instances draw in the order of their depth, the greatest depth first. A negative `image_xscale` or
 `image_yscale` mirrors the sprite about its origin, and `image_alpha` is its opacity. `image_blend` multiplies each
 color of the sprite, as GameMaker tints a sprite, and white keeps the colors. Each frame of the window
-draws the instances and the view between their places before the step and after it, so that the motion is smooth
-at any speed of the monitor.
+draws the instances and the view between their places before the step and after it. Thus the motion is smooth at any
+speed of the monitor.
 
 ## The run
 
@@ -179,38 +182,46 @@ value of its parent, and of the default where it has no parent.
 A pushbox goes across by its width, and down from the top to the bottom of the mask. In each step, after the motion
 and before the solid tiles, two instances whose pushboxes overlap move apart across. Each moves by half of the
 overlap, less 2/65536 of a pixel that stays. Thus two instances at rest against each other stay still. The instance at
-the left goes left. Thus an instance that walks into another pushes it at half its speed, as the pushboxes of a
-fighting game push. The pushbox is apart from the mask, and only the masks give collisions.
+the left goes left.
+
+Thus an instance that walks into another pushes it at half its speed, as the pushboxes of a fight game push. The
+pushbox is apart from the mask, and only the masks give collisions.
 
 Root motion is the move of the root that the frames of a sprite give, as Spine gives it. The `root` of each region
 holds the place across of the root at its frame and at the next frame. In each step, after the motion, the frame of
 an instance with `root_motion` moves. Then the instance moves across by the change of the root, and the part of a
-frame gives a part of that change. A pass of the end of the loop adds the root of the whole loop. An `image_xscale`
+frame gives a part of that change. A pass of the end of the loop adds the root of the whole loop.
+
+An `image_xscale`
 of -1 turns the move round, and an `image_speed` below 0 moves the instance back. The pushes and the solid tiles come
 after, and they stop the move as they stop the motion.
 
-A ragdoll is a set of points, one at the origin of each bone of the live limbs and one at the far end of each last
-bone, as `skeleton_format.md` gives them. A link holds each point at its length from its parent. In each step, after
+A ragdoll is a set of points, as `skeleton_format.md` gives them. A point is at the origin of each bone of the live
+limbs, and one more is at the far end of each last bone. A link holds each point at its length from its parent.
+
+In each step, after
 the blends, the pose of the sprite gives the place of each point in the room. Each point then moves by its speed and
 its gravity. A spring pulls the root toward its place in the pose. Thus the ragdoll follows the instance.
 
 Each other point has a spring at its joint. The spring turns the bone of the pose by the turn of the bone above it in
-the ragdoll, and pulls the point toward the end of that bone. Thus a hit bends the joints that it lands on, and the
+the ragdoll. It then pulls the point toward the end of that bone. Thus a hit bends the joints that it lands on, and the
 rest of the body keeps its shape. The links hold, and the solid tiles and the floor of the room stop the points. A
 root with a strong spring is heavy, and the links move it little.
 
 The `strength` is the part of the way to the pose that a spring gives in one step. The joints on the root have the
 whole strength. So do the points on the line of the body from the root up to the head. Each other joint keeps the
 `falloff` of the strength of the joint above it. Thus the body holds its pose and its head up, and the hands and the
-feet hang loose. The springs hold the body up against the gravity. A point takes the part of the gravity that the
+feet hang loose.
+
+The springs hold the body up against the gravity. A point takes the part of the gravity that the
 strength of its joint does not hold.
 
-At a strength of 0 the ragdoll falls limp, as a fighter falls when it is hit. At that step each point takes the speed
-of the instance, and the body flies with the whole gravity and no damping. A joint below the joints on the root keeps
+At a strength of 0 the ragdoll falls limp, as a fighter falls when a hit lands on it. At that step each point takes
+the speed of the instance. The body then flies with the whole gravity, and the `damping` takes no speed. A joint below the joints on the root keeps
 an eighth of the strength, and the body keeps a loose shape. While it is limp, the instance moves across under the
 root. At the step its strength comes back, the instance moves across to the root, and the pose rises from there.
 
-The `damping` takes a part of the speed that the pose does not give. A low damping lets the limbs swing past the pose
+The `damping` takes a part of the speed that the pose does not give. A low `damping` lets the limbs swing past the pose
 and back. The live limbs draw from the points of the ragdoll, each bone turned from the pose to its bone in the
 ragdoll. A game has 16 ragdolls at most, and an instance past them draws its pose.
 
@@ -254,8 +265,10 @@ holds. The lines of one event run in the order of the file, as the actions of a 
 
 An event of an object runs for each instance of the object and of each object that has it as a parent. An object with
 lines of its own for an event runs those lines alone, as GameMaker gives an object the events of its parent. A
-collision runs the lines of the nearest of the object and its parents that has lines for the nearest of the other
-object and its parents. A key is the name of a key as the window gives it: `Left`, `A`, `Space` or `Shift`. A pad has
+collision looks for the nearest of the object and its parents with lines for the other object or its parents. It runs
+the lines for the nearest of the other object and its parents.
+
+A key is the name of a key as the window gives it: `Left`, `A`, `Space` or `Shift`. A pad has
 its number in the order that the pads join, from 0. A button has its name in the mapping of SDL: `a`,
 `b`, `x`, `y`, `back`, `guide`, `start`, `leftstick`, `rightstick`, `leftshoulder`, `rightshoulder`, `lefttrigger`,
 `righttrigger`, `dpup`, `dpdown`, `dpleft` or `dpright`.
@@ -344,8 +357,10 @@ of the bar is black, and it covers the corners and each pixel between them. The 
 goes toward the second by the amount. Its color goes from red at 0 to green at 100. The bars draw under the texts.
 
 The size and the place of a text are in the pixels of the view. The view shows at the largest whole scale that fits
-the window, and a text draws at the pixels of the window, at its size times that scale. Thus a text stays sharp where
-the view shows each of its pixels as a square. Each glyph of a text bakes once into the atlas of the compositor, as the
+the window. A text draws at the pixels of the window, at its size times that scale. Thus a text stays sharp where
+the view shows each of its pixels as a square.
+
+Each glyph of a text bakes once into the atlas of the compositor, as the
 game starts. It bakes again where the window changes its size and the scale changes with it. A text past the edge of
 the view does not draw.
 

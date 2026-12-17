@@ -1,36 +1,36 @@
-# Stick Fighter — Game Design Document (Orior Engine)
+# Stick Fighter, Game Design Document (Orior Engine)
 
 ## 1. Game Overview
 
 ### 1.1 Concept
 
-Stick Fighter is a fast, deterministic, frame-accurate 2D fighting game built on Orior's native 2D sprite and
-software-rasterization stack. Featuring minimalist stick-figure fighters, exaggerated limb kinematics, and crunchy
-impact physics, it recreates the snappy feel of classic early-2000s Flash stick-fighter animations without runtime
-garbage collection or non-deterministic floating-point drift.
+Stick Fighter is a fast, deterministic, frame-accurate 2D fight game on Orior's native 2D sprite and software
+rasterizer stack. It has minimalist stick-figure fighters, exaggerated limb kinematics, and crunchy impact physics. It
+gives the snappy feel of classic early-2000s Flash stick-fighter animations. It has no runtime garbage collection and
+no non-deterministic floating-point drift.
 
 ### 1.2 Target Platforms
 
-- Desktop (Native): Windows (`Win32`), Linux (`X11` direct protocol), and macOS (`AppKit`) via `tabvla`.
+- Desktop (Native): Windows (`Win32`), Linux (`X11` direct protocol), and macOS (`AppKit`) through `tabvla`.
 - Architectures: `x86-64` and `AArch64`.
-- Headless / Replay Verification: Command-line execution via `impero` (`imp`) for deterministic frame-stepping, AI
-  training, and regression testing.
+- Headless / Replay Verification: `impero` (`imp`) runs the game from the command line. It steps the game frame by
+  frame, deterministic, for AI practice and regression tests.
 
 ### 1.3 Target Audience
 
-Players who appreciate classic Flash-era stick-figure choreography, zero-latency native input responsiveness, crisp
-frame-data mechanics, and high-skill arcade combat.
+Players who like classic Flash-era stick-figure choreography, native input with zero latency, crisp frame-data
+mechanics, and high-skill arcade combat.
 
 ## 2. Core Pillars
 
-- Zero-Latency, Deterministic Combat: Input polling and state transitions run on fixed integer ticks with zero GC
-  pauses and deterministic rollback/replay parity.
-- High-Contrast Vector-to-Sprite Silhouettes: Clean stick-figure silhouettes rendered via pre-baked glyph/sprite
-  atlases and SIMD/SWAR blitting, accented by procedural motion trails.
-- Expressive Cancel & Chain Combos: Accessible directional inputs that chain smoothly through cancel windows into air
+- Zero-Latency, Deterministic Combat: The game polls input and changes state on fixed integer ticks. It has zero GC
+  pauses, and rollback and replay give the same result.
+- High-Contrast Vector-to-Sprite Silhouettes: Clean stick-figure silhouettes come from pre-baked glyph and sprite
+  atlases and SIMD/SWAR blits. Procedural motion trails accent them.
+- Expressive Cancel & Chain Combos: Accessible directional inputs chain smoothly through cancel windows into air
   juggles and finishers.
-- Tactile Hit-Stop & Damage-Clipped FX: Frame-accurate hit-freeze, camera offset shake, and localized particle bursts
-  that only redraw dirty screen regions.
+- Tactile Hit-Stop & Damage-Clipped FX: Frame-accurate hit-freeze, camera offset shake, and local particle bursts
+  redraw only the dirty screen regions.
 
 ## 3. Gameplay Systems
 
@@ -38,7 +38,7 @@ frame-data mechanics, and high-skill arcade combat.
 
 - Movement:
   - `Left / Right`: Walk
-  - `Up`: Jump (with short-hop vs. full-hop input duration check)
+  - `Up`: Jump (the time that the input stays down gives a short hop or a full hop)
   - `Down`: Crouch
   - `Double-Tap Left/Right` or `Dash Macro`: Forward/Back Dash
 - Combat & Defense:
@@ -46,73 +46,74 @@ frame-data mechanics, and high-skill arcade combat.
   - `Heavy Attack`: High-damage launcher or knockback blow
   - `Special Attack`: Directional signature move
   - `Grab`: Close-range throw (beats Guard)
-  - `Guard`: Standing/Crouching block
+  - `Guard`: Block, up or low
   - `Dodge`: Spot-dodge or roll with a fixed invulnerability (`i-frame`) window
 
 ### 3.2 Combat Mechanics
 
-- Axis-Aligned Bounding Box (AABB) Collision: Pure integer hitbox (`attack`) vs. hurtbox (`body`) intersection
-  checks. No floating-point epsilon drift.
-- Frame Data: Every move is governed by exact integer tick counts: `startup`, `active`, `recovery`, `hit_stop`
-  (freeze frames), and `cancel_window`.
-- Fixed-Point Knockback: Knockback vectors use `16.16` fixed-point math scaled by move weight:
+- Box Collision (AABB): Pure integer tests of the hitbox (`attack`) against the hurtbox (`body`). No floating-point
+  epsilon drift.
+- Frame Data: Exact integer tick counts control each move: `startup`, `active`, `recovery`, `hit_stop` (freeze frames),
+  and `cancel_window`.
+- Fixed-Point Knockback: Knockback vectors use `16.16` fixed-point math, and the weight of the move scales them:
   - Light attacks: Low impulse, fast recovery.
   - Heavy attacks: High horizontal knockback or vertical launch.
   - Specials: Wall-bounce, ground-bounce, or multi-hit carry.
 - Combo & Juggle System:
-  - Gatling chains (`Light → Light → Heavy → Special`).
+  - Chains of normals (`Light → Light → Heavy → Special`).
   - Jump-cancels on launchers (`Crouch Heavy → Jump → Air Chain`).
-  - Gravity scaling per hit during airborne juggles to prevent infinite loops.
+  - Gravity scales up with each hit of an air juggle, to prevent infinite loops.
 
 ## 4. Characters
 
 ### 4.1 Base Fighter: Raze
 
-A balanced, rushdown-capable all-rounder designed to teach core spacing and cancel timings.
+A balanced all-rounder with rushdown tools. Its design teaches the core space between fighters and cancel timings.
 
 - Light Punch: 4-frame startup jab; chains into itself.
-- Heavy Punch: Straight lunging cross with strong horizontal knockback.
-- Kick: Mid-range horizontal poke; good for whiff punishing.
-- Uppercut (`Down + Heavy`): Rising anti-air and primary juggle launcher.
+- Heavy Punch: Straight cross with a lunge and strong horizontal knockback.
+- Kick: Mid-range horizontal poke; good to punish a whiff.
+- Uppercut (`Down + Heavy`): Anti-air that rises, and the primary juggle launcher.
 - Air Kick (`Air + Down + Heavy`): Steep downward dive-kick that causes ground-bounce on counter-hit.
-- Special (`Forward + Special`): High-speed dash strike leaving a multi-frame afterimage trail.
-- Grab: Forward-stepping collar throw with hard knockdown.
+- Special (`Forward + Special`): High-speed dash strike that leaves a multi-frame afterimage trail.
+- Grab: Collar throw with a step forward and a hard knockdown.
 
 ## 5. Visual & Audio Design
 
-### 5.1 Visual Style & Rendering Pipeline
+### 5.1 Visual Style & Render Pipeline
 
-- Art Direction: Pure black stick-figure silhouettes on high-contrast, low-luminosity backgrounds (adhering to
-  controlled contrast-spread palettes to keep fighter silhouettes readable during heavy FX).
-- SIMD/SWAR Blitting: Sprite frames and limb segments are packed into aligned atlas sheets and blitted using
-  host-width SIMD/SWAR primitives.
-- Damage-Clipped Dirty Rects: Only modified bounding regions (fighters, active trails, HUD bars, and impact sparks) are
-  re-blitted per frame, keeping idle CPU overhead near zero.
+- Art Direction: Pure black stick-figure silhouettes on high-contrast, low-luminosity backgrounds. The palettes keep a
+  controlled contrast spread. Thus the fighter silhouettes stay readable during heavy FX.
+- SIMD/SWAR Blits: Aligned atlas sheets hold the sprite frames and limb segments. Host-width SIMD/SWAR primitives blit
+  them.
+- Damage-Clipped Dirty Rects: Each frame blits again only the changed regions (fighters, active trails, HUD bars, and
+  impact sparks). Thus the idle CPU overhead stays near zero.
 - Procedural Effects:
   - Integer-offset camera shake on heavy impacts.
   - Multi-frame alpha-decayed afterimage trails during dashes and specials.
-  - Crisp geometric impact sparks on hit/block and optional toggleable blood particles.
+  - Crisp geometric impact sparks on hit/block and optional blood particles with a toggle.
 
 ### 5.2 Audio Design
 
-- Low-Latency PCM Mixing: Pre-decoded integer PCM buffers mixed directly into the host audio ring buffer.
-- Audio Cues: Sharp high-frequency clicks for lights, sub-bass thuds for heavies, air whooshes tied to velocity
-  thresholds, and distinct metallic/synthetic chimes for clashes and specials.
+- Low-Latency PCM Mixer: Pre-decoded integer PCM buffers mix directly into the host audio ring buffer.
+- Audio Cues: Sharp high-frequency clicks for lights and sub-bass thuds for heavies. Air whooshes follow velocity
+  thresholds, and distinct metallic/synthetic chimes mark clashes and specials.
 
 ## 6. Game Modes
 
-- Arcade Mode: Classic 8-stage ladder with escalating AI reaction windows and a final boss encounter.
-- Versus Mode: Local 1v1 (keyboard split or dual HID controllers) with best-of-3 round tracking and instant rematch.
-- Training Mode: Live AABB hitbox/hurtbox overlays, `impero`-driven frame-by-frame stepping, input history tape,
-  dummy guard/recovery toggles, and frame-advantage readouts.
-- Survival Mode: Endless single-round gauntlet with partial health recovery per KO and scaling enemy aggression.
+- Arcade Mode: Classic 8-stage ladder, with AI reaction windows that get faster, and a final boss encounter.
+- Versus Mode: Local 1v1 (keyboard split or dual HID controllers), best-of-3 rounds with a count, and instant rematch.
+- Practice Mode: Live AABB hitbox/hurtbox overlays, frame-by-frame steps through `impero`, input history tape, dummy
+  guard/recovery toggles, and frame-advantage readouts.
+- Survival Mode: Single-round gauntlet with no end, with partial health recovery per KO, and enemy aggression that scales
+  up.
 
 ## 7. Technical Architecture (Orior Integration)
 
 ### 7.1 Core Systems
 
 - Memory Model (`MMgr`): All fighter states, hitboxes, particle pools, and replay buffers live inside a single
-  pre-allocated, cache-aligned static arena. Zero dynamic heap allocations (`malloc`/`free`) occur during gameplay.
+  pre-allocated, cache-aligned static arena. Zero dynamic heap allocations (`malloc`/`free`) occur during play.
 - Split-Brain Execution (`impero` + `tabvla`):
   - `impero` owns the deterministic simulation loop, collision solver, state machine, and input ring buffer.
   - `tabvla` reads the triple-buffered framebuffer pointer to present frames natively on `Win32`, `X11`, or `AppKit`.
@@ -166,28 +167,28 @@ if (aabb_overlaps(attacker_world_box, defender_hurtbox)) {
 
 ## 8. Development Roadmap
 
-- Phase 1 — Deterministic Core & Prototype: Fixed-point `Actor` kinematics, `MMgr` arena setup, `Raze` basic normals,
-  AABB hitboxes, and `tabvla` damage-clipped rendering.
-- Phase 2 — Combat Depth & Lab Tools: Cancel windows, juggle gravity scaling, special moves, hit-stop, and Training
-  Mode hitbox/frame-step overlays via `impero`.
-- Phase 3 — Roster & Modes: Additional stick fighters with distinct archetypes (zoner, grappler, rushdown), Arcade
-  ladder, Survival mode, and deterministic state-machine AI.
-- Phase 4 — Audio, Replay & Polish: Lock-free PCM audio mixer, compact binary input-replay recording (`BLAKE3`
-  verified), and cross-platform SIMD/SWAR blit tuning.
+- Phase 1, Deterministic Core & Prototype: Fixed-point `Actor` kinematics, `MMgr` arena setup, `Raze` basic normals,
+  AABB hitboxes, and the damage-clipped render of `tabvla`.
+- Phase 2, Combat Depth & Lab Tools: Cancel windows, juggle gravity scales, special moves, hit-stop, and Practice Mode
+  hitbox/frame-step overlays through `impero`.
+- Phase 3, Roster & Modes: More stick fighters with distinct archetypes (zoner, grappler, rushdown), Arcade ladder,
+  Survival mode, and deterministic state-machine AI.
+- Phase 4, Audio, Replay & Polish: Lock-free PCM audio mixer, compact binary input-replay records (`BLAKE3`
+  verified), and cross-platform SIMD/SWAR blit tune-up.
 
 ## 9. Risks & Mitigations
 
-- Risk: Input latency across different OS windowing backends (`Win32`, `X11`, `AppKit`).
-  - Mitigation: Poll raw HID/keyboard events directly inside the `impero` tick boundary before stepping simulation,
-    decoupling input sampling from OS compositor vsync.
-- Risk: Visually tracking fast stick limbs during multi-hit combos.
-  - Mitigation: Render high-contrast smear frames and velocity-scaled motion trails on active attack ticks, paired with
-    crisp hit-stop pauses on contact.
+- Risk: Input latency across different OS window backends (`Win32`, `X11`, `AppKit`).
+  - Mitigation: Poll raw HID/keyboard events directly inside the `impero` tick boundary, before the simulation step.
+    Thus the input samples do not depend on the OS compositor vsync.
+- Risk: Fast stick limbs are hard to follow by eye during multi-hit combos.
+  - Mitigation: Render high-contrast smear frames and motion trails that scale with velocity on active attack ticks.
+    Pair them with crisp hit-stop pauses on contact.
 - Risk: Infinite corner juggles.
-  - Mitigation: Apply cumulative integer gravity scaling and knockback decay on every consecutive airborne hit.
+  - Mitigation: Apply cumulative integer gravity scales and knockback decay on each consecutive air hit.
 
 ## 10. Summary
 
-Stick Fighter pairs classic Flash-era stick-figure choreography with Orior's deterministic, zero-GC C11 engine. By
-keeping visuals minimalist, physics fixed-point, and rendering strictly damage-clipped, the game delivers instant
-tactile feedback, rock-solid frame data, and effortless cross-platform performance.
+Stick Fighter pairs classic Flash-era stick-figure choreography with Orior's deterministic, zero-GC C11 engine. The
+visuals stay minimalist, the physics stays fixed-point, and the render stays strictly damage-clipped. Thus the game
+delivers instant tactile feedback, rock-solid frame data, and the same performance on each platform.
