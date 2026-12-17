@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // writings.c: the forms of the machine file that write a register from registers, predicates and numbers alone. Each
 // goes to the protocol with its result, its register sources and its truth table as places
 #include "../../../platform/platform.h"

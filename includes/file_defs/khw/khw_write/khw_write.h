@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // khw_write.h: the .khw written. It holds the bounds of a form, its phase of query, its places and the types of its
 // operands. It holds the names that the writer passes the forms under, and what the part answered of one form. It also
 // holds the forms that the vendor's writer reads and arranges, and the machine file that a pass keeps
@@ -41,6 +41,9 @@
 
 #define KHW_PLACE_NONE_TEXT "-"
 
+// the place of the not bit where a guarded read has none. It is past the 128 bits of an instruction
+#define KHW_NOT_NONE 128u
+
 // what the operand of a run is, which the code keeps beside its place. It is a register, a pair of registers that an
 // address comes through, a number, or a predicate. Then the character for each after the place in the answers and the
 // working set
@@ -75,6 +78,18 @@
 // the blob of the run that holds the machine file as the pass found it (khw_machine_kept). The final mode of the
 // writer of the vendor begins from its forms
 #define KHW_FOUND_NAME "machine_found.txt"
+
+// the blob of the run that names the forms of the found machine file that the pass lets go. The final mode of the
+// writer of the vendor takes them out of the machine before it stores the answers
+#define KHW_LEFT_NAME "machine_left.txt"
+
+// A form of the found machine file that the pass lets go: its encoding and the name of its relation
+typedef struct
+{
+    unsigned long long low;
+    unsigned long long high;
+    char relation[64];
+} KhwLeft;
 
 // What the part answered of one form:
 //   - the relation that each case of it answered.
@@ -128,6 +143,9 @@ extern unsigned int s_names;
 
 int khw_answers_written(void);
 int khw_forms_work_written(void);
+// The `count` forms at `left`, passed to the run as KHW_LEFT_NAME. Each is a line `<relation> <low> <high>`, the
+// encoding in hex. The result is 1, or 0 with the reason printed
+int khw_forms_left_written(const KhwLeft *left, unsigned int count);
 int khw_vendor_run(const char *mode, const char *answers);
 unsigned int khw_forms_read(const char *name);
 
@@ -137,9 +155,16 @@ unsigned int khw_forms_read(const char *name);
 int khw_machine_kept(const char *path);
 
 // The probe of a guarded read, `low` and `high`, with the predicates of a form of the machine file that the pass keeps
-// (khw_predicates_listed). The operation key is the first `key_bits` bits of the instruction. The result is 1, or 0
-// where the pass keeps no machine file or no form has the key, and the probe stays as it was
-int khw_predicates_kept(unsigned int key_bits, unsigned long long *low, unsigned long long *high);
+// (khw_predicates_listed). The operation key is the first `key_bits` bits of the instruction. The place of the not bit
+// goes into `not_place`. The result is 1, or 0 where the pass keeps no machine file or no form has the key. Then the
+// probe stays as it was, and `not_place` is KHW_NOT_NONE
+int khw_predicates_kept(unsigned int key_bits, unsigned long long *low, unsigned long long *high,
+                        unsigned int *not_place);
+
+// The bit `not_place` of the instruction `low` and then `high`, turned. A guarded read that answers no relation puts
+// its seed again with the not bit turned (khw_predicates_listed). The result is 1, or 0 where `not_place` is
+// KHW_NOT_NONE, and the instruction stays as it was
+int khw_not_turned(unsigned int not_place, unsigned long long *low, unsigned long long *high);
 
 // What a clean run of the writer of the vendor in `mode` left at the machine file. The final mode arranges the forms
 // that the part answered for. The gate mode and the costs mode put the places of the kernel there
@@ -167,6 +192,15 @@ int khw_runs_read(KhwAnswered *answered, const char *text);
 // line of the answers of the vendor, `<relation> ...`. The relation reads back to its anchor, its frame relation and
 // its read, or its wide relation. The result is 1, or 0 where the line is not a form
 int khw_form_line_answered(const char *line, KhwAnswered *answered);
+// One form line of the machine file into `answered`: `form <operation> <types> 0x<low> 0x<high> <runs> <relation>
+// <signed> <text>`. The relation reads back as khw_form_line_answered reads it. The type of each run comes from its
+// operand in the types, and a tied run takes KHW_TYPE_TIED. The phase becomes KHW_PHASE_CLASSIFIED. The line gives no
+// read order, and the form reads its words in order. The result is 1, or 0 where the line is no form with a run
+int khw_machine_form_answered(const char *line, KhwAnswered *answered);
+// The next form of the machine file that the pass keeps (khw_machine_kept), from `at` on, into `answered`
+// (khw_machine_form_answered). `at` moves past its line. The result is 1, or 0 where no form follows or the pass keeps
+// no machine file
+int khw_form_kept_next(unsigned long long *at, KhwAnswered *answered);
 // The run of the first form of the machine file whose relation is `relation`, such as `frame.load`, at the tuple place
 // `place`. The machine file is `size` bytes at `bytes`. The call gives the encoding of the form, and the first and last
 // bit of the run. The result is 1, or 0 where no form has that relation and a run at that place
@@ -188,6 +222,6 @@ unsigned int khw_frame_runs_kept(const char *relation, unsigned long long *low, 
 int khw_form_listed(const unsigned char *bytes, unsigned long long size, unsigned long long low,
                     unsigned long long high);
 int khw_predicates_listed(const unsigned char *bytes, unsigned long long size, unsigned int key_bits,
-                          unsigned long long *low, unsigned long long *high);
+                          unsigned long long *low, unsigned long long *high, unsigned int *not_place);
 
 #endif

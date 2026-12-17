@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // requests_pane.c: the Requests view of the Comms pane as the window reads it.
 //
 // The answers stored for the request that the displayed view's cursor is in are one tree, in a cell with their size.
@@ -154,13 +154,13 @@ static void requests_end_pushed(RequestsSend *send)
     for (;;)
     {
         const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_end_wake);
-        if (cli_ticket_room(&s_ends, ticket))
+        if (ticket_order_room(&s_ends, ticket))
         {
             break;
         }
         EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_end_wake, .seen = seen);
     }
-    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     // Explicit cast carries the address of the send as the place that the passes enter at
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)send;
     embed_u64 found = 0u;
@@ -178,7 +178,7 @@ static void requests_end_pushed(RequestsSend *send)
 static int requests_end_taken(void)
 {
     embed_word stamp = 0u;
-    if (!cli_ticket_pushed(&s_ends, s_end_taken, &stamp))
+    if (!ticket_order_pushed(&s_ends, s_end_taken, &stamp))
     {
         return 0;
     }

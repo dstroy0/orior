@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // fits.c: the units of a FITS file walked header by header, and the lattice of one read as little-endian elements.
 // The lattice is an image, a row per group of random groups, or a table's rows of bytes. A unit with no data gives
 // its header
@@ -1190,25 +1190,6 @@ static unsigned long long fits_grid_record_bytes(const FitsGrid *grid)
     return FITS_GRID_HEAD + ((grid->tiles_y * grid->tiles_x) * (1ULL + grid->extent.element_bytes));
 }
 
-// an eight-byte word of a record, least byte first
-static unsigned long long fits_record_word(const unsigned char *bytes)
-{
-    unsigned long long word = 0ULL;
-    for (unsigned int at = 0u; at < 8u; at += 1u)
-    {
-        word |= (unsigned long long)bytes[at] << (8u * at);
-    }
-    return word;
-}
-
-static void fits_record_word_put(unsigned char *bytes, unsigned long long word)
-{
-    for (unsigned int at = 0u; at < 8u; at += 1u)
-    {
-        bytes[at] = (unsigned char)((word >> (8u * at)) & 0xFFULL);
-    }
-}
-
 // the bytes of the record that open a leaf's side bytes, from its word in pixel_stored
 static unsigned long long fits_stored_records(unsigned long long stored)
 {
@@ -1232,7 +1213,8 @@ static const unsigned char *fits_grid_record(const EngineSideBytes *side, unsign
         return NULL;
     }
     // a tile takes its kind and at least one byte of element
-    const unsigned long long count = fits_record_word(record + 16u);
+    const unsigned long long count =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = record + 16u, .width = MMGR_ENDIAN_64);
     *tiles = ((count != 0ULL) && (count <= ((bytes - FITS_GRID_HEAD) / 2ULL))) ? count : 0ULL;
     return (*tiles != 0ULL) ? record : NULL;
 }
@@ -1241,7 +1223,7 @@ unsigned long long fits_leaf_grid(const EngineSideBytes *side, unsigned long lon
 {
     unsigned long long tiles = 0ULL;
     const unsigned char *const record = fits_grid_record(side, leaf, &tiles);
-    return (record != NULL) ? fits_record_word(record) : 0ULL;
+    return (record != NULL) ? EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = record, .width = MMGR_ENDIAN_64) : 0ULL;
 }
 
 unsigned long long fits_leaf_crystals(const EngineSideBytes *side, unsigned long long leaf)
@@ -1302,9 +1284,10 @@ static unsigned int fits_grid_scanned(const FitsSource *source, const FitsGrid *
     const unsigned long long row_bytes = grid->columns * element_bytes;
     unsigned char *const kinds = record + FITS_GRID_HEAD;
     unsigned char *const values = kinds + tiles;
-    fits_record_word_put(record, grid->side);
-    fits_record_word_put(record + 8u, grid->data_bytes);
-    fits_record_word_put(record + 16u, tiles);
+    (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = record, .val = grid->side, .width = MMGR_ENDIAN_64);
+    (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = record + 8u, .val = grid->data_bytes,
+                     .width = MMGR_ENDIAN_64);
+    (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = record + 16u, .val = tiles, .width = MMGR_ENDIAN_64);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = kinds, .bytes = (size_t)tiles, .val = FITS_GRID_UNSEEN);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = values, .bytes = (size_t)(tiles * element_bytes), .val = 0);
     // the scan holds no tile, and so its band may take a whole tile's bytes
@@ -1983,14 +1966,18 @@ long fits_shard_grid(FitsShardWriter *writer, EngineError *error)
     // the image's header lies in the gap, which the side bytes hold as the file does
     const unsigned char *const gap_bytes = writer->literal + writer->literal_at;
     const FitsSource before = {NULL, NULL, gap_bytes, writer->whole, file_at, gap};
-    unsigned int ok =
-        FITS_CHECK((target >= file_at) && (gap <= (writer->literal_bytes - writer->literal_at)) &&
-                       fits_shard_walked(writer, &before, target, fits_record_word(record + 8u), 0u, &unit, &lattice) &&
-                       fits_grid_shape(&lattice, fits_record_word(record), &writer->grid) &&
-                       ((writer->grid.tiles_y * writer->grid.tiles_x) == tiles) &&
-                       (fits_stored_records(side->pixel_stored[leaf]) == fits_grid_record_bytes(&writer->grid)) &&
-                       ((target + writer->grid.data_bytes) <= writer->whole),
-                   side, error, ENGINE_ERROR_LOGIC);
+    unsigned int ok = FITS_CHECK(
+        (target >= file_at) && (gap <= (writer->literal_bytes - writer->literal_at)) &&
+            fits_shard_walked(writer, &before, target,
+                              EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = record + 8u, .width = MMGR_ENDIAN_64),
+                              0u, &unit, &lattice) &&
+            fits_grid_shape(&lattice,
+                            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = record, .width = MMGR_ENDIAN_64),
+                            &writer->grid) &&
+            ((writer->grid.tiles_y * writer->grid.tiles_x) == tiles) &&
+            (fits_stored_records(side->pixel_stored[leaf]) == fits_grid_record_bytes(&writer->grid)) &&
+            ((target + writer->grid.data_bytes) <= writer->whole),
+        side, error, ENGINE_ERROR_LOGIC);
     if (!ok)
     {
         return -1L;

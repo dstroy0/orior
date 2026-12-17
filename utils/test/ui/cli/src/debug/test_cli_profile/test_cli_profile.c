@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_cli_profile.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/debug/cli_profile.c
@@ -75,13 +75,13 @@ static void profile_reported(const CliEachJsonSizeCfg *args)
     for (;;)
     {
         const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_profile_room_wake);
-        if (cli_ticket_room(&s_profile_report_ring, ticket))
+        if (ticket_order_room(&s_profile_report_ring, ticket))
         {
             break;
         }
         EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_profile_room_wake, .seen = seen);
     }
-    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     // Explicit cast carries the token of the cell as the place that the passes enter at, and as the job of the place
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)cell;
     embed_u64 found = 0u;
@@ -97,7 +97,7 @@ static void profile_reported(const CliEachJsonSizeCfg *args)
 static void profile_reports_read(void)
 {
     embed_word stamp = 0u;
-    while (cli_ticket_pushed(&s_profile_report_ring, s_profile_report_taken, &stamp))
+    while (ticket_order_pushed(&s_profile_report_ring, s_profile_report_taken, &stamp))
     {
         // Explicit cast carries the address of a local of this thread as the place that the passes enter at
         const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;

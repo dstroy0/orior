@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // plugins_font.c: the broker of the font plugins. A font plugin is a folder that holds plugin.json of type "font". Its
 // code is a program in the font format, font.pen where `main` names none. The broker checks the declaration, reads
 // the program and sizes its sheet. A font that fails a check loads no part.

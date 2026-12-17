@@ -1,6 +1,6 @@
 #!/bin/sh
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #
 # Shows the display that the window draws on in memory to a browser on the machine that runs the container. Then it runs
 # the given command. There, x11vnc serves the display over VNC. Then noVNC, behind websockify, serves that at

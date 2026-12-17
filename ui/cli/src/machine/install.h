@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // install.h: orior installed from the folder that its programs are in, and taken out again (install.c). The install
 // shows the license and takes the reader's answer. It copies impero and tabvla with the license texts into the install
 // folder. It puts `imp` and `tab` on the PATH where neither name is in use, writes the defaults, and keeps a record of

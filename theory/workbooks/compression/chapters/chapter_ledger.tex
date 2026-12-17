@@ -1524,3 +1524,239 @@ one line at a time & 1,061 & 489,088 & 515 & 399,872 \\
 The decode peak rises 512 KB, one fault of the program's file.
 
 The bench program \texttt{bench\_\allowbreak{}kcr} from before and after gives the same bytes for the 5/3, 9/7-M, 13/7 and one-floor towers. It ran on two crops of the flat, 2,048 x 1,024 and 700 x 613, and each decodes back exactly.
+
+\section{\texorpdfstring{The caller owns the coder's cells (R8)}{The caller owns the coder's cells (R8)}}
+
+The coder kept the stream of its last encode in cells of its own until its next encode. They kept the whole stream of the last crystal through the check that reads the crystal back, and two threads could not encode at once. The caller now owns the cells. The ingest gives them back once the crystal is on the disk, and a part of a shard once the shard holds a copy.
+
+Over the 110 FITS files the bytes are the same for each file, 591,988,949 in all. The encode takes 388,156 ms against 388,455, and the decode 197,516 against 197,357. The peaks of the encode fall where the stream is large:
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.3691\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3172\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3137\linewidth-2\tabcolsep\relax}}
+\toprule
+file & encode peak KB before & encode peak KB after \\
+\midrule
+\endhead
+JWST frame 2,048 x 2,048 & 526,592 & 483,216 \\
+first AutoFlat flat & 193,408 & 173,424 \\
+\bottomrule
+\end{longtable}
+}
+
+The decode reads no coder's cells, and its peaks are the same.
+
+\section{\texorpdfstring{A TIFF over the budget in a grid of tiles (R8)}{A TIFF over the budget in a grid of tiles (R8)}}
+
+A TIFF whose crystal does not fit \texttt{-\allowbreak{}M} now goes into a shard as a grid of tiles, as a FITS image does (commit 2d70c09ad, 15 December). A tile is a block of whole chunks on every page. Only chunks that come back from their samples take a grid, and every page must cut its chunks alike.
+
+The construction set holds the file less its chunks, a part for each chunk, and a record of each chunk's kind and first element. No part of it depends on the grid. The shard's head now names the parent's format, since a grid of constant tiles holds no crystal to name it.
+
+B05\_\allowbreak{}raw.tif is the Sentinel-2 band B05 with page 0 uncompressed, 75,939,408 bytes. mosaic.tif is a bench file of 253,759,434 bytes. Each run gives the file back byte for byte.
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1664\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1641\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1664\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1093\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1438\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1093\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1406\linewidth-2\tabcolsep\relax}}
+\toprule
+file & run & bytes & encode s & encode peak KB & decode s & decode peak KB \\
+\midrule
+\endhead
+B05\_\allowbreak{}raw.tif & whole & 40,350,059 & 16.83 & 327,568 & 8.44 & 299,920 \\
+B05\_\allowbreak{}raw.tif & grid, \texttt{-\allowbreak{}M 67108864} & 41,036,890 & 21.52 & 52,480 & 10.52 & 43,520 \\
+mosaic.tif & whole & 98,581,326 & 68.95 & 1,185,872 & 34.88 & 1,183,616 \\
+mosaic.tif & grid, \texttt{-\allowbreak{}M 67108864} & 101,581,022 & 69.36 & 15,152 & 33.73 & 12,800 \\
+mosaic.tif & grid, \texttt{-\allowbreak{}M 268435456} & 99,918,498 & 70.27 & 60,720 &  &  \\
+\bottomrule
+\end{longtable}
+}
+
+Over the 110 FITS files the crystals are the same. Each of the 11 shards is 4 bytes longer for the head's new word. The encode takes 383,140 ms against 382,950, and the decode 194,357 against 194,618. The peaks are the same. \texttt{tiff\_\allowbreak{}shard\_\allowbreak{}check} ran 243 checks.
+
+\section{\texorpdfstring{Deflate chunks that zlib wrote come back byte for byte (R8)}{Deflate chunks that zlib wrote come back byte for byte (R8)}}
+
+\texttt{deflate\_\allowbreak{}zlib\_\allowbreak{}encode} (\texttt{codecs/\allowbreak{}deflate}) writes a zlib stream as zlib 1.3.1 does (deflate.c and trees.c). It covers every level from 1 to 9, and every memLevel, window and strategy. \texttt{deflate\_\allowbreak{}zlib\_\allowbreak{}check} holds it to 6,201 streams of zlib 1.3.1 itself, and a sweep of 45,360 more streams also matched (commit 35d84553b, 16 December).
+
+The TIFF read finds each Deflate chunk's settings by a search that the stream's header narrows. It writes the chunk again to check it, and keeps the four settings in the chunk's part. A file with a chunk that zlib did not write keeps no side bytes and takes no grid. Adler-32 and CRC-32 now each have one copy, in \texttt{zip\_\allowbreak{}crc.\allowbreak{}c} (commit ee96d538a).
+
+B05.tif is the Sentinel-2 L2A band B05 as a COG, 47,586,267 bytes under Deflate level 6 with Predictor 2. Before, it read but had no bridge. It now takes 40,350,524 bytes and comes back byte for byte. The encode rose from 16.5 s to 25.0 s and the decode from 8.1 s to 12.2 s. As a grid at \texttt{-\allowbreak{}M 33554432} it takes 41,037,355 bytes, with an encode peak of 51,648 KB. Uncompressed TIFFs keep their bytes, times and peaks.
+
+\section{\texorpdfstring{Samples outside the image as runs of one value (R8)}{Samples outside the image as runs of one value (R8)}}
+
+A chunk at the right or bottom edge of an image holds samples outside it, which only the file gives. A writer most often fills them with one value. A chunk's part now holds them as runs of one value where the runs take fewer bytes, after a form byte (commit d697a397f, 16 December).
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2020\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2507\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2750\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2723\linewidth-2\tabcolsep\relax}}
+\toprule
+file & run & bytes before & bytes after \\
+\midrule
+\endhead
+B05.tif & whole & 40,350,524 & 37,192,002 \\
+B05.tif & grid, \texttt{-\allowbreak{}M 33554432} & 41,037,355 & 37,878,833 \\
+\bottomrule
+\end{longtable}
+}
+
+B8A.tif and B05\_\allowbreak{}raw.tif each take 3,158,522 bytes less, and float.tif 342,576 less. The grid's encode peak on B05.tif falls from 51,904 KB to 36,080 KB. The times are the same. Bench files whose padding changes sample to sample pay the form byte: pages.tif 27 bytes more, stack.tif 54 and the tiles 8.
+
+\section{\texorpdfstring{COG overviews derived from the array (R8)}{COG overviews derived from the array (R8)}}
+
+After the runs, the construction set of B05.tif still kept its four overview pages. Their Deflate streams take 12,496,997 bytes. The overview tiles come first in the file: page 4 starts at byte 3,562, and page 0 at 12,500,559.
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2087\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2709\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2087\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3117\linewidth-2\tabcolsep\relax}}
+\toprule
+page & size & tile & Deflate bytes \\
+\midrule
+\endhead
+0 & 5,490 x 5,490 & 512 & 35,085,708 \\
+1 & 2,745 x 2,745 & 256 & 9,298,700 \\
+2 & 1,373 x 1,373 & 256 & 2,408,424 \\
+3 & 687 x 687 & 256 & 626,088 \\
+4 & 344 x 344 & 256 & 163,785 \\
+\bottomrule
+\end{longtable}
+}
+
+Each overview is a function of page 0. These rules hold on every sample of B05.tif and B8A.tif, proved by an exact check of each:
+
+\begin{itemize}
+\item Page 1 is the mean of page 0 over rows 2y to 2y+1 and columns 2x to 2x+1. It leaves out the no-data value 0 (GDAL\_\allowbreak{}NODATA), and rounds half up: (sum + n/2)/n. GDAL 3.10.3's RegenerateOverview under AVERAGE gives the same samples.
+\item Pages 2 to 4 are each the mean of the page above over rows 2y-1 to 2y+1 and columns 2x-1 to 2x+1. The image cuts each window, and the no-data value and rounding are the same. GDAL 3.10.3 does not give these samples.
+\item All 291 tiles of each file are zlib 1.3.1 streams under level 6, memLevel 8, window 15 and the default strategy.
+\end{itemize}
+
+The read now builds each level from these rules and compares it with the file. A page that matches keeps only its chunks' parts. The bridge makes each level from the one above and writes its chunks again. The first page off its rule keeps its bytes, with every page after it.
+
+A bit of the leaf's stored word names the derived pages. A file with none thus holds no byte for them. In a grid the levels count against \texttt{-\allowbreak{}M}. Where they leave no row of chunks, the ingest builds the construction set again without derived pages (commit ab483cf8c, 16 December).
+
+Against the build before (d697a397f), on the Pi 5, one run at a time. Each run gives the file back byte for byte.
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1436\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1299\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1385\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1383\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1056\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1050\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1195\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1195\linewidth-2\tabcolsep\relax}}
+\toprule
+file & run & bytes before & bytes after & encode s & decode s & encode peak KB & decode peak KB \\
+\midrule
+\endhead
+B05.tif & whole & 37,192,002 & 24,697,272 & 25.03 to 27.84 & 12.26 to 13.50 & 311,344 to 287,472 & 296,784 to 284,496 \\
+B05.tif & grid, \texttt{-\allowbreak{}M 33554432} & 37,878,833 & 26,178,623 & 29.60 to 29.21 & 13.81 to 13.22 & 36,464 to 30,208 & 49,664 to 27,648 \\
+B8A.tif & whole & 36,918,619 & 24,633,396 & 25.31 to 28.30 & 12.40 to 13.69 & 311,120 to 287,472 & 296,784 to 284,496 \\
+B8A.tif & grid, \texttt{-\allowbreak{}M 33554432} & 37,587,138 & 26,092,983 & 29.91 to 29.60 & 13.97 to 13.45 & 36,512 to 30,512 & 49,152 to 27,648 \\
+B05\_\allowbreak{}raw.tif & whole & 37,191,537 & 24,696,807 & 16.60 to 19.46 & 8.37 to 9.65 & 309,856 to 295,984 & 296,784 to 284,496 \\
+B05\_\allowbreak{}raw.tif & grid, \texttt{-\allowbreak{}M 33554432} & 37,878,368 & 26,178,158 & 20.58 to 20.22 & 10.01 to 9.34 & 34,432 to 28,960 & 37,376 to 21,504 \\
+\bottomrule
+\end{longtable}
+}
+
+The seven bench files of \texttt{tiff\_\allowbreak{}grid/\allowbreak{}src} keep their bytes, times and peaks. Whole, the three COGs take about 3 s more to encode and 1.3 s more to decode. A profile of B05\_\allowbreak{}raw.tif's encode gives the cause. \texttt{deflate\_\allowbreak{}zlib\_\allowbreak{}longest} and \texttt{deflate\_\allowbreak{}zlib\_\allowbreak{}encode} take 7.8 of each 100 samples. The read writes each overview chunk again to prove its replay, and the bridge writes it again. The record tries the settings of the chunk before first, and thus codes each chunk once.
+
+The bench refuted two first builds, and both changed:
+
+\begin{itemize}
+\item A count byte led the parts in every file, and each file with no overviews grew 1 byte. The stored word's bit replaced it.
+\item The grid's encode peak on B05.tif at \texttt{-\allowbreak{}M 33554432} was 48,224 KB. The walk over the tiles and the bridge's pass each took the levels on new pool pages. On the temporary tier the peak fell to 28,192 KB.
+\end{itemize}
+
+The level builder read each sample a byte at a time, and 34 of each 100 of its samples waited on that load. A read of each width at once cut its share of the encode from 3.9 to 2.5 of each 100. \texttt{tiff\_\allowbreak{}bridge\_\allowbreak{}check} passes 275 checks, \texttt{tiff\_\allowbreak{}shard\_\allowbreak{}check} 464 and \texttt{tiff\_\allowbreak{}subfile\_\allowbreak{}check} 11. \texttt{fits\_\allowbreak{}read\_\allowbreak{}check} passes 282.
+
+\section{\texorpdfstring{A zarr store read by arto (R8)}{A zarr store read by arto (R8)}}
+
+The arto program took only a regular file, and a zarr store is a folder. It now takes any path that exists, and the read finds the format (commit fabb5ee40). A folder that holds no dataset fails in the read and leaves no crystal. A store's path may end in slashes, and the crystal then goes beside the store.
+
+The sample is the organoid light-sheet OME-Zarr of the cell tracking example. It is the mini cut of Zenodo record 22078388, under CC BY 4.0. \texttt{examples/\allowbreak{}cell\_\allowbreak{}tracking/\allowbreak{}maint/\allowbreak{}fetch\_\allowbreak{}open\_\allowbreak{}sample.\allowbreak{}py} fetched it and checked it against the record's MD5.
+
+It is zarr v3 and OME-Zarr 0.5: uint16 on t c z y x, 5 x 2 x 76 x 389 x 610. Each (t, c) volume is one chunk, under \texttt{bytes} then \texttt{zstd} at level 0, with no checksum. libzstd takes level 0 as its default, level 3. Four more levels halve y and x and keep z. They round down (389 to 194), and the metadata names no rule for them. The 50 chunks of the five levels hold 112,500,084 bytes.
+
+arto reads channel 0 of level 0. One run on the Pi 5:
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.4988\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.5012\linewidth-2\tabcolsep\relax}}
+\toprule
+what & bytes \\
+\midrule
+\endhead
+raw & 180,340,400 \\
+the store's zstd chunks & 44,300,011 \\
+arto's crystal & 37,971,784 \\
+\bottomrule
+\end{longtable}
+}
+
+The encode takes 34.00 s with a peak of 927,744 KB. \texttt{arto -\allowbreak{}t} verifies every node of the crystal's seal. \texttt{arto -\allowbreak{}d} refuses it: the zarr reader fills no side bytes, and the crystal has no bridge.
+
+\section{\texorpdfstring{libzstd 1.5.7 against the zarr store's zstd chunks (R8)}{libzstd 1.5.7 against the zarr store's zstd chunks (R8)}}
+
+A zarr bridge must write each chunk's zstd frame again byte for byte. This run took libzstd 1.5.7, the version of Python 3.14's \texttt{compression.\allowbreak{}zstd} and of Debian's package. It decoded each of the 50 chunks of the organoid store and coded the data again at level 3.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2851\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3783\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3366\linewidth-2\tabcolsep\relax}}
+\toprule
+level of the pyramid & chunk data bytes & frames back byte for byte \\
+\midrule
+\endhead
+0 & 36,068,080 & 0 of 10 \\
+1 & 8,993,840 & 0 of 10 \\
+2 & 2,217,984 & 0 of 10 \\
+3 & 542,944 & 1 of 10 \\
+4 & 132,848 & 7 of 10 \\
+\bottomrule
+\end{longtable}
+}
+
+Every frame names its content size in 4 bytes, and holds no checksum and no dictionary. The frames of levels 3 and 4 are one segment. Those of levels 0 to 2 name a window of 2 MiB. The other levels from -5 to 22 write none of the frames tried again.
+
+Where a frame differs, it differs in a block, and only by a few bytes. In the level 3 frame of (t 0, c 0), block 0 is the same, and block 1 takes 23,311 bytes against 23,310. In the level 4 frame of (t 1, c 0), block 0 takes 20,813 bytes against 20,802. A streamed encode, with the size pledged and the data in steps of 65,536, 131,072 or 1,048,576 bytes, gives the same frames as the one-shot encode. Which writer and which libzstd wrote the store is open. Status: measured; nothing replays zstd yet.
+
+A walk of each block's sections finds where the two writers part. Both code the literals by Huffman in 4 streams, and the three codes of the sequences by FSE. The count of literals and the count of sequences differ. In the level 4 frame of (t 1, c 0), the file holds 3,919 literals and 13,279 sequences, and 1.5.7 holds 3,906 and 13,254. The parse differs, and the entropy stage does not.
+
+libzstd 1.5.7 then coded three chunks at level 3 under one changed setting at a time. It tried 1, 2 and 4 worker threads, each of the 9 strategies, and each hash, chain and search log. It also tried each minimum match and window. No setting writes the level 4 frame of (t 1, c 0) or the level 3 frame of (t 0, c 0) again. Level 3 writes the level 4 frame of (t 0, c 0) again, and there most settings change nothing. The double-fast search of level 3 reads neither the search log nor a large chain log.
+
+The next test is an older libzstd, which numcodecs and c-blosc carry inside them.
+
+This run built six releases from their tags: 1.4.9, 1.5.0, 1.5.2, 1.5.4, 1.5.5 and 1.5.6. A harness calls each library once a chunk, as a zarr codec does, at level 3 with no checksum. It tries both \texttt{ZSTD\_\allowbreak{}compress} and \texttt{ZSTD\_\allowbreak{}compress2}, and the two give the same frames in every release.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.4904\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.5096\linewidth-2\tabcolsep\relax}}
+\toprule
+libzstd & frames back byte for byte, of 50 \\
+\midrule
+\endhead
+1.5.2 & 50 \\
+1.5.4 & 50 \\
+1.5.5 & 50 \\
+1.5.6 & 50 \\
+1.5.7 & 8 \\
+\bottomrule
+\end{longtable}
+}
+
+The command lines of 1.4.9 and 1.5.0 write none of the frames again, under the same level and with no checksum. The command lines of 1.5.2 to 1.5.6 write every frame of levels 2 to 4 again, but none of levels 0 and 1. Those chunks hold 36,068,080 and 8,993,840 bytes, and the command line reads its input in pieces. With \texttt{-\allowbreak{}-\allowbreak{}single-\allowbreak{}thread} the result is the same.
+
+The store's writer thus used a libzstd from 1.5.2 to 1.5.6, in one call a chunk. 1.5.7 changed the search of level 3, and this run did not try 1.5.1. A zarr bridge for this store must code each chunk as those releases code it, and record which search it took. Status: measured.
+
+\section{\texorpdfstring{orior writes libzstd's level 3 frames again (R8)}{orior writes libzstd's level 3 frames again (R8)}}
+
+\texttt{zstd\_\allowbreak{}libzstd\_\allowbreak{}encode} in \texttt{includes/\allowbreak{}codecs/\allowbreak{}zstd} follows the level 3 path of libzstd 1.5.2 to 1.5.6 step for step. That path is the double-fast search, then the Huffman and FSE stages. Its recipe is the level and the checksum flag, and it writes a frame or stops at the first byte that differs from the original.
+
+\texttt{zstd\_\allowbreak{}libzstd\_\allowbreak{}check} runs 39 checks against each of the libzstd builds 1.5.2, 1.5.4, 1.5.5 and 1.5.6. Over 17 inputs, levels -1 to 5, with and without a checksum, libzstd chose the double-fast search for 90 frames. The port writes all 90 again byte for byte, and refuses the other 148 records, which take another search. The decoder of orior reads all 90 frames. The encoder of orior takes each of the 17 inputs back and forth.
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.3817\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1838\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2185\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2160\linewidth-2\tabcolsep\relax}}
+\toprule
+writer, the 50 zstd chunks of the organoid store, 112,500,084 bytes & frames back byte for byte & time of 3 runs, ms & peak memory, KiB \\
+\midrule
+\endhead
+orior, clang 19 with thin LTO & 50 & 3,660 to 3,670 & 45,568 \\
+orior, gcc 14 with LTO & 50 & 4,430 to 4,460 & 45,568 \\
+libzstd 1.5.6, one call a chunk & 50 & 2,720 to 2,800 & 64,496 to 64,880 \\
+\bottomrule
+\end{longtable}
+}
+
+Each byte order read and write of the zstd coders now goes through MMgr's endian tables, and the two timings above include that change. Before it, clang took 4,090 ms and gcc 4,550 ms. Under LTO each read of a fixed width becomes one load, and no call of the encoder stays out of line. Status: measured; the zarr reader does not yet record a recipe for each chunk.

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gamepad_devices_test.c: the check of the pads of a system. A pad joins with the mapping of its device, its raw state
 // goes on as inputs, and it leaves. The controls of a DualShock 4, as its HID gives them, take the order of SDL. An
 // Xbox 360 pad of evdev has the bits and the ranges that xpad of Linux gives it. It takes the mapping of its line in

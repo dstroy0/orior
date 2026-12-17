@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // frames.c: the pieces set aside from the accumulated run, each read alone by a pool of reader threads. Also each frame
 // read against the vendor, and what the cross reports of an instruction read clear or blocked.
 #include "../../../../../../includes/platform/platform.h"
@@ -58,6 +58,7 @@ static int msq_piece_read(MsqReader *reader, MsqPool *pool, const MsqPiece *piec
         return 1;
     }
     msq_addresses(&listing, 0u, listing.count, &pool->addressed[piece->index]);
+    msq_descriptors_encoded(msq_tables(), &piece->bytes, &pool->addressed[piece->index]);
     msq_listing_free(&listing);
     return 1;
 }
@@ -78,6 +79,7 @@ void msq_pool_worker(void *argument)
     }
     reader.stream = EMBED_CALL(embed_atomic_u32_fetch_add, EmbedAtomicU32FetchAddCfg, &pool->readers, 1u) + 1u;
     reader.ident = reader.stream;
+    reader.vendor = pool->vendor;
     while (!EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &pool->failed))
     {
         const size_t taken =
@@ -101,6 +103,38 @@ void msq_pool_worker(void *argument)
 unsigned int msq_processors(void)
 {
     return platform_processors();
+}
+
+// The pieces that `pool` sets aside, read by a reader thread for each, up to the processors of the host. The call
+// returns when each thread ends. The return is 1, or 0 where a thread did not start or a reader failed
+int msq_pool_ran(MsqPool *pool)
+{
+    const unsigned int processors = msq_processors();
+    const unsigned int threads = (pool->aside_count < processors) ? (unsigned int)pool->aside_count : processors;
+    // Explicit cast reads the cleared cell as the workers of the readers
+    PlatformWorker *const started = (PlatformWorker *)platform_cell_cleared(
+        (size_t)threads + 1u, sizeof(PlatformWorker), platform_place_g_program_owner, 0);
+    if (started == NULL)
+    {
+        msq_failed(pool, "no memory for the reader threads");
+        return 0;
+    }
+    unsigned int readers = 0u;
+    for (unsigned int thread = 0u; thread < threads; thread += 1u)
+    {
+        if (!platform_worker_started(&started[thread], msq_pool_worker, pool))
+        {
+            msq_failed(pool, "a reader thread could not be started");
+            break;
+        }
+        readers += 1u;
+    }
+    for (unsigned int thread = 0u; thread < readers; thread += 1u)
+    {
+        platform_worker_joined(&started[thread]);
+    }
+    platform_cell_released(started, platform_place_g_program_owner);
+    return !EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &pool->failed);
 }
 
 // The frame `frame`, read whole by the vendor, and read again with each instruction that it stops at put to a NOP. The

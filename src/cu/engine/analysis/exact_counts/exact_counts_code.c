@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // exact_counts_code.c: the enumerative code of C0 and C13. A group of n symbols with counts c_v codes as its rank. The
 // rank orders the n! / prod c_v! arrangements with those counts, in exact integers. It takes exactly the bit length of
 // that number less 1.

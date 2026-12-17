@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cubin_safe_internal.h: what the modules of the gate share. They are its includes, the stall and wait shifts, and the
 // bounds of the sections and the register fields. Also the gated and admitted encodings, and the functions one module
 // reads from another (cubin_safe.h).
@@ -28,15 +28,17 @@
 
 #define CUBIN_REGISTER_ZERO 255u
 
-// the verdict of the vendor, the gated list that the cross writes. It is the longest line read, the room that a first
-// grow gives, and the bits kept of the high word. The own bits of the scheduler stay out, because whatever reaches the
-// part sets them.
+// the verdict of the vendor, the gated list that the cross writes. It is the longest line read, the room for the
+// faults that a pass adds, and the bits kept of the high word. The own bits of the scheduler stay out, because whatever
+// reaches the part sets them.
 //
 // The list holds as many encodings as the file names. Its size follows its input, with no ceiling of its own. A
-// ceiling short of the file would block nothing of the rest, and let it reach the part
+// ceiling short of the file would block nothing of the rest, and let it reach the part. A process launches nothing
+// after a fault. Thus a pass adds one fault to the list. A fault past the room unloads the verdict and blocks every
+// code
 #define CUBIN_SAFE_GATED_LINE 1024u
 
-#define CUBIN_SAFE_GATED_FIRST 1024u
+#define CUBIN_SAFE_GATED_ADDED 8u
 
 #define CUBIN_SAFE_SCHED_MASK_HIGH 0x000001ffffffffffULL
 

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // terminal_tabs.h: the terminal's tabs, on the window's thread (terminal_tabs.c). Each tab is a shell, its xterm and a
 // stored text with a view on it. Also the panel that shows one or two of them, and the place each window starts from
 #ifndef CLI_TERMINAL_TABS_H

@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # lto_words.sh: sourced by build.sh and the scripts that link what it builds, with CC and TOP set. Every object is
 # bitcode, and the link optimizes every program whole. Thus a call through a guard folds across files, and what a check
 # runs is what ships. LTO_WORDS is what a compile takes, LINK_WORDS what a link takes. The optimized modules stay under

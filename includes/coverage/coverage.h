@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // coverage.h: the one rasterizer. A scene takes the paths of the frame in 16.16 in paint order. The fill of each path
 // makes sparse strips of 4 by 4 tiles. It stores the shares of its edge pixels in Morton order, and leaves its inside
 // as runs. One render then composites each run over the target, a 256 by 4 wide tile at a time, with one read and write

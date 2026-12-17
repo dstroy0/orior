@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // max_tree_paths_test.cu: the paths of the max tree on the device past its objects, with the engine linked into the
 // program. The test retains frames and runs the objects of two seeded residuals. After the first it runs the slide and
 // the pack, and after the second the overlap of the two frames. On the first residual it runs the bind, the proof of

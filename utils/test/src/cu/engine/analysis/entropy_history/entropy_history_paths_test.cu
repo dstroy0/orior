@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // entropy_history_paths_test.cu: the path of the entropy history on the device, with the engine linked into the
 // program. The test draws a seeded volume and projects its history. The history and the cloud must equal the history
 // and the cloud that the host counts flip by flip. The signum of both must equal the signum of the device path

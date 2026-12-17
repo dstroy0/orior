@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // menubar.c: the menu bar. What is open, the marks, and what the reader can choose are the menus' own, read where they
 // are (cli_commands.c). This file works out where each title and menu is, and which pixel is on what.
 #include "menubar.h"

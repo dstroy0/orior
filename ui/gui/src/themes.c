@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // themes.c: the reader's color themes, read from the state store's entry and written back to it. The call finds, adds,
 // renames and takes out themes, and sets their colors, icons and images. It matches an icon to a file's name, and
 // shares one theme as text. The themes are records in one movable cell that their holder owns, each read into a record

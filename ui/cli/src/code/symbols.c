@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // symbols.c: how well a query names a name, and the tree. The filesystem is its trunk, and its files are its branches.
 // The code lists the tree one time when it opens, each file a branch under its closest parent. It walks the tree one
 // time on a thread of its own, and applies each branch's grammar as it reads it. It saves the declarations in a cell of

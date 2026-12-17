@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 //
 // The record machine's host oracle on any part (engine_table.md item 11(f) 6, a second target). Programs over every
 // record operation are encoded (keymath), arranged (key_schedule) and run by cycle_record_run_host, the exact integer

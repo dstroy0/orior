@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // linux_watch.c: the changes of the tree as Linux reports them through inotify. The watch puts a watch on each folder
 // of the tree that git does not ignore. It knows each folder by its closest parent and its own name alone. A thread of
 // the watch waits on the answer of the system and on its stop together.

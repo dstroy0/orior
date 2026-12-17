@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // ksg.h: the seal of a file, the Merkle DAG of its bytes as its writer wrote them, stored beside it as `<file>.ksg`.
 //
 // Each line of the file is a leaf: its bytes up to and with its line feed. A line longer than KSG_LINE_MAX bytes is a

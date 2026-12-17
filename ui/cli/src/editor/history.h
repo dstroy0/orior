@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // history.h: Local History (history.c): each file of a tree as it was at each save, stored in orior's own folder apart
 // from git. The reader can see and take back a version that git never saw. The call stores a snapshot each time the
 // editor writes a file. That includes the text as it was before the first one among them, and no snapshot the same as

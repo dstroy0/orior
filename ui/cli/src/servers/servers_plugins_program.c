@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // servers_plugins_program.c: what a plugin's server starts as. That is the program that its toolchain finds, and the
 // arguments and options that it starts with. In each, `{folder}` is the folder that holds the program
 #include "../messages/messages.h"

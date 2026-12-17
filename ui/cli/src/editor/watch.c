@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // watch.c: the changes that the system reports, or that a reading of the tree finds, gathered in batches. Each batch
 // goes to whoever takes it, less the changes that the watching's patterns hide
 #include "../code/symbols.h"

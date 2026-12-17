@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // overseer_check.c: the check holds the overseer to overseer.h on the accounts that a run gets. It also holds the
 // teacher's conference on a carrier that reaches no part (overseer_carrier.c).
 //
@@ -270,6 +270,147 @@ static void check_identity(const RunQuestion *question, char *identity)
 
 static RunQuestion s_question;
 static unsigned char s_code[32];
+
+// the questions of the round, the encodings that each one rules on, and the records of other names before them
+#define CHECK_ROUND_QUESTIONS 64u
+#define CHECK_ROUND_ENCODINGS 3u
+#define CHECK_ROUND_FILLER 20000u
+
+// what one admission rules, as the check compares it
+typedef struct
+{
+    int admitted;
+    int taught;
+    unsigned int accounts;
+    char text[OVERSEER_RULING_MAX_LEN];
+} CheckRuled;
+
+static CheckRuled s_plain_ruled[CHECK_ROUND_QUESTIONS][CHECK_ROUND_ENCODINGS];
+// the identities of the round, the first of them named again in the last row
+static char s_round_identity[CHECK_ROUND_QUESTIONS + 1u][32];
+
+// The identity of the question `at` of the round, under the stem `stem`, into `identity`, which has room for 32
+static void check_round_named(const char *stem, unsigned int at, char *identity)
+{
+    VerbaLinea line = mmgr_line_over(identity, 32u);
+    mmgr_line_put(&line, stem);
+    mmgr_line_decimal(&line, at, 1u);
+    (void)mmgr_line_finish(&line);
+}
+
+// The accounts of a round before this one for the question `identity`, number `at`. A question of each five has none,
+// and a question of each three has a block from the record
+static void check_round_before(QryShared *run, const char *identity, unsigned int at)
+{
+    if ((at % 5u) == 0u)
+    {
+        return;
+    }
+    overseer_account(run, identity, "gate", "contains it, gated in a round before; gray");
+    if ((at % 3u) == 0u)
+    {
+        overseer_account(run, identity, "record", "contains the part's answer to it; block");
+    }
+}
+
+// The round of the question `identity`, number `at`: the cross's and the gate's accounts, then an admission for each
+// encoding. The rulings go into `ruled`, which has room for CHECK_ROUND_ENCODINGS
+static void check_round_round(QryShared *run, const char *identity, unsigned int at, CheckRuled *ruled)
+{
+    overseer_account(run, identity, "cross", "reads 1 instruction(s) of it clear; admit");
+    overseer_account(run, identity, "gate", "contains it, gated; gray");
+    for (unsigned int encoding = 0u; encoding < CHECK_ROUND_ENCODINGS; encoding += 1u)
+    {
+        char text[48];
+        VerbaLinea text_line = mmgr_line_over(text, sizeof(text));
+        mmgr_line_hex(&text_line, (at * CHECK_ROUND_ENCODINGS) + encoding, 16u);
+        mmgr_line_put(&text_line, " 000fc00000000000");
+        (void)mmgr_line_finish(&text_line);
+        OverseerRuling ruling;
+        ruled[encoding].admitted = overseer_admission(run, identity, text, &ruling);
+        ruled[encoding].taught = ruling.taught;
+        ruled[encoding].accounts = ruling.accounts;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ruled[encoding].text, .src = ruling.text,
+                   .bytes = sizeof(ruled[encoding].text));
+    }
+}
+
+// round: the conferences of a round, gathered in one read of the run, rule as the records of the run rule. A question
+// with accounts from a round before, one with none, and one named twice in the round each rule the same. The check
+// times both ways over a run with CHECK_ROUND_FILLER records of other names
+static void check_round(QryShared *run)
+{
+    overseer_lessons_cleared();
+    static const char s_filler[64] = "a record of another name, which no conference reads";
+    for (unsigned int at = 0u; at < CHECK_ROUND_FILLER; at += 1u)
+    {
+        qry_member_append("filler", s_filler, sizeof(s_filler), QRY_ORDINARY);
+    }
+    for (unsigned int at = 0u; at < CHECK_ROUND_QUESTIONS; at += 1u)
+    {
+        char plain[32];
+        check_round_named("plain-", at, plain);
+        check_round_named("round-", at, s_round_identity[at]);
+        check_round_before(run, plain, at);
+        check_round_before(run, s_round_identity[at], at);
+    }
+    // the first question named twice in the round
+    check_round_named("round-", 0u, s_round_identity[CHECK_ROUND_QUESTIONS]);
+    const unsigned long long plain_began = platform_clock_ns();
+    for (unsigned int at = 0u; at < CHECK_ROUND_QUESTIONS; at += 1u)
+    {
+        char plain[32];
+        check_round_named("plain-", at, plain);
+        check_round_round(run, plain, at, s_plain_ruled[at]);
+    }
+    const unsigned long long plain_ns = platform_clock_ns() - plain_began;
+    overseer_lessons_cleared();
+    const unsigned long long round_began = platform_clock_ns();
+    check_that(overseer_conferences_gathered(s_round_identity[0], sizeof(s_round_identity[0]),
+                                             CHECK_ROUND_QUESTIONS + 1u) == 1,
+               "round: the conferences of the round are gathered in one read of the run");
+    int same = 1;
+    int each_kept = 1;
+    for (unsigned int at = 0u; at < CHECK_ROUND_QUESTIONS; at += 1u)
+    {
+        // a question named twice in the round has no conference that the round keeps, and its admissions gather the run
+        // as before
+        each_kept = each_kept && (overseer_conference_kept(s_round_identity[at]) == ((at == 0u) ? 0 : 1));
+        CheckRuled ruled[CHECK_ROUND_ENCODINGS];
+        check_round_round(run, s_round_identity[at], at, ruled);
+        for (unsigned int encoding = 0u; encoding < CHECK_ROUND_ENCODINGS; encoding += 1u)
+        {
+            same =
+                same && (ruled[encoding].admitted == s_plain_ruled[at][encoding].admitted) &&
+                (ruled[encoding].taught == s_plain_ruled[at][encoding].taught) &&
+                (ruled[encoding].accounts == s_plain_ruled[at][encoding].accounts) &&
+                (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = ruled[encoding].text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                            .other = s_plain_ruled[at][encoding].text, .ci = EMBED_FALSE));
+        }
+    }
+    overseer_conferences_dropped();
+    const unsigned long long round_ns = platform_clock_ns() - round_began;
+    check_that(each_kept,
+               "round: the round keeps the conference of each question, but not of the one named twice is not");
+    check_that(same, "round: each admission of a conference that the round keeps rules as the run's own records rule");
+    check_that((s_plain_ruled[1][0].accounts == 3u) && (s_plain_ruled[1][1].accounts == 4u) &&
+                   (s_plain_ruled[1][2].accounts == 5u),
+               "round: an admission reads the overseer's accounts of the admissions before it");
+    check_that(!s_plain_ruled[3][0].admitted && s_plain_ruled[1][0].admitted,
+               "round: a block from a round before keeps the question blocked");
+    overseer_lessons_cleared();
+    VerbaLinea *const output_line = platform_line_out();
+    mmgr_line_put(output_line, "  time: ");
+    mmgr_line_decimal(output_line, CHECK_ROUND_QUESTIONS * CHECK_ROUND_ENCODINGS, 1u);
+    mmgr_line_put(output_line, " admissions over ");
+    mmgr_line_decimal(output_line, CHECK_ROUND_FILLER, 1u);
+    mmgr_line_put(output_line, " records, gathered each time ");
+    mmgr_line_decimal(output_line, plain_ns / 1000ULL, 1u);
+    mmgr_line_put(output_line, " us, kept by the round ");
+    mmgr_line_decimal(output_line, round_ns / 1000ULL, 1u);
+    mmgr_line_put(output_line, " us\n");
+    platform_line_out_ended();
+}
 
 int program_main(int count, char **words)
 {
@@ -740,6 +881,8 @@ int program_main(int count, char **words)
                    "airlock: the instruction the vendor calls illegal is gated by its encoding");
         run_channel_close();
     }
+
+    check_round(run);
 
     // teacher, last: a carrier that outlasts its time calls a conference too. Its end opens the panic line, and the
     // teacher puts no question in the run after it

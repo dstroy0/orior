@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # Builds tiff_subfile_check and holds the TIFF reader to its subfile rules (tiff_subfile_check.c).
 #
 #     utils/test/includes/formats/tiff/tiff_subfile_check.sh
@@ -14,6 +14,7 @@ source "$TOP/includes/exact_types/exact_types.sh"
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra \
     "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/tiff_subfile_check" "$HERE/tiff_subfile_check.c" \
     "$TOP/includes/formats/tiff"/tiff_*.c "$TOP/includes/codecs/ljpeg/ljpeg.c" "$TOP/includes/codecs/zip/zip_crc.c" \
+    "$TOP/includes/codecs/deflate/deflate_zlib.c" "$TOP/includes/codecs/inflate"/inflate_*.c \
     "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" ||
     { echo "  build failed: tiff_subfile_check did not compile"; exit 2; }
 "$OUT/tiff_subfile_check" "$OUT/files"

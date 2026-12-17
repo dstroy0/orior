@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // writer_records.c: the run's records read. That is the latest of a name in the run while this process is a member, and
 // from the .qry after. Also every record of a name joined, and the file at a path as the run stores it. Last, the
 // latest record of names carried from a finished .qry into this run

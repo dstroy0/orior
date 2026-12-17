@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // run_test.c: the Run pane's check through its table's hooks, against a catalog of the check's own: the Run tool has
 // the table and it is in the panel at the work's foot; with no tree it lists no rows and draws its head under its
 // title; a group's row pressed opens it and a job's chooses it, its file and params located under it; a param pressed

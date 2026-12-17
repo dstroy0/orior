@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tools_table.c: every C program that a loop runs, a row each. That is its sources, its includes, its language and
 // flags, how it links, and the folders whose headers make it stale. Also the file definitions that every program of a
 // run links. A pattern names one file, or the files of one folder by their extension with a star before it, from the
@@ -189,7 +189,8 @@ static const char *const s_cubin_listing[] = {"src/cu/transpiler/vendor_bin_layo
 
 static const char *const s_stick_query[] = {"src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick_query.c",
                                             "src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick_query/*.c",
-                                            "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_read.c", NULL};
+                                            "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_read.c",
+                                            "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_print.c", NULL};
 
 static const char *const s_pthread_c[] = {"-std=c11", "-O2", "-Wall", "-Wextra", "-pthread", NULL};
 
@@ -199,6 +200,10 @@ static const char *const s_khw_learn[] = {"src/cu/transpiler/lstar/protocol/khw_
                                           "includes/file_defs/khw/khw_write/*.c",
                                           "includes/file_defs/vendor_writer_run.c",
                                           "src/cu/transpiler/lstar/protocol/teacher/run_channel/*.c",
+                                          "src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe/constant.c",
+                                          "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_read.c",
+                                          "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_print.c",
+                                          "src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine/schedule.c",
                                           "src/cu/transpiler/lstar/protocol/overseer/*.c",
                                           "src/cu/transpiler/lstar/protocol/query/answer_read.c",
                                           "src/cu/transpiler/lstar/protocol/gate/survivors.c",
@@ -222,9 +227,11 @@ static const char *const s_khw_machine_write[] = {"includes/file_defs/khw/khw_ma
                                                   NULL};
 
 static const char *const s_sass_listing_seeds[] = {"src/cu/transpiler/vendor_bin_layouts/nvidia/sass_listing_seeds.c",
+                                                   "src/cu/transpiler/vendor_bin_layouts/nvidia/sass_listing_seeds/*.c",
                                                    "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_read.c",
                                                    "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/seed.c",
-                                                   "includes/parsers/line_read.c", NULL};
+                                                   "includes/parsers/line_read.c",
+                                                   NULL};
 
 static const char *const s_krs_write[] = {"includes/file_defs/krs/krs_write.c", "includes/file_defs/krs/krs_write/*.c",
                                           "includes/file_defs/vendor_writer_run.c", NULL};
@@ -252,6 +259,10 @@ static const char *const s_klq_write_headers[] = {"src/cu/transpiler/lstar/proto
                                                   "src/cu/transpiler/lstar/protocol/table", NULL};
 
 static const char *const s_klq_identity_c[] = {"src/cu/transpiler/lstar/protocol/teacher/run_channel/*.c",
+                                               "src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe/constant.c",
+                                               "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_read.c",
+                                               "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_print.c",
+                                               "src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine/schedule.c",
                                                "src/cu/transpiler/lstar/protocol/overseer/*.c",
                                                "src/cu/transpiler/lstar/protocol/gate/chain_build.c",
                                                "src/cu/transpiler/lstar/protocol/gate/descent_placed.c",
@@ -299,8 +310,10 @@ static const char *const s_tables_funnel[] = {"src/cu/transpiler/vendor_bin_layo
 
 static const char *const s_tables_read[] = {"src/cu/transpiler/vendor_bin_layouts/nvidia/tables/tables_read.c",
                                             "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_read.c",
+                                            "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_print.c",
                                             "src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe/constant.c",
-                                            "includes/parsers/line_read.c", NULL};
+                                            "includes/parsers/line_read.c",
+                                            NULL};
 
 static const char *const s_tables_read_headers[] = {"src/cu/transpiler/vendor_bin_layouts/nvidia/tables",
                                                     "src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe", NULL};

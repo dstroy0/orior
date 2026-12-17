@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // platform_macos.c: the platform's calls that macOS alone has (../platform_posix.h). The pages give up their bytes at
 // once, an address wait is __ulock_wait, and a thread has a quality of service. A daemon takes the socket that launchd
 // made for it

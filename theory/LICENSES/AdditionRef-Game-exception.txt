@@ -1,0 +1,77 @@
+orior Game Exception
+
+Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+
+Everyone is permitted to copy and distribute verbatim copies of this license document, but changing
+it is not allowed.
+
+This Game Exception ("Exception") is an additional permission under section 7 of the GNU Affero
+General Public License, version 3 or any later version ("AGPLv3"). It applies to a given file of
+orior (the "Runtime Library") that bears a notice placed by the copyright holder of the file
+stating that the file is governed by AGPLv3 along with this Exception. The SPDX expression
+"AGPL-3.0-or-later WITH AdditionRef-Game-exception" in the header of a file is such a notice.
+
+When you compile a program that uses orior, the compiler combines portions of its files with the
+compiled program. The purpose of this Exception is to allow a Game for consumers, including a
+proprietary Game, to use the Runtime Library in this way. The Runtime Library itself stays under
+AGPLv3. This Exception gives no permission for any program that is not a Game.
+
+
+0. Definitions.
+
+A "Game" is a program offered to consumers whose sole purpose is interactive entertainment, in which
+one or more players play by the rules of the program. The servers, tools and engine of a Game are
+part of the Game only as the Game conveys or runs them. A game engine, a library or a tool conveyed
+apart from a Game is not a Game.
+
+No program is a Game, whatever its form, if it is made, conveyed or used for any purpose other than
+the entertainment of consumers. That includes, without limit: a commercial, business, enterprise or
+productivity application; a medical, clinical, diagnostic or therapeutic use; scientific,
+engineering or academic research, analysis or simulation; education or training; the compression,
+storage, transfer or archiving of data as a product or a service; and an industrial, financial,
+governmental or military use. A program that adds game elements to such a use is not a Game, and a
+program that contains a Game is not a Game for its other parts.
+
+A file is an "Independent Module" if it is part of a Game, and it either requires the Runtime
+Library for execution after a Compilation Process, or makes use of an interface provided by the
+Runtime Library, but is not otherwise based on the Runtime Library.
+
+"Target Code" refers to output from any compiler for a real or virtual target processor
+architecture, in executable form or suitable for input to an assembler, loader, linker and/or
+execution phase. Notwithstanding that, Target Code does not include data in any format that is used
+as a compiler intermediate representation, or used for producing a compiler intermediate
+representation.
+
+The "Compilation Process" transforms code entirely represented in non-intermediate languages
+designed for human-written code into Target Code. Thus, for example, use of source code generators
+and preprocessors need not be considered part of the Compilation Process, since the Compilation
+Process can be understood as starting with the output of the generators or preprocessors.
+
+
+1. Grant of Additional Permission.
+
+You have permission to propagate a work of Target Code formed by combining the Runtime Library with
+Independent Modules, even if such propagation would otherwise violate the terms of AGPLv3, including
+section 13 of AGPLv3. You may then convey such a combination under terms of your choice, consistent
+with the licensing of the Independent Modules.
+
+
+2. Modifications to the Runtime Library.
+
+This Exception does not extend to modifications of the Runtime Library. If the Runtime Library in a
+combination under Section 1 is modified, you must convey the Corresponding Source of the modified
+Runtime Library under AGPLv3, in one of the ways that section 6 of AGPLv3 permits, to each person
+who receives the combination.
+
+
+3. Every Other Use.
+
+Every use of the Runtime Library outside a Game, including each use that Section 0 names, falls
+under AGPLv3 alone, unless you hold explicit permission under LicenseRef-Commercial or
+LicenseRef-Educational.
+
+
+4. No Weakening of orior Copyleft.
+
+The availability of this Exception does not imply any general presumption that third-party software
+is unaffected by the copyleft requirements of the license of orior.

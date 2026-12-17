@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // krep_records_internal.h: what the modules of the k-file of records share (krep_records.h). It holds the includes, the
 // bounds of a number and a row, and the rows of a run. It also holds the functions that one module reads from another
 #ifndef KREP_RECORDS_INTERNAL_H

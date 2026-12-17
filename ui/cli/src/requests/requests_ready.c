@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // requests_ready.c: the request at a line of a file of requests, made ready to go. Its address, headers and body take
 // the variables of the file over those of the chosen environment. An address with no scheme goes over http. The call
 // reads a body named by `< path` from beside the file

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // accumulated.c: every piece of the cross's work read as one raw run at one start of the vendor. Also a piece it stops
 // at set aside, and the listing cut into each piece's reading.
 #include "../../../../../../includes/platform/platform.h"
@@ -119,6 +119,7 @@ void msq_pieces_cut(MsqListing *listing, const MsqPiece *pieces, size_t count, M
         else
         {
             msq_addresses(listing, line, last, &addressed[one->index]);
+            msq_descriptors_encoded(msq_tables(), &one->bytes, &addressed[one->index]);
         }
         line = last;
     }

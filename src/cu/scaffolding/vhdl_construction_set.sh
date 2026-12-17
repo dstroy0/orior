@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # The tool measures the construction set of the register lane's VHDL where GHDL and Yosys are on the path
 # (vhdl_construction_set.cpp). It synthesizes each form alone, and the cost of a form is its longest path. It writes
 # the set as vhdl.kcs under the build's output. The C++ compiler compiles the code generator, keymath, key_schedule,

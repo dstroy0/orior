@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gradle_check.c: a Gradle script checked. That is each brace that closes no block, and each block left open. Then each
 // statement of a `dependencies` block, by the configuration that it names. The call reports one that Gradle 7 dropped,
 // with the one in its place. It reports one that neither Gradle nor the script declares, with the configurations near

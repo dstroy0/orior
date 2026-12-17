@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // servers_check.c: the tree's check. It holds whether it is on, the tree's files, the files that wait, and how many of
 // the files it got the check finished. The check puts in the queue each file of a language with a server. It tells a
 // server that checks its projects as a whole to check them in place of that. It does not where the tree's own code is
@@ -131,7 +131,7 @@ static void check_checker(void *context)
             const unsigned int ready = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_queue_ready);
             CheckSinkCopy reporting = {{0}, 0};
             check_run(check_sink_job, &reporting);
-            if (cli_ticket_pushed(&ring->ring, ticket, &stamp) && reporting.has_sink)
+            if (ticket_order_pushed(&ring->ring, ticket, &stamp) && reporting.has_sink)
             {
                 break;
             }

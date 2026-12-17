@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // posix_streams.c: the streams of the remote mode on Linux and macOS, and its connections of TCP. A local socket
 // listens in a folder that only the reader can open, and every stream reads and writes with no wait (platform.h)
 #include "../platform_internal.h"

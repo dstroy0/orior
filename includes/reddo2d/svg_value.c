@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // svg_value.c: the read of a list of numbers, a transform list and a length. A number reads through the string calls.
 // It starts at the byte after the blanks and the comma before it. A transform function reads its numbers as a list,
 // then goes after the transform of the functions before it.

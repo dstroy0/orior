@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 """script.py: the script letters, each a skeleton of swash strokes in font units with y up and the baseline at 0. A
 capital begins with a loop or a swash at its left and leans to the right. The small letters join at the x-height
 as a hand writes them. A Letter of letters.py draws them with a form of `none`, so no serif is added."""

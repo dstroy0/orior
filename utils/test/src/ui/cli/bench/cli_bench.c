@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cli_bench.c: the command line's common paths timed over a corpus, the tree's own C: each file read, read as UTF-8,
 // counted in UTF-16 units, decoded to characters, searched for a needle, sifted for it, its declarations read, its
 // lines colored with the C grammar; the corpus's paths sorted; the tree's

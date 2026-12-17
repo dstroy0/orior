@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // jupyter_requests.c: what impero requests of a running kernel. That is requests sent and their replies waited for, and
 // code run. Also what it runs, interrupted, and whether it still runs. Last, the kernel stopped, with its process ended
 // where it does not stop

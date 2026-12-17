@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // hdf5_object.c: layout, pipeline, links and symbol tables
 #include "../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -240,12 +240,15 @@ static Hdf5Walk hdf5_table_symbols(Hdf5File *file, Hdf5GroupWalk *walk, const un
     {
         return hdf5_walk_error(file, "a symbol table node whose signature does not match");
     }
-    const size_t count = (size_t)hdf5_little(&head[6u], 2u);
+    const size_t count = (size_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &head[6u], .width = MMGR_ENDIAN_16);
     if (count == 0u)
     {
         return hdf5_walk_error(file, "an empty symbol table node");
     }
-    const size_t entry_bytes = (2u * (size_t)file->offset_bytes) + 24u;
+    // libhdf5 writes each entry's name offset at the size of a length. The object header address and 24 bytes of
+    // cache type, reserved bytes and scratch pad follow it
+    const size_t name_bytes = file->length_bytes;
+    const size_t entry_bytes = name_bytes + (size_t)file->offset_bytes + 24u;
     unsigned char *const node = hdf5_load(file, address, sizeof(head) + (count * entry_bytes));
     if (node == NULL)
     {
@@ -255,9 +258,12 @@ static Hdf5Walk hdf5_table_symbols(Hdf5File *file, Hdf5GroupWalk *walk, const un
     for (size_t entry = 0u; (step == HDF5_WALK_ON) && (entry < count); entry += 1u)
     {
         const unsigned char *const symbol = &node[sizeof(head) + (entry * entry_bytes)];
-        const unsigned long long name_offset = hdf5_little(symbol, file->offset_bytes);
-        const unsigned long long object = hdf5_little(&symbol[file->offset_bytes], file->offset_bytes);
-        const unsigned long long cache = hdf5_little(&symbol[2u * file->offset_bytes], 4u);
+        const unsigned long long name_offset =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = symbol, .width = (mmgr_endian_width)name_bytes);
+        const unsigned long long object = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &symbol[name_bytes],
+                                                     .width = (mmgr_endian_width)file->offset_bytes);
+        const unsigned long long cache = EMBED_CALL(
+            parva_extremitas.rd, EndianCfg, .src = &symbol[name_bytes + file->offset_bytes], .width = MMGR_ENDIAN_32);
         const unsigned char *const name = (name_offset < names_length) ? &names[name_offset] : NULL;
         const unsigned char *const end =
             (name != NULL) ? (const unsigned char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = name,
@@ -291,7 +297,8 @@ static Hdf5Walk hdf5_table_node(Hdf5File *file, Hdf5GroupWalk *walk, const unsig
         return HDF5_WALK_FAILED;
     }
     const unsigned int node_level = prefix[5u];
-    const size_t entries = (size_t)hdf5_little(&prefix[6u], 2u);
+    const size_t entries =
+        (size_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &prefix[6u], .width = MMGR_ENDIAN_16);
     if ((EMBED_CALL(memor.cmp, MemoriaCfg, .src = prefix, .other = "TREE", .bytes = 4u) != 0) || (prefix[4u] != 0u) ||
         (!root && (node_level != level)))
     {
@@ -310,9 +317,13 @@ static Hdf5Walk hdf5_table_node(Hdf5File *file, Hdf5GroupWalk *walk, const unsig
     for (size_t child = 0u; (step == HDF5_WALK_ON) && (child < entries); child += 1u)
     {
         const unsigned char *const left_key = &node[head + (child * (key_bytes + pointer_bytes))];
-        const unsigned long long child_address = hdf5_little(&left_key[key_bytes], file->offset_bytes);
-        const unsigned long long left = hdf5_little(left_key, file->length_bytes);
-        const unsigned long long right = hdf5_little(&left_key[key_bytes + pointer_bytes], file->length_bytes);
+        const unsigned long long child_address = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &left_key[key_bytes],
+                                                            .width = (mmgr_endian_width)file->offset_bytes);
+        const unsigned long long left =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = left_key, .width = (mmgr_endian_width)file->length_bytes);
+        const unsigned long long right =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &left_key[key_bytes + pointer_bytes],
+                       .width = (mmgr_endian_width)file->length_bytes);
         const unsigned char *const left_end =
             (left < names_length) ? (const unsigned char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = &names[left],
                                                                       .bytes = names_length - (size_t)left, .val = 0)
@@ -349,8 +360,11 @@ Hdf5Walk hdf5_table_links(Hdf5File *file, Hdf5GroupWalk *walk)
     {
         return hdf5_walk_error(file, "a local heap whose signature does not match");
     }
-    const unsigned long long names_bytes = hdf5_little(&prefix[8u], file->length_bytes);
-    const unsigned long long names_address = hdf5_little(&prefix[8u + (2u * file->length_bytes)], file->offset_bytes);
+    const unsigned long long names_bytes =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &prefix[8u], .width = (mmgr_endian_width)file->length_bytes);
+    const unsigned long long names_address =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &prefix[8u + (2u * file->length_bytes)],
+                   .width = (mmgr_endian_width)file->offset_bytes);
     unsigned char *const names = hdf5_load(file, names_address, names_bytes);
     if (names == NULL)
     {

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // report.c: whether errors file on their own, stored in settings.json in orior's own folder with the window's own
 // settings kept as they are. Also what identifies the reporter, struck from a report, an error's fingerprint, and the
 // run's recent errors

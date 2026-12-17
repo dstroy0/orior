@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // kdecode_read.c: what the run reads. It reads the text passed to the run, the records, and the numbers and fields of a
 // row. It parses and empties an oracle, names a code and gives its family, and keeps the blobs of a run where they are.
 // Last, it reads the oracle from the run.
@@ -9,6 +9,7 @@
 #include "../../table_text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "endian/endian.h"
 #include "kdecode_internal.h"
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_scribo.h"
@@ -304,13 +305,12 @@ int kdecode_family_given(const KdecodeOracle *oracle, const char *family)
 // the word at `place` of the `size` bytes at `bytes`, the low byte first, its bytes past `size` taken as zeros
 static unsigned long long kdecode_word(const unsigned char *bytes, unsigned long long size, unsigned long long place)
 {
-    unsigned long long word = 0ULL;
-    for (unsigned int at = 0u; at < 8u; at += 1u)
-    {
-        const unsigned long long byte = (place * 8ULL) + at;
-        word |= (byte < size) ? ((unsigned long long)bytes[byte] << (8u * at)) : 0ULL;
-    }
-    return word;
+    // A read of fewer bytes leaves the high bytes zero. A width of 0 reads nothing. A word past the end then never
+    // forms an address past the bytes
+    const unsigned long long first = place * 8ULL;
+    const unsigned long long held = (first < size) ? (size - first) : 0ULL;
+    return EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = (held != 0ULL) ? &bytes[first] : bytes,
+                      .width = (mmgr_endian_width)((held < 8ULL) ? held : 8ULL));
 }
 
 // a text `length` bytes at `bytes` of the file `file` stored under `number`, where it is

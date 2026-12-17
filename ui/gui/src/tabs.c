@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tabs.c: the tabs row. Each tab is as wide as its padding, the mark of changes not saved where it has them, its name
 // and its close mark. The tabs are in one strip, and the row shows the part of the strip from the frame's
 // `tabs_left`. The row's edges cut the tabs that cross them

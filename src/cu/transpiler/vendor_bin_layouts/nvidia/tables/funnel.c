@@ -1,11 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // funnel.c: the vendor's tables read off a capture of its disassembler. They are the records, and the instruction set
 // unpacked from its LZ4 archive. Also the latencies gathered from the copies out of their buffer.
 #include "funnel.h"
 #include "../../../../../../includes/parsers/line_read.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the max an archive unpacks to: a table is a few million bytes, and a header past this is no header
@@ -81,22 +82,19 @@ int tables_record_read(const unsigned char *bytes, size_t size, size_t *at, Tabl
     return 1;
 }
 
-static unsigned long long tables_word(const unsigned char *bytes)
-{
-    return (unsigned long long)bytes[0] | ((unsigned long long)bytes[1] << 8u) | ((unsigned long long)bytes[2] << 16u) |
-           ((unsigned long long)bytes[3] << 24u);
-}
-
 int tables_archive(const unsigned char *bytes, size_t size)
 {
     if (size < 16u)
     {
         return 0;
     }
-    const unsigned long long own = tables_word(bytes);
-    const unsigned long long zero = tables_word(bytes + 4u);
-    const unsigned long long unpacked = tables_word(bytes + 8u);
-    const unsigned long long packed = tables_word(bytes + 12u);
+    const unsigned long long own = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = bytes, .width = MMGR_ENDIAN_32);
+    const unsigned long long zero =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = bytes + 4u, .width = MMGR_ENDIAN_32);
+    const unsigned long long unpacked =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = bytes + 8u, .width = MMGR_ENDIAN_32);
+    const unsigned long long packed =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = bytes + 12u, .width = MMGR_ENDIAN_32);
     return (own == (unsigned long long)size) && (zero == 0ULL) && (unpacked == TABLES_BLOCK) && (packed != 0ULL) &&
            (packed <= (unsigned long long)(size - 16u));
 }
@@ -182,8 +180,10 @@ int tables_unpacked(const unsigned char *bytes, size_t size, TablesText *text)
     size_t at = 8u;
     while (at + 8u <= size)
     {
-        const unsigned long long unpacked = tables_word(bytes + at);
-        const unsigned long long packed = tables_word(bytes + at + 4u);
+        const unsigned long long unpacked =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = bytes + at, .width = MMGR_ENDIAN_32);
+        const unsigned long long packed =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = bytes + at + 4u, .width = MMGR_ENDIAN_32);
         at += 8u;
         if ((packed == 0ULL) || (packed > (unsigned long long)(size - at)) || (unpacked > TABLES_MAX))
         {

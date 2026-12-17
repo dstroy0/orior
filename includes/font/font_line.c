@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // font_line.c: a line of the grid laid by the steps of its characters (font_line.h). Two turns lay each span. First, a
 // span inside a run against the line turns inside that run. Then, in a line that goes west, the span turns inside
 // the whole line. Each turn is its own inverse, and a hit takes the two back in the other order.

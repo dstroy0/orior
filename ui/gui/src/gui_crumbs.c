@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gui_crumbs.c: the crumbs laid out along the status bar's left, each crumb's text from the CLI's rows, with the mark
 // between them. They go as far as the right edge leaves whole crumbs. The laid-out rectangles are for the press that
 // follows

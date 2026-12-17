@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // job_runs.c: the store of the Run pane (job_runs.h). The catalog by group, the chosen job, the runs that the pane
 // starts and stops, and the sink of their threads. A report is a movable cell of its record and its text.
 //
@@ -477,13 +477,13 @@ void cli_job_runs_reported(const CliJobRunsReportCfg *args)
     for (;;)
     {
         const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_room);
-        if (cli_ticket_room(&s_reports, ticket))
+        if (ticket_order_room(&s_reports, ticket))
         {
             break;
         }
         EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_room, .seen = seen);
     }
-    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     // Explicit cast carries the token of the cell as the entry of the pass, and as the word in its place of the ring
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)cell;
     embed_u64 seen_word = 0u;
@@ -504,7 +504,7 @@ EMBED_INLINE char *report_popped(const JobRunsCtx *args)
 {
     JobRunsReport *const report = args->popped;
     embed_word stamp = 0u;
-    if (!cli_ticket_pushed(&s_reports, s_taken, &stamp))
+    if (!ticket_order_pushed(&s_reports, s_taken, &stamp))
     {
         return NULL;
     }

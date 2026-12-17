@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // profile_pane.c: the Profile pane's sink and step, its table of functions, and its commands. The sink puts each report
 // in a movable cell of its own. It pushes the cell on a ticket ring, as the Debug pane's sink does. The step pops each
 // report in order on the view's thread. A report of counts takes the place of the last one, and the table comes again
@@ -668,13 +668,13 @@ static void profile_emitted(const CliEachJsonSizeCfg *args)
     for (;;)
     {
         const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_event_wake);
-        if (cli_ticket_room(&s_events, ticket))
+        if (ticket_order_room(&s_events, ticket))
         {
             break;
         }
         EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_event_wake, .seen = seen);
     }
-    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     // Explicit cast carries the token of the cell as the place that the passes enter at, and as the job of the place
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)cell;
     embed_u64 found = 0u;
@@ -693,7 +693,7 @@ static void profile_emitted(const CliEachJsonSizeCfg *args)
 static const CarcerMovableEntry *profile_event_taken(void)
 {
     embed_word stamp = 0u;
-    if (!cli_ticket_pushed(&s_events, s_event_taken, &stamp))
+    if (!ticket_order_pushed(&s_events, s_event_taken, &stamp))
     {
         return NULL;
     }
@@ -776,7 +776,7 @@ unsigned long long cli_profile_pane_deadline_ms(const CliProfilePaneCfg *args)
 {
     // a report that waits at the next ticket that the step pops
     embed_word stamp = 0u;
-    return cli_ticket_pushed(&s_events, s_event_taken, &stamp) ? args->now_ms : 0ULL;
+    return ticket_order_pushed(&s_events, s_event_taken, &stamp) ? args->now_ms : 0ULL;
 }
 
 unsigned int cli_profile_pane_rows(const CliProfilePaneCfg *args)

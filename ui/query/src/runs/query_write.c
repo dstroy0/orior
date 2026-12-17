@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // query_write.c: the writers, each over the part's files and the rulesets, with no reach to a part. The first,
 // `orior_klq_write`, writes `Lstar.klq` and each given language's `.klm` beside the rulesets. The next,
 // `orior_krs_write`, writes `sass.krs` and `sm_86.krs` beside `sm_86.khw` from the forms that the part answered for.

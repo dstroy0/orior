@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # The copies of a text whose bytes are the text's own length, each one kept to the room of the place it goes to.
 #
 # A copy here is memor.cpy, and its bytes count the text with cellul.len under the pool's whole size, CLI_POOL_BYTES.

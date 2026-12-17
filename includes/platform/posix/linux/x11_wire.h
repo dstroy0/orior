@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // x11_wire.h: a client of the X Window System protocol, version 11, with no C library and no Xlib. It speaks the
 // encoding of the core protocol of xorgproto's specs/xproto/encoding.xml. It also speaks the parts of XInputExtension
 // (XI2proto.txt) and of SHAPE (specs/xextproto/shape.xml) that the window of the platform uses. The connection, the

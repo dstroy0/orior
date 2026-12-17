@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // posix_processes.c: whether a process runs on the POSIX systems, as /proc lists it where the system has /proc. The
 // list of the machine's processes, a process's memory and its program's name are the system's
 // (linux/linux_processes.c, macos/macos_processes.c)

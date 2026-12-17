@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // qry_crystal.c: the .qry of a finished run, stored as the crystal of the engine, .kcr, and read back out of it
 // (qry_run.sh). The bytes of the .qry are the lanes of one axis. The engine lifts, codes and seals them as it does any
 // sample (engine_ingest_set). It checks every sample against its seal, and against the bytes that it came from, before

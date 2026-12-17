@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cli_bench_rules.c: the C grammar's root rules, each read as a pattern of its own and tried at every character of
 // every loaded file as the colorer tries it, the characters moved past a match; a row a rule, named by the pattern's
 // start

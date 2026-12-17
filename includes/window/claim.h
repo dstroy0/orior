@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // claim.h: the claim. While the reader edits, the work takes the bar's row, the side_menu's column and the status
 // bar's row. It also saves the frame's gap on every side. Inside the work, the editor's text takes the tabs row's
 // inset and the minimap's. A pointer at rest within three gaps of an edge brings that edge's part back. The parts are

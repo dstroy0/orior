@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // qry_writer_internal.h: what the run's writer, its members and their platforms share. That is the run's shared memory,
 // the members' rings, the writer's schedule and the run's records. It is also the calls that each platform makes by
 // its own means (platform/windows.c, platform/posix.c)

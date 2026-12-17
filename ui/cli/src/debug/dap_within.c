@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // dap_within.c: a debug adapter that runs in impero on a thread of its own. The client connects to it through two
 // queues, framed as a program's input and output are.
 //
@@ -86,7 +86,7 @@ EMBED_INLINE int within_queue(const DapWithinCtx *args)
 {
     CliDapQueue *const queue = args->queue;
     const embed_u32 ticket = EMBED_ATOMIC_ADD_32(&queue->ticket, 1u);
-    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     // Explicit cast carries the cell's token as the pass's entry, and as the word in its place of the ring
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)args->message;
     embed_word seen = 0u;
@@ -99,8 +99,8 @@ EMBED_INLINE int within_queue(const DapWithinCtx *args)
             return 0;
         }
         // The place of a ticket takes the grant of its holder alone, and the room test found it free. The grant there
-        // never fails (cli_ticket_room), and the coverage report drops its test
-        if (cli_ticket_room(&queue->ring, ticket) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+        // never fails (ticket_order_room), and the coverage report drops its test
+        if (ticket_order_room(&queue->ring, ticket) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
             EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &queue->turnstiles, address,
                        &queue->ring, stamp, &seen))
         {
@@ -137,7 +137,7 @@ EMBED_INLINE const CarcerMovableEntry *within_pop(const DapWithinCtx *args)
     for (;;)
     {
         const unsigned int came = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_queue_wake);
-        if (cli_ticket_pushed(&queue->ring, queue->taken, &stamp))
+        if (ticket_order_pushed(&queue->ring, queue->taken, &stamp))
         {
             break;
         }

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // raster_scaled.c: a raster put into a larger raster at a whole factor. A game draws at a small size and shows each
 // pixel as a square. The call makes each row of the picture once from its row of the source. It then copies
 // that row into the other rows of the square

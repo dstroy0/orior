@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pad.h: the pads of a game, as one tick sees them. The inputs of the window's pads fold into one record for each pad.
 // A record holds the buttons down, the presses and the releases of the tick, and the value of each button. It also
 // holds each stick past its dead zone. A tick reads the records, then ends, which clears its presses and releases.

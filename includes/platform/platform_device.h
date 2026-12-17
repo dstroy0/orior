@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // platform_device.h: the memory of a program on the device. One cellblock of MMgr lies over a pool in the memory of the
 // device, and each job kernel places it before its first cell. The device calls take and give back cells, as the calls
 // of platform.h do on the host. The host calls take and give back a cell for the host. The bytes of a program cross
@@ -420,6 +420,11 @@ extern "C"
     // gives a default of 0, and a definition in the program replaces it
     extern const unsigned long long g_device_pool_bytes;
 
+    // The bytes of the stack of each device thread that the program declares, or 0 for PLATFORM_DEVICE_STACK_BYTES.
+    // The system keeps that stack for every thread that the part holds at once. A launch of a wider frame raises it
+    // for that launch. The platform gives a default of 0, and a definition in the program replaces it
+    extern const unsigned long long g_device_stack_bytes;
+
     // The nanoseconds that a wait for the device lasts at max that the program declares, or 0 for an hour. The
     // platform gives a default of 0, and a definition in the program replaces it
     extern const unsigned long long g_device_wait_ns;
@@ -435,7 +440,8 @@ extern "C"
     // wait. 1, or 0 where the pool refuses
     int platform_device_grid_begun(unsigned int wanted, unsigned int threads, unsigned int *blocks);
 
-    // The stack of each device thread back to PLATFORM_DEVICE_STACK_BYTES, where a launch of a wider frame raised it.
+    // The stack of each device thread back to the bytes that the program declares (g_device_stack_bytes), where a
+    // launch of a wider frame raised it.
     // The stack is part of the memory that the platform takes from the system, and the call gives the rest back. 1, or
     // 0 where the system refuses
     int platform_device_stack_given(void);

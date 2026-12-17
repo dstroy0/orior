@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // debug_step.c: a session's steps, and the step from the tree's Python into its own C and back out. Also lldb's own
 // commands and orior's script in lldb, and a stop where the bytes of a name change
 #include "../messages/messages.h"

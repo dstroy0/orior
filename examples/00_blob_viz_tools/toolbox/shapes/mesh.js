@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 //
 // A float mesh and a line, drawn four times multisampled. A mesh is a grid of (u, v) samples, each with a position,
 // a normal and a value, spread to 0 to 1; a line is a run of points, each with a value. The value picks a color

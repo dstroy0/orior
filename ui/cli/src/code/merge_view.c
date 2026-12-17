@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // merge_view.c: the parts of a file in conflict, and how the reader settles each. The file's text and the start and
 // length of each line lie in cells of their own while the view is open. A part is a stretch of lines that the three
 // share, or a conflict with the lines of each side. The rows of the view come from the parts in order, and each row

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // svg_marker.c: the markers of SVG. A path, a line, a polyline and a polygon take marker-start at their first vertex,
 // marker-end at their last, and marker-mid at each other. A vertex of a path is the end of a command, which the read
 // of the path gives (vector_path.c). Each point of the other shapes is a vertex, and the close of a polygon is one too.

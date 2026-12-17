@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // vim_parse.c: the typed keys of a command, read as one. That is "x and its register, a count, the operator or the
 // command, and a second count after an operator. Also the motion with the character that f F t T take, and the text
 // object after i or a. Then an operator doubled for whole lines, r and its character, and gg. A command that is not

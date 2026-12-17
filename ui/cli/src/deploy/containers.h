@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // containers.h: the machine's Docker containers, through docker: a container started, stopped or restarted, its logs
 // read, and a command run in it. ORIOR_DOCKER names another program, with words of its own before docker's
 // (cli_containers.c)

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // vim.h: Vim's keys for the editor's views, where the setting vim turns them on. The view asks this module first about
 // each key and each typed text. What this module does not take goes to the view's own keys. In insert mode, that is
 // every key but Escape and Ctrl+[. In the other modes, it is every key pressed with Ctrl that Vim has no use for.

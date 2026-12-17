@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // remote_host.c: the far end of the remote mode. The host holds the sessions and takes each connection to the session
 // that its hello names. The serve passes the standard streams of what ssh runs through to the host (remote.h)
 #include "../../../../includes/codecs/blake3/blake3.h"

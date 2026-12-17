@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // carried.c: the round carried: one question or many passed critical, carried by the carrier and answered
+#include "../../../../../../../includes/parsers/line_read.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "run_channel_internal.h"
@@ -30,6 +31,28 @@ void run_channel_clocks(unsigned long long *airlock, unsigned long long *pop, un
 static InterfaceRunning s_follower;
 static InterfaceAnswer s_follower_answer;
 static unsigned long long s_follower_limit;
+// 1 once the carrier that follows holds its device and its job. A called carrier on standby holds them at its call. A
+// new process holds them at its record QRY_CARRIER_OPENED. The channel starts no carrier on standby before it. Thus no
+// carrier on standby holds the room of the part while the carrier that follows waits for it
+static int s_follower_opened;
+
+// The carriers on standby beside the carrier that follows (QRY_STANDBY_CALLED). Each starts with the words of the
+// channel, and waits in the run for its call. Where the carrier that follows ends, the next round calls a carrier on
+// standby in place of a new process. Its answer takes no output before its call. The serial names each carrier on
+// standby that the channel started
+#define RUN_STANDBY_COUNT 2u
+#define RUN_STANDBY_SERIAL_MAX_LEN 24u
+typedef struct
+{
+    InterfaceRunning running;
+    InterfaceAnswer answer;
+    char serial[RUN_STANDBY_SERIAL_MAX_LEN];
+} RunStandby;
+static RunStandby s_standby[RUN_STANDBY_COUNT];
+static unsigned long long s_standby_serial;
+
+// the longest wait for a carrier on standby to read QRY_STANDBY_END and end
+#define RUN_STANDBY_END_MICROSECONDS 10000000ULL
 
 // 1 where the name of `record` is `name`
 static int run_channel_record_named(const QryRecord *record, const char *name)
@@ -39,11 +62,17 @@ static int run_channel_record_named(const QryRecord *record, const char *name)
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = QRY_RECORD_NAME(record), .other = name, .bytes = length) == 0);
 }
 
+static void run_channel_standbys_filled(const char *list_name);
+
 // The wait for the carrier that follows: the call reads its output, and reads the run from the place `*at` on for the
 // record QRY_ROUND_CARRIED. The wait stops at that record, at the end of the carrier, or after `limit_microseconds`.
 // Where the carrier ended or outlasted the limit, the call reads its end into s_follower_answer. The return is the
-// result of that read, else 0. `*carried` is 1 where the carrier passed the record
-static long run_channel_follower_waited(unsigned long long *at, unsigned long long limit_microseconds, int *carried)
+// result of that read, else 0. `*carried` is 1 where the carrier passed the record.
+//
+// Where `list_name` is not NULL, the record QRY_CARRIER_OPENED of the carrier starts the carriers on standby that
+// follow `list_name`
+static long run_channel_follower_waited(unsigned long long *at, unsigned long long limit_microseconds, int *carried,
+                                        const char *list_name)
 {
     const unsigned long long began = run_channel_now();
     int ended = 0;
@@ -55,6 +84,14 @@ static long run_channel_follower_waited(unsigned long long *at, unsigned long lo
         while (!*carried && qry_member_read(at, &record))
         {
             *carried = run_channel_record_named(record, QRY_ROUND_CARRIED);
+            if (!s_follower_opened && run_channel_record_named(record, QRY_CARRIER_OPENED))
+            {
+                s_follower_opened = 1;
+                if (list_name != NULL)
+                {
+                    run_channel_standbys_filled(list_name);
+                }
+            }
         }
         out_of_time = (limit_microseconds != 0ULL) && (((run_channel_now() - began) / 1000ULL) >= limit_microseconds);
     }
@@ -66,30 +103,198 @@ static long run_channel_follower_waited(unsigned long long *at, unsigned long lo
     return interface_probe_ended(&s_follower, &s_follower_answer, out_of_time && !*carried, &error);
 }
 
-// The round passed at the place `after`, carried by the carrier that follows. Where none runs, the call starts it with
-// the words `command`. The answer is how the carrier ended, and its output, where it ended. `*carried` is 1 where the
-// carrier passed QRY_ROUND_CARRIED after the round, and `*running` is 1 where it still runs. The return is 0, or -1
-// where the interface itself failed
-static long run_channel_followed(const char *const *command, unsigned long long after,
-                                 unsigned long long limit_microseconds, InterfaceAnswer *answer, int *carried,
-                                 int *running)
+// The words of a carrier that follows the list `list_name`, with the words of the channel. Where `serial` is not NULL,
+// the carrier is on standby, and waits in the run from the place `place` on. `command` has room for RUN_CARRIER_WORDS
+// and 6 more words
+static void run_channel_follow_command(const char **command, const char *list_name, const char *serial,
+                                       const char *place)
+{
+    unsigned int words = 1u;
+    command[0] = s_channel.word[0];
+    if (serial != NULL)
+    {
+        command[1] = "--standby";
+        command[2] = serial;
+        command[3] = place;
+        words = 4u;
+    }
+    for (unsigned int at = 1u; at < s_channel.words; at += 1u)
+    {
+        command[words] = s_channel.word[at];
+        words += 1u;
+    }
+    command[words] = "--follow";
+    command[words + 1u] = list_name;
+    command[words + 2u] = NULL;
+}
+
+// A carrier on standby started for each RunStandby that does not run. Each waits in the run from the place that the run
+// holds as the first of them starts
+static void run_channel_standbys_filled(const char *list_name)
+{
+    char place[RUN_STANDBY_SERIAL_MAX_LEN];
+    place[0] = '\0';
+    for (unsigned int slot = 0u; slot < RUN_STANDBY_COUNT; slot += 1u)
+    {
+        RunStandby *const standby = &s_standby[slot];
+        if (standby->running.started)
+        {
+            continue;
+        }
+        if (place[0] == '\0')
+        {
+            VerbaLinea place_line = {place, sizeof(place), 0ULL};
+            mmgr_line_decimal(&place_line, qry_member_settled(), 0u);
+            (void)mmgr_line_finish(&place_line);
+        }
+        s_standby_serial += 1ULL;
+        VerbaLinea serial_line = {standby->serial, sizeof(standby->serial), 0ULL};
+        mmgr_line_decimal(&serial_line, s_standby_serial, 0u);
+        (void)mmgr_line_finish(&serial_line);
+        const char *command[RUN_CARRIER_WORDS + 6u];
+        run_channel_follow_command(command, list_name, standby->serial, place);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &standby->answer, .bytes = sizeof(standby->answer), .val = 0);
+        const InterfaceProbe probe = {command, NULL, 0ULL};
+        EngineError error = {0};
+        (void)interface_probe_begun(&probe, &standby->running, &standby->answer, &error);
+    }
+}
+
+// A carrier on standby called to follow the list in place of the carrier that ended. The call takes the first that
+// still runs, and moves it into s_follower with its output into s_carrier_output. Then it passes QRY_STANDBY_CALLED
+// with its serial. A carrier on standby that ended before its call gives its output, and the call lets it go. The
+// return is 1 where the call called one
+static int run_channel_standby_called(void)
+{
+    for (unsigned int slot = 0u; slot < RUN_STANDBY_COUNT; slot += 1u)
+    {
+        RunStandby *const standby = &s_standby[slot];
+        if (!standby->running.started)
+        {
+            continue;
+        }
+        standby->answer.output = s_carrier_output;
+        standby->answer.output_capacity = sizeof(s_carrier_output);
+        s_carrier_output[0] = '\0';
+        if (interface_probe_polled(&standby->running, &standby->answer, 0ULL))
+        {
+            EngineError error = {0};
+            if (interface_probe_ended(&standby->running, &standby->answer, 0, &error) == 0L)
+            {
+                run_channel_output_passed(&standby->answer);
+            }
+            continue;
+        }
+        s_follower = standby->running;
+        s_follower_answer = standby->answer;
+        standby->running.started = 0;
+        const size_t length =
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = standby->serial, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+        (void)qry_member_append(QRY_STANDBY_CALLED, standby->serial, length, QRY_ORDINARY);
+        (void)qry_member_settled();
+        return 1;
+    }
+    return 0;
+}
+
+void run_channel_standbys_ended(void)
+{
+    int any = 0;
+    for (unsigned int slot = 0u; slot < RUN_STANDBY_COUNT; slot += 1u)
+    {
+        any = any || s_standby[slot].running.started;
+    }
+    if (!any)
+    {
+        return;
+    }
+    // the end record, then the wait for each carrier on standby to read it and end, at max
+    // RUN_STANDBY_END_MICROSECONDS each. A carrier on standby that outlasts the wait ends by force
+    (void)qry_member_append(QRY_STANDBY_END, "", 0ULL, QRY_ORDINARY);
+    (void)qry_member_settled();
+    for (unsigned int slot = 0u; slot < RUN_STANDBY_COUNT; slot += 1u)
+    {
+        RunStandby *const standby = &s_standby[slot];
+        if (!standby->running.started)
+        {
+            continue;
+        }
+        const unsigned long long began = run_channel_now();
+        int ended = 0;
+        int out_of_time = 0;
+        while (!ended && !out_of_time)
+        {
+            ended = interface_probe_polled(&standby->running, &standby->answer, RUN_FOLLOW_POLL_MICROSECONDS);
+            out_of_time = ((run_channel_now() - began) / 1000ULL) >= RUN_STANDBY_END_MICROSECONDS;
+        }
+        EngineError error = {0};
+        (void)interface_probe_ended(&standby->running, &standby->answer, !ended, &error);
+    }
+}
+
+// The carrier that follows the list `list_name` started as a new process
+static long run_channel_follower_begun(const char *list_name)
+{
+    const char *command[RUN_CARRIER_WORDS + 6u];
+    run_channel_follow_command(command, list_name, NULL, NULL);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_follower_answer, .bytes = sizeof(s_follower_answer), .val = 0);
+    s_follower_answer.output = s_carrier_output;
+    s_follower_answer.output_capacity = sizeof(s_carrier_output);
+    const InterfaceProbe probe = {command, NULL, 0ULL};
+    EngineError error = {0};
+    return interface_probe_begun(&probe, &s_follower, &s_follower_answer, &error);
+}
+
+// The carrier that follows the list `list_name` started as a new process. The carriers on standby end first, so that
+// none holds the room of the part that the new process waits for. The new process holds its device and its job at its
+// record QRY_CARRIER_OPENED
+static long run_channel_follower_fresh(const char *list_name)
+{
+    run_channel_standbys_ended();
+    s_follower_opened = 0;
+    return run_channel_follower_begun(list_name);
+}
+
+// The round passed at the place `after`, carried by the carrier that follows the list `list_name`. Where none runs, the
+// call calls a carrier on standby, else it starts a new process. Once the carrier that follows holds its device and
+// its job, the call starts a carrier on standby for each RunStandby that does not run. A carrier on standby that ended
+// before it carried the round leaves the round to a new process.
+//
+// The answer is how the carrier ended, and its output, where it ended. `*carried` is 1 where the carrier passed
+// QRY_ROUND_CARRIED after the round, and `*running` is 1 where it still runs. The return is 0, or -1 where the
+// interface itself failed
+static long run_channel_followed(const char *list_name, unsigned long long after, unsigned long long limit_microseconds,
+                                 InterfaceAnswer *answer, int *carried, int *running)
 {
     *carried = 0;
     long ran = 0L;
+    int called = 0;
     if (!s_follower.started)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_follower_answer, .bytes = sizeof(s_follower_answer), .val = 0);
-        s_follower_answer.output = s_carrier_output;
-        s_follower_answer.output_capacity = sizeof(s_carrier_output);
-        const InterfaceProbe probe = {command, NULL, 0ULL};
-        EngineError error = {0};
-        ran = interface_probe_begun(&probe, &s_follower, &s_follower_answer, &error);
+        called = run_channel_standby_called();
+        s_follower_opened = called;
+        ran = called ? 0L : run_channel_follower_fresh(list_name);
+    }
+    if ((ran == 0L) && s_follower_opened)
+    {
+        run_channel_standbys_filled(list_name);
     }
     s_follower_limit = limit_microseconds;
     unsigned long long at = after;
     if ((ran == 0L) && s_follower.started)
     {
-        ran = run_channel_follower_waited(&at, limit_microseconds, carried);
+        ran = run_channel_follower_waited(&at, limit_microseconds, carried, list_name);
+    }
+    if ((ran == 0L) && called && !*carried && !s_follower.started &&
+        (s_follower_answer.ending == INTERFACE_ENDING_EXITED) && (s_follower_answer.code == QRY_STANDBY_UNCARRIED))
+    {
+        run_channel_output_passed(&s_follower_answer);
+        ran = run_channel_follower_fresh(list_name);
+        at = after;
+        if ((ran == 0L) && s_follower.started)
+        {
+            ran = run_channel_follower_waited(&at, limit_microseconds, carried, list_name);
+        }
     }
     *answer = s_follower_answer;
     *running = s_follower.started;
@@ -106,7 +311,7 @@ void run_channel_follower_ended(void)
     (void)qry_member_append(QRY_ROUND_END, "", 0ULL, QRY_ORDINARY);
     unsigned long long at = qry_member_settled();
     int carried = 0;
-    const long ended = run_channel_follower_waited(&at, s_follower_limit, &carried);
+    const long ended = run_channel_follower_waited(&at, s_follower_limit, &carried, NULL);
     qry_member_rings_settled();
     if (ended == 0L)
     {
@@ -117,8 +322,10 @@ void run_channel_follower_ended(void)
 // `question` carried as run_channel_put carries it, R aside
 int run_channel_carried(RunQuestion *question)
 {
-    // a question alone goes in a process of its own, and the carrier that follows the rounds ends first
+    // a question alone goes in a process of its own. The carrier that follows the rounds ends first. The carriers on
+    // standby end too, and none holds the room of the part that the process waits for
     run_channel_follower_ended();
+    run_channel_standbys_ended();
     if (run_channel_panic_ruled())
     {
         RunQuestion *const one[1] = {question};
@@ -257,12 +464,69 @@ int run_channel_carried(RunQuestion *question)
     return question->outcome == RUN_ANSWERED;
 }
 
+// 1 at each opcode class that has a line in the faulted table of the part, at the bound of every class
+static unsigned char s_class_faulted[RUN_CLASS_MASK + 1ULL];
+
+// The opcode classes of the faulted table of the part into s_class_faulted. The table holds the faults of the runs
+// before, and each fault of this run that the carrier added to it. Where the carrier gets no table, no class faulted
+static void run_channel_classes_read(void)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_class_faulted, .bytes = sizeof(s_class_faulted), .val = 0);
+    const unsigned char *table = NULL;
+    unsigned long long size = 0ULL;
+    if (!s_channel.faulted_given || !qry_member_file_blob(s_channel.faulted_table, &table, &size))
+    {
+        return;
+    }
+    // each line `<low> <high> <kind>`, the first word of the instruction first
+    unsigned long long at = 0ULL;
+    while (at < size)
+    {
+        const char *const line = (const char *)(table + at);
+        const char *const end =
+            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line, .bytes = (size_t)(size - at), .val = '\n');
+        const size_t length = (end != NULL) ? (size_t)(end - line) : (size_t)(size - at);
+        at += (unsigned long long)length + 1ULL;
+        char word[40];
+        const size_t copied = (length < (sizeof(word) - 1u)) ? length : (sizeof(word) - 1u);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = word, .src = line, .bytes = copied);
+        word[copied] = '\0';
+        const char *read = word;
+        unsigned long long low = 0ULL;
+        if (line_number(&read, 1, &low))
+        {
+            s_class_faulted[low & RUN_CLASS_MASK] = 1u;
+        }
+    }
+}
+
+// 1 where the probe of `question` has an opcode class that faulted the part before (run_channel_classes_read)
+static int run_channel_class_faulted(const RunQuestion *question)
+{
+    if ((question->place == RUN_PLACE_NONE) ||
+        ((((unsigned long long)question->place * 16ULL) + 16ULL) > question->code_size))
+    {
+        return 0;
+    }
+    unsigned long long low = 0ULL;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &low, .src = question->code + ((size_t)question->place * 16u),
+               .bytes = sizeof(low));
+    return s_class_faulted[low & RUN_CLASS_MASK] != 0u;
+}
+
 // The questions of `questions`, `count` of them and at max RUN_QUESTIONS_MAX, queried as run_channel_put_many queries
-// them
+// them.
+//
+// A fault lets go of every answer of its process, and the next process carries those questions again. Thus the call
+// carries the questions that probably do not fault as a round first, and that round keeps its answers. The questions
+// whose probe has a faulted class go after them in a round of their own. A fault in that round lets go only of the
+// answers of that round
 static unsigned int run_channel_put_some(RunQuestion *const *questions, unsigned int count)
 {
-    // the questions R answers taken first, and only the rest carried, each stored in R once it comes back
+    // the questions R answers taken first, and only the rest carried, each stored in R once it comes back. The rest
+    // that probably fault wait in s_faulting
     static RunQuestion *s_left[RUN_QUESTIONS_MAX];
+    static RunQuestion *s_faulting[RUN_QUESTIONS_MAX];
     RunQuestion **const left = s_left;
     // a stopped run carries nothing and answers nothing from R. The call blocks every question with the reason of the
     // stop
@@ -273,6 +537,8 @@ static unsigned int run_channel_put_some(RunQuestion *const *questions, unsigned
     }
     unsigned int recorded = 0u;
     unsigned int lefts = 0u;
+    unsigned int faulting = 0u;
+    run_channel_classes_read();
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         questions[at]->refused[0] = '\0';
@@ -283,10 +549,23 @@ static unsigned int run_channel_put_some(RunQuestion *const *questions, unsigned
             run_channel_traced(one, 1u, "from R");
             continue;
         }
+        if (run_channel_class_faulted(questions[at]))
+        {
+            s_faulting[faulting] = questions[at];
+            faulting += 1u;
+            continue;
+        }
         left[lefts] = questions[at];
         lefts += 1u;
     }
-    const unsigned int carried = (lefts != 0u) ? run_channel_carried_many(left, lefts) : 0u;
+    unsigned int carried = (lefts != 0u) ? run_channel_carried_many(left, lefts) : 0u;
+    carried += (faulting != 0u) ? run_channel_carried_many(s_faulting, faulting) : 0u;
+    // the questions of the second round after those of the first, each stored and traced as the first
+    for (unsigned int at = 0u; at < faulting; at += 1u)
+    {
+        left[lefts] = s_faulting[at];
+        lefts += 1u;
+    }
     for (unsigned int at = 0u; (at < lefts) && !s_channel.dry && !s_channel.stopped; at += 1u)
     {
         run_channel_stored(left[at]);
@@ -328,6 +607,10 @@ unsigned int run_channel_carried_many(RunQuestion *const *questions, unsigned in
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_faulted, .bytes = count, .val = 0);
     unsigned int first = 0u;
     int airlocked = 0;
+    // The code and the cases of each question go into the run once in a round. The carrier reads the latest record of
+    // each name, and the airlock changes only the line of a question on the list. Thus each process after the first
+    // reads the records that the first process read
+    int stored = 0;
     while (first < count)
     {
         // a panic on the line, or one ruled on inside this round. The call blocks the questions that remain, and starts
@@ -349,8 +632,9 @@ unsigned int run_channel_carried_many(RunQuestion *const *questions, unsigned in
             char answers_name[RUN_NAME_MAX_LEN];
             run_channel_named(at, 0, code_name, cases_name, answers_name);
             questions[at]->refused[0] = '\0';
-            written = run_channel_write(questions[at], code_name, cases_name);
+            written = stored || run_channel_write(questions[at], code_name, cases_name);
         }
+        stored = written;
         written = written && run_channel_relisted(questions, first, count, 0);
         // the round, checked before the part and fixed where a count of registers fixes it, where no process of it
         // passed the check yet. The call does not carry a question that does not pass
@@ -393,16 +677,6 @@ unsigned int run_channel_carried_many(RunQuestion *const *questions, unsigned in
             }
             return answered;
         }
-        // the interface's command is a list of words it does not write to; the cast only meets its declared type
-        const char *command[RUN_CARRIER_WORDS + 4u];
-        unsigned int words = 0u;
-        for (; words < s_channel.words; words += 1u)
-        {
-            command[words] = s_channel.word[words];
-        }
-        command[words] = "--follow";
-        command[words + 1u] = list_name;
-        command[words + 2u] = NULL;
         // the carrier that follows carries the round, and stays for the next. The call gives it the limit of each
         // question for every question of the round, and its output comes back through a pipe
         InterfaceAnswer answer = {0};
@@ -413,7 +687,7 @@ unsigned int run_channel_carried_many(RunQuestion *const *questions, unsigned in
         const unsigned long long carrier_began = run_channel_now();
         int round_carried = 0;
         int running = 0;
-        long ran = run_channel_followed(command, after, s_channel.limit_microseconds * (count - first), &answer,
+        long ran = run_channel_followed(list_name, after, s_channel.limit_microseconds * (count - first), &answer,
                                         &round_carried, &running);
         s_channel.carried_nanoseconds += run_channel_now() - carrier_began;
         qry_member_rings_settled();

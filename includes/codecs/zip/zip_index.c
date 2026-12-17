@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // zip_index.c: the index, folders and member data
 #include "../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -48,8 +48,10 @@ static int zip_order_entries(const void *left, const void *right)
 {
     const unsigned char *const one = s_zip_sorting + *(const unsigned long long *)left;
     const unsigned char *const other = s_zip_sorting + *(const unsigned long long *)right;
-    const unsigned long long one_length = zip_load(one + 28u, 2u);
-    const unsigned long long other_length = zip_load(other + 28u, 2u);
+    const unsigned long long one_length =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = one + 28u, .width = MMGR_ENDIAN_16);
+    const unsigned long long other_length =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = other + 28u, .width = MMGR_ENDIAN_16);
     unsigned long long one_start = 0ULL;
     unsigned long long one_span = 0ULL;
     unsigned long long other_start = 0ULL;
@@ -106,7 +108,8 @@ static int zip_folder_compare(const ZipArchive *archive, unsigned long long at, 
     const unsigned char *const fixed = archive->directory + archive->entry_at[at];
     unsigned long long start = 0ULL;
     unsigned long long span = 0ULL;
-    zip_folder_of(fixed + 46u, zip_load(fixed + 28u, 2u), &start, &span);
+    zip_folder_of(fixed + 46u, EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = fixed + 28u, .width = MMGR_ENDIAN_16),
+                  &start, &span);
     return zip_order_spans(fixed + 46u + start, span, (const unsigned char *)folder, folder_length);
 }
 
@@ -211,7 +214,9 @@ int zip_member_data(const EngineIngestTools *tools, const char *path, const ZipA
         return 0;
     }
     const unsigned long long start =
-        entry->local_offset + 30ULL + zip_load(local + 26u, 2u) + zip_load(local + 28u, 2u);
+        entry->local_offset + 30ULL +
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = local + 26u, .width = MMGR_ENDIAN_16) +
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = local + 28u, .width = MMGR_ENDIAN_16);
     if (!ZIP_CHECK((start <= archive->file_bytes) && (entry->compressed <= (archive->file_bytes - start)), local, error,
                    ENGINE_ERROR_REQUEST))
     {
@@ -346,7 +351,9 @@ long long zip_span_member(const EngineIngestTools *tools, const ZipSpan *span, c
         return ZIP_ERROR;
     }
     const unsigned long long data_at =
-        (entry->local_offset - span->first) + 30ULL + zip_load(local + 26u, 2u) + zip_load(local + 28u, 2u);
+        (entry->local_offset - span->first) + 30ULL +
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = local + 26u, .width = MMGR_ENDIAN_16) +
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = local + 28u, .width = MMGR_ENDIAN_16);
     if (!ZIP_CHECK((data_at <= span->length) && (entry->compressed <= (span->length - data_at)), local, error,
                    ENGINE_ERROR_REQUEST) ||
         !zip_member_unpack(tools, span->bytes + data_at, entry, out, error))

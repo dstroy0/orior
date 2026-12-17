@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // interface_client.c: a process's end of the interface, joined by its key. A thread reads what comes, and queues each
 // message on a channel that it listens on. It stores each answer for the thread that waits on it. The end writes what
 // it requests a frame at a time, and passes the region of a long body over with its frame
@@ -72,7 +72,7 @@ EMBED_INLINE void client_recv(const InterfaceClientCtx *args)
     // the place of the next ticket granted, which fails while the entry of that place is still queued. The entry is the
     // reader's alone until the reader pushes it
     CliIpcClient *const client = args->client;
-    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), client->ticket);
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), client->ticket);
     CliIpcEntry *const entry = &client->recv_queue[client->ticket & (CLI_IPC_RECV_QUEUE - 1u)];
     // Explicit cast carries the entry's address as the pass's entry
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)entry;
@@ -137,7 +137,7 @@ static int client_popped(CliIpcClient *client, CliIpcEntry **entry_out, embed_wo
     void *job = NULL;
     embed_word seen = 0u;
     // Explicit cast carries the end's address as the pass's entry
-    if (!cli_ticket_pushed(&client->ring, client->taken, stamp_out) ||
+    if (!ticket_order_pushed(&client->ring, client->taken, stamp_out) ||
         !EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &client->turnstiles,
                     (embed_atomic_uptr_value)(embed_word)client, &client->ring, *stamp_out, &job, &seen))
     {
@@ -419,7 +419,7 @@ int cli_ipc_next(const CliIpcClientCfg *args)
     {
         const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &args->client->wake);
         const unsigned long long now = cli_clock_milliseconds();
-        if (cli_ticket_pushed(&args->client->ring, args->client->taken, &stamp) ||
+        if (ticket_order_pushed(&args->client->ring, args->client->taken, &stamp) ||
             (EMBED_ATOMIC_LOAD(&args->client->read_state) == 0u) || (now >= until))
         {
             break;

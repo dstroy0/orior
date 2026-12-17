@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // admitted.c: the admission: a gated question's conference of cross, gate and record, the round checked, the carrier's
 // output passed, one question traced and queried
 #include "../../../../../../../includes/parsers/line_read.h"
@@ -7,6 +7,79 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "run_channel_internal.h"
+
+// One question of the round as its admission reads it. That is the stem of its answers, the gate's verdict, and 1 in
+// `gated` where the gate blocked it for its key unknown. Then the count of its instructions that the cross read clear,
+// and its identity, which is empty where no party calls its conference
+typedef struct
+{
+    char stem[RUN_NAME_MAX_LEN + sizeof(RUN_AIRLOCK_ANSWERS)];
+    char verdict[160];
+    char identity[96];
+    KqrIdentity numbered;
+    unsigned int clear;
+    int gated;
+} RunAdmission;
+
+// The question `at` of `questions` read into `admission`, against the read list `read` of `size` bytes. The call reads
+// the pop's answer and the clear readings of the cross. It writes the identity where the gate calls its conference
+static void run_channel_admission_read(RunQuestion *const *questions, unsigned int at, int alone,
+                                       const unsigned char *read, unsigned long long size, RunAdmission *admission)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = admission, .bytes = sizeof(*admission), .val = 0);
+    char code_name[RUN_NAME_MAX_LEN];
+    char cases_name[RUN_NAME_MAX_LEN];
+    char answers_name[RUN_NAME_MAX_LEN];
+    run_channel_named(at, alone, code_name, cases_name, answers_name);
+    VerbaLinea stem_line = {admission->stem, sizeof(admission->stem), 0ULL};
+    mmgr_line_put(&stem_line, RUN_AIRLOCK_ANSWERS);
+    mmgr_line_put_max(&stem_line, answers_name,
+                      EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = answers_name,
+                                 .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "."));
+    mmgr_line_finish(&stem_line);
+    // the pop's answer, the gate's verdict with the part taken out: its first line
+    const QryRecord *const popped = s_round_records[at];
+    if (popped == NULL)
+    {
+        return;
+    }
+    const unsigned char *const answer = QRY_RECORD_BLOB(popped);
+    const unsigned long long answer_size = popped->blob_length;
+    char *const verdict = admission->verdict;
+    VerbaLinea verdict_line = {verdict, sizeof(admission->verdict), 0ULL};
+    mmgr_line_put_max(&verdict_line, (const char *)answer, (answer_size < 159ULL) ? answer_size : 159ULL);
+    mmgr_line_finish(&verdict_line);
+    verdict[EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = verdict, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                       .other = "\r\n")] = '\0';
+    admission->gated = run_channel_key_gated(verdict);
+    if (!admission->gated)
+    {
+        return;
+    }
+    // the clear readings of the question by the cross, the lines of the read list that start with its stem. They are
+    // of its probe place, or of every instruction of a question read whole, each `<operation> <low> <high>`
+    const size_t stem_length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = admission->stem, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    for (unsigned long long walk = s_spans_from[at]; walk < s_spans_to[at];)
+    {
+        const char *const line = (const char *)(read + walk);
+        const char *const end =
+            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line, .bytes = (size_t)(size - walk), .val = '\n');
+        const size_t length = (end != NULL) ? (size_t)(end - line) : (size_t)(size - walk);
+        walk += (unsigned long long)length + 1ULL;
+        admission->clear +=
+            ((length > stem_length) &&
+             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = line, .other = admission->stem, .bytes = stem_length) == 0) &&
+             (line[stem_length] == ' '))
+                ? 1u
+                : 0u;
+    }
+    if (admission->clear != 0u)
+    {
+        run_channel_identity(questions[at], &admission->numbered);
+        kqr_identity_text(&admission->numbered, admission->identity, sizeof(admission->identity));
+    }
+}
 
 // The conferences that the gate calls for the round that the airlock read last. Each is for a question of `questions`,
 // from `first` to `count`, where the pop gave a block under the key rule (RUN_GATE_KEY_RULE) as its answer. The call
@@ -16,14 +89,17 @@
 // Where the cross read any of it clear, the call passes the accounts: of the cross, of the gate and of the record. It
 // convenes the conference for each encoding (overseer_admission). Each admitted encoding is a lesson that the carrier
 // loads (--lessons), and the question goes in as the round goes to the carrier. Every other stays blocked. The call
-// traces each. The return is the count of lessons taught that the run did not block
+// traces each. The return is the count of lessons taught that the run did not block.
+//
+// The conferences of the round come from one read of the run before the first account
 static unsigned int run_channel_admitted(RunQuestion *const *questions, unsigned int first, unsigned int count,
                                          int alone)
 {
     const unsigned char *read = NULL;
     unsigned long long size = 0ULL;
     unsigned long long sequence = 0ULL;
-    if (!qry_member_blob(RUN_AIRLOCK_READ, &read, &size, &sequence) || (sequence < s_channel.airlock_began))
+    if ((count <= first) || !qry_member_blob(RUN_AIRLOCK_READ, &read, &size, &sequence) ||
+        (sequence < s_channel.airlock_began))
     {
         return 0u;
     }
@@ -31,67 +107,42 @@ static unsigned int run_channel_admitted(RunQuestion *const *questions, unsigned
     // each question on the read list, from one walk of the list
     run_channel_round_read(first, count, alone, RUN_AIRLOCK_ANSWERS, s_channel.airlock_began);
     run_channel_spans(read, size, first, count, alone);
+    // Each question of the round read once, in one cell at the count of the round. The call gives the cell back before
+    // it returns, and it goes on the temporary tier
+    RunAdmission *const admissions =
+        (RunAdmission *)platform_cell_taken((unsigned long long)(count - first) * sizeof(RunAdmission),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (admissions == NULL)
+    {
+        return 0u;
+    }
+    for (unsigned int at = first; at < count; at += 1u)
+    {
+        run_channel_admission_read(questions, at, alone, read, size, &admissions[at - first]);
+    }
+    (void)overseer_conferences_gathered(admissions[0].identity, sizeof(RunAdmission), count - first);
     unsigned int admitted = 0u;
     for (unsigned int at = first; at < count; at += 1u)
     {
-        char code_name[RUN_NAME_MAX_LEN];
-        char cases_name[RUN_NAME_MAX_LEN];
-        char answers_name[RUN_NAME_MAX_LEN];
-        char stem[RUN_NAME_MAX_LEN + sizeof(RUN_AIRLOCK_ANSWERS)];
-        run_channel_named(at, alone, code_name, cases_name, answers_name);
-        VerbaLinea stem_line = {stem, sizeof(stem), 0ULL};
-        mmgr_line_put(&stem_line, RUN_AIRLOCK_ANSWERS);
-        mmgr_line_put_max(&stem_line, answers_name,
-                          EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = answers_name,
-                                     .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "."));
-        mmgr_line_finish(&stem_line);
-        // the pop's answer, the gate's verdict with the part taken out: its first line
-        const QryRecord *const popped = s_round_records[at];
-        if (popped == NULL)
+        const RunAdmission *const admission = &admissions[at - first];
+        if (!admission->gated)
         {
             continue;
         }
-        const unsigned char *const answer = QRY_RECORD_BLOB(popped);
-        const unsigned long long answer_size = popped->blob_length;
-        char verdict[160];
-        VerbaLinea verdict_line = {verdict, sizeof(verdict), 0ULL};
-        mmgr_line_put_max(&verdict_line, (const char *)answer, (answer_size < 159ULL) ? answer_size : 159ULL);
-        mmgr_line_finish(&verdict_line);
-        verdict[EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = verdict, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                           .other = "\r\n")] = '\0';
-        if (!run_channel_key_gated(verdict))
-        {
-            continue;
-        }
-        // the clear readings of the question by the cross, the lines of the read list that start with its stem. They
-        // are of its probe place, or of every instruction of a question read whole, each `<operation> <low> <high>`
-        const size_t stem_length =
-            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = stem, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-        unsigned int clear = 0u;
-        for (unsigned long long walk = s_spans_from[at]; walk < s_spans_to[at];)
-        {
-            const char *const line = (const char *)(read + walk);
-            const char *const end = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line,
-                                                             .bytes = (size_t)(size - walk), .val = '\n');
-            const size_t length = (end != NULL) ? (size_t)(end - line) : (size_t)(size - walk);
-            walk += (unsigned long long)length + 1ULL;
-            clear += ((length > stem_length) &&
-                      (EMBED_CALL(memor.cmp, MemoriaCfg, .src = line, .other = stem, .bytes = stem_length) == 0) &&
-                      (line[stem_length] == ' '))
-                         ? 1u
-                         : 0u;
-        }
-        if (clear == 0u)
+        if (admission->clear == 0u)
         {
             run_channel_check_traced(
                 questions[at],
                 "still blocked: the gate blocks its key unknown, and the cross read nothing of it clear");
             continue;
         }
-        KqrIdentity numbered;
-        char identity[96];
-        run_channel_identity(questions[at], &numbered);
-        kqr_identity_text(&numbered, identity, sizeof(identity));
+        const char *const stem = admission->stem;
+        const char *const verdict = admission->verdict;
+        const char *const identity = admission->identity;
+        const KqrIdentity numbered = admission->numbered;
+        const unsigned int clear = admission->clear;
+        const size_t stem_length =
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = stem, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         // the accounts: the cross's reading, the gate's block, and what the record contains of the identity. The record
         // blocks an answer of the part. It admits a censored query, as the part never saw it, and the cross read it
         // clear now (run_channel_recorded)
@@ -196,6 +247,8 @@ static unsigned int run_channel_admitted(RunQuestion *const *questions, unsigned
         mmgr_line_finish(&message_line);
         run_channel_check_traced(questions[at], message);
     }
+    overseer_conferences_dropped();
+    platform_cell_released(admissions, platform_place_g_program_owner);
     return admitted;
 }
 

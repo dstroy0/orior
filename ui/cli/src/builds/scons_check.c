@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // scons_check.c: an SConstruct or SConscript checked. That is each SConscript that it reads that no file is at, with
 // `#` naming the folder of the SConstruct it belongs to. Also each name that it imports that no SConstruct or
 // SConscript of the tree exports, the first 400 of them read. Also the names that SCons gives a file, and what

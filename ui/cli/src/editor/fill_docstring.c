@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // fill_docstring.c: the paragraph of a Python docstring. The call finds the triple-quoted strings from the text's first
 // line, and takes the first that contains the cursor's line. Its paragraph is the lines around the cursor's that are
 // neither blank nor its quotes alone. The closing quotes stay inside the margin: the last word goes down a line where

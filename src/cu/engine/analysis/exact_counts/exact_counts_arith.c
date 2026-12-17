@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // exact_counts_arith.c: the arithmetic code of C13 against the counts of C0. A group of n symbols with counts c_v codes
 // each symbol drawn without replacement. Symbol i, with r = n - i symbols left, takes the share w / r of the interval.
 // Here w is the count of its value left. The product of the shares over the group is prod c_v! / n!. Thus the ideal

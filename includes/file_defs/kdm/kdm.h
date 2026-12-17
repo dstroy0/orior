@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // kdm.h: the .kdm of a part (kdm.oracle.tsv), a k-file that people read and write (kfile_lines.h):
 //   - its first line, `kdm <part>`.
 //   - its own section: the comments, the head of its rows, and the rows. Each row is an arrangement of primitives that

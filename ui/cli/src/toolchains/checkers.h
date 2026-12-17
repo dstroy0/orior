@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // checkers.h: checkers: the type checkers and linters that the reader names. Each is a toolchain of the manifest with a
 // `checker` that tells how it runs and how its findings read. The call finds a checker as it finds any toolchain, and a
 // checker needs nothing set up past its name.

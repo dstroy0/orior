@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // engine_no_device.c: the device as a C program with no part of it sees it. Such a program, arto among them, links
 // this file in place of engine_device.cu and the device's jobs. It reaches no device. The crystal's C pieces thus
 // lift, lower and seal on the host. The jobs below exist so that the program links. A request for one errors, as

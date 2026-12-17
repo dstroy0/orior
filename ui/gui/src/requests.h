@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // requests.h: the Requests view of the Comms pane. It is the table that the Comms table passes its head, rows and
 // presses to, while the Requests view shows. Its head is two rows of choices that the CLI answers
 // (requests/requests.h). They are Send and Copy as curl, then the environments, with the chosen one lit.

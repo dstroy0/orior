@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // schema.c: a JSON file checked: the faults that stopped its read, then its root against the schema that it names
 // or goes by. Also a schema that it names by a URL that impero stores nowhere, noted with the line that fetches it to
 // orior's own folder. The call does not check a file larger than CLI_SCHEMA_LARGEST. One check or completion runs at a

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // busy.c: the busy circle. The call makes its pictures in integers from the table of the turn as it comes, a whole
 // swirl in one cell. A frame works nothing out. The bits of the clock pick a stage, and the one blend of the raster
 // puts it over the pixels saved from under the circle

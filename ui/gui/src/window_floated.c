@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // window_floated.c: the floated tool's system window on the view's thread. View, Open Tool Window in a Window, moves
 // one tool's pane out of the main window into a window of its own. The pane keeps its state, and draws through its
 // table into this window's raster. Each input goes to the pane as the main window sends it to the side's pane.

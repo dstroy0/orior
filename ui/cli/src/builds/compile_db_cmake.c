@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // compile_db_cmake.c: a CMake build's entries, read from its file API reply. There is one for each source of each
 // target in the configuration that the build's folder names. Each is as the build's own compiler gets it, C and C++
 // alone. Each reply file stays mapped, and the call walks it by key in one pass. The call makes the entries straight

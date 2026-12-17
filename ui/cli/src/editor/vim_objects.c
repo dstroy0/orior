@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // vim_objects.c: Vim's text objects, the span that each takes about a place. That is a word, or a word of every
 // character but a blank, on the line. Also a quoted text on the line, or a bracketed text across the lines. Each is
 // inside its marks for i, and with them for a. For a, a word or a quote takes the blanks after it, or those before it

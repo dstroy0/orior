@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // interface_serve.c: the interface's container side. That is the processes that join, each in a place of its own. Each
 // has a thread that reads what it asks and a thread that sends it what it gets. The messages on its channels go in a
 // queue between them. A body past the capacity of a queued message goes in a region of the transfer layer
@@ -92,7 +92,7 @@ static int serve_recv(const CliCommsRecvCfg *args)
         return -1;
     }
     const embed_u32 ticket = EMBED_ATOMIC_ADD_32(&joined->claimed, 1u);
-    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     CliIpcEntry *const entry = &joined->entries[ticket & (CLI_IPC_ENTRIES - 1u)];
     // Explicit cast carries the entry's address as the pass's entry
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)entry;
@@ -102,7 +102,7 @@ static int serve_recv(const CliCommsRecvCfg *args)
     for (;;)
     {
         const unsigned int room = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &joined->queue_wake);
-        if (cli_ticket_room(&joined->ring, ticket) &&
+        if (ticket_order_room(&joined->ring, ticket) &&
             EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &joined->turnstiles, address,
                        &joined->ring, stamp, &seen))
         {
@@ -229,7 +229,7 @@ static void serve_drain(void *context)
         embed_word stamp = 0u;
         void *job = NULL;
         embed_word found = 0u;
-        if (cli_ticket_pushed(&joined->ring, joined->taken, &stamp) &&
+        if (ticket_order_pushed(&joined->ring, joined->taken, &stamp) &&
             // Explicit cast carries the place's address as the pass's entry
             EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &joined->turnstiles,
                        (embed_atomic_uptr_value)(embed_word)joined, &joined->ring, stamp, &job, &found))

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // reach.h: the open windows, as the command line finds them. Each window stores a file under windows/ in orior's home,
 // which only the reader can read. The file names its process, the tree it has open, its comms interface, and a
 // persistent key of the interface's. That key grants the channel `command` to send on, and those under `answer/` to

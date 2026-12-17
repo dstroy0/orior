@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # tessera's daemon, the one of the system, started by its socket. systemd passes the listening socket over as fd 3
 # (LISTEN_FDS=1), the daemon takes it in place of a socket of its own, and ends once it has held no job for its idle
 # time. The next connection starts it again.

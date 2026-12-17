@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // recent.h: the files opened last and the commands run last, newest first, CLI_RECENT_MAX of each, which the quick open
 // ranks first. Each list is in one cell with the size of its entries, and its rows are offsets into it. The call reads
 // it from orior's folder the first time a caller asks for either entry. It stores it there under `recent.files` and

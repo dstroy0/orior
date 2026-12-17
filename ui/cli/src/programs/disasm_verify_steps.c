@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // disasm_verify_steps.c: the verification's steps, each a program run with the toolchains' PATH within its patience.
 // First the tree's command line, built with link-time optimization, and the module's object lifted to IR with its
 // functions listed. Then their symbols listed from the program. Then the symbols' instructions read by the

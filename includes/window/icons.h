@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // icons.h: the icons of the window, the shapes that the top menu of the page shows. A folder for the files, a branch
 // for git, and a bell for notifications. Each is a path on a square of sixteen units, drawn in one line with round ends
 // and joins, its filled parts dots. Also the eye of the wordmark on its own box with its iris filled. The call draws an

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // servers_files.c: the files that the editor has open. As a file opens, the code passes it to its language's server
 // and to the plugins' servers of its language. It passes its text to the checkers, then each new text. As the editor
 // closes the file, the code lets it go, and orior's own read reads it again as the disk stores it. Where the tree's

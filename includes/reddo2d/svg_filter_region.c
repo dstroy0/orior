@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // svg_filter_region.c: the region of a filter of SVG and the subregions of its primitives. The region is a box of
 // the pixels of the paint. It holds the corners of the region of the filter through the transform of its target
 #include "../arith/arith.h"

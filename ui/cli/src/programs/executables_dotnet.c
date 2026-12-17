@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // executables_dotnet.c: what the call can report of a build that made its program, past what it loads. That is a .NET
 // program that needs a .NET runtime that a program opened on its own does not find. Also the modules that a PyInstaller
 // build warns that it did not find, which the tree's own code imports. Each goes with the hidden import that takes it

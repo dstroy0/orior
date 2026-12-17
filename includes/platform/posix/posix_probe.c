@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // posix_probe.c: the probe on POSIX: the rule that a signal names. The start itself is the platform's (platform.h)
 #include "../../../src/cu/transpiler/lstar/interface/interface_internal.h"
 #include "../platform.h"

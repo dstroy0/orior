@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // ruling.c: what the overseer rules. That is a lesson stored, what the overseer stated, the conference convened and
 // what it ruled, and the admission of a blocked encoding. Then what the lessons admit and block, and the lessons read,
 // passed and cleared
@@ -60,8 +60,8 @@ static void overseer_text_added(OverseerRuling *ruling, const char *text)
 }
 
 // the conference and the panic call, each every record of its name the run contains, gathered
-static unsigned char s_conference[QRY_WRITER_RING_BYTES / 2ULL];
-static unsigned char s_call[QRY_WRITER_RING_BYTES / 2ULL];
+unsigned char s_conference[OVERSEER_CONFERENCE_BYTES];
+static unsigned char s_call[OVERSEER_CONFERENCE_BYTES];
 
 int overseer_convened(const QryShared *run, const char *identity, int other_way_put, OverseerRuling *ruling)
 {
@@ -71,6 +71,7 @@ int overseer_convened(const QryShared *run, const char *identity, int other_way_
     char name[OVERSEER_NAME_MAX_LEN];
     overseer_conference_named(identity, name);
     const unsigned char *const conference = s_conference;
+    overseer_round_left();
     const unsigned long long gathered = qry_member_gathered(name, s_conference, sizeof(s_conference));
     const unsigned long long conference_size = (gathered == QRY_MEMBER_UNREAD) ? 0ULL : gathered;
     // a question that no party called a conference of, one answered as blocked or halted by the line, goes to no one
@@ -262,7 +263,11 @@ int overseer_admission(const QryShared *run, const char *identity, const char *e
     char name[OVERSEER_NAME_MAX_LEN];
     overseer_conference_named(identity, name);
     const unsigned char *const conference = s_conference;
-    const unsigned long long gathered = qry_member_gathered(name, s_conference, sizeof(s_conference));
+    // the conference that the round holds, or else every record of it that the run contains
+    unsigned long long kept_size = 0ULL;
+    const unsigned long long gathered = (overseer_round_conference(name, &kept_size) != NULL)
+                                            ? kept_size
+                                            : qry_member_gathered(name, s_conference, sizeof(s_conference));
     const unsigned long long conference_size = (gathered == QRY_MEMBER_UNREAD) ? 0ULL : gathered;
     if ((run == NULL) || (conference_size == 0ULL))
     {

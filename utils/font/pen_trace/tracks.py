@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #
 # A seed from the tracks of the strokes of a glyph. A file of tracks holds blocks of `glyph <name> [U+XXXX]`, then
 # one `track x y x y ...` line for each stroke in its order, then `end`. The points of a track are in any frame with

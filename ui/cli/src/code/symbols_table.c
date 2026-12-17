@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // symbols_table.c: the branches that the tree stores, their records in chunks of CLI_BRANCH_CHUNK places. Each chunk is
 // a movable cell, taken as the first place in it fills and given back as its last place empties. The chunks' tokens are
 // a static table. The call finds each branch by its path through a static order of the branches, sorted by the hash of

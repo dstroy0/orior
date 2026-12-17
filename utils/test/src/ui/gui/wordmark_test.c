@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // wordmark_test.c: the wordmark's check: made with no eye home, the eye lands home, the tree read is told, the eye's
 // square in the bar has a size once the eye is home and the eye is drawn on it, and TABVLA's way down and opacity stay
 // in their ranges

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // state_save.c: the window's changes stored in orior's own folder. That is each setting and each piece of state under
 // its key in its file, and each theme in a file of its own. Also each change not saved, in a file named by its key's
 // hash. The code writes each file beside itself and moves it over, which leaves it whole where the write fails

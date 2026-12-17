@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // comments_test.c: the review comments' check, the CLI's table and the Review pane. Three comments go on two files,
 // each with a new id. One resolves, and the pane orders each file's open comments before its resolved ones. A comment
 // sits at the nearest line with its text, as a list of lines has it and as the file on disk has it.

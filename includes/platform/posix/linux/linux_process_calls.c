@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // linux_process_calls.c: the calls of posix_kernel.h on Linux for processes, signals and threads, each through the
 // instruction of the system call. A thread is a clone of the process that shares its memory. It has a stack and
 // thread storage of its own, and its end wakes the futex of its number

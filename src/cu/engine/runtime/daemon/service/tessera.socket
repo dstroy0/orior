@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # tessera's socket, a systemd system unit: the one endpoint of the system's daemon, which gates the host's processors
 # and every GPU. Every user's client finds it at /run/tessera/tessera.sock, the path that tessera_path_endpoint names.
 # systemd makes the folder as root, and no other user writes it. Every user connects to the socket, and the daemon

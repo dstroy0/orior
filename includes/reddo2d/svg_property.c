@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // svg_property.c: the reads of the values of a property that take more than one read of svg_value.c. They are the
 // dashes of a stroke, the size and the weight of a font, and a url. The cascade calls them for their rows of the
 // table of properties (svg_style.c)

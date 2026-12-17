@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // remote_views.c: the files of the far tree that the window edits in the remote mode. The near end asks for a file's
 // text and sends each input and save, and the far end opens, edits and saves the file (remote_views.h)
 #include "remote_views.h"
@@ -568,13 +568,13 @@ void cli_remote_far_queued(CliRemoteLink *link, unsigned int channel, const unsi
     for (;;)
     {
         const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_far_wake);
-        if (cli_ticket_room(&s_far_ring, ticket))
+        if (ticket_order_room(&s_far_ring, ticket))
         {
             break;
         }
         EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_far_wake, .seen = seen);
     }
-    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     // Explicit cast carries the token of the cell as the place that the passes enter at, and as the job of the place
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)message;
     embed_u64 found = 0u;
@@ -591,7 +591,7 @@ static void views_far_moved(void)
     for (;;)
     {
         embed_word stamp = 0u;
-        if (!cli_ticket_pushed(&s_far_ring, s_far_taken, &stamp))
+        if (!ticket_order_pushed(&s_far_ring, s_far_taken, &stamp))
         {
             return;
         }

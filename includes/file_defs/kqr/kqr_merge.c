@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // kqr_merge.c: the record of a member put together with the records that the given runs contain. Each is a view of
 // the table of queries of its run (kqr.h, krep_viewed_at). The program stores some queries and samples into the
 // record, in the order of the runs. A query goes in where its identity is not in the record, or where it timed out in

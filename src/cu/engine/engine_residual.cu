@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // engine_residual.cu: the residual: keys, planes and their growth
 #include "../../../includes/platform/platform_device.h"
 #include "engine_internal.h"
@@ -169,7 +169,6 @@ extern "C" void engine_resident_release(void)
     unit_sweep_release();
     max_tree_resident_release();
     tower_resident_release();
-    compression_context_release();
     entry_spans_released();
     cycle_resident_release();
     cycle_record_sum_release();

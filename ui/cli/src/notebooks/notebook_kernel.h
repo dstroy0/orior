@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // notebook_kernel.h: an open notebook's kernel. The code reads the kernels that the machine has once, into one cell. It
 // picks one of them and starts it with the notebook receiver, the model its context. It runs a code cell on it, clears
 // its outputs, and binds its run to the id that the kernel's messages answer. Also the kernel interrupted, restarted

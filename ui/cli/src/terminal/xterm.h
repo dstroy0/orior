@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // xterm.h: a shell's output read as an xterm reads it, into the text that a terminal's pane shows. The text, stored
 // under `key`, is the only store. Each of the screen's rows is a line of it, and the lines above the main screen's
 // first are the history. A paged text's lines are in its file and the pages, and each edit goes through them. Thus the

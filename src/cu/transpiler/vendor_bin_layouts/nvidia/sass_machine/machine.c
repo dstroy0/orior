@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // machine.c: the machine file. The module holds a form of the machine, the exit encoding, the operations that
 // transfer control or wait, the barrier and the schedule. It takes the machine from text, writes and reads the runs,
 // the types and the answers, and writes and reads the file.
@@ -75,27 +75,11 @@ int sass_barrier_set(unsigned long long high, unsigned int first)
 
 unsigned int sass_operation_schedule(const SassMachine *machine, const char *operation, unsigned int *soonest)
 {
-    // The names before the first dot that NVIDIA's compiler gives a write barrier at every place, or a read barrier.
-    static const char *const s_late[] = {"LDG", "LDS", "S2R", "S2UR", "F2I", "I2F", "MUFU", "ATOMG"};
-    static const char *const s_store[] = {"STG", "STS", "STL", "ST", "RED"};
-    const size_t base = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = operation,
-                                   .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".");
     *soonest = SASS_STALL_MAX_LEN;
-    for (unsigned int at = 0u; at < (sizeof(s_late) / sizeof(s_late[0])); at += 1u)
+    const unsigned int named = sass_operation_schedule_named(operation);
+    if (named != SASS_SCHEDULE_FIXED)
     {
-        if ((EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_late[at], .cap = PLATFORM_TEXT_TO_TERMINATOR) == base) &&
-            (machine_text_order(operation, s_late[at], (size_t)(base)) == 0))
-        {
-            return SASS_SCHEDULE_LATE;
-        }
-    }
-    for (unsigned int at = 0u; at < (sizeof(s_store) / sizeof(s_store[0])); at += 1u)
-    {
-        if ((EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_store[at], .cap = PLATFORM_TEXT_TO_TERMINATOR) == base) &&
-            (machine_text_order(operation, s_store[at], (size_t)(base)) == 0))
-        {
-            return SASS_SCHEDULE_STORE;
-        }
+        return named;
     }
     for (unsigned int at = 0u; at < machine->soonests; at += 1u)
     {
@@ -146,35 +130,70 @@ int sass_machine_take(SassMachine *machine, const char *text, unsigned long long
     return 1;
 }
 
+// the place of the form of `machine` at the encoding `low` and `high` that answers `relation`, or machine->forms where
+// no form does
+static unsigned int machine_question_place(const SassMachine *machine, unsigned long long low, unsigned long long high,
+                                           const char *relation)
+{
+    unsigned int place = machine->forms;
+    for (unsigned int number = 0u; (number < machine->forms) && (place == machine->forms); number += 1u)
+    {
+        const SassForm *const form = &machine->form[number];
+        place = ((form->low == low) && (form->high == high) && (form->relation[0] != '\0') &&
+                 (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = form->relation, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                             .other = relation, .ci = EMBED_FALSE)))
+                    ? number
+                    : place;
+    }
+    return place;
+}
+
+// the form at `place` out of `machine`. The forms after it move up one place
+static void machine_form_out(SassMachine *machine, unsigned int place)
+{
+    EMBED_CALL(memor.move_down, MemoriaCfg, .dst = &machine->form[place], .src = &machine->form[place + 1u],
+               .bytes = (size_t)(machine->forms - place - 1u) * sizeof(machine->form[0]));
+    machine->forms -= 1u;
+}
+
+int sass_machine_form_left(SassMachine *machine, unsigned long long low, unsigned long long high, const char *relation)
+{
+    const unsigned int place = machine_question_place(machine, low, high, relation);
+    if (place == machine->forms)
+    {
+        return 0;
+    }
+    machine_form_out(machine, place);
+    return 1;
+}
+
 int sass_machine_take_related(SassMachine *machine, const char *text, unsigned long long low, unsigned long long high,
                               const char *relation, SassForm **taken)
 {
     SassInstructionParts parts;
     sass_instruction_read(text, &parts);
+    // A form at this encoding that answers this relation is the same question
+    unsigned int place_taken = machine_question_place(machine, low, high, relation);
     for (unsigned int number = 0u; number < machine->forms; number += 1u)
     {
-        SassForm *const form = &machine->form[number];
-        if (sass_form_same(form, &parts) &&
-            ((form->relation[0] == '\0') ||
-             (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = form->relation, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                         .other = relation, .ci = EMBED_FALSE))))
+        if (sass_form_same(&machine->form[number], &parts) &&
+            ((machine->form[number].relation[0] == '\0') ||
+             (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = machine->form[number].relation,
+                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = relation, .ci = EMBED_FALSE))))
         {
-            *taken = form;
+            // the form of this shape stays. The same question at another form now prints this shape, and it leaves
+            // the machine. The forms after it move up one place
+            if ((place_taken != machine->forms) && (place_taken != number))
+            {
+                machine_form_out(machine, place_taken);
+                number -= (place_taken < number) ? 1u : 0u;
+            }
+            *taken = &machine->form[number];
             return 1;
         }
     }
-    // A form at this encoding that answers this relation is the same question. The later answer replaces it at its
-    // place. Otherwise the instruction goes in a new form after the others
-    unsigned int place_taken = machine->forms;
-    for (unsigned int number = 0u; (number < machine->forms) && (place_taken == machine->forms); number += 1u)
-    {
-        const SassForm *const form = &machine->form[number];
-        place_taken = ((form->low == low) && (form->high == high) && (form->relation[0] != '\0') &&
-                       (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = form->relation,
-                                   .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = relation, .ci = EMBED_FALSE)))
-                          ? number
-                          : place_taken;
-    }
+    // the later answer replaces the same question at its place. Otherwise the instruction goes in a new form after the
+    // others
     if (place_taken == SASS_MACHINE_FORMS)
     {
         machine->refused += 1u;

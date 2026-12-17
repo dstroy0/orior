@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_runs.h: a run of a tree's Python tests: with pytest where the tree's Python has it, and with unittest where it
 // does not. The unittest runner runs the tests of its `TestCase`s. Its Rust tests run with cargo test in the same run,
 // as cargo_tests.h runs them. The call spreads the files of a run over the machine's cores, a process of pytest to each

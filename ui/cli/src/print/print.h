@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // print.h: how orior prints by itself, with no dialog of the system's. The code arranges a listing in pages (page.c)
 // and writes it as a PDF (pdf.c). Or impero draws it as pixels itself (font.c, font_outline.c, cli_raster.c,
 // raster_write.c). It goes from orior's own queue to a printer on the network by IPP (ipp.c, ipp_jobs.c) or its raw

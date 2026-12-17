@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // symbols_complete.c: the names that complete a word in a file of the tree. The tree's branch for the file holds the
 // names its last walk or save joined, each with what it is. The line under edit gives the rest: its own names, read
 // off that line alone. No call reads the text past that line or walks the file again

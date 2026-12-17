@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tools_build.c: a stale tool built into a folder. Every source gives an object under `<out>/objects/<name>`, and its
 // compile writes the dependency file `<object>.d` beside it. An object compiles where it or its dependency file is
 // not there, or where its source or a listed file is newer. The compilers run all at once.

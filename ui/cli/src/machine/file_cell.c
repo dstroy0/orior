@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // file_cell.c: a file's bytes read straight into one cell that a caller's owner holds, whole or a piece. Thus every
 // read of them stays in the pool that the cellblock bounds. That includes the word that a walk loads over a text's last
 // bytes

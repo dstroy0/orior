@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // schema_internal.h: what the schemas' reader shares. That is a JSON file read with the place of each of its values,
 // and what stopped its read. Also the schemas that a check reaches, each by its URL or its path, stored as JSON trees.
 // Also the check of a file's values against them (schema.c, schema_read.c, schema_bundled.c, schema_store.c,

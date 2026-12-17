@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // forms.cu: what a form's text states: its tokens, its launches, conditions and instructions, and what its opcode
 // controls, compares, operates on or commutes
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"

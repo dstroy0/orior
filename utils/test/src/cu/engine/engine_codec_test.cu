@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // engine_codec_test.cu: the codec of the engine from end to end, with the engine linked into the program. The test
 // writes one seeded sample as a .npy source. The ingest lifts it, codes it on the host, seals it, writes the crystal,
 // reads it back and verifies it. The proof of the set verifies the crystal again from the disk. The load must give
@@ -110,10 +110,15 @@ static long codec_test_bits_host(const int *values, const unsigned long long ext
         code.stream = &stream;
         code.error = &error;
         code.planes = 1u;
+        // the test keeps the bits alone, and so the stream's cells go back at once
+        CompressionCells cells;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = sizeof(cells), .val = 0);
+        code.cells = &cells;
         if (tower_host_lift(extent, coefficients, scratch, &floors) == 0L)
         {
             answer = compression_context_encode(&code);
         }
+        compression_cells_release(&cells);
     }
     platform_cell_released(scratch, place);
     platform_cell_released(coefficients, place);

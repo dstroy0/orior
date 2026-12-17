@@ -1,11 +1,11 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 """metrics.py: the measures of the math font's glyphs written as a C table, for the LaTeX preview's layout. Each row
 is a character, its advance, and how far its ink goes above and below the baseline, in the font's units. The rows go
 in the order of their characters, for a search by halves."""
 
 HEADER = """// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // latex_metrics.h: the measures of each character of the math face, ui/fonts/orior_math.ttf. They come from the same
 // run of utils/font/math_ttf that writes the face, and the face and the table change together (latex_metrics.c)
 #ifndef CLI_LATEX_METRICS_H
@@ -35,7 +35,7 @@ extern const CliLatexMetric g_cli_latex_metrics[CLI_LATEX_METRICS];
 """
 
 SOURCE_HEAD = """// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // latex_metrics.c: the table of latex_metrics.h
 #include "latex_metrics.h"
 

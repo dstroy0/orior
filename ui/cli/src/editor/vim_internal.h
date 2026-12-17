@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // vim_internal.h: what Vim's files share. That is the state, and the views with Vim's keys as rows of one cell in the
 // order of their keys. Each text is a part in a movable cell of its own bytes. Also the command parsed from the keys
 // typed, where a motion goes, and the span that an object or a selection takes. Also the steps that each file lends the

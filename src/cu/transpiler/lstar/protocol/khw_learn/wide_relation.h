@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // wide_relation.h: the wide relations: what the host computes in 64 bits for a case. The teacher reads each wide form
 // in two questions, the low word and the high word, and the check that checks them reads them here.
 #ifndef WIDE_RELATION_H

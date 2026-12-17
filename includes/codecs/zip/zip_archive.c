@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // zip_archive.c: the open of an archive and the walk of its entries
 #include "../../platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
@@ -12,16 +12,6 @@ static const unsigned char zip_end[4u] = {'P', 'K', 0x05u, 0x06u};
 static const unsigned char zip_wide_end[4u] = {'P', 'K', 0x06u, 0x06u};
 
 static const unsigned char zip_wide_locator[4u] = {'P', 'K', 0x06u, 0x07u};
-
-unsigned long long zip_load(const unsigned char *bytes, unsigned int count)
-{
-    unsigned long long value = 0ULL;
-    for (unsigned int place = count; place > 0u; place -= 1u)
-    {
-        value = (value << 8u) | (unsigned long long)bytes[place - 1u];
-    }
-    return value;
-}
 
 int zip_fits_memory(unsigned long long bytes)
 {
@@ -80,8 +70,11 @@ int zip_archive_open(const EngineIngestTools *tools, const char *path, ZipArchiv
         const unsigned char *const candidate = tail + at - 1ULL;
         const int signed_here =
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = candidate, .other = zip_end, .bytes = sizeof zip_end) == 0);
-        record =
-            (signed_here && ((at - 1ULL + 22ULL + zip_load(candidate + 20u, 2u)) == tail_bytes)) ? (at - 1ULL) : record;
+        record = (signed_here && ((at - 1ULL + 22ULL +
+                                   EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = candidate + 20u,
+                                              .width = MMGR_ENDIAN_16)) == tail_bytes))
+                     ? (at - 1ULL)
+                     : record;
     }
     if (!ZIP_CHECK(record != tail_bytes, path, error, ENGINE_ERROR_REQUEST))
     {
@@ -89,12 +82,16 @@ int zip_archive_open(const EngineIngestTools *tools, const char *path, ZipArchiv
         return 0;
     }
     const unsigned char *const end = tail + record;
-    unsigned long long disk = zip_load(end + 4u, 2u);
-    unsigned long long directory_disk = zip_load(end + 6u, 2u);
-    unsigned long long disk_entries = zip_load(end + 8u, 2u);
-    unsigned long long entries = zip_load(end + 10u, 2u);
-    unsigned long long directory_bytes = zip_load(end + 12u, 4u);
-    unsigned long long directory_offset = zip_load(end + 16u, 4u);
+    unsigned long long disk = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = end + 4u, .width = MMGR_ENDIAN_16);
+    unsigned long long directory_disk =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = end + 6u, .width = MMGR_ENDIAN_16);
+    unsigned long long disk_entries =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = end + 8u, .width = MMGR_ENDIAN_16);
+    unsigned long long entries = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = end + 10u, .width = MMGR_ENDIAN_16);
+    unsigned long long directory_bytes =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = end + 12u, .width = MMGR_ENDIAN_32);
+    unsigned long long directory_offset =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = end + 16u, .width = MMGR_ENDIAN_32);
     const unsigned long long end_offset = tail_start + record;
     platform_cell_released(tail, platform_place_g_program_owner);
     unsigned char locator[20u];
@@ -103,11 +100,15 @@ int zip_archive_open(const EngineIngestTools *tools, const char *path, ZipArchiv
                                     .bytes = sizeof zip_wide_locator) == 0);
     if (located)
     {
-        const unsigned long long record_offset = zip_load(locator + 8u, 8u);
+        const unsigned long long record_offset =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = locator + 8u, .width = MMGR_ENDIAN_64);
         unsigned char wide[56u];
-        if (!ZIP_CHECK((zip_load(locator + 4u, 4u) == 0ULL) && (zip_load(locator + 16u, 4u) <= 1ULL) &&
-                           (record_offset <= end_offset) && ((end_offset - record_offset) >= 56ULL),
-                       locator, error, ENGINE_ERROR_REQUEST) ||
+        if (!ZIP_CHECK(
+                (EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = locator + 4u, .width = MMGR_ENDIAN_32) == 0ULL) &&
+                    (EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = locator + 16u, .width = MMGR_ENDIAN_32) <=
+                     1ULL) &&
+                    (record_offset <= end_offset) && ((end_offset - record_offset) >= 56ULL),
+                locator, error, ENGINE_ERROR_REQUEST) ||
             !ZIP_IO(zip_fetch(tools, path, record_offset, 56ULL, wide), wide, error) ||
             !ZIP_CHECK(EMBED_CALL(memor.cmp, MemoriaCfg, .src = wide, .other = zip_wide_end,
                                   .bytes = sizeof zip_wide_end) == 0,
@@ -115,12 +116,12 @@ int zip_archive_open(const EngineIngestTools *tools, const char *path, ZipArchiv
         {
             return 0;
         }
-        disk = zip_load(wide + 16u, 4u);
-        directory_disk = zip_load(wide + 20u, 4u);
-        disk_entries = zip_load(wide + 24u, 8u);
-        entries = zip_load(wide + 32u, 8u);
-        directory_bytes = zip_load(wide + 40u, 8u);
-        directory_offset = zip_load(wide + 48u, 8u);
+        disk = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = wide + 16u, .width = MMGR_ENDIAN_32);
+        directory_disk = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = wide + 20u, .width = MMGR_ENDIAN_32);
+        disk_entries = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = wide + 24u, .width = MMGR_ENDIAN_64);
+        entries = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = wide + 32u, .width = MMGR_ENDIAN_64);
+        directory_bytes = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = wide + 40u, .width = MMGR_ENDIAN_64);
+        directory_offset = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = wide + 48u, .width = MMGR_ENDIAN_64);
     }
     else if (!ZIP_CHECK((entries != ZIP_HALF) && (directory_bytes != ZIP_WORD) && (directory_offset != ZIP_WORD), path,
                         error, ENGINE_ERROR_REQUEST))
@@ -175,9 +176,12 @@ int zip_entry_next(const ZipArchive *archive, unsigned long long *at, ZipEntry *
     {
         return 0;
     }
-    const unsigned long long name_length = zip_load(fixed + 28u, 2u);
-    const unsigned long long extra_length = zip_load(fixed + 30u, 2u);
-    const unsigned long long comment_length = zip_load(fixed + 32u, 2u);
+    const unsigned long long name_length =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = fixed + 28u, .width = MMGR_ENDIAN_16);
+    const unsigned long long extra_length =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = fixed + 30u, .width = MMGR_ENDIAN_16);
+    const unsigned long long comment_length =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = fixed + 32u, .width = MMGR_ENDIAN_16);
     const unsigned long long total = 46ULL + name_length + extra_length + comment_length;
     if (!ZIP_CHECK(total <= (archive->directory_bytes - start), fixed, error, ENGINE_ERROR_REQUEST))
     {
@@ -186,13 +190,13 @@ int zip_entry_next(const ZipArchive *archive, unsigned long long *at, ZipEntry *
     ZipEntry parsed = zip_empty_entry;
     parsed.name = fixed + 46u;
     parsed.name_length = name_length;
-    parsed.flags = zip_load(fixed + 8u, 2u);
-    parsed.method = zip_load(fixed + 10u, 2u);
-    parsed.crc = zip_load(fixed + 16u, 4u);
-    parsed.compressed = zip_load(fixed + 20u, 4u);
-    parsed.uncompressed = zip_load(fixed + 24u, 4u);
-    parsed.local_offset = zip_load(fixed + 42u, 4u);
-    unsigned long long disk = zip_load(fixed + 34u, 2u);
+    parsed.flags = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = fixed + 8u, .width = MMGR_ENDIAN_16);
+    parsed.method = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = fixed + 10u, .width = MMGR_ENDIAN_16);
+    parsed.crc = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = fixed + 16u, .width = MMGR_ENDIAN_32);
+    parsed.compressed = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = fixed + 20u, .width = MMGR_ENDIAN_32);
+    parsed.uncompressed = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = fixed + 24u, .width = MMGR_ENDIAN_32);
+    parsed.local_offset = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = fixed + 42u, .width = MMGR_ENDIAN_32);
+    unsigned long long disk = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = fixed + 34u, .width = MMGR_ENDIAN_16);
     const int wide_uncompressed = (parsed.uncompressed == ZIP_WORD);
     const int wide_compressed = (parsed.compressed == ZIP_WORD);
     const int wide_offset = (parsed.local_offset == ZIP_WORD);
@@ -202,8 +206,10 @@ int zip_entry_next(const ZipArchive *archive, unsigned long long *at, ZipEntry *
     unsigned long long walk = 0ULL;
     while ((extra_length - walk) >= 4ULL)
     {
-        const unsigned long long identity = zip_load(extra + walk, 2u);
-        const unsigned long long size = zip_load(extra + walk + 2u, 2u);
+        const unsigned long long identity =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = extra + walk, .width = MMGR_ENDIAN_16);
+        const unsigned long long size =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = extra + walk + 2u, .width = MMGR_ENDIAN_16);
         if (!ZIP_CHECK(size <= (extra_length - walk - 4ULL), extra, error, ENGINE_ERROR_REQUEST))
         {
             return 0;
@@ -218,13 +224,20 @@ int zip_entry_next(const ZipArchive *archive, unsigned long long *at, ZipEntry *
                 return 0;
             }
             unsigned long long place = 0ULL;
-            parsed.uncompressed = wide_uncompressed ? zip_load(field + place, 8u) : parsed.uncompressed;
+            parsed.uncompressed = wide_uncompressed ? EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = field + place,
+                                                                 .width = MMGR_ENDIAN_64)
+                                                    : parsed.uncompressed;
             place += wide_uncompressed ? 8ULL : 0ULL;
-            parsed.compressed = wide_compressed ? zip_load(field + place, 8u) : parsed.compressed;
+            parsed.compressed = wide_compressed ? EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = field + place,
+                                                             .width = MMGR_ENDIAN_64)
+                                                : parsed.compressed;
             place += wide_compressed ? 8ULL : 0ULL;
-            parsed.local_offset = wide_offset ? zip_load(field + place, 8u) : parsed.local_offset;
+            parsed.local_offset =
+                wide_offset ? EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = field + place, .width = MMGR_ENDIAN_64)
+                            : parsed.local_offset;
             place += wide_offset ? 8ULL : 0ULL;
-            disk = wide_disk ? zip_load(field + place, 4u) : disk;
+            disk = wide_disk ? EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = field + place, .width = MMGR_ENDIAN_32)
+                             : disk;
             widened = 1u;
         }
         walk += 4ULL + size;

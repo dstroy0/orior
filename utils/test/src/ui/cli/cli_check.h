@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cli_check.h: the checks of orior's C side: each printed as it is made, `ok` or `FAIL` and what it checks, and their
 // count and failures printed last as the harness reads them, `N checks, M failed` (cli_check.c)
 #ifndef CLI_CHECK_H

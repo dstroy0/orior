@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // atlas.h: the atlas of Spine, which builds on the atlas of libGDX. It is a text of pages, each with its regions. A
 // page begins at the first line and after each blank line. Its first line is the name of its PNG file, and its keys
 // follow. Each other line with no `:` begins a region, and the keys after it are the region's.

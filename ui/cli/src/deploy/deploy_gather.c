@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // deploy_gather.c: whether a deployment's patterns leave out a file, and the mode that git's index gives a file, else
 // the one that it has here. Also a release's name by the time that the call makes it
 #include "../command_line/pool.h"

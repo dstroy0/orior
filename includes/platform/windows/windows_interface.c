@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // windows_interface.c: the interface on Windows. It is a named pipe of the container's own, and it takes no one from
 // another machine. The pipe opens for overlapped work. Then a read and a write go on at the same time on one end, and
 // the call waits for each alone. An instance waits from the start. When a process joins an instance, the next

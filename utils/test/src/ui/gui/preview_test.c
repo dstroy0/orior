@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // preview_test.c: the preview part's check on a tree of its own, a Markdown file open as a view: with the mode off the
 // frame has no preview and nothing is drawn; beside, the items are drawn in the editor's right half and the editor
 // retains its left; alone, the preview fills the editor's rectangle; the wheel moves the top by whole rows and no

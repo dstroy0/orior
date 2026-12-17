@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // zarr_read.c: the shard index, fill and the read
 #include "../../platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
@@ -28,12 +28,16 @@ static int zarr_shard_index(ZarrWalk *walk, const char *path, long long file_byt
              (zarr_file_read(walk, path, at, index_bytes, raw) == (long long)index_bytes);
     if (ok && (layout->index_chain.crc32c != 0u))
     {
-        ok = (zarr_crc32c(raw, index_bytes - 4ULL) == (unsigned int)zarr_little(&raw[index_bytes - 4ULL], 4u));
+        ok = (zarr_crc32c(raw, index_bytes - 4ULL) == (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg,
+                                                                               .src = &raw[index_bytes - 4ULL],
+                                                                               .width = MMGR_ENDIAN_32));
     }
     for (unsigned long long word = 0ULL; ok && (word < (entries * 2ULL)); word += 1ULL)
     {
         index[word] =
-            (layout->index_big_endian != 0u) ? zarr_big(&raw[word * 8ULL], 8u) : zarr_little(&raw[word * 8ULL], 8u);
+            (layout->index_big_endian != 0u)
+                ? EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = &raw[word * 8ULL], .width = MMGR_ENDIAN_64)
+                : EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &raw[word * 8ULL], .width = MMGR_ENDIAN_64);
     }
     platform_cell_released(raw, platform_place_g_program_owner);
     if (ok == 0)
@@ -135,15 +139,18 @@ static int zarr_leaf(ZarrWalk *walk, const unsigned long long *position)
         if (layout->format == ZARR_FORMAT_N5)
         {
             const unsigned int head = 4u + (4u * rank);
-            if (((unsigned long long)taken < head) || (zarr_big(walk->raw, 2u) != 0ULL) ||
-                (zarr_big(&walk->raw[2], 2u) != (unsigned long long)rank))
+            if (((unsigned long long)taken < head) ||
+                (EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = walk->raw, .width = MMGR_ENDIAN_16) != 0ULL) ||
+                (EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = &walk->raw[2], .width = MMGR_ENDIAN_16) !=
+                 (unsigned long long)rank))
             {
                 return 0;
             }
             expected = walk->element_bytes;
             for (unsigned int axis = 0u; axis < rank; axis += 1u)
             {
-                actual[rank - 1u - axis] = zarr_big(&walk->raw[4u + (4u * axis)], 4u);
+                actual[rank - 1u - axis] = EMBED_CALL(magna_extremitas.rd, EndianCfg,
+                                                      .src = &walk->raw[4u + (4u * axis)], .width = MMGR_ENDIAN_32);
                 if ((actual[rank - 1u - axis] == 0ULL) || (actual[rank - 1u - axis] > walk->leaf[rank - 1u - axis]))
                 {
                     return 0;

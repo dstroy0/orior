@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // svg_filter.c: the filters of SVG. A layer with a filter goes through it before its clip and its mask. The region of
 // the filter is its x, y, width and height, in the box of the shapes for objectBoundingBox, the default. The
 // primitives go in the order of the file, each into a result of the region.

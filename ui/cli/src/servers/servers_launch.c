@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // servers_launch.c: a server started. The call finds its program the way that its toolchain finds programs. Its options
 // are the projects that it gets, and what a tree adds whose code runs or stays off. Its environment is the PATH that
 // every step runs with. Also clangd given the build's database and its compilers, and Visual Studio's environment where

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // qry.h: query runs as the window watches them, each a .qry in a folder of runs. The window reads them through the
 // run's member and the .qry reader (`qry_member.h`, `qry_read.h`), never a copy of them. The file qry.c reads and
 // appends, qry_queue.c queues the backend's records, and qry_listed.c lists a tree's runs for the Runs pane

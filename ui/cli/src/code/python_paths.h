@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // python_paths.h: the folders that a tree's Python scripts put on `sys.path` as they run, read from their text with no
 // setup. Python's server then searches for the modules that the scripts import from them. A script that writes
 // `sys.path.insert(0, os.path.join(ROOT, "src", "python"))` names a folder. Its server knows nothing of that folder

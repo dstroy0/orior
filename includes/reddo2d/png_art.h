@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // png_art.h: art drawn as PNG files, one file for each part. The path of a file in the folder of the art names its
 // part as a chain. Each folder and each dot of the file name begin a link, and the end `.png` goes. Thus
 // `hero/arm.left.png` is the part hero.arm.left, as an SVG group of that chain is.

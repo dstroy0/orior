@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // servers_edits.c: a server's workspace edit written as each file's edits. They go in a cell counted to the edit's
 // files and edits before the call reads them. An edit of a file that its server gets as a slice is an edit of the file
 // that its lines came from. One on a bracket that the slice closes is none

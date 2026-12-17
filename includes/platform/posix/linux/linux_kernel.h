@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // linux_kernel.h: the calls of the kernel of Linux, with no C library. Each call goes to the kernel through the
 // instruction of the system call of the processor, x86-64 or AArch64. A call answers its result, or the negated number
 // of its error, from -4095 to -1, as the kernel gives it. The numbers of the calls are those of each architecture

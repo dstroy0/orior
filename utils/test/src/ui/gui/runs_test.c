@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // runs_test.c: the Runs pane's check: a tree with a folder of one run and an overseer's lessons lists a folder row, a
 // run row with its bytes, the lessons' head and a lesson a row; a tree without a run lists one row that reads so; no
 // run live, nothing is listed again until the watch marks a run written; the run's row pressed opens it, its records

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // rings.h: the one aligned block that every ring of the process puts its bytes in. A ring's record is its module's,
 // settled by the linker. Its bytes are a part of this block, each part on a CLI_RINGS_ALIGN boundary, with the size
 // that the module's own counts give. Nothing of a ring comes from the shared cells. Thus no ring punches a hole in the

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // servers_running.c: the running servers, each with its toolchain's id, its program's name, its process and the files
 // that it has open. Also the toolchains whose servers serve a language. Then servers stopped with no wait, each told to
 // end on a thread of the servers'. Or every one stopped and waited on as the app closes.

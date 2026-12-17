@@ -85,8 +85,8 @@ def main():
 
     lines = []
     lines.append("// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>")
-    lines.append("// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR "
-                 "LicenseRef-Educational")
+    lines.append("// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR "
+                 "LicenseRef-Commercial OR LicenseRef-Educational")
     lines.append("/**")
     lines.append(" * @file qconstants.cuh")
     lines.append(" * @brief GENERATED from dn_const/dn_constants.csv. Do not edit; regenerate.")

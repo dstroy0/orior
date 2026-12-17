@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # Builds casmi_driver (src/casmi_driver) with the engine it runs on, its core and the modules it reaches beside it.
 # It builds the tessera daemon of the device beside it too. Arguments are architectures, sm_86 and the like
 set -u

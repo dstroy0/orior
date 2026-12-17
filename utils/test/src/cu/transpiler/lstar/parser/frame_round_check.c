@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // frame_round_check.c: the frame round of a pass that does not discover, khw_frame_round with `discover` 0, over a
 // kernel of three places on the check's carrier (overseer_carrier frame). Place 0 holds the lane encoding and place 1
 // holds the block encoding. The probe place, place 2, holds the exit encoding, and that is the unreached encoding.
@@ -47,8 +47,10 @@ static void kernel_written(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_kernel_text, .bytes = sizeof(s_kernel_text), .val = 0);
     for (unsigned int place = 0u; place < 3u; place += 1u)
     {
-        khw_word_write(&s_kernel_text[place * KHW_INSTRUCTION], 0u, s_low[place]);
-        khw_word_write(&s_kernel_text[place * KHW_INSTRUCTION], 8u, s_high[place]);
+        (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = &s_kernel_text[place * KHW_INSTRUCTION],
+                         .val = s_low[place], .width = MMGR_ENDIAN_64);
+        (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = &s_kernel_text[place * KHW_INSTRUCTION] + 8u,
+                         .val = s_high[place], .width = MMGR_ENDIAN_64);
     }
     s_kernel_places = 3u;
     s_opening_places = 0u;

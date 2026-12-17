@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // diff_view_open.c: the view, opened from its source. The code copies the sources into the view's own bytes with the
 // bar's label and the sides sentence. Also the sentence for two texts that do not differ, and the clipboard's text into
 // a movable cell. It reads each side's text. A file's comes from the open view on it, else from the file under a key of

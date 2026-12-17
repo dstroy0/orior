@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gui_quick.c: the quick open's box near the top of the work. It holds the field with the typed text and its caret, and
 // the rows as the CLI lists them under it. The box passes each key, text, press and wheel to the CLI's quick open
 #include "quick.h"

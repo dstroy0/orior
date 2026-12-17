@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // svg_paint_test.c: the check of the paint of SVG into a raster. A fill covers its shape, a stroke covers its line, and
 // each goes over what the raster holds at its opacity. A linear and a radial gradient run from their first stop to
 // their last, and a url that names nothing takes the paint after it.

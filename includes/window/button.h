@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // button.h: a group of buttons as beads of water on the glass. It is the tools of the side menu, the tools of the top
 // menu, or the window controls. The atlas of their beads lies over a segment of the bead part of the block. The call
 // bakes it in the bead colors of the palette, under the lights of the window. Each button has its press, a slide from

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // kcr_codec.h: the engine's context coder of a lattice of ints, lossless, on the host. Two paths code a lattice. The
 // tower path codes the coefficients of the engine's tower (tower_host_lift_by), coarse floor first. The plane path
 // predicts each sample from the samples coded before it and codes the residual. Both code each value with an adaptive

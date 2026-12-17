@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // db_pane.c: the Database pane's state, its rows and its runs. The connections that the tree lists are in one movable
 // cell sized to them. That cell holds the open one of each, each transaction's state, and the kept tree of each. The
 // code lays them out in a cell of the read and writes them once. A read again matches the open ones by name, and the
@@ -59,13 +59,13 @@ static void pane_end_pushed(CliDbPaneRunning *run)
     for (;;)
     {
         const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_end_wake);
-        if (cli_ticket_room(&s_ends, ticket))
+        if (ticket_order_room(&s_ends, ticket))
         {
             break;
         }
         EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_end_wake, .seen = seen);
     }
-    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     // Explicit cast carries the address of the run as the place that the passes enter at
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)run;
     embed_u64 found = 0u;
@@ -83,7 +83,7 @@ static void pane_end_pushed(CliDbPaneRunning *run)
 static int pane_end_taken(void)
 {
     embed_word stamp = 0u;
-    if (!cli_ticket_pushed(&s_ends, s_end_taken, &stamp))
+    if (!ticket_order_pushed(&s_ends, s_end_taken, &stamp))
     {
         return 0;
     }

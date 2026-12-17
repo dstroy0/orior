@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // relation_check.c: khw_relation_of reads the relation of a form over the cases of the union, and khw_relation_settled
 // keeps the plain read or the guarded read.
 //
@@ -17,8 +17,11 @@
 //
 //   listed     khw_predicates_listed changes a seed by the predicate runs of a form of the machine file. That form has
 //              the operation key of the seed. P0 goes into the predicate run at the place of the answer. The bits of
-//              the form go into each predicate run that has no place. A bit of no printed operand stays as the seed
-//              has it. A seed of a key that no form has stays as it was.
+//              the form go into its combined predicate. Each other bit stays as the seed has it. A seed of a key that
+//              no form has stays as it was.
+//
+//   joined     the combined predicate is the predicate run with no place that a tied run follows. Another predicate
+//              run with no place keeps the bits of the seed.
 //
 //   kept       khw_predicates_kept does the same over the machine file that the pass keeps (khw_machine_kept). Before
 //              the pass keeps one, the call lists no form.
@@ -230,6 +233,218 @@ static void untied_checked(void)
     check_that(khw_forms_untied(s_untied, 1u) == 1u, "untied: a form that the list holds goes in once");
     s_names = 0u;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = 5u * sizeof(s_named[0]), .val = 0);
+}
+
+// `form` of the working set at the encoding `low` and `high`, classified, with the one run `first` to `last` at
+// `place` of the type `type`
+static void named_form(KhwAnswered *form, unsigned long long low, unsigned long long high, unsigned int first,
+                       unsigned int last, unsigned int place, unsigned int type)
+{
+    form->phase = KHW_PHASE_CLASSIFIED;
+    form->frame = (unsigned int)FRAME_RELATION_COUNT;
+    form->anchor = (unsigned int)LADDER_ANCHOR_COUNT;
+    form->wide = (unsigned int)WIDE_RELATION_COUNT;
+    form->low = low;
+    form->high = high;
+    form->runs = 1u;
+    form->first[0] = first;
+    form->last[0] = last;
+    form->place[0] = place;
+    form->type[0] = type;
+}
+
+// A working set of six forms. The first three are a wide store with its register at bit 15, the same store with its
+// register at 32 to 39, and the first store turned. The last three are a ladder add with its answer at bit 18, at 16 to
+// 23, and with a flag at bit 72. The list takes the first and the fourth, and each once
+static void parted_checked(void)
+{
+    static KhwAnswered *s_parted[KHW_FORMS];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = 6u * sizeof(s_named[0]), .val = 0);
+    named_form(&s_named[0], 0x0000000604007986ULL, 0x000fe2000c101b24ULL, 15u, 15u, 1u, KHW_TYPE_REGISTER);
+    named_form(&s_named[1], 0x0000000604007986ULL, 0x000fe2000c101b24ULL, 32u, 39u, 1u, KHW_TYPE_REGISTER);
+    named_form(&s_named[2], 0x0000000604007986ULL, 0x000fe2000c101b24ULL, 15u, 15u, 1u, KHW_TYPE_REGISTER);
+    named_form(&s_named[3], 0x0000000700077210ULL, 0x004fca0007ffe0ffULL, 18u, 18u, 2u, KHW_TYPE_REGISTER);
+    named_form(&s_named[4], 0x0000000700077210ULL, 0x004fca0007ffe0ffULL, 16u, 23u, 2u, KHW_TYPE_REGISTER);
+    named_form(&s_named[5], 0x0000000700077210ULL, 0x004fca0007ffe0ffULL, 72u, 72u, KHW_PLACE_NONE, KHW_TYPE_REGISTER);
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        s_named[at].wide = (unsigned int)WIDE_STORE;
+    }
+    s_named[2].phase = KHW_PHASE_TURNED;
+    for (unsigned int at = 3u; at < 6u; at += 1u)
+    {
+        s_named[at].anchor = (unsigned int)LADDER_ADD;
+    }
+    s_names = 6u;
+    check_that((khw_forms_parted(s_parted, 0u) == 2u) && (s_parted[0] == &s_named[0]) && (s_parted[1] == &s_named[3]),
+               "parted: a classified form with a placed register run in part of a register field goes in, no other");
+    check_that(khw_forms_parted(s_parted, 2u) == 2u, "parted: a form that the list holds goes in once");
+    s_names = 0u;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = 6u * sizeof(s_named[0]), .val = 0);
+}
+
+// Lines of the machine file read back as forms (khw_machine_form_answered). One is a stored ladder take with its
+// register runs in parts of the fields, and one is a predicate form with tied runs. The filter
+// (khw_form_kept_asked) takes the take, and does not take it where a field is whole or the working set holds it. The
+// line leaves the machine file (khw_form_kept_left) where the part answers it otherwise
+static void kept_checked(void)
+{
+    static const char s_take[] = "form IADD register,register,register- 0x8000010700077210 0x004fca0007ffe0ff "
+                                 "0:12-14:2;0:15-15:2;0:16-16:2;0:18-18:2;1:24-27:0;2:32-34:1;8:63-63:-;0:74-74:2 "
+                                 "ladder.take 0 IADD R1, R0, -R7";
+    static const char s_same[] =
+        "form ISETP.EQ.AND predicate,predicate,register,register,predicate 0x000000070007720c "
+        "0x000fda0007f02670 8:12-14:-;8:15-15:-;2:24-27:0;3:32-34:1;4:74-74:!;8:76-76:-;"
+        "0:77-78:-;1:81-83:2;4:87-89:-;4:90-90:! ladder.same 1 ISETP.EQ.AND P1, P0, R0, R7, PT";
+    KhwAnswered kept;
+    check_that(khw_machine_form_answered(s_take, &kept) && (kept.low == 0x8000010700077210ULL) &&
+                   (kept.high == 0x004fca0007ffe0ffULL) && (kept.anchor == (unsigned int)LADDER_TAKE) &&
+                   (kept.frame == (unsigned int)FRAME_RELATION_COUNT) &&
+                   (kept.wide == (unsigned int)WIDE_RELATION_COUNT) && (kept.phase == KHW_PHASE_CLASSIFIED) &&
+                   (kept.signed_read == 0) && (kept.runs == 8u) && (kept.first[4] == 24u) && (kept.last[4] == 27u) &&
+                   (kept.place[4] == 0u) && (kept.type[4] == KHW_TYPE_REGISTER) && (kept.place[6] == KHW_PLACE_NONE) &&
+                   (kept.type[6] == KHW_TYPE_REGISTER),
+               "kept: a stored ladder form reads back with its encoding, relation and runs");
+    check_that(khw_machine_form_answered(s_same, &kept) && (kept.anchor == (unsigned int)LADDER_SAME) &&
+                   (kept.signed_read == 1) && (kept.runs == 10u) && (kept.type[2] == KHW_TYPE_REGISTER) &&
+                   (kept.place[2] == 0u) && (kept.type[4] == KHW_TYPE_TIED) && (kept.place[4] == KHW_PLACE_NONE) &&
+                   (kept.type[6] == KHW_TYPE_PREDICATE) && (kept.type[7] == KHW_TYPE_PREDICATE) &&
+                   (kept.place[7] == 2u),
+               "kept: a stored predicate form reads its predicate and tied runs by their operand types");
+    check_that(!khw_machine_form_answered("forms 2", &kept) && !khw_machine_form_answered("part sm_86", &kept),
+               "kept: a line that is no form reads as none");
+    (void)khw_machine_form_answered(s_take, &kept);
+    s_names = 0u;
+    check_that(khw_form_kept_asked(&kept), "kept: a stored ladder form with a register run in part of a field goes in");
+    s_named[0] = kept;
+    s_names = 1u;
+    check_that(!khw_form_kept_asked(&kept), "kept: a stored form that the working set holds does not go in");
+    s_names = 0u;
+    kept.runs = 3u;
+    kept.first[0] = 16u;
+    kept.last[0] = 23u;
+    kept.place[0] = 2u;
+    kept.first[1] = 24u;
+    kept.last[1] = 31u;
+    kept.first[2] = 32u;
+    kept.last[2] = 39u;
+    kept.place[2] = 1u;
+    kept.type[2] = KHW_TYPE_REGISTER;
+    check_that(!khw_form_kept_asked(&kept), "kept: a stored form with whole register fields does not go in");
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = sizeof(s_named[0]), .val = 0);
+    // the stored line leaves where the part answers no relation for it, or another relation, or answers at another
+    // encoding. It stays where the part answers its relation at its encoding
+    KhwAnswered asked = kept;
+    check_that(!khw_form_kept_left(&kept, 1, &asked), "kept: a line answered at its relation and encoding stays");
+    check_that(khw_form_kept_left(&kept, 0, &asked), "kept: a line that answers no relation leaves");
+    asked.anchor = (unsigned int)LADDER_COPY;
+    check_that(khw_form_kept_left(&kept, 1, &asked), "kept: a line that answers another relation leaves");
+    asked.anchor = kept.anchor;
+    asked.high = kept.high ^ 0x0000000007800000ULL;
+    check_that(khw_form_kept_left(&kept, 1, &asked), "kept: a line that answers at another encoding leaves");
+    // A copy is the answer of the plain read where the probe writes no register. Thus a stored predicate line that
+    // answers copy answers no relation. A stored register line that answers copy answers it
+    asked = kept;
+    asked.anchor = (unsigned int)LADDER_COPY;
+    check_that(khw_form_kept_answered(&kept, 1, &asked), "kept: a register line that answers copy answers it");
+    check_that(!khw_form_kept_answered(&kept, 0, &asked), "kept: a line that answers nothing answers no relation");
+    KhwAnswered predicate;
+    (void)khw_machine_form_answered(s_same, &predicate);
+    asked = predicate;
+    asked.anchor = (unsigned int)LADDER_COPY;
+    check_that(!khw_form_kept_answered(&predicate, 1, &asked),
+               "kept: a predicate line that answers copy answers no relation");
+    asked.anchor = (unsigned int)LADDER_LESS;
+    check_that(khw_form_kept_answered(&predicate, 1, &asked),
+               "kept: a predicate line that answers a predicate relation answers it");
+}
+
+// The questions of the register pass of a ladder form, two for each of its three register fields, pooled over the
+// case. Each field answers `answered` with the first register, then the second register
+static unsigned int ladder_settings_answered(const KhwStaged *stage, const unsigned long long answered[3][2])
+{
+    khw_round_emptied();
+    const unsigned int at = s_pooled;
+    for (unsigned int field = 0u; field < 3u; field += 1u)
+    {
+        for (unsigned int setting = 0u; setting < 2u; setting += 1u)
+        {
+            const unsigned int pooled = khw_pooled(KHW_PLACES, 0ULL, 0ULL, stage->word, 1u);
+            s_pool[pooled].outcome = RUN_ANSWERED;
+            s_pool[pooled].answered[0] = answered[field][setting];
+        }
+    }
+    return at;
+}
+
+// The register read of the ladder add `IADD R7, R0, R7` with its runs as the turns found them. They are the guard,
+// the bit that negates it, bits 16 and 18 of the destination, part of each source and a flag at bit 72. Its register
+// fields are the destination at 16 to 23 and the sources at 24 to 31 and 32 to 39. Each goes whole to the first and
+// the second register. The case is 3 and 5: the add answers 8, the first word twice 6 and the second word twice 10
+static void ladder_registers_checked(void)
+{
+    static const unsigned int s_first[7] = {12u, 15u, 16u, 18u, 24u, 32u, 72u};
+    static const unsigned int s_last[7] = {14u, 15u, 16u, 18u, 27u, 34u, 72u};
+    KhwAnswered form;
+    form_cleared(&form);
+    form.low = 0x0000000700077210ULL;
+    form.high = 0x004fca0007ffe0ffULL;
+    form.anchor = (unsigned int)LADDER_ADD;
+    form.frame = (unsigned int)FRAME_RELATION_COUNT;
+    form.wide = (unsigned int)WIDE_RELATION_COUNT;
+    form.phase = KHW_PHASE_TURNED;
+    form.runs = 7u;
+    for (unsigned int run = 0u; run < 7u; run += 1u)
+    {
+        form.first[run] = s_first[run];
+        form.last[run] = s_last[run];
+        form.place[run] = KHW_PLACE_NONE;
+    }
+    unsigned int field_first[KHW_RUNS];
+    unsigned int field_bits[KHW_RUNS];
+    check_that((khw_register_fields(&form, field_first, field_bits) == 3u) && (field_first[0] == 16u) &&
+                   (field_first[1] == 24u) && (field_first[2] == 32u) && (field_bits[0] == 8u),
+               "ladder: the register fields of a ladder form hold its runs and a register of the kernel");
+    KhwStaged stage;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage, .bytes = sizeof(stage), .val = 0);
+    stage.form = &form;
+    stage.count = 1u;
+    stage.word[0][0] = 3u;
+    stage.word[0][1] = 5u;
+    const unsigned long long answered[3][2] = {{5ULL, 8ULL}, {8ULL, 10ULL}, {6ULL, 8ULL}};
+    khw_ladder_registers_read(&form, ladder_settings_answered(&stage, answered), &stage);
+    check_that((form.phase == KHW_PHASE_CLASSIFIED) && (form.runs == 3u) && (form.first[0] == 16u) &&
+                   (form.last[0] == 23u) && (form.place[0] == 2u) && (form.first[1] == 24u) && (form.last[1] == 31u) &&
+                   (form.place[1] == 0u) && (form.first[2] == 32u) && (form.last[2] == 39u) && (form.place[2] == 1u),
+               "ladder: the destination and the two sources read whole, and no run outside a register field stays");
+    khw_round_emptied();
+    // `ISETP.NE.AND P0, PT, R0, R7, PT` with its runs as the predicate read keeps them. Its sources are at bit 27 and
+    // bit 32. They go whole to 24 to 31 and 32 to 39, and every other run stays as it is
+    static const unsigned int s_predicate_first[7] = {12u, 15u, 27u, 32u, 75u, 81u, 87u};
+    static const unsigned int s_predicate_last[7] = {14u, 15u, 27u, 32u, 76u, 83u, 89u};
+    static const unsigned int s_predicate_place[7] = {KHW_PLACE_NONE, KHW_PLACE_NONE, 0u, 1u, KHW_PLACE_NONE, 2u,
+                                                      KHW_PLACE_NONE};
+    static const unsigned int s_predicate_type[7] = {KHW_TYPE_PREDICATE, KHW_TYPE_REGISTER, KHW_TYPE_REGISTER,
+                                                     KHW_TYPE_REGISTER,  KHW_TYPE_REGISTER, KHW_TYPE_PREDICATE,
+                                                     KHW_TYPE_PREDICATE};
+    form_cleared(&form);
+    form.high = 0x000fc80003f05100ULL;
+    form.anchor = (unsigned int)LADDER_APART;
+    form.frame = (unsigned int)FRAME_RELATION_COUNT;
+    form.wide = (unsigned int)WIDE_RELATION_COUNT;
+    form.runs = 7u;
+    for (unsigned int run = 0u; run < 7u; run += 1u)
+    {
+        form.first[run] = s_predicate_first[run];
+        form.last[run] = s_predicate_last[run];
+        form.place[run] = s_predicate_place[run];
+        form.type[run] = s_predicate_type[run];
+    }
+    khw_register_runs_whole(&form);
+    check_that((form.runs == 7u) && (form.first[2] == 24u) && (form.last[2] == 31u) && (form.place[2] == 0u) &&
+                   (form.first[3] == 32u) && (form.last[3] == 39u) && (form.place[3] == 1u) && (form.first[0] == 12u) &&
+                   (form.last[1] == 15u) && (form.first[4] == 75u) && (form.place[5] == 2u) && (form.first[6] == 87u),
+               "ladder: the register runs of a predicate form go whole to their fields, and the other runs stay");
 }
 
 // A working set of four forms: turned with no run, turned with a run, discovered, and classified with no run. The list
@@ -549,7 +764,7 @@ static void wide_registers_checked(void)
                "stage alone");
     unsigned int field_first[KHW_RUNS];
     unsigned int field_bits[KHW_RUNS];
-    check_that((khw_wide_fields(&form, field_first, field_bits) == 4u) && (field_first[0] == 16u) &&
+    check_that((khw_register_fields(&form, field_first, field_bits) == 4u) && (field_first[0] == 16u) &&
                    (field_first[1] == 24u) && (field_first[2] == 32u) && (field_first[3] == 64u) &&
                    (field_bits[0] == 8u) && (field_bits[3] == 8u),
                "registers: a wide form's register fields hold its runs and a register of the seed, the byte none");
@@ -604,8 +819,8 @@ static void wide_registers_checked(void)
 
 // The wide frame seeds of three seeds of nvcc's listing, over the frame forms of the part's .khw that the pass keeps.
 // `LDG.E.64 R6, [R8.64]` takes the address and the run past the offset of the kept load. Then its destination goes to
-// R6 and its offset to word 2. `STG.E.64 [R2.64], R4` takes the address and the offset of the kept store, and stores
-// R6. `IMAD.WIDE R2, R3, R4, R2` has the key of no frame form
+// R6 and its offset to word 2. `STG.E.64 [R2.64], R4` takes the address of the kept store, and stores R6 at offset 0.
+// `IMAD.WIDE R2, R3, R4, R2` has the key of no frame form
 static void wide_frame_seeded_checked(void)
 {
     unsigned long long low = 0x0000000408067981ULL;
@@ -618,8 +833,8 @@ static void wide_frame_seeded_checked(void)
     high = 0x000fe2000c101b24ULL;
     relation = WIDE_RELATION_COUNT;
     check_that(khw_wide_frame_seeded(&low, &high, &relation) && (relation == WIDE_STORE) &&
-                   (low == 0x0000040604007986ULL) && (high == 0x000fe2000c101b24ULL),
-               "seeded frame: the wide store stores R6 through the kept address and offset");
+                   (low == 0x0000000604007986ULL) && (high == 0x000fe2000c101b24ULL),
+               "seeded frame: the wide store stores R6 through the kept address at offset 0");
     low = 0x0000000302047225ULL;
     high = 0x000fe200078e0005ULL;
     relation = WIDE_RELATION_COUNT;
@@ -673,7 +888,7 @@ static unsigned int wide_frame_stage_answered(const KhwStaged *stage, unsigned i
 
 // The fields of a wide load, a wide store and a wide parameter over the frame forms of the part's .khw that the pass
 // keeps. The load is `LDG.E.64 R6, [R2.64+0x8]` as the wide frame round seeds it, and the store is
-// `STG.E.64 [R4.64+0x4], R6`. The parameter is `LDC.64 R6, c[0x0][0x160]`
+// `STG.E.64 [R4.64], R6`. The parameter is `LDC.64 R6, c[0x0][0x160]`
 static void wide_frame_fields_checked(void)
 {
     const unsigned long long address = 0x00007f0012345600ULL;
@@ -738,7 +953,7 @@ static void wide_frame_fields_checked(void)
                "wide fields: an offset run takes its own value and the value one step past it");
     check_that((khw_run_settings(&form, 1u, 0u, settings) == 2u) && (settings[0] == WIDE_LOW_REGISTER) &&
                    (settings[1] == khw_fixed_register("zero")),
-               "wide fields: each other run takes the low register of the pair and the zero register");
+               "wide fields: the register field of the pair takes the low register of the pair and the zero register");
 
     // the load: the destination, the offset, and a modifier that answers one word with both settings
     const unsigned long long load_answered[3][2] = {
@@ -753,7 +968,7 @@ static void wide_frame_fields_checked(void)
     // the store: the address from the kept store, the register that it stores and the offset
     static const unsigned int s_store_first[3] = {26u, 32u, 43u};
     static const unsigned int s_store_last[3] = {27u, 39u, 51u};
-    wide_frame_form_turned(&store_form, WIDE_STORE, 0x0000040604007986ULL, 0x000fe2000c101b24ULL, s_store_first,
+    wide_frame_form_turned(&store_form, WIDE_STORE, 0x0000000604007986ULL, 0x000fe2000c101b24ULL, s_store_first,
                            s_store_last, 3u);
     (void)khw_turning_case(&store_form, &store_stage);
     const int store_addressed = khw_wide_address_read(&store_form) && (store_form.runs == 3u) &&
@@ -766,6 +981,30 @@ static void wide_frame_fields_checked(void)
                    (store_form.place[1] == wide_frame_place_register(WIDE_STORE)) &&
                    (store_form.place[2] == wide_frame_place_offset(WIDE_STORE)),
                "wide fields: a wide store reads its address, the register that it stores and its offset");
+
+    // the store as the turns found it on the part. Its runs are the guard and the bit that negates it. Then come part
+    // of the address, part of the register that it stores, one bit of the offset and one bit of the byte field
+    static const unsigned int s_turned_first[6] = {12u, 15u, 26u, 33u, 43u, 75u};
+    static const unsigned int s_turned_last[6] = {14u, 15u, 27u, 34u, 43u, 75u};
+    wide_frame_form_turned(&store_form, WIDE_STORE, 0x0000000604007986ULL, 0x000fe2000c101b24ULL, s_turned_first,
+                           s_turned_last, 6u);
+    (void)khw_turning_case(&store_form, &store_stage);
+    const int turned_fielded = khw_wide_address_read(&store_form) && khw_wide_frame_fields_read(&store_form) &&
+                               (store_form.runs == 6u) && (store_form.first[3] == 32u) && (store_form.last[3] == 39u);
+    check_that(turned_fielded, "wide fields: a run in the register field of the pair widens to the whole field");
+    check_that((khw_run_settings(&store_form, 1u, 0u, settings) == 0u) &&
+                   (khw_run_settings(&store_form, 1u, 1u, settings) == 0u) &&
+                   (khw_run_settings(&store_form, 1u, 5u, settings) == 0u) &&
+                   (khw_run_settings(&store_form, 1u, 3u, settings) == 2u),
+               "wide fields: the guard, the bit that negates it and the byte field take no setting");
+    khw_wide_frame_registers_read(&store_form, wide_frame_stage_answered(&store_stage, 2u, store_answered, address),
+                                  &store_stage);
+    check_that((store_form.phase == KHW_PHASE_CLASSIFIED) && (store_form.runs == 4u) && (store_form.first[0] == 12u) &&
+                   (store_form.type[0] == KHW_TYPE_PREDICATE) && (store_form.place[0] == KHW_PLACE_NONE) &&
+                   (store_form.first[1] == 24u) && (store_form.first[2] == 32u) &&
+                   (store_form.place[2] == wide_frame_place_register(WIDE_STORE)) && (store_form.first[3] == 43u) &&
+                   (store_form.place[3] == wide_frame_place_offset(WIDE_STORE)),
+               "wide fields: the turned store reads the register that it stores, and the runs of no field leave it");
 
     // the parameter: no address, the destination at the cases' address of its question, and the offset in the bank
     static const unsigned int s_parameter_first[2] = {16u, 41u};
@@ -826,8 +1065,10 @@ static void arranged_checked(void)
     static unsigned char s_arranged[KHW_PLACES * KHW_INSTRUCTION];
     for (unsigned int place = 0u; place < 5u; place += 1u)
     {
-        khw_word_write(&s_kernel_text[place * KHW_INSTRUCTION], 0u, s_text[place][0]);
-        khw_word_write(&s_kernel_text[place * KHW_INSTRUCTION], 8u, s_text[place][1]);
+        (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = &s_kernel_text[place * KHW_INSTRUCTION],
+                         .val = s_text[place][0], .width = MMGR_ENDIAN_64);
+        (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = &s_kernel_text[place * KHW_INSTRUCTION] + 8u,
+                         .val = s_text[place][1], .width = MMGR_ENDIAN_64);
     }
     s_kernel_places = 5u;
     s_probe_place = 2u;
@@ -840,9 +1081,12 @@ static void arranged_checked(void)
     {
         khw_wide_put(half);
         khw_kernel_put(s_arranged);
-        const unsigned long long first_low = khw_word_read(&s_arranged[0u], 0u);
-        const unsigned long long second_low = khw_word_read(&s_arranged[KHW_INSTRUCTION], 0u);
-        const unsigned long long store_low = khw_word_read(&s_arranged[3u * KHW_INSTRUCTION], 0u);
+        const unsigned long long first_low =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_arranged[0u], .width = MMGR_ENDIAN_64);
+        const unsigned long long second_low =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_arranged[KHW_INSTRUCTION], .width = MMGR_ENDIAN_64);
+        const unsigned long long store_low = EMBED_CALL(
+            parva_extremitas.rd, EndianCfg, .src = &s_arranged[3u * KHW_INSTRUCTION], .width = MMGR_ENDIAN_64);
         check_that((khw_run_read(first_low, 0ULL, 16u, 23u) == WIDE_LOW_REGISTER) &&
                        (khw_run_read(second_low, 0ULL, 16u, 23u) == WIDE_HIGH_REGISTER),
                    "arranged: the first load writes the low register of the pair, and the second the high");
@@ -870,11 +1114,13 @@ static void arranged_checked(void)
     khw_round_emptied();
     const unsigned int wide_at = khw_staged_pooled(&wide_stage, wide_form.low, wide_form.high);
     const unsigned int plain_at = khw_staged_pooled(&plain_stage, plain_form.low, plain_form.high);
-    check_that(khw_run_read(khw_word_read(&s_pool[wide_at].code[3u * KHW_INSTRUCTION], 0u), 0ULL, 32u, 39u) ==
-                   WIDE_LOW_REGISTER,
+    check_that(khw_run_read(EMBED_CALL(parva_extremitas.rd, EndianCfg,
+                                       .src = &s_pool[wide_at].code[3u * KHW_INSTRUCTION], .width = MMGR_ENDIAN_64),
+                            0ULL, 32u, 39u) == WIDE_LOW_REGISTER,
                "arranged: a question of a wide form reads the low word in the wide kernel");
-    check_that(khw_run_read(khw_word_read(&s_pool[plain_at].code[3u * KHW_INSTRUCTION], 0u), 0ULL, 32u, 39u) ==
-                   khw_run_read(s_text[3][0], 0ULL, 32u, 39u),
+    check_that(khw_run_read(EMBED_CALL(parva_extremitas.rd, EndianCfg,
+                                       .src = &s_pool[plain_at].code[3u * KHW_INSTRUCTION], .width = MMGR_ENDIAN_64),
+                            0ULL, 32u, 39u) == khw_run_read(s_text[3][0], 0ULL, 32u, 39u),
                "arranged: a question of a ladder form after it reads the plain kernel");
     khw_round_emptied();
     s_kernel_places = 0u;
@@ -971,19 +1217,22 @@ int program_main(int argc, char **argv)
     unsigned long long machine_size = 0ULL;
     if ((argc >= 2) && qry_member_file_blob(argv[1], &machine, &machine_size))
     {
+        unsigned int not_place = 0u;
         for (unsigned int seed = 0u; seed < 6u; seed += 1u)
         {
             unsigned long long low = s_seed_low[seed];
             unsigned long long high = s_seed_high[seed];
-            check_that((khw_predicates_listed(machine, machine_size, KHW_TURN_FIRST, &low, &high) == s_listed[seed]) &&
+            check_that((khw_predicates_listed(machine, machine_size, KHW_TURN_FIRST, &low, &high, &not_place) ==
+                        s_listed[seed]) &&
                            (low == s_seed_low[seed]) && (high == s_listed_high[seed]),
                        s_listed_what[seed]);
         }
+        check_that(not_place == KHW_NOT_NONE, "listed: a seed of a key that no form has names no not bit");
         unsigned long long low = s_seed_low[0];
         unsigned long long high = s_seed_high[0];
-        check_that(!khw_predicates_kept(KHW_TURN_FIRST, &low, &high) && (high == s_seed_high[0]),
+        check_that(!khw_predicates_kept(KHW_TURN_FIRST, &low, &high, &not_place) && (high == s_seed_high[0]),
                    "kept: before the pass keeps the machine file, the call lists no form");
-        check_that(khw_machine_kept(argv[1]) && khw_predicates_kept(KHW_TURN_FIRST, &low, &high) &&
+        check_that(khw_machine_kept(argv[1]) && khw_predicates_kept(KHW_TURN_FIRST, &low, &high, &not_place) &&
                        (low == s_seed_low[0]) && (high == s_listed_high[0]),
                    "kept: the machine file that the pass keeps gives P0 and PT");
         // the fields of the instruction word from the part's .ksc beside its .khw
@@ -998,6 +1247,9 @@ int program_main(int argc, char **argv)
         wide_registers_checked();
         wide_frame_seeded_checked();
         wide_frame_fields_checked();
+        parted_checked();
+        ladder_registers_checked();
+        kept_checked();
     }
     else
     {
@@ -1023,10 +1275,25 @@ int program_main(int argc, char **argv)
     {
         unsigned long long low = 0x000000070007720cULL;
         unsigned long long high = s_tied_seed[seed];
+        unsigned int not_place = KHW_NOT_NONE;
         check_that((khw_predicates_listed((const unsigned char *)s_tied_machine, sizeof(s_tied_machine) - 1u,
-                                          KHW_TURN_FIRST, &low, &high) == 1) &&
-                       (low == 0x000000070007720cULL) && (high == s_tied_listed[seed]),
+                                          KHW_TURN_FIRST, &low, &high, &not_place) == 1) &&
+                       (low == 0x000000070007720cULL) && (high == s_tied_listed[seed]) && (not_place == 90u),
                    s_tied_what[seed]);
+    }
+    // The turned seed of a guarded read that answers none. Bit 90 of the seed of run 282 turns, and the seed then
+    // reads as the encoding that the part answered apart for in run 281. No not bit turns nothing
+    {
+        unsigned long long low = 0x000000070007720cULL;
+        unsigned long long high = 0x03ffde0003f05670ULL;
+        check_that(khw_not_turned(90u, &low, &high) && (low == 0x000000070007720cULL) &&
+                       (high == 0x03ffde0007f05670ULL),
+                   "turned: the not bit at 90 turns in the high word");
+        check_that(!khw_not_turned(KHW_NOT_NONE, &low, &high) && (high == 0x03ffde0007f05670ULL),
+                   "turned: a seed with no not bit stays as it was");
+        low = 0x0000000000000000ULL;
+        check_that(khw_not_turned(12u, &low, &high) && (low == 0x0000000000001000ULL),
+                   "turned: a not bit in the low word turns in the low word");
     }
     // The two forms of key 0x20c that the part answered for. Each has a predicate run with no place at 77 and 78, and
     // no tied run follows it. The second combines the predicate at 87 to 89, and its bit 74 ties to bit 90
@@ -1041,10 +1308,23 @@ int program_main(int argc, char **argv)
     {
         unsigned long long low = 0x000000070007720cULL;
         unsigned long long high = s_tied_seed[seed];
+        unsigned int not_place = KHW_NOT_NONE;
         check_that((khw_predicates_listed((const unsigned char *)s_joined_machine, sizeof(s_joined_machine) - 1u,
-                                          KHW_TURN_FIRST, &low, &high) == 1) &&
-                       (low == 0x000000070007720cULL) && (high == s_tied_listed[seed]),
+                                          KHW_TURN_FIRST, &low, &high, &not_place) == 1) &&
+                       (low == 0x000000070007720cULL) && (high == s_tied_listed[seed]) && (not_place == 90u),
                    "joined: a predicate run with no place and no tied run past it is not the combined predicate");
+    }
+    // A seed of another comparison, NE, at bits 76 to 78. The run at 77 and 78 is no combined predicate, and its bits
+    // stay as the seed has them
+    {
+        unsigned long long low = 0x000000070007720cULL;
+        unsigned long long high = 0x000fda0005f05270ULL;
+        unsigned int not_place = KHW_NOT_NONE;
+        check_that(
+            (khw_predicates_listed((const unsigned char *)s_joined_machine, sizeof(s_joined_machine) - 1u,
+                                   KHW_TURN_FIRST, &low, &high, &not_place) == 1) &&
+                (low == 0x000000070007720cULL) && (high == 0x000fda0003f05270ULL),
+            "joined: a predicate run with no place that is not the combined predicate keeps the bits of the seed");
     }
 
     {

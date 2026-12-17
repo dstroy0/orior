@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 //
 // S9's faces (cell_tracking/src/faces), faces_find_set on synthetic sets written as .points, .drift, .shape and .links,
 // every .faces word checked against a hand's. walk is 4 frames in a 4 x 5 x 6 view. Frame 0 contains a (0, 0, 0) and b

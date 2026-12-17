@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cubin_safe_check.c: cubin_safe, checked against one case for each rule, each made from the own forms of the machine
 // file. The check writes the constants of the assembler against them. Then the program reads every named cubin on
 // the host, and prints its verdict. Nothing here touches a device.

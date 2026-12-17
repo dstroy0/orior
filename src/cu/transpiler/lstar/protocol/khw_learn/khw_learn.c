@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // khw_learn.c: a part's forms learned from queries of the part, and its .khw written from the answers
 //
 //     orior_khw_learn <part> <path.khw> <layout> <mnemonics> <fields> <machine writer> [<rounds>] -- <carrier word>...
@@ -310,8 +310,12 @@ static int khw_learn_run(int count, char **word)
         if (discover != 0)
         {
             unsigned int seeded = 0u;
-            const unsigned long long probe_low = khw_word_read(&s_kernel_text[s_probe_place * KHW_INSTRUCTION], 0u);
-            const unsigned long long probe_high = khw_word_read(&s_kernel_text[s_probe_place * KHW_INSTRUCTION], 8u);
+            const unsigned long long probe_low =
+                EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_kernel_text[s_probe_place * KHW_INSTRUCTION],
+                           .width = MMGR_ENDIAN_64);
+            const unsigned long long probe_high =
+                EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_kernel_text[s_probe_place * KHW_INSTRUCTION] + 8u,
+                           .width = MMGR_ENDIAN_64);
             if (s_names == 0u)
             {
                 // the working set is empty. The own position form of the kernel goes in as a discovered form. The
@@ -465,6 +469,19 @@ static int khw_learn_run(int count, char **word)
             }
             return 0;
         }
+        // the forms of the machine file with register runs in parts of their fields, which the working set does not
+        // hold, go into it again. The pass then reads their fields whole at their own encodings
+        const unsigned int kept = khw_forms_kept_queried();
+        if (kept != 0u)
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  registers: ");
+            mmgr_line_decimal(output_line, kept, 1u);
+            mmgr_line_put(output_line,
+                          " form(s) of the machine file with register runs in parts of their fields put in");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
         // the register-runs of every turned form, queried at once in shared rounds. The program records its operand
         // runs and classifies its phase. Then the vendor arranges what the part answered for whole
         static KhwAnswered *s_forms[KHW_FORMS];
@@ -481,8 +498,10 @@ static int khw_learn_run(int count, char **word)
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
-        // the program puts again each classified predicate form with no tied run, so that the tie round reads it
-        const unsigned int placed = khw_forms_untied(s_forms, twice);
+        // the program puts again each classified predicate form with no tied run, so that the tie round reads it. It
+        // puts again each classified form with a register run in part of a register field. The pass reads its fields
+        // whole
+        const unsigned int placed = khw_forms_parted(s_forms, khw_forms_untied(s_forms, twice));
         unsigned long long settings = 0ULL;
         for (unsigned int at = 0u; at < placed; at += 1u)
         {
@@ -608,8 +627,12 @@ static int khw_learn_run(int count, char **word)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    const unsigned long long probe_low = khw_word_read(&s_kernel_text[s_probe_place * KHW_INSTRUCTION], 0u);
-    const unsigned long long probe_high = khw_word_read(&s_kernel_text[s_probe_place * KHW_INSTRUCTION], 8u);
+    const unsigned long long probe_low =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_kernel_text[s_probe_place * KHW_INSTRUCTION],
+                   .width = MMGR_ENDIAN_64);
+    const unsigned long long probe_high =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_kernel_text[s_probe_place * KHW_INSTRUCTION] + 8u,
+                   .width = MMGR_ENDIAN_64);
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  the forms the part answers for:");

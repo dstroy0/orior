@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // kdecode.c: a k-file of records (krep_records.h) written for a person to read, the way a person reads a stack trace
 // through its symbols. Each record is in the text that its format gives it, and each who goes by its name from the who
 // table (who.h, Who). A type that no format here reads goes as the codes and numbers of its records, and as its texts.

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // window_containers.c: the Containers pane's commands. They choose Docker or the cluster, read the list again, and
 // start, stop or restart a container. A container's or a pod's logs, a terminal in it and a command in it each run in a
 // tab of the terminal. A folder of a container opens in a window of its own. The command lines are the Containers pane

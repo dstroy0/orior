@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // compile_db_internal.h: what the sources of the compilation database share. The files of a look, the folders below a
 // build, the words of a command line, and a JSON file in a tree
 #ifndef COMPILE_DB_INTERNAL_H

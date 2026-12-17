@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // debug_pane_internal.h: what the Debug pane's sources share. That is the stores that its rows are in, the session that
 // it follows, and the events that the sink stores for the view's thread. Also the helpers that fill the stores
 // (debug_pane.c, debug_pane_rows.c, debug_pane_bar.c)

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cross.c: the cross alone (measuring_stick_query.c). The call carries the latest listed questions into a run of their
 // own from the latest run that contains them. The carrier pops each question's code with the part taken out. Then
 // the cross reads over them against the vendor's disassembler. It reaches no part

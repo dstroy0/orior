@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 """Emits the CRC-64/XZ key, after checking it: crc_key.h holds the byte table and CRC_KEY_ADVANCE, whose operators
 come from crc_key_advance_low.h (across 2^0 to 2^23 zero bytes) and crc_key_advance_high.h (2^24 to 2^47)."""
 import os
@@ -10,7 +10,7 @@ MASK = (1 << 64) - 1
 CHECK = 0x995DC9BBDF1939FA
 POWERS = 48
 HERE = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), "src", "c", "includes", "codecs", "crc")
-SPDX = "// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational"
+SPDX = "// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational"
 
 table = []
 for byte in range(256):

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // linux_terminal_calls.c: the calls of posix_kernel.h on Linux for pseudo-terminals and for the path of the image that
 // holds an address. A pseudo-terminal comes from /dev/ptmx and its ioctls. The image comes from the maps of the process
 // in /proc/self/maps

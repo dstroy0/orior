@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // fill_internal.h: what the fill's sources share: a line of the text by its bounds and its place, and the lines written
 // into the edit's text. Also the texts whose words the call fills, and words filled into lines no wider than the margin
 #ifndef FILL_INTERNAL_H

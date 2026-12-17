@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // scripts_server.c: what the language server of a script plugin sends, taken to the plugin's host (scripts_internal.h).
 // The servers module sends each message as the event `plugin-server`. The event goes into a table of the messages that
 // wait, and one worker thread takes them in the order that they came. The worker asks the host with the source

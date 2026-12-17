@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // shells.h: a terminal's shell, a passthrough. It starts in a pseudo-terminal the size of its xterm, and the typed text
 // goes to it. On its owner's thread, the call reads onto the xterm what it wrote and what waits in its pipe. It never
 // reads more than what waits, so that no read waits. The xterm's answers go back to it as they come.

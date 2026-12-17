@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // notebook_kernel.c: the kernel of an open notebook. The code reads the machine's kernels once from Jupyter's specs
 // into one cell, a row each, with their texts after the rows. It starts the kernel with the notebook receiver and the
 // model as its context. It runs cells on the kernel and binds them to the ids that their messages answer. It also

@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #
 # Every source's thin wrapper built by nvcc, one object library a wrapper named wrap_<source>. Each takes the include path and
 # settings src/build_engine.sh uses for the engine's sources. `harness.py cu build` configures and builds this.

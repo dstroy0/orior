@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // query_trace.h: the flags of the trace of the query. Each choice of a put at a link goes in as its flags
 // there, ORed into one word, and reads back by name (includes/file_defs/klq/query_trace.tsv)
 #ifndef QUERY_TRACE_H

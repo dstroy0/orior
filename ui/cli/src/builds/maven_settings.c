@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // maven_settings.c: the compiler's settings that a POM gives, by its properties or its compiler plugin's configuration.
 // Also the plugin's version and its arguments. Then Maven's own, from the user's `settings.xml` and the global one in
 // Maven's home: the folders, the local repository, and whether it works offline. Also its mirrors, proxies and active

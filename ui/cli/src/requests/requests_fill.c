@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // requests_fill.c: a text of a request with each `{{name}}` in it given its value. That is a variable's value, or a
 // value that names others, given theirs in turn eight deep. Or it is one of the values that JetBrains' HTTP Client
 // makes as it sends

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // debug_pane.c: the Debug pane's sink and step. The sink puts each event, its name and body, in a movable cell of its
 // own, and pushes the cell on a ticket ring. Then it wakes the view's thread. The step pops each event in order and
 // reads it on the view's thread. Output goes into the console, and a stop into the frames and variables with
@@ -11,8 +11,8 @@
 #include "debug_internal.h"
 #include "debug_pane_internal.h"
 
-// the command whose keys the opening sentence names, the status line once the followed session ends, and the bytes of
-// a scratch that the code writes a session's answer into
+// the command whose keys the opening sentence names. Then the status line once the followed session ends, and the
+// bytes of a scratch that the code writes a session's answer into
 #define PANE_OPENING_COMMAND "debug"
 #define PANE_ENDED cli_message("debug-pane.ended")
 #define PANE_ANSWER (1ULL << 20u)
@@ -563,13 +563,13 @@ static void pane_emitted(const CliDebugEventCfg *args)
     for (;;)
     {
         const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_event_wake);
-        if (cli_ticket_room(&s_events, ticket))
+        if (ticket_order_room(&s_events, ticket))
         {
             break;
         }
         EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_event_wake, .seen = seen);
     }
-    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     // Explicit cast carries the token of the cell as the place that the passes enter at, and as the job of the place
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)cell;
     embed_u64 found = 0u;
@@ -588,7 +588,7 @@ static void pane_emitted(const CliDebugEventCfg *args)
 static const CarcerMovableEntry *pane_event_taken(void)
 {
     embed_word stamp = 0u;
-    if (!cli_ticket_pushed(&s_events, s_event_taken, &stamp))
+    if (!ticket_order_pushed(&s_events, s_event_taken, &stamp))
     {
         return NULL;
     }
@@ -690,7 +690,7 @@ unsigned long long cli_debug_pane_deadline_ms(const CliDebugPaneViewCfg *args)
 {
     // an event that waits at the next ticket that the step pops
     embed_word stamp = 0u;
-    return cli_ticket_pushed(&s_events, s_event_taken, &stamp) ? args->now_ms : 0ULL;
+    return ticket_order_pushed(&s_events, s_event_taken, &stamp) ? args->now_ms : 0ULL;
 }
 
 unsigned int cli_debug_pane_displayed(const CliDebugPaneViewCfg *args)

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // shape.c: a text read as tokens, the leaves that its language's grammar reads it into, past blanks and comments. A
 // token is a name where its leaf is a name, a keyword or a type. It is also a number, a string, with the leaves of one
 // string as one token, or else a mark. Each has the roles that its grammar names: a bracket that opens or closes a

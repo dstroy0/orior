@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // commands_list.c: the commands of the query, the one list that the command line and the window read. Each has its
 // params and the words that run it. Also the dispatch of a command's name to its loop
 #include "../../cli/src/command_line/callback_cfg.h"

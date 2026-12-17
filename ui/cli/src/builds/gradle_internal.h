@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gradle_internal.h: Gradle's scripts, in Groovy or Kotlin, as their reader reads them. That is each byte as code, a
 // string's or a comment's, and their blocks read by their braces, each the name before its brace. Also each
 // `dependencies` block's lines, by the configuration that each names and the dependency that it gives. Then the

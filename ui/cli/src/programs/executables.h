@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // executables.h: the programs that a tree's builds make. The file gives the jobs that build them, and where the call
 // finds each once the build makes it. Also how the call signs and runs it, and what the reader learns of it
 // (executables.c and the executables_*.c beside it).

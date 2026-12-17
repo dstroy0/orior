@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // debug_test.c: the Debug pane's check through its table's hooks, against a session of the check's own whose requests
 // answer fixed data: the Debug tool has a foot table located in the panel at the work's foot; with no session the
 // rows are the notice and the pane draws in the panel and nowhere in the side; the steps hit where the module shows

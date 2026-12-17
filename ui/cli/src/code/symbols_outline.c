@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // symbols_outline.c: the outline of one text, its declarations as rows. The code reads the text whole from its document
 // and passes it to the declaration reader in its path's language. It copies each declaration's name and type beside the
 // rows as they come. Once every row is there, it reads the depths off the lines' indents in one walk of the text

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // notebook_edit.h: the edits to the cells of an open notebook (notebook_edit.c). One cell at a time has an editor's
 // view on its document. The view opens as the cell takes the keys and closes as the cell lets them go, and every input
 // goes to the view. The cell's rows follow its lines, and the notebook takes its own keys before the view sees them.

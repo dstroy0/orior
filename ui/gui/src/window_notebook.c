@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // window_notebook.c: a tab's file as a notebook. The tab stays a view of the file's text, and the notebook's model
 // opens under the same key. The notebook view shows over the editor while the tab with a model shows. A save puts the
 // model's text into the view first, and the view writes the file as it writes any file. Open As Text puts the model's

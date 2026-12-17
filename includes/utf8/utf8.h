@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // utf8.h: a text of UTF-8 read character by character, and walked by a set of bytes. It gives the character at a place
 // and the one before a place, each with its bytes. Where the bytes at a place are no well-formed character of RFC 3629,
 // the read gives the place's one byte as its value. It gives the bytes of the well-formed character at a place, 0

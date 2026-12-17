@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // latex_math.c: a formula set as TeX sets math. The call reads the formula into a tree of nodes, then measures each
 // node by the rules of the TeXbook's Appendix G in its style. Those are the space between two atoms by their classes,
 // the scripts and the limits, the fraction and the radical, and the delimiters sized to what they hold. Last, it

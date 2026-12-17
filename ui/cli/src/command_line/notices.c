@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // notices.c: the notices, as the status bar shows them. A notice that answers what the reader did, a press or a key
 // that gives a command within CLI_NOTICES_ANSWERS_MS, shows at once. Any other needs nothing done, and waits for a
 // break in the work. A break is a save, or the keys at rest for CLI_NOTICES_REST_MS. Then every notice that waits but

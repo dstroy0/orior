@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // relation_registers.c: the relation: the fields queried
 #include "../../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -22,8 +22,9 @@ static int khw_run_immediate(const KhwAnswered *form, unsigned int run)
 
 // The settings of the second stage for `run` of the wide frame form `form`, into `settings`. A run inside the immediate
 // field takes its own value and the value WIDE_OFFSET_STEP past it. Thus each 64-bit access stays at an address that
-// is a multiple of 8. Every other run takes the low register of the pair and the zero register that the .ksc names.
-// The return is the count, or 0 where the .ksc names no zero register
+// is a multiple of 8. A run that is a whole register field of khw_register_fields takes the low register of the pair
+// and the zero register that the .ksc names. Every other run takes no setting, as the guard, the bit that negates it,
+// and a bit of a field that holds no register. The return is the count, or 0 where the .ksc names no zero register
 static unsigned int khw_wide_frame_settings(const KhwAnswered *form, unsigned int run, unsigned int *settings)
 {
     if (khw_run_immediate(form, run))
@@ -35,6 +36,18 @@ static unsigned int khw_wide_frame_settings(const KhwAnswered *form, unsigned in
         settings[1] = seeded + WIDE_OFFSET_STEP;
         return 2u;
     }
+    unsigned int first[KHW_RUNS];
+    unsigned int bits[KHW_RUNS];
+    const unsigned int fields = khw_register_fields(form, first, bits);
+    int whole = 0;
+    for (unsigned int field = 0u; field < fields; field += 1u)
+    {
+        whole = whole || ((form->first[run] == first[field]) && (form->last[run] == (first[field] + bits[field] - 1u)));
+    }
+    if (!whole)
+    {
+        return 0u;
+    }
     const unsigned int zero = khw_fixed_register("zero");
     settings[0] = WIDE_LOW_REGISTER;
     settings[1] = zero;
@@ -44,9 +57,11 @@ static unsigned int khw_wide_frame_settings(const KhwAnswered *form, unsigned in
 // The settings that the call probes `run` of `form` with in `stage` of the register pass, into `settings`, which has
 // room for KHW_SETTINGS. The return is the count, or 0 where the stage queries the run with nothing.
 //
-// The runs of a ladder form take the two registers that the kernel leaves the words of the case in, in the first stage
-// alone. The register fields of a wide form take three settings in the first stage alone, and `run` names none of
-// them. The runs of a frame form first take the index and record registers that the .ksc of the part names. Both hold
+// The register fields of a ladder form take two settings in the first stage alone. They are the registers that the
+// kernel leaves the words of the case in, and `run` names none of the fields. The register fields of a wide form take
+// three settings in the first stage alone, and `run` names none of them.
+//
+// The runs of a frame form first take the index and record registers that the .ksc of the part names. Both hold
 // addresses, so that the call reads no run as an address through a register that holds none. Then, with the address
 // runs apart, a run inside the field that the .ksc names `immediate` takes 0 and KHW_OFFSET_WORD. Every other run takes
 // 0 and the register that the kernel stores.
@@ -96,8 +111,12 @@ unsigned int khw_run_settings(const KhwAnswered *form, unsigned int stage, unsig
 // where none is yet
 static const KhwAnswered *khw_probe_form(void)
 {
-    const unsigned long long low = khw_word_read(&s_kernel_text[s_probe_place * KHW_INSTRUCTION], 0u);
-    const unsigned long long high = khw_word_read(&s_kernel_text[s_probe_place * KHW_INSTRUCTION], 8u);
+    const unsigned long long low =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_kernel_text[s_probe_place * KHW_INSTRUCTION],
+                   .width = MMGR_ENDIAN_64);
+    const unsigned long long high =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_kernel_text[s_probe_place * KHW_INSTRUCTION] + 8u,
+                   .width = MMGR_ENDIAN_64);
     for (unsigned int at = 0u; at < s_names; at += 1u)
     {
         const KhwAnswered *const form = &s_named[at];
@@ -149,17 +168,20 @@ unsigned int khw_probe_fields(unsigned int *first, unsigned int *bits)
     return count;
 }
 
-// The register-runs of a ladder form, read from the carried round. Its questions are at `at` in s_pool and after, two
-// for each run, and the call reads each at the case of the stage. The call keeps a run that carries a register of an
-// operand. For such a run, the part answered its two register questions as two different words with one answer, in
-// one case.
+// The register fields of a ladder form, read from the carried round. Its questions are at `at` in s_pool and after, two
+// for each field of khw_register_fields. The field goes whole to the first register, then to the second. The call
+// reads each at the case of the stage. The call keeps a field that carries a register of an operand. For such a field,
+// the part answered its two register questions as two different words with one answer, in one case.
 //
-// A run can answer one as the form writes its result, and another as the form reads a word. Its place comes from which
-// of the two it is. The return is the operand runs kept, each with its place in the tuple of the relation, and the
-// phase becomes classified
+// A field can answer one as the form writes its result, and another as the form reads a word. Its place comes from
+// which of the two it is. A run of the turns in no register field leaves the form, as the guard, the bit that negates
+// it and a flag. The return is the operand fields kept, each with its place in the tuple of the relation, and the phase
+// becomes classified
 void khw_ladder_registers_read(KhwAnswered *ladder_form, unsigned int at, const KhwStaged *stage)
 {
-    const unsigned int runs = ladder_form->runs;
+    unsigned int field_first[KHW_RUNS];
+    unsigned int field_bits[KHW_RUNS];
+    const unsigned int fields = khw_register_fields(ladder_form, field_first, field_bits);
     const KhwCandidate form = {ladder_form->anchor, ladder_form->swapped, ladder_form->signed_read};
     const unsigned int first_twice[2] = {stage->word[0][0], stage->word[0][0]};
     const unsigned int second_twice[2] = {stage->word[0][1], stage->word[0][1]};
@@ -167,10 +189,10 @@ void khw_ladder_registers_read(KhwAnswered *ladder_form, unsigned int at, const 
     const unsigned long long first_twice_answer = khw_candidate_answer(&form, first_twice);
     const unsigned long long second_twice_answer = khw_candidate_answer(&form, second_twice);
     ladder_form->runs = 0u;
-    for (unsigned int run = 0u; run < runs; run += 1u)
+    for (unsigned int field = 0u; field < fields; field += 1u)
     {
-        const RunQuestion *const first_question = &s_pool[at + (2u * run)];
-        const RunQuestion *const second_question = &s_pool[at + (2u * run) + 1u];
+        const RunQuestion *const first_question = &s_pool[at + (2u * field)];
+        const RunQuestion *const second_question = &s_pool[at + (2u * field) + 1u];
         const int first_answered = (first_question->outcome == RUN_ANSWERED);
         const int second_answered = (second_question->outcome == RUN_ANSWERED);
         const unsigned long long first_answer = first_question->answered[stage->read_at];
@@ -196,8 +218,8 @@ void khw_ladder_registers_read(KhwAnswered *ladder_form, unsigned int at, const 
             {
                 place = (ladder_form->swapped != 0) ? 0u : 1u;
             }
-            ladder_form->first[ladder_form->runs] = ladder_form->first[run];
-            ladder_form->last[ladder_form->runs] = ladder_form->last[run];
+            ladder_form->first[ladder_form->runs] = field_first[field];
+            ladder_form->last[ladder_form->runs] = field_first[field] + field_bits[field] - 1u;
             ladder_form->place[ladder_form->runs] = place;
             ladder_form->type[ladder_form->runs] = KHW_TYPE_REGISTER;
             ladder_form->runs += 1u;
@@ -206,13 +228,16 @@ void khw_ladder_registers_read(KhwAnswered *ladder_form, unsigned int at, const 
     ladder_form->phase = KHW_PHASE_CLASSIFIED;
 }
 
-unsigned int khw_wide_fields(const KhwAnswered *form, unsigned int *first, unsigned int *bits)
+unsigned int khw_register_fields(const KhwAnswered *form, unsigned int *first, unsigned int *bits)
 {
     unsigned int listed_first[KHW_FIELDS];
     unsigned int listed_bits[KHW_FIELDS];
     const unsigned int listed = khw_fields_listed(listed_first, listed_bits, KHW_FIELDS);
     const unsigned int register_bits = khw_register_bits(s_ksc_path);
     const unsigned int zero = khw_fixed_register("zero");
+    const int wide = khw_form_is_wide(form);
+    const unsigned long long low_register = wide ? WIDE_LOW_REGISTER : KHW_FIRST_REGISTER;
+    const unsigned long long high_register = wide ? WIDE_HIGH_REGISTER : KHW_SECOND_REGISTER;
     unsigned int count = 0u;
     for (unsigned int field = 0u; (register_bits != 0u) && (field < listed); field += 1u)
     {
@@ -228,7 +253,7 @@ unsigned int khw_wide_fields(const KhwAnswered *form, unsigned int *first, unsig
         {
             found = found || (first[at] == listed_first[field]);
         }
-        const int registered = (held == WIDE_LOW_REGISTER) || (held == WIDE_HIGH_REGISTER) ||
+        const int registered = (held == low_register) || (held == high_register) ||
                                ((zero != KHW_FIXED_NONE) && (held == (unsigned long long)zero));
         if ((listed_bits[field] == register_bits) && holds_run && registered && !found && (count < KHW_RUNS))
         {
@@ -241,9 +266,9 @@ unsigned int khw_wide_fields(const KhwAnswered *form, unsigned int *first, unsig
 }
 
 // The register fields of a wide form, read from the carried round. Its questions are at `at` in s_pool and after,
-// three for each field of khw_wide_fields. The field goes whole to the low register of the pair, to the high register,
-// then to the zero register. The call reads each in the low word at the case of the stage. The call keeps a field
-// where two of its questions answer apart. Its place comes from what they answer:
+// three for each field of khw_register_fields. The field goes whole to the low register of the pair, to the high
+// register, then to the zero register. The call reads each in the low word at the case of the stage. The call keeps a
+// field where two of its questions answer apart. Its place comes from what they answer:
 //
 // - The answer at the low register, and the answer where a source reads the second word twice at the high register.
 //   It is the place of the first word.
@@ -260,7 +285,7 @@ void khw_wide_registers_read(KhwAnswered *wide_form, unsigned int at, const KhwS
     unsigned int field_first[KHW_RUNS];
     unsigned int field_bits[KHW_RUNS];
     unsigned int settings[KHW_SETTINGS];
-    const unsigned int fields = khw_wide_fields(wide_form, field_first, field_bits);
+    const unsigned int fields = khw_register_fields(wide_form, field_first, field_bits);
     const unsigned int probes = khw_run_settings(wide_form, 0u, 0u, settings);
     const unsigned int relation = wide_form->wide;
     const unsigned long long expected = stage->expected;
@@ -308,9 +333,10 @@ void khw_wide_registers_read(KhwAnswered *wide_form, unsigned int at, const KhwS
                            : KHW_PHASE_VOID;
 }
 
-// The bits `first` to `last` of `form` as one run at the tuple place `place`, marked as an address. The runs that the
+// The bits `first` to `last` of `form` as one run at the tuple place `place`, of the type `type`. The runs that the
 // turns found inside those bits give way to it, and the runs keep the order of their first bits
-static void khw_address_placed(KhwAnswered *form, unsigned int first, unsigned int last, unsigned int place)
+static void khw_field_placed(KhwAnswered *form, unsigned int first, unsigned int last, unsigned int place,
+                             unsigned int type)
 {
     KhwAnswered copy = *form;
     copy.runs = 0u;
@@ -322,7 +348,7 @@ static void khw_address_placed(KhwAnswered *form, unsigned int first, unsigned i
             copy.first[copy.runs] = first;
             copy.last[copy.runs] = last;
             copy.place[copy.runs] = place;
-            copy.type[copy.runs] = KHW_TYPE_ADDRESS;
+            copy.type[copy.runs] = type;
             copy.runs += 1u;
             placed = 1;
         }
@@ -341,7 +367,7 @@ static void khw_address_placed(KhwAnswered *form, unsigned int first, unsigned i
         copy.first[copy.runs] = first;
         copy.last[copy.runs] = last;
         copy.place[copy.runs] = place;
-        copy.type[copy.runs] = KHW_TYPE_ADDRESS;
+        copy.type[copy.runs] = type;
         copy.runs += 1u;
     }
     *form = copy;
@@ -357,7 +383,7 @@ static void khw_address_placed(KhwAnswered *form, unsigned int first, unsigned i
 //
 // The address of a load is a place of its tuple. The address of a store is an operand of the form with no place,
 // because the record is where a store writes. The runs that the turns found inside such a field give way to one run,
-// the field, marked as an address (khw_address_placed). Every other run stays for the second stage. The turns alone
+// the field, marked as an address (khw_field_placed). Every other run stays for the second stage. The turns alone
 // cannot find an address field, because each turned bit of it reads through a register that holds no address
 void khw_frame_addresses_read(KhwAnswered *form, unsigned int at, const KhwStaged *stage)
 {
@@ -376,7 +402,8 @@ void khw_frame_addresses_read(KhwAnswered *form, unsigned int at, const KhwStage
         {
             continue;
         }
-        khw_address_placed(form, first[field], first[field] + bits[field] - 1u, frame_place_address(form->frame));
+        khw_field_placed(form, first[field], first[field] + bits[field] - 1u, frame_place_address(form->frame),
+                         KHW_TYPE_ADDRESS);
     }
 }
 
@@ -401,11 +428,48 @@ int khw_wide_address_read(KhwAnswered *form)
         unsigned int field_first = 0u;
         unsigned int field_bits = 0u;
         const int fielded = khw_field_covering(first[run], last[run], field, sizeof(field), &field_first, &field_bits);
-        khw_address_placed(form, fielded ? field_first : first[run],
-                           fielded ? (field_first + field_bits - 1u) : last[run], wide_frame_place_address(form->wide));
+        khw_field_placed(form, fielded ? field_first : first[run],
+                         fielded ? (field_first + field_bits - 1u) : last[run], wide_frame_place_address(form->wide),
+                         KHW_TYPE_ADDRESS);
         return 1;
     }
     return 0;
+}
+
+int khw_wide_frame_fields_read(KhwAnswered *form)
+{
+    unsigned int first[KHW_RUNS];
+    unsigned int bits[KHW_RUNS];
+    const unsigned int fields = khw_form_is_wide_frame(form) ? khw_register_fields(form, first, bits) : 0u;
+    for (unsigned int field = 0u; field < fields; field += 1u)
+    {
+        khw_field_placed(form, first[field], first[field] + bits[field] - 1u, KHW_PLACE_NONE, KHW_TYPE_REGISTER);
+    }
+    return khw_form_is_wide_frame(form);
+}
+
+void khw_register_runs_whole(KhwAnswered *form)
+{
+    unsigned int first[KHW_RUNS];
+    unsigned int bits[KHW_RUNS];
+    const unsigned int fields = khw_register_fields(form, first, bits);
+    for (unsigned int field = 0u; field < fields; field += 1u)
+    {
+        const unsigned int last = first[field] + bits[field] - 1u;
+        unsigned int place = KHW_PLACE_NONE;
+        int placed = 0;
+        for (unsigned int run = 0u; run < form->runs; run += 1u)
+        {
+            const int inside = (form->first[run] >= first[field]) && (form->last[run] <= last) &&
+                               (form->type[run] == KHW_TYPE_REGISTER) && (form->place[run] != KHW_PLACE_NONE);
+            place = (inside && !placed) ? form->place[run] : place;
+            placed = placed || inside;
+        }
+        if (placed)
+        {
+            khw_field_placed(form, first[field], last, place, KHW_TYPE_REGISTER);
+        }
+    }
 }
 
 // 1 where a run of `form` is at every place of the tuple of its relation, except the guard of exit. An exit with no
@@ -574,7 +638,8 @@ static int khw_wide_frame_whole(const KhwAnswered *form)
 // - A run inside the field that the .ksc names the guard is a predicate with no place.
 // - A run is the pair where the low register of the pair answers the record and the zero register does not. That is
 //   the register that the store stores, or the destination of the load and the parameter.
-// - Any other run is an operand with no place.
+// - Any other run with settings is an operand with no place.
+// - Any other run with no setting leaves the form, as a run of the turns in no register field leaves a wide form.
 //
 // The phase becomes classified, or void where a place of the tuple holds no run
 void khw_wide_frame_registers_read(KhwAnswered *form, unsigned int at, const KhwStaged *stage)
@@ -593,6 +658,17 @@ void khw_wide_frame_registers_read(KhwAnswered *form, unsigned int at, const Khw
         unsigned int type = form->type[run];
         unsigned int settings[KHW_SETTINGS];
         const unsigned int probes = khw_run_settings(form, 1u, run, settings);
+        const int in_guard =
+            guarded && (form->first[run] >= guard_first) && (form->last[run] < (guard_first + guard_bits));
+        if ((probes == 0u) && (type != KHW_TYPE_ADDRESS))
+        {
+            if (!in_guard)
+            {
+                continue;
+            }
+            place = KHW_PLACE_NONE;
+            type = KHW_TYPE_PREDICATE;
+        }
         if (probes != 0u)
         {
             const RunQuestion *const by_low = &s_pool[first_at];
@@ -604,8 +680,6 @@ void khw_wide_frame_registers_read(KhwAnswered *form, unsigned int at, const Khw
             {
                 continue;
             }
-            const int in_guard =
-                guarded && (form->first[run] >= guard_first) && (form->last[run] < (guard_first + guard_bits));
             const int paired = (low_answer == khw_stage_expected(stage, by_low)) &&
                                (zero_answer != khw_stage_expected(stage, by_zero));
             place = khw_run_immediate(form, run) ? wide_frame_place_offset(form->wide)

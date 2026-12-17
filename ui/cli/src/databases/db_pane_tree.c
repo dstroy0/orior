@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // db_pane_tree.c: the schema of the chosen connection as the pane's rows. The call reads a level from the connection's
 // schema link as its node first opens. Its nodes go after those stored in a movable cell, taken anew at the size of
 // both, and its texts the same way. Thus a node's children are together, and a node is a place among them. A failed

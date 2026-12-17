@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // reference_peek.h: the reference peek over the editor, under the line that it opened on. Peek References, Peek
 // Definition and Peek Call Hierarchy open it. It goes above the line where the editor's foot cannot fit it.
 //

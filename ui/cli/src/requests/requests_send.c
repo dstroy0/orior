@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // requests_send.c: a request sent and its answer read. The call follows a redirect up to ten times where the request
 // follows them. A 303, or a 301 or 302 of a POST, goes on as a GET with no body. Also the request at a line of a file
 // sent and its answer stored. Also a request that a caller gives whole, sent and its answer written. Two work states

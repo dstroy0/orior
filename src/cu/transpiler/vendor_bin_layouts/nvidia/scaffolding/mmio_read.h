@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // mmio_read.h: the userspace reader of the BAR0 register aperture of the GPU through the kernel driver (mmio.h,
 // bar0_driver.c). It opens the device of the driver, and reads 32-bit registers from the mapped aperture. It never
 // writes, because the driver exposes no write. This is the host side of the most direct listen of the run channel on

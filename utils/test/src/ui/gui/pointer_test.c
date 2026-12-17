@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pointer_test.c: the pointer's check: every sprite's figures whole, the scale a sprite is baked at, the rectangle at
 // the hot point, the glass drawn over the ground with the ground seen through its body, its shadow below it, the
 // picture the pointer's surface is given, a clip that stops the writes outside it, and the sheet baked once and baked

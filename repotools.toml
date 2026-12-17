@@ -1,12 +1,12 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #
 # What orior calls itself, where its trees are, and which gates its commits pass.
 
 [project]
 name = "orior"
 version = "0.1.0"
-spdx = "AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational"
+spdx = "AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational"
 copyright = "Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>"
 prefix = "ORIOR"
 

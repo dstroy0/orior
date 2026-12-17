@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // lsp.c: a running language server. The call reads what it writes on a thread of its own, and passes each answer to the
 // request that waits on it. What it sends unprompted goes to its receiver, and the call keeps what it writes to its
 // errors. Also requests and notifications sent, and the server ended

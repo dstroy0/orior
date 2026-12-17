@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // The root noise of the box of an object. The noise vector table names some terms as shared. The sim plants each of
 // them in turn, at three strengths, over a scene that holds one still body. The noise detector prices the box of the
 // body, and the yank of every term, through the tower and the coder of compression. It names the root, the term whose
@@ -105,7 +105,12 @@ static long root_cost(const int *values, const unsigned long long extent[4], uns
         code.stream = &stream;
         code.error = error;
         code.planes = 1u;
+        // the sim keeps the bits alone, and so the stream's cells go back at once
+        CompressionCells cells;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = sizeof(cells), .val = 0);
+        code.cells = &cells;
         ok = compression_context_encode(&code) == 0L;
+        compression_cells_release(&cells);
     }
     platform_device_given(device_values, platform_place_g_program_owner);
     platform_cell_released(host_coefficients, platform_place_g_program_owner);

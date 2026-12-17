@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // FITS (Flexible Image Transport System, FITS Standard 4.0): the image of one header and data unit as an array. The
 // request's member names the unit by its place in the file, 0 the primary. Without a member the reader takes the
 // first image unit that holds data of an element it reads

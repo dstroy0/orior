@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // png_art_test.c: the check of art drawn as PNG files. A path names its part as a chain, and the digits after the last
 // `_` give the index of a frame. A path that is no PNG, or a link that a chain cannot hold, is a refusal. The parts
 // sort by name and index, and a find gives the place of a part. A name twice and a gap in the frames are refusals. A

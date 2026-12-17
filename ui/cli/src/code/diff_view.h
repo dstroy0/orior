@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // diff_view.h: two texts of a file side by side, as the window draws them over the editor. The older is on the left and
 // the newer on the right, with each line and its number. The lines that the two share are level with each other, and a
 // changed line sits on both sides. A line put in is on the right, across from a gap on the left, and a line taken out

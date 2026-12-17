@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // view_internal.h: what the files of the editor's view share. It holds the types and the defines of the view. It
 // also holds the state that two files read, and the calls that one file makes into another (view.c)
 #ifndef CLI_VIEW_INTERNAL_H

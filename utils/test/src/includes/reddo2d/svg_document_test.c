@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // svg_document_test.c: the check of the document of SVG. The count gives the tables that the read fills. The read gives
 // the shapes in the order that they draw, with their transforms, their numbers and their groups. A `use` draws what it
 // names with its own style and its own name, and a `symbol` and a `switch` draw as SVG gives.

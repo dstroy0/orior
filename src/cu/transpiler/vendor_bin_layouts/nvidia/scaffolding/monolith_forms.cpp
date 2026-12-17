@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // monolith_forms.cpp: the forms that a lane writes in. Each goes to the NVIDIA compiler in one program. The tool reads
 // each form of sass.krs and ptx.krs back off what the compiler wrote for it.
 //

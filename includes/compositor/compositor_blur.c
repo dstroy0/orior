@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // compositor_blur.c: the blur of a field of pixels, and the shadow of a sprite. Three boxes in turn come near to a
 // Gaussian, as the central limit says. The widths of the boxes come from the sigma (Kovesi, "Fast Almost-Gaussian
 // Filtering"). A box keeps a running sum. Thus each pixel is one add and one subtract, whatever the width.

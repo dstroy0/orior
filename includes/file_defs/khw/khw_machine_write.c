@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // khw_machine_write.c: the vendor's writer, which reads what the query protocol answered and writes the .khw the gate
 // reads. The protocol queries and records the answers; this names them and positions them out in the vendor's own
 // machine file (P14). It is a program the protocol runs through the interface, and nothing of it reaches back into the
@@ -299,6 +299,13 @@ int program_main(int count, char **word)
         if (!khw_machine_begun(&s_machine, found, found_size, part))
         {
             return 1;
+        }
+        // the found forms that the pass asked again and lets go. Where the run holds no such blob, none goes
+        const unsigned char *left = NULL;
+        unsigned long long left_size = 0ULL;
+        if (qry_member_blob(KHW_LEFT_NAME, &left, &left_size, NULL))
+        {
+            (void)khw_machine_left(&s_machine, left, left_size);
         }
     }
     // the kernel's places, one form a place, where the gate reads questions against them

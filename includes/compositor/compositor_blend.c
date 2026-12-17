@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // compositor_blend.c: the two-color tint and the blend modes of a region, and the draw of a region into a tile. The
 // tint and the modes are those of the runtimes of Spine, on pixels multiplied by their alpha. A row goes four pixels
 // at a time in a vector where the target has one, else one at a time. Both ways give the same pixels.

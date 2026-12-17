@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // deploy_standing.c: what a place has, against what the call last sent there and what goes now. That is the files
 // changed there since the call sent them, each shown with its differences where both copies are text. Also the files
 // there that the tree no longer has. Last, the record of the hashes last sent to a place, written after a send

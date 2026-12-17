@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // icons_test.c: the check of the icons. The draw puts an icon on a square of pixels as its path says. It covers the
 // pixels of a line and leaves the rest clear. The middle of a square stays clear, and the dots cover their pixels. An
 // arc makes a ring, and a curve of relative steps gets to its end. The teeth of the cog are at its rim.

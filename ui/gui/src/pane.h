@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pane.h: a tool's pane, drawn and driven the same for every tool from one table a tool (pane.c). A side tool's pane is
 // in the side. A footer tool whose table is a `foot` table has its pane in the panel at the work's foot. Each pane
 // fades with the part it is in.

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // raster.h: pixels, and all that the code draws into them. A raster is BGRA words over pixels that its caller passes
 // it. The calls fill a rectangle, blend it by its color's alpha and clip it to the raster. They fill a rectangle with
 // round corners, draw a line, and blend a mask of coverage bytes in a color inside a clip. They draw a soft dot, the

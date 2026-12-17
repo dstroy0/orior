@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // runs.h: the Runs tool's side pane table, the tree's query runs as the runs listing lists them (runs/qry.h). It has a
 // row for each folder of runs. Under it is a row for each run. A run shows `live` in signal or `panicked` in the
 // error's color while its writer runs, and its bytes where none does.

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gui_plugin_panels.c: the Plugins pane in the panel at the work's foot. That is its head's choices of the panels, and
 // the tabs and the actions of the panel on display. Also its rows as the CLI keeps them, each drawn from the plugin's
 // texts. The presses go to the CLI, which sends each command to its plugin. The typed text and the keys go to the CLI

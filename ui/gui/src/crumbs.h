@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // crumbs.h: the crumbs at the status bar's left as the CLI reads them (code/crumbs.h). Each folder goes in the bar's
 // text, the file in its bright text, and each declaration in the link's color. The crumbs' mark goes between them in
 // the path's color.

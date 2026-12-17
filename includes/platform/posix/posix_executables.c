@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // posix_executables.c: what Linux and macOS answer of a build. Meson needs no Visual Studio here. The .NET runtime
 // installs where /etc/dotnet/install_location names and in the usual folders, and an exit code says nothing of a start
 #include "../../../ui/cli/src/programs/executables_internal.h"

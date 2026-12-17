@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // db_form.c: the connection form as the Database pane's rows. Each field is in a cell with the size of its characters.
 // The rows are places, laid out again as the type changes. The server's fields go for PostgreSQL and MySQL, and the
 // file for SQLite. Also the guard's choice while the connection matters, and the refusal of the last save under the

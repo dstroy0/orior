@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // remote_mode.h: the near end of the remote mode. It holds the link to the far host and the way that carries it: the
 // ssh, or the program of docker, wsl or sh. Its own thread steps them and the programs. A connection that ends leaves
 // the link whole, and the thread joins the far host again after CLI_REMOTE_MODE_RETRY_MS. The session then goes on from

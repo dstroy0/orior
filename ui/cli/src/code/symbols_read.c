@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // symbols_read.c: a text's leaves, the tokens of the grammar of the plugin that its extension opens it as, or of the
 // named language. Also a file's declarations, read off them. Every token whose name holds the segment `declaration`
 // names a declaration. Its type is the rest of the name past that segment, as `identifier.declaration.function` names a

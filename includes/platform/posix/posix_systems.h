@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // posix_systems.h: the calls and the facts that the command line's POSIX files take from the file of each POSIX
 // system, by module. The folder linux defines them for Linux, and the folder macos defines them for macOS. A POSIX
 // system with no file of its own fails at the link, which names each call that it lacks

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cli_quick.c: the quick open's whole logic. The typed text is in a cell with its size. Each change of it asks for the
 // rows anew. The call writes them into a cell for that ask alone, CLI_QUICK_MAX of them at max, then into one cell with
 // their size. Each row is a set of offsets into the cell's text and its marks.

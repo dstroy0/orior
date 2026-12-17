@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // svg_image_test.c: the check of the images of SVG. An image of a data url in base64 reads as a PNG, and an image of
 // another href takes the raster of the caller. A width and a height of auto take the size of the image, and
 // preserveAspectRatio places it in its viewport. A pixelated image takes the nearest pixel, and a smooth one mixes the

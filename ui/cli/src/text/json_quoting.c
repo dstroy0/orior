@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // json_quoting.c: a line whose bytes go into a JSON string in another line as it fills. The call escapes them as
 // cli_json_quoted_lossy escapes them. A character that a piece ends inside of carries over to the next. Thus the call
 // quotes a text of any length into an answer with no capacity of its own

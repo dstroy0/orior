@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // The interface test (engine_table.md item 11(f) 3). The interface runs interface_probe, one question a process, and
 // each check compares how the probe ended against what the host's rules require: an exit and its status, the output it
 // wrote, a fault and the rule it names, a probe past its limit, and a program that never started. After every death the

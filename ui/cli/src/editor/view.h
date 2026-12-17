@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // view.h: the editor's view of a text stored here, with the window a viewport on it. The view holds where its top is,
 // its rows and columns, and the cursor and the anchor that the selection runs from. Also the folds that it holds
 // closed, and the steps that undo and redo the edits it made.

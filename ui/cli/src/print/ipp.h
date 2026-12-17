@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // ipp.h: IPP, as RFC 8010 and 8011 set it out, implemented by impero itself over HTTP/1.1. The file ipp.c encodes,
 // decodes and exchanges a message, and ipp_jobs.c requests what a print needs. They ask for a printer's attributes,
 // print a job with its document, and ask for its state. They also cancel a job, and list the printers that a CUPS

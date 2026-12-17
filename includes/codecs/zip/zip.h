@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #ifndef ZIP_H
 #define ZIP_H
 
@@ -67,6 +67,9 @@ extern "C"
     // writer that puts the pieces of a file in an order of its own thus takes the CRC of the whole file
     unsigned long long zip_crc32_combined(unsigned long long crc_before, unsigned long long crc_after,
                                           unsigned long long length_after);
+
+    // the Adler-32 of `bytes`, the sum that ends a zlib stream (RFC 1950)
+    unsigned long long zip_adler32(const unsigned char *bytes, unsigned long long length);
 
     // a run of member bytes in memory, from the local header of the first member to the end of the data of the last.
     // `first` is the offset in the archive where it starts

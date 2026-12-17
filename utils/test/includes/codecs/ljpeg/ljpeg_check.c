@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // ljpeg_check.c: the lossless JPEG decoder against streams of known samples. A small encoder here writes each stream
 // from T.81 (Annex H, B.2, C.2, F.1.2.1). Its one Huffman table gives every difference category 0 to 16 a code of 5
 // bits. It predicts by Table H.1 and takes the differences modulo 2^16. Each case decodes the stream and compares every

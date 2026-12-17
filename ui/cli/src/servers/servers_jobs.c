@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // servers_jobs.c: the servers' work done off the thread that requests it. That is a server stopped, a file checked by a
 // checker or by orior's own reading, the tree checked whole, and the tree read.
 //
@@ -55,7 +55,7 @@ static void jobs_worker(void *context)
         for (;;)
         {
             const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
-            if (cli_ticket_pushed(&s_ring, ticket, &stamp))
+            if (ticket_order_pushed(&s_ring, ticket, &stamp))
             {
                 break;
             }
@@ -157,13 +157,13 @@ int cli_servers_later_dispatch(const CliServersRunSizeCtx *args)
     for (;;)
     {
         const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
-        if (cli_ticket_room(&s_ring, ticket))
+        if (ticket_order_room(&s_ring, ticket))
         {
             break;
         }
         EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_wake, .seen = seen);
     }
-    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     // Explicit cast carries the cell's token as the pass's entry, and as the word in the ring entry
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)cell;
     embed_u64 seen_word = 0u;

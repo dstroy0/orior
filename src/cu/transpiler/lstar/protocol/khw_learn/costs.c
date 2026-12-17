@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // costs.c: the costs and the fields written, and the pass enumerated
 #include "../../../../../../includes/parsers/who.h"
 #include "../../../../../../includes/platform/platform.h"
@@ -31,8 +31,12 @@ static int khw_cost_timed(unsigned int copies, unsigned long long low, unsigned 
     {
         for (unsigned int copy = 0u; copy < copies; copy += 1u)
         {
-            khw_word_write(&s_cost_code[(s_probe_place + copy) * KHW_INSTRUCTION], 0u, low);
-            khw_word_write(&s_cost_code[(s_probe_place + copy) * KHW_INSTRUCTION], 8u, high);
+            (void)EMBED_CALL(parva_extremitas.wr, EndianCfg,
+                             .dst = &s_cost_code[(s_probe_place + copy) * KHW_INSTRUCTION], .val = low,
+                             .width = MMGR_ENDIAN_64);
+            (void)EMBED_CALL(parva_extremitas.wr, EndianCfg,
+                             .dst = &s_cost_code[(s_probe_place + copy) * KHW_INSTRUCTION] + 8u, .val = high,
+                             .width = MMGR_ENDIAN_64);
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_cost_code[(s_probe_place + copies) * KHW_INSTRUCTION],
                    .src = &s_kernel_text[(s_probe_place + 1u) * KHW_INSTRUCTION],
@@ -391,8 +395,10 @@ void khw_enumerate(unsigned int place, const char *forms)
     {
         KhwAnswered form;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = sizeof(form), .val = 0);
-        form.low = khw_word_read(&s_kernel_text[place * KHW_INSTRUCTION], 0u);
-        form.high = khw_word_read(&s_kernel_text[place * KHW_INSTRUCTION], 8u);
+        form.low = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_kernel_text[place * KHW_INSTRUCTION],
+                              .width = MMGR_ENDIAN_64);
+        form.high = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_kernel_text[place * KHW_INSTRUCTION] + 8u,
+                               .width = MMGR_ENDIAN_64);
         khw_turns_queried(&form, word);
         return;
     }

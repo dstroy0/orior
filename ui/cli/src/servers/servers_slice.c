@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // servers_slice.c: the files that the editor has open whose server gets the tree's slice for the lines in view. The
 // slice takes the place of the file's text (symbols_slice.c). The store keeps each by its key. It keeps the view that
 // the panels last passed, and its first and last lines. It also keeps the lines that open the regions that its first

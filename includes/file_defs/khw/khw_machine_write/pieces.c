@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pieces.c: the pieces. It reads a word, a run and the pieces of the listing of the vendor. It gives what a read
 // contains, and the reading and name of a piece. It composes the name and text of a form, and it stores a form
 #include "../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/tables/read.h"
@@ -34,17 +34,6 @@ unsigned int s_kernel_places;
 
 // the machine the file contains
 SassMachine s_machine;
-
-// one word of an instruction
-unsigned long long khw_word_read(const unsigned char *instruction, unsigned int byte)
-{
-    unsigned long long value = 0ULL;
-    for (unsigned int at = 0u; at < 8u; at += 1u)
-    {
-        value |= (unsigned long long)instruction[byte + at] << (8u * at);
-    }
-    return value;
-}
 
 // the bits `first` to `last` of the instruction `low` and `high` make
 static unsigned long long khw_run_read(unsigned long long low, unsigned long long high, unsigned int first,
@@ -577,6 +566,12 @@ int khw_form_store(SassMachine *machine, const KhwForm *form, const char *text)
     {
         return 1;
     }
+    // the text of the answer, as its runs print it. A form found by its text keeps the text of the earlier runs
+    {
+        VerbaLinea text_line = mmgr_line_over(stored->text, sizeof(stored->text));
+        mmgr_line_put(&text_line, text);
+        (void)mmgr_line_finish(&text_line);
+    }
     // the name of the relation fits the room of the form, and the code cuts a longer name to it
     {
         VerbaLinea buffer_line = mmgr_line_over(stored->relation, sizeof(stored->relation));
@@ -661,4 +656,24 @@ int khw_machine_begun(SassMachine *machine, const unsigned char *found, unsigned
         (void)mmgr_line_finish(&buffer_line);
     }
     return 1;
+}
+
+unsigned int khw_machine_left(SassMachine *machine, const unsigned char *left, unsigned long long size)
+{
+    unsigned int taken_out = 0u;
+    unsigned long long at = 0ULL;
+    char line[256];
+    while (line_read(left, size, &at, line, sizeof(line)))
+    {
+        char relation[SASS_MACHINE_TOKEN];
+        unsigned long long low = 0ULL;
+        unsigned long long high = 0ULL;
+        const char *words = line;
+        if (line_word(&words, relation, sizeof(relation)) && line_number(&words, 1, &low) &&
+            line_number(&words, 1, &high))
+        {
+            taken_out += (unsigned int)sass_machine_form_left(machine, low, high, relation);
+        }
+    }
+    return taken_out;
 }

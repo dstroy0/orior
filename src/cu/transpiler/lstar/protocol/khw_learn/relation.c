@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // relation.c: the relation: the union of the candidates written, a form's relation found, read and queried, and the
 // first round
 #include "khw_learn_internal.h"
@@ -243,8 +243,9 @@ int khw_relation_settled(KhwAnswered *form, int plain_answered, const KhwAnswere
 }
 
 // the relation that `low` and `high` at the probe place answers, read as khw_relation_read reads it. The call reads it
-// plain. Where the second word stayed as it was on every case, it also reads it with the store guarded. Then
-// khw_relation_settled keeps one of the two. The return is 1 where one relation answered
+// plain. Where the second word stayed as it was on every case, it also reads it with the store guarded. Where the
+// guarded read answers no relation, the call puts the guarded seed again with its not bit turned (khw_not_turned).
+// Then khw_relation_settled keeps one of the reads. The return is 1 where one relation answered
 int khw_relation_queried(unsigned long long low, unsigned long long high, KhwAnswered *form)
 {
     form->low = low;
@@ -255,10 +256,16 @@ int khw_relation_queried(unsigned long long low, unsigned long long high, KhwAns
     if (khw_second_word_located(&s_question))
     {
         KhwAnswered guarded = *form;
-        (void)khw_predicates_kept(KHW_TURN_FIRST, &guarded.low, &guarded.high);
+        unsigned int not_place = KHW_NOT_NONE;
+        (void)khw_predicates_kept(KHW_TURN_FIRST, &guarded.low, &guarded.high, &not_place);
         khw_store_guarded(1);
         khw_code_put(s_code, s_probe_place, guarded.low, guarded.high);
-        const int guarded_answered = khw_relation_read(&guarded);
+        int guarded_answered = khw_relation_read(&guarded);
+        if (!guarded_answered && khw_not_turned(not_place, &guarded.low, &guarded.high))
+        {
+            khw_code_put(s_code, s_probe_place, guarded.low, guarded.high);
+            guarded_answered = khw_relation_read(&guarded);
+        }
         khw_store_guarded(0);
         answered = khw_relation_settled(form, answered, &guarded, guarded_answered);
     }
@@ -288,8 +295,12 @@ int khw_first_round(KhwAnswered *kernel, unsigned int *kernel_place, unsigned lo
     const unsigned int probed_case[1][2] = {{3u, 5u}};
     *nanoseconds = 0ULL;
     *kernel_place = s_kernel_places;
-    s_unreached_low = khw_word_read(&s_kernel_text[(s_kernel_places - 1u) * KHW_INSTRUCTION], 0u);
-    s_unreached_high = khw_word_read(&s_kernel_text[(s_kernel_places - 1u) * KHW_INSTRUCTION], 8u);
+    s_unreached_low =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_kernel_text[(s_kernel_places - 1u) * KHW_INSTRUCTION],
+                   .width = MMGR_ENDIAN_64);
+    s_unreached_high =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_kernel_text[(s_kernel_places - 1u) * KHW_INSTRUCTION] + 8u,
+                   .width = MMGR_ENDIAN_64);
     khw_union_written();
     khw_round_emptied();
     const unsigned int kernel_at = khw_pooled(s_kernel_places, 0ULL, 0ULL, s_union_word, s_union_cases);
@@ -297,8 +308,11 @@ int khw_first_round(KhwAnswered *kernel, unsigned int *kernel_place, unsigned lo
     // encoding runs the kernel without that place, and a place that the addresses depend on faults the part
     for (unsigned int place = 0u; (s_kernel_probe_place >= s_kernel_places) && (place < s_kernel_places); place += 1u)
     {
-        const unsigned long long low = khw_word_read(&s_kernel_text[place * KHW_INSTRUCTION], 0u);
-        const unsigned long long high = khw_word_read(&s_kernel_text[place * KHW_INSTRUCTION], 8u);
+        const unsigned long long low = EMBED_CALL(
+            parva_extremitas.rd, EndianCfg, .src = &s_kernel_text[place * KHW_INSTRUCTION], .width = MMGR_ENDIAN_64);
+        const unsigned long long high =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_kernel_text[place * KHW_INSTRUCTION] + 8u,
+                       .width = MMGR_ENDIAN_64);
         if ((low == s_unreached_low) && (high == s_unreached_high))
         {
             continue;

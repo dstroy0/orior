@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 """harness_x11.py: the harness's hands on an X11 display, the counterpart of harness_win32.py. Each call has the name,
 the arguments and the answer of the Windows call that does the same job. Thus a caller takes one module or the other
 by the system, and calls it the same way (harness_window.screen()).
@@ -737,9 +737,11 @@ def _pointer_event(kind, window, x, y, state, button=0):
     return struct.pack("<BBHIIIIhhhhHBx", kind, button, 0, 0, d.root, window, 0, root_x, root_y, x, y, state, 1)
 
 
-def pointer_sent(handle, x, y, down, up, moved=(), button="left"):
+def pointer_sent(handle, x, y, down, up, moved=(), button="left", held=()):
     """A press of `button`, left, right or middle, at x, y of the window, sent to its queue where `down`. Then the moves
     `moved` with the button down, and the release where `up`."""
+    if held:
+        raise SystemExit("modifiers held through a click go to the window on Windows alone")
     d = _x()
     number, held = BUTTONS[button]
     if down:

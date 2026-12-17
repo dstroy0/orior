@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // editor.h: the editor part. It holds the lines of the open file that the CLI passed, each with its number and its
 // runs. A run is a column, then the index of the token's name. Also the folds that open on them, and the names that the
 // file's grammar gives its tokens (editor.c).

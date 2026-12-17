@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cli_programs.c: the processes that a run starts, through the platform's programs. Each call here gives its arguments
 // to one platform call (platform.h), and so no call of this file holds a system's code. The folders of the PATH split
 // and join at the system's list separator

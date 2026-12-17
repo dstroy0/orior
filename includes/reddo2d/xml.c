@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // xml.c: the read of an XML file. The read jumps from one `<` to the next. Each jump puts the bytes before it as a run
 // of text, then reads the markup at it. A start tag puts an element, and its children follow it in the table. An end
 // tag closes the element that is open, which must have its name. Each scan is a span or a find of the string calls.

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // windows_sign.c: SignTool signs the programs a build makes on Windows, as settings.json specifies under
 // signing.windows and signing.timestamp. The file also reads what Windows reports about a signed program's signature
 #include "../../../ui/cli/src/messages/messages.h"

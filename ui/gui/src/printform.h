@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // printform.h: the print's form over the editor, for the displayed file. Its rows are the print's settings by their
 // names in the listing's layout: path, uri, paper, landscape, gray, pages and copies, then the print button. A press
 // or Tab gives a field the keys, a press steps the paper and turns a box, and Enter or the button prints. The PDF goes

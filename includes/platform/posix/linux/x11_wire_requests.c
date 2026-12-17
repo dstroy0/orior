@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // x11_wire_requests.c: the requests of the X client after its setup. That is the windows, the images, the
 // pointer, the shapes and the cursors. It also holds the keys and their translation to text.
 #if defined(__linux__)
@@ -79,7 +79,9 @@ X11Id x11_intern_atom(X11Wire *wire, const char *name, int only_if_exists)
     x11_put16(wire, 0u);
     x11_put_bytes(wire, name, length);
     x11_put_bytes(wire, NULL, x11_pad(length));
-    return x11_reply(wire, wire->sent, head) ? x11_u32(head + 8) : X11_NONE;
+    return x11_reply(wire, wire->sent, head)
+               ? (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = head + 8, .width = MMGR_ENDIAN_32)
+               : X11_NONE;
 }
 
 // the values of `attributes` in the order of their bits, and their count
@@ -241,8 +243,8 @@ int x11_get_geometry(X11Wire *wire, X11Id drawable, unsigned int *width, unsigne
     {
         return 0;
     }
-    *width = x11_u16(head + 16);
-    *height = x11_u16(head + 18);
+    *width = (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = head + 16, .width = MMGR_ENDIAN_16);
+    *height = (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = head + 18, .width = MMGR_ENDIAN_16);
     return 1;
 }
 
@@ -309,9 +311,13 @@ int x11_get_property(X11Wire *wire, X11Id window, X11Id property, X11Id type, X1
         return 0;
     }
     property_out->format = head[1];
-    property_out->type = x11_u32(head + 8);
-    property_out->after = x11_u32(head + 12);
-    const unsigned long long value = (unsigned long long)x11_u32(head + 16) * (property_out->format / 8u);
+    property_out->type =
+        (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = head + 8, .width = MMGR_ENDIAN_32);
+    property_out->after =
+        (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = head + 12, .width = MMGR_ENDIAN_32);
+    const unsigned long long value =
+        (unsigned long long)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = head + 16, .width = MMGR_ENDIAN_32) *
+        (property_out->format / 8u);
     const unsigned long long retained = (value < property_out->capacity) ? value : property_out->capacity;
     property_out->bytes = x11_reply_take(wire, property_out->out, retained);
     if (property_out->format == 16u)
@@ -320,7 +326,8 @@ int x11_get_property(X11Wire *wire, X11Id window, X11Id property, X11Id type, X1
         unsigned char *const bytes = property_out->out;
         for (unsigned long long at = 0ULL; (at + 1ULL) < property_out->bytes; at += 2ULL)
         {
-            const embed_u16 word = (embed_u16)x11_u16(bytes + at);
+            const embed_u16 word =
+                (embed_u16)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = bytes + at, .width = MMGR_ENDIAN_16);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bytes + at, .src = &word, .bytes = 2u);
         }
     }
@@ -329,7 +336,8 @@ int x11_get_property(X11Wire *wire, X11Id window, X11Id property, X11Id type, X1
         unsigned char *const bytes = property_out->out;
         for (unsigned long long at = 0ULL; (at + 3ULL) < property_out->bytes; at += 4ULL)
         {
-            const embed_u32 word = x11_u32(bytes + at);
+            const embed_u32 word =
+                (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = bytes + at, .width = MMGR_ENDIAN_32);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bytes + at, .src = &word, .bytes = 4u);
         }
     }
@@ -345,7 +353,9 @@ X11Id x11_get_selection_owner(X11Wire *wire, X11Id selection)
         return X11_NONE;
     }
     x11_put32(wire, selection);
-    return x11_reply(wire, wire->sent, head) ? x11_u32(head + 8) : X11_NONE;
+    return x11_reply(wire, wire->sent, head)
+               ? (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = head + 8, .width = MMGR_ENDIAN_32)
+               : X11_NONE;
 }
 
 void x11_client_message(X11Wire *wire, X11Id destination, embed_u32 mask, X11Id window, X11Id type,
@@ -500,9 +510,6 @@ void x11_clear_area(X11Wire *wire, X11Id window, int x, int y, unsigned int widt
     x11_put16(wire, height);
 }
 
-// whether the host keeps the least significant byte of a word first
-#define X11_HOST_LSB_FIRST (__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
-
 // One request of PutImage of ZPixmap: `rows` rows of `columns` pixels from `row`, `column` of the image. Each row has
 // its pad to `row_bytes`, and its bytes go in the order of an image of the server
 static void x11_put_image_part(X11Wire *wire, const X11ImageCfg *cfg, unsigned int row, unsigned int column,
@@ -523,7 +530,7 @@ static void x11_put_image_part(X11Wire *wire, const X11ImageCfg *cfg, unsigned i
     x11_put8(wire, 0u);
     x11_put8(wire, cfg->depth);
     x11_put16(wire, 0u);
-    const int same_order = (wire->image_msb_first == 0u) == X11_HOST_LSB_FIRST;
+    const int same_order = (wire->image_msb_first != 0u) == (EMBED_BIG_ENDIAN != 0);
     for (unsigned int each = 0u; each < rows; each += 1u)
     {
         const embed_u32 *const from =
@@ -537,7 +544,10 @@ static void x11_put_image_part(X11Wire *wire, const X11ImageCfg *cfg, unsigned i
             for (unsigned int pixel = 0u; pixel < columns; pixel += 1u)
             {
                 // each pixel with its bytes in the order that the server takes
-                x11_put32(wire, wire->image_msb_first ? __builtin_bswap32(from[pixel]) : from[pixel]);
+                x11_put32(wire, wire->image_msb_first
+                                    ? (embed_u32)EMBED_CALL(magna_extremitas.rev, EndianCfg, .val = from[pixel],
+                                                            .width = MMGR_ENDIAN_32)
+                                    : from[pixel]);
             }
         }
         x11_put_bytes(wire, NULL, row_bytes - (columns * 4u));
@@ -693,8 +703,8 @@ int x11_xi_query_version(X11Wire *wire, unsigned int opcode, unsigned int major,
     {
         return 0;
     }
-    *major_out = x11_u16(head + 8);
-    *minor_out = x11_u16(head + 10);
+    *major_out = (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = head + 8, .width = MMGR_ENDIAN_16);
+    *minor_out = (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = head + 10, .width = MMGR_ENDIAN_16);
     return *major_out >= 2u;
 }
 
@@ -717,7 +727,8 @@ unsigned int x11_randr_monitors(X11Wire *wire, unsigned int opcode, X11Id root, 
     }
     // The reply's head holds the count of monitors at 12. Each MONITORINFO is 24 bytes, then a word for each of its
     // outputs. The count of outputs is at 6, and the rectangle is at 8 as INT16 x, y and CARD16 width, height
-    const unsigned int listed = (unsigned int)x11_u32(head + 12);
+    const unsigned int listed =
+        (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = head + 12, .width = MMGR_ENDIAN_32);
     unsigned int count = 0u;
     for (unsigned int at = 0u; at < listed; at += 1u)
     {
@@ -726,14 +737,19 @@ unsigned int x11_randr_monitors(X11Wire *wire, unsigned int opcode, X11Id root, 
         {
             break;
         }
-        (void)x11_reply_take(wire, NULL, 4ULL * x11_u16(info + 6));
+        (void)x11_reply_take(
+            wire, NULL,
+            4ULL * (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = info + 6, .width = MMGR_ENDIAN_16));
         if (count == max)
         {
             continue;
         }
         // an INT16 on the wire comes in as its CARD16, and the cast gives back its sign
-        const X11Rectangle monitor = {(int)(short)x11_u16(info + 8), (int)(short)x11_u16(info + 10), x11_u16(info + 12),
-                                      x11_u16(info + 14)};
+        const X11Rectangle monitor = {
+            (int)(short)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = info + 8, .width = MMGR_ENDIAN_16),
+            (int)(short)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = info + 10, .width = MMGR_ENDIAN_16),
+            (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = info + 12, .width = MMGR_ENDIAN_16),
+            (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = info + 14, .width = MMGR_ENDIAN_16)};
         if ((info[4] != 0u) && (count > 0u))
         {
             monitors[count] = monitors[0];
@@ -771,7 +787,10 @@ int x11_xi_raw_axis(const X11Event *event, unsigned int axis, double *value)
     {
         return 0;
     }
-    const unsigned long long mask_bytes = (unsigned long long)x11_u16(event->record + 22) * 4ULL;
+    const unsigned long long mask_bytes =
+        (unsigned long long)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = event->record + 22,
+                                       .width = MMGR_ENDIAN_16) *
+        4ULL;
     const unsigned char *const mask = event->record + 32;
     if (((32ULL + mask_bytes) > event->record_length) || (axis >= (mask_bytes * 8ULL)) ||
         !(mask[axis / 8u] & (1u << (axis % 8u))))
@@ -793,8 +812,10 @@ int x11_xi_raw_axis(const X11Event *event, unsigned int axis, double *value)
         return 0;
     }
     // Explicit cast reads the INT32 of the integral part as its two's complement
-    const embed_i32 integral = (embed_i32)x11_u32(event->record + at);
-    const embed_u32 fraction = x11_u32(event->record + at + 4u);
+    const embed_i32 integral =
+        (embed_i32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = event->record + at, .width = MMGR_ENDIAN_32);
+    const embed_u32 fraction =
+        (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = event->record + at + 4u, .width = MMGR_ENDIAN_32);
     *value = (double)integral + ((double)fraction / (1 << 16) / (1 << 16));
     return 1;
 }
@@ -1140,7 +1161,7 @@ static int x11_keys_loaded(X11Wire *wire)
         {
             return 0;
         }
-        wire->keysyms[at] = x11_u32(word);
+        wire->keysyms[at] = (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = word, .width = MMGR_ENDIAN_32);
     }
     x11_reply_done(wire);
     // the modifier map: 8 rows of `per_modifier` keycodes, Shift, Lock, Control, then Mod1 to Mod5

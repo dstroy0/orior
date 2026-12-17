@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // purpose_lines.h: what the reading of a file's first comment shares. That is a span of its text, trimmed and
 // matched, and a license's comment known. Also a comment's lines with their marks taken off
 #ifndef PURPOSE_LINES_H

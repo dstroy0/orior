@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tessera_job.cu: the crossings of a job (tessera_job.h), each a host call of the platform (platform_device.h). The
 // platform takes and gives back each cell through the take and the give of MMgr on the device. Its crossings are the
 // only copies between the host and the device in the engine.

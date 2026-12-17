@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gradle.c: a Gradle script read. The call puts each byte in a class: code, a string's, or a comment's, with a string's
 // `${}` the string's. It reads its blocks by their braces. The last word of the call before its brace names each, past
 // its arguments and its type arguments. It also reads the statements that a block contains itself, and the

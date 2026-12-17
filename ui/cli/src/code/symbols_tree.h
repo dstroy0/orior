@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // symbols_tree.h: what the tree's sources share. That is its stored branches, each with its declarations in a cell of
 // its own. Also the ring of jobs that runs every read and write of them. Also whether a walk goes
 #ifndef SYMBOLS_TREE_H

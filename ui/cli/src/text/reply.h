@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // reply.h: a JSON reply, a build tool's or a kernel's, read off its bytes in one pass with no tree made. That is a
 // member found by its key in an object, an array's items taken in turn, a string decoded, and a number read. The call
 // passes over every value that the caller did not request, by its brackets. CMake's file API and Meson's introspection

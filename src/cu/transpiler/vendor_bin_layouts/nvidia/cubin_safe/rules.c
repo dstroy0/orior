@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // rules.c: the rules. They are a register read and blocked out of range, the key's form and the key straight, and the
 // exit and where it ends. Also the code gated safe, the image, the launch, and a fault's status read.
 #include "../../../../../../includes/platform/platform.h"
@@ -171,7 +171,7 @@ unsigned int cubin_safe(const SassMachine *machine, const unsigned char *code, u
         }
         // a read of the constant bank that the part would fault on. The gate reads it through the own instruction set
         // of the vendor, where the program pulled the tables of the part (rule 13)
-        if (cubin_safe_tables_ready() && cubin_constant_out_of_bank(cubin_safe_tables(), low, high, s_bank_size))
+        if (cubin_safe_tables_ready() && cubin_constant_unsafe(cubin_safe_tables(), low, high, s_bank_size))
         {
             return CUBIN_SAFE_CONSTANT;
         }
@@ -190,9 +190,9 @@ unsigned int cubin_safe(const SassMachine *machine, const unsigned char *code, u
         char text[256];
         if (!sass_encoding_read(machine, low, high, place, text, sizeof(text)))
         {
-            // an instruction that no form matches names no operation with a measured soonest read, and stalls the
-            // longest
-            if (stall != SASS_STALL_MAX_LEN)
+            // an instruction that no form matches names no operation with a measured soonest read. It stalls the
+            // longest that its class reads (cubin_safe_stall_longest)
+            if (stall != cubin_safe_stall_longest(low, high))
             {
                 return CUBIN_SAFE_STALL;
             }

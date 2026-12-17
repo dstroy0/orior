@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // files_tracked.c: whether git tracks a path or would, as the tree's branches are. That is a file that it lists, or a
 // file in a folder that holds one that it lists or at the tree's top. Also a file in a folder that the tree does not
 // contain and that git does not ignore. The code queries git once a listing for each such folder. In a tree that git

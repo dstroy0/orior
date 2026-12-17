@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // reader_menus.h: the reader's own menus and toolbar, as menus.json in orior's own folder sets them out. A menu of the
 // reader's with the title of one of orior's takes its place on the bar. The others go before Help. `hide` takes
 // orior's menus away by their titles or words.

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // command_line.c: what the command line's parts share. That is a line written to the output or the errors, and the
 // terminal's width. Also a text cut to it and broken into lines at it, and a word quoted for the runner's shell words.
 // Then the tree's jobs read, and a job found by the word that names it. Last, the values that a run's words give a job,

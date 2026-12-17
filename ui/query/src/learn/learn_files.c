@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // learn_files.c: what the part passes share with the cross, the pairs and the writers. That is a program's list of
 // words, the part's files in the tree, and the vendor's tables. Also the carrier's words for a live pass, the base
 // source through the vendor's compiler, and nvdisasm beside nvcc

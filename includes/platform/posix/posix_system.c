@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // posix_system.c: what the command line asks of the POSIX systems. The civil clock, and their randomness from
 // /dev/urandom. The folder that TMPDIR or XDG_RUNTIME_DIR names, else one of the user's own, and the tables that their
 // facts share. An event that a started process inherits is Windows' alone. The boot time, the log in of the user, the

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // code_page.h: the names in a zip read in a code page that the reader chooses. The page comes from the system's own
 // files, as the faces do. Windows keeps each page as C_<number>.NLS in System32, and the C library keeps a charmap in
 // /usr/share/i18n/charmaps. ORIOR_CODE_PAGES names a folder that the call looks in first, for either kind of file.

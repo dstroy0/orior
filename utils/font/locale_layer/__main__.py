@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #
 # locale_layer: a layer of a region of the CJK font, from the stroke order pages of a site of the region. The site
 # `moe` is the Ministry of Education of Taiwan, for the layer zh-TW. The site `edb` is the Education Bureau of Hong

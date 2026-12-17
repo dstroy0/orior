@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // svg_filter_test.c: the check of the filters of SVG. A filter works inside its region, 10% past the box of its shapes
 // where it gives none. A flood fills, an offset moves a whole or a part of a pixel, and a blur spreads across and down
 // apart. A color matrix takes its four types on the colors of sRGB or on linear colors.

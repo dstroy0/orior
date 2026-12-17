@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // svg_shape.c: the shapes and the layers of an SVG document. A step of the walk at an element that draws reads the
 // numbers of its shape, in the units of the element. Then it puts the shape in the table of shapes. A size of 0 draws
 // nothing, and a size below 0 is a refusal. A step also opens the layer of its element where the element needs one

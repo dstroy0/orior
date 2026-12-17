@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // maven_dependencies.c: the dependencies of a `<dependencies>` checked. Each names its group and its artifact, shows
 // once by its coordinates, type and classifier, and takes a scope that Maven knows. Each has a version, or a management
 // that gives it one. That holds where the call read the POM and all its parents, and none of their managed dependencies

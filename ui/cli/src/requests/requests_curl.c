@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // requests_curl.c: the request that a curl line sends, written as a request of a file. The code reads a line copied for
 // cmd, with its lines that end in carets, as cmd reads it. Also the curl line that sends a request, for bash and the
 // shells that read quotes as it does

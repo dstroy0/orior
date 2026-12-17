@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // messages.c: the catalog of the program's messages. It reads en.json once into a table of each ID and its English
 // text, sorted by ID, and a binary search finds an ID. The texts of another locale are a column beside the table, one
 // text for each ID, English where the locale has none. The code reads a locale the first time that the program takes

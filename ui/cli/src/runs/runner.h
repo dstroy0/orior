@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // runner.h: a job started, its output carried line by line, and the job stopped. The file runner.c makes each step's
 // command, and runner_run.c runs a job's steps on a thread of their own. The file runner_lines.c carries the lines and
 // finds the pages.

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // review.c: a change read file by file, with its texts before and now, and compared by its structure. Then its pieces
 // laid as the rows that the window shows. Each group of the pieces that call one another comes in turn, and the files
 // named apart come last.

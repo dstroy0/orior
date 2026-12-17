@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // font_outline.c: a glyph's outline read from glyf in font units, with its quadratic curves and the matrix of each
 // glyph that it places. The inverse-mapped rasterizer (font_inverse.h) draws the outline as the glyph's mask
 #include "../arith/arith.h"

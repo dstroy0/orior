@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // macos_calls.c: the calls of posix_kernel.h on macOS. macOS keeps no stable interface of system calls, and Apple
 // supports only the wrappers of libSystem. Each call here is the wrapper of the same name, with the arguments and the
 // answer that posix_kernel.h gives it. A failed call leaves errno, which kernel_error_last reads. The constants of

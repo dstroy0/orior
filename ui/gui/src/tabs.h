@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tabs.h: the tabs row above the editor: a tab for each open view, read where the views are (editor/view.h). Each has
 // its file's name in the code face, with a close mark after it. A ● goes before the name in the hover's color while its
 // text holds unsaved changes. The mark shows ×? while its close waits on a second press. The shown tab goes on its own

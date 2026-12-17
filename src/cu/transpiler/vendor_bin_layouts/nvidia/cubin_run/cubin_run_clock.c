@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cubin_run_clock.c: the timer register, read through the BAR0 driver around a launch. The .ksc of the part beside the
 // machine file records the word of its BAR0 registers that advances, `run answers <offset> clock address`
 // (bus_clock.c). The carrier reads that word through the BAR0 driver (scaffolding/mmio_read.h) before and after each

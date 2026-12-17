@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // runner_run.c: the steps of a job, which run one after another on a thread of their own. The code starts the process
 // of each step, carries its lines and reads its exit. It finds, signs and runs the program that a build made. It also
 // stops a run with all that the run started

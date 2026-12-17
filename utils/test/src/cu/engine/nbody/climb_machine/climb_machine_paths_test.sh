@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # The paths of the climb machine, with the engine linked into the program. The script builds the engine into the
 # folder of the test, and links its objects into the program with the process stage of the platform. The program
 # holds the answers of the climb, the box, the core and the extents to the signum of each.

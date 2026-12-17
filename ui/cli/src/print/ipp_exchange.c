@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // ipp_exchange.c: an ipp:// address read, and a message exchanged with a printer over HTTP/1.1. The call reads its
 // answer whole as the printer sends it: by its length, in chunks, or to the end
 #include "../messages/messages.h"

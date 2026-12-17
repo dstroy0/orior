@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // msq_internal.h: what the modules of the cross share. They are its includes, the bounds of a run and a question, and
 // the control operations. Also the listing, question, reader, registers, distinct and frame structures, and the run and
 // the reader given. Last, the functions one module reads from another.
@@ -31,6 +31,16 @@ static const char *const s_control[] = {"BRA",   "BRX",   "JMP",  "JMX",      "C
 
 // the max registers a kernel allots a thread, R254 the highest a field names short of RZ
 #define MSQ_ALLOTTED_MAX 255u
+
+// the value of a register field that names RZ, the register that reads zero and keeps no write
+#define MSQ_REGISTER_RZ 255ULL
+
+// The place of UR0 in a register set. The uniform registers come after every general register that a reading names,
+// R254 and the widest operand past it
+#define MSQ_UNIFORM_FIRST 384u
+
+// the value of a uniform register field that names URZ, the uniform register that reads zero and keeps no write
+#define MSQ_UNIFORM_RZ 63ULL
 
 // the bytes that the vendor prints for one instruction of a raw run, one line with its offset and its text. A line
 // of the vendor is at max 84 bytes. A reading that prints more grows its room (msq_read)
@@ -84,13 +94,16 @@ typedef struct
 } MsqBytes;
 
 // a question: the stem of its answers, the name of its code, its position, and the registers that its kernel allots.
-// Then the code of its container, and its probe instruction as the part would get it, where the code holds the probe
+// Then the bytes of a thread's case and of its record, 0 where the list gives none. Then the code of its container,
+// and its probe instruction as the part would get it, where the code holds the probe
 typedef struct
 {
     char stem[256];
     char code_name[256];
     unsigned long long place;
     unsigned int registers;
+    unsigned long long case_bytes;
+    unsigned long long record_bytes;
     MsqBytes code;
     int placed;
     unsigned char word[16];
@@ -102,13 +115,15 @@ typedef struct
     size_t piece_key[2];
 } MsqQuestion;
 
-// A reader of the disassembler of the vendor over raw runs. It has the stream that its runs go as, and the run that it
-// now gives. Then the output that came back to it, and the count of runs that it read. `ident` keeps apart the blob
-// names of readers that run at once, and `stream` their streams
+// A reader of raw runs. The tables of the vendor print each run as its disassembler prints it (msq_tables_printed). A
+// reader with `vendor` set runs the disassembler itself, and the capture of the known answers is its one use. It has
+// the stream that its runs go as, and the run that it now gives. Then the output that came back to it, and the count
+// of runs that it read. `ident` keeps apart the blob names of readers that run at once, and `stream` their streams
 typedef struct
 {
     unsigned int ident;
     unsigned int stream;
+    int vendor;
     unsigned long long calls;
     unsigned char *raw;
     size_t raw_size;
@@ -124,14 +139,16 @@ typedef struct
     unsigned long long bits[MSQ_REGISTERS / 64u];
 } MsqRegisters;
 
-// A set of distinct runs of bytes, each found by its bytes: the index of each, by the order first seen
+// A set of distinct runs of bytes. The caller puts every run first, with the place that its index goes to. One sort
+// then finds the distinct ones (msq_distinct_sorted). `items` holds them in the order of their first puts
 typedef struct
 {
     MsqBytes *items;
     size_t count;
+    MsqBytes *put;
+    size_t **index;
+    size_t put_count;
     size_t room;
-    size_t *slots;
-    size_t slot_count;
 } MsqDistinct;
 
 // The reading of a frame, the code of a question with its probe put to a NOP where it holds one. It has the place of
@@ -178,13 +195,16 @@ typedef struct
 // a reader of its own. `aside` lists them by their place in `pieces`, every one put before a thread starts, and a
 // thread takes the next by `next`. What each reads goes where the program stores the reading of its type. That of a
 // probe encoding goes into `readings`, that of a frame into `frame_read`, and the addressed registers of a tail into
-// `addressed`. `output_room` is the room of each reader's output, the room for the largest piece set aside
+// `addressed`. `output_room` is the room of each reader's output, the room for the largest piece set aside.
+//
+// Each reader of a pool with `vendor` set runs the disassembler of the vendor
 typedef struct
 {
     const MsqPiece *pieces;
     const size_t *aside;
     size_t aside_count;
     unsigned long long output_room;
+    int vendor;
     embed_atomic_usize next;
     MsqReading *readings;
     MsqFrame *frame_read;
@@ -225,25 +245,37 @@ unsigned long long msq_now(void);
 int msq_added(unsigned char **memory, size_t *size_used, size_t *room, const void *bytes, size_t size);
 unsigned long long msq_printed_room(unsigned long long bytes);
 int msq_read(MsqReader *reader, const MsqBytes *runs, size_t count);
+int msq_tables_printed(MsqReader *reader, const MsqBytes *runs, size_t count);
 // the bytes that the vendor's listing reads as spaces, the set that msq_space tests
 #define MSQ_SPACES " \t\n\r\v\f"
 int msq_space(char c);
 int msq_word(char c);
+size_t msq_guard_length(const char *text, size_t length);
 void msq_listing_free(MsqListing *listing);
 int msq_listing_read(const char *text, size_t length, MsqListing *listing);
 MsqReading msq_listing_at(const MsqListing *listing, unsigned long long offset);
 int msq_stopped_at(const char *text, size_t length, unsigned long long *address);
+int msq_addresses_added(const char *raw, MsqRegisters *set);
 void msq_addresses(const MsqListing *listing, size_t first, size_t end, MsqRegisters *set);
 size_t msq_first_word(const char *text, size_t *start);
 int msq_register_reached(const char *body, unsigned int registers, unsigned long long *reached);
 void msq_registers_written(const char *body, MsqRegisters *set);
+struct TablesSetTag;
+void msq_registers_encoded(const struct TablesSetTag *tables, unsigned long long low, unsigned long long high,
+                           const char *body, MsqRegisters *set);
+void msq_descriptors_encoded(const struct TablesSetTag *tables, const MsqBytes *piece, MsqRegisters *set);
+const struct TablesSetTag *msq_tables(void);
 int msq_memory(const char *body);
+int msq_access_bounded(const struct TablesSetTag *tables, const MsqQuestion *question, const MsqListing *listing,
+                       const char *body);
 int msq_distinct_made(MsqDistinct *set, size_t max);
-size_t msq_distinct_index(MsqDistinct *set, const MsqBytes *item);
+void msq_distinct_put(MsqDistinct *set, const MsqBytes *item, size_t *index);
+int msq_distinct_sorted(MsqDistinct *set);
 void msq_distinct_free(MsqDistinct *set);
 int msq_illegal_found(const char *text, size_t length);
 void msq_pool_worker(void *argument);
 unsigned int msq_processors(void);
+int msq_pool_ran(MsqPool *pool);
 int msq_accumulated_read(MsqReader *reader, MsqPiece *pieces, size_t count, MsqListing *listing);
 int msq_tables_read(void);
 int msq_vendor_reads(const MsqBytes *piece);

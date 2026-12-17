@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // icons_internal.h: what the draw of the icons reaches of their shapes. The shape of an icon, and the table of the
 // shapes with its count. The icons' own sources alone include this (icons.c, icons_shapes.c)
 #ifndef GUI_ICONS_INTERNAL_H

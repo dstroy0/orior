@@ -1,17 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // zstd_bits.c: bit readers, FSE tables and Huffman weights
+#include "clz/clz.h"
 #include "zstd_internal.h"
-
-unsigned long long zstd_little_endian(const unsigned char *bytes, unsigned int count)
-{
-    unsigned long long value = 0ULL;
-    for (unsigned int place = 0u; place < count; place += 1u)
-    {
-        value |= (unsigned long long)bytes[place] << (8u * place);
-    }
-    return value;
-}
 
 void zstd_advance(ZstdSpan *span, unsigned long long count)
 {
@@ -19,14 +10,11 @@ void zstd_advance(ZstdSpan *span, unsigned long long count)
     span->length -= count;
 }
 
+// The place of the highest set bit, and 0 for a value of 0 or 1. The coders take it once for each offset of up to 31
+// bits, and MMgr's count takes a fixed number of steps whatever the value
 unsigned int zstd_high_bit(unsigned long long value)
 {
-    unsigned int bit = 0u;
-    while ((value >> bit) > 1ULL)
-    {
-        bit += 1u;
-    }
-    return bit;
+    return 63u - (unsigned int)EMBED_CALL(clz.lead, ClzCfg, .val = value);
 }
 
 static unsigned long long zstd_bits_at(const unsigned char *bytes, unsigned long long length, unsigned long long first,
@@ -34,21 +22,17 @@ static unsigned long long zstd_bits_at(const unsigned char *bytes, unsigned long
 {
     const unsigned long long byte = first >> 3u;
     const unsigned int skip = (unsigned int)(first & 7ULL);
+    // the 8 bytes at `byte`, or the bytes left before the end of the stream, and none past it. Each read but the last
+    // few of a stream has 8 bytes, and a read of that fixed width folds to one load
+    const unsigned long long left = (byte < length) ? (length - byte) : 0ULL;
     unsigned long long word = 0ULL;
-    if ((byte < length) && ((length - byte) >= 8ULL))
+    if (left >= 8ULL)
     {
-        const unsigned char *const lane = &bytes[byte];
-        word = (unsigned long long)lane[0u] | ((unsigned long long)lane[1u] << 8u) |
-               ((unsigned long long)lane[2u] << 16u) | ((unsigned long long)lane[3u] << 24u) |
-               ((unsigned long long)lane[4u] << 32u) | ((unsigned long long)lane[5u] << 40u) |
-               ((unsigned long long)lane[6u] << 48u) | ((unsigned long long)lane[7u] << 56u);
+        word = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &bytes[byte], .width = MMGR_ENDIAN_64);
     }
-    else
+    else if (left != 0ULL)
     {
-        for (unsigned int place = 0u; (place < 8u) && ((byte + place) < length); place += 1u)
-        {
-            word |= (unsigned long long)bytes[byte + place] << (8u * place);
-        }
+        word = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &bytes[byte], .width = (mmgr_endian_width)left);
     }
     const unsigned long long mask = (1ULL << count) - 1ULL;
     return (word >> skip) & mask;
@@ -261,4 +245,46 @@ int zstd_weights_decode(const ZstdFseTable *table, const ZstdSpan *payload, unsi
     }
     *described = count;
     return 1;
+}
+
+// the low `count` bits of `value` put after the bits before them, `count` 32 at most
+void zstd_bits_put(ZstdWriter *writer, unsigned long long value, unsigned int count)
+{
+    // A byte stored through `out` may alias the writer's own fields. The loop therefore keeps them in locals, and the
+    // compiler need not read them again after each byte
+    const unsigned long long kept = (count >= 64u) ? ~0ULL : ((1ULL << count) - 1ULL);
+    unsigned char *const out = writer->out;
+    const unsigned long long capacity = writer->capacity;
+    unsigned long long bits = writer->bits | ((value & kept) << writer->count);
+    unsigned int pending = writer->count + count;
+    unsigned long long written = writer->written;
+    int overflow = writer->overflow;
+    while (pending >= 8u)
+    {
+        if (written < capacity)
+        {
+            // the low eight bits, one byte
+            out[written] = (unsigned char)(bits & 0xFFULL);
+            written += 1ULL;
+        }
+        else
+        {
+            overflow = 1;
+        }
+        bits >>= 8u;
+        pending -= 8u;
+    }
+    writer->bits = bits;
+    writer->count = pending;
+    writer->written = written;
+    writer->overflow = overflow;
+}
+
+// `value` put as `count` whole bytes, the low byte first
+void zstd_bytes_put(ZstdWriter *writer, unsigned long long value, unsigned int count)
+{
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        zstd_bits_put(writer, (value >> (8u * at)) & 0xFFULL, 8u);
+    }
 }

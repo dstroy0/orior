@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // command_line_console.c: the commands that the command line runs itself, in the terminal. That is the keys, and what
 // impero is and its tree. Also the reports of errors that go on their own, turned on or off, and the bug report page
 // opened. Also a search of the tree, the plugins, the reader's stylesheet, the toolchains, tessera's service, and a

@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// listing.c: the vendor's listing. It holds the disassembler run over a container and its output read, and the listing
-// cut into lines. Also each line's guard, word and body, the line at an address, and the address the vendor stopped at.
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// listing.c: the vendor's listing. It holds a raw run read by the tables or by the disassembler, and the listing cut
+// into lines. Also each line's guard, word and body, the line at an address, and the address the read stopped at.
 #include "../../../../../../includes/platform/platform.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -56,15 +56,14 @@ unsigned long long msq_printed_room(unsigned long long bytes)
     return ((bytes / 16ULL) * MSQ_PRINTED_INSTRUCTION) + MSQ_PRINTED_HEAD;
 }
 
-// `count` runs at `runs`, read by the vendor as one raw run. The call writes them into the stream of the reader of the
-// .qry (qry_member_streamed). It points the disassembler at that stream, and runs it over it. It stores everything that
-// it printed in the output of the reader, and hands it to the run as the trace of the cross.
+// `count` runs at `runs`, read by the disassembler of the vendor as one raw run. The call writes them into the stream
+// of the reader of the .qry (qry_member_streamed). It points the disassembler at that stream, and runs it over it. It
+// stores everything that it printed in the output of the reader.
 //
 // Only the writer of the run writes a file. The return is 0 where the disassembler ended clean, 1 where it did not,
 // and -1 where it could not run
-int msq_read(MsqReader *reader, const MsqBytes *runs, size_t count)
+static int msq_vendor_printed(MsqReader *reader, const MsqBytes *runs, size_t count)
 {
-    reader->calls += 1ULL;
     reader->raw_size = 0u;
     int joined = 1;
     for (size_t at = 0u; joined && (at < count); at += 1u)
@@ -124,8 +123,24 @@ int msq_read(MsqReader *reader, const MsqBytes *runs, size_t count)
     EMBED_CALL(embed_atomic_u64_fetch_add, EmbedAtomicU64FetchAddCfg, &s_vendor_nanoseconds, msq_now() - vendor_began);
     reader->output_size =
         (answer.output_bytes < reader->output_room) ? answer.output_bytes : (reader->output_room - 1ULL);
-    // What the vendor printed of the run, the cross's trace. A stream of the .qry holds it, and the record
-    // `@run_<reader>_<call>` names that stream (qry_member_handed). Thus the records of the run hold no trace bytes
+    return ((answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 0ULL)) ? 0 : 1;
+}
+
+// `count` runs at `runs`, read as one raw run. The tables print it where the reader is not the vendor's
+// (msq_tables_printed), and else the disassembler of the vendor reads it. The output of the reader holds what they
+// printed. The call hands that to the run as the trace of the cross. The return is 0 where the run reads clean, 1 where
+// it stops at an illegal instruction, and -1 where no reading ends
+int msq_read(MsqReader *reader, const MsqBytes *runs, size_t count)
+{
+    reader->calls += 1ULL;
+    const int status =
+        reader->vendor ? msq_vendor_printed(reader, runs, count) : msq_tables_printed(reader, runs, count);
+    if (status < 0)
+    {
+        return status;
+    }
+    // What the run printed, the cross's trace. A stream of the .qry holds it, and the record `@run_<reader>_<call>`
+    // names that stream (qry_member_handed). Thus the records of the run hold no trace bytes
     if (qry_member_run() != NULL)
     {
         char name[64];
@@ -139,7 +154,7 @@ int msq_read(MsqReader *reader, const MsqBytes *runs, size_t count)
         }
         (void)qry_member_handed(name, reader->output, reader->output_size);
     }
-    return ((answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 0ULL)) ? 0 : 1;
+    return status;
 }
 
 // 1 where `c` is a space as the vendor's listing reads it. Explicit cast reads the byte as its code point
@@ -152,6 +167,34 @@ int msq_space(char c)
 int msq_word(char c)
 {
     return EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_ALNUM, .byte = (embed_u8)c) || (c == '_');
+}
+
+// The bytes of the guard that opens the `length` bytes at `text`, with the spaces after it, or 0 where it opens with
+// none. A guard is `@`, an optional `!`, an optional `U`, `P`, then digits or `T`, then space
+size_t msq_guard_length(const char *text, size_t length)
+{
+    if ((length == 0u) || (text[0] != '@'))
+    {
+        return 0u;
+    }
+    size_t guard = 1u;
+    guard += ((guard < length) && (text[guard] == '!')) ? 1u : 0u;
+    guard += ((guard < length) && (text[guard] == 'U')) ? 1u : 0u;
+    if ((guard >= length) || (text[guard] != 'P'))
+    {
+        return 0u;
+    }
+    guard += 1u;
+    const size_t first_mark = guard;
+    guard += (guard < length) ? EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &text[guard], .cap = length - guard,
+                                           .other = "T0123456789")
+                              : 0u;
+    if ((guard == first_mark) || (guard >= length) || !msq_space(text[guard]))
+    {
+        return 0u;
+    }
+    return guard +
+           EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &text[guard], .cap = length - guard, .other = MSQ_SPACES);
 }
 
 void msq_listing_free(MsqListing *listing)
@@ -231,28 +274,7 @@ int msq_listing_read(const char *printed, size_t length, MsqListing *listing)
         {
             last -= 1u;
         }
-        // the guard, `@`, an optional `!`, an optional `U`, `P`, then digits or `T`, then space
-        size_t body = walk;
-        if ((body < last) && (text[body] == '@'))
-        {
-            size_t guard = body + 1u;
-            guard += ((guard < last) && (text[guard] == '!')) ? 1u : 0u;
-            guard += ((guard < last) && (text[guard] == 'U')) ? 1u : 0u;
-            if ((guard < last) && (text[guard] == 'P'))
-            {
-                guard += 1u;
-                const size_t first_mark = guard;
-                guard += (guard < last) ? EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &text[guard],
-                                                     .cap = last - guard, .other = "T0123456789")
-                                        : 0u;
-                if ((guard > first_mark) && (guard < last) && msq_space(text[guard]))
-                {
-                    guard += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &text[guard], .cap = last - guard,
-                                        .other = MSQ_SPACES);
-                    body = guard;
-                }
-            }
-        }
+        const size_t body = walk + msq_guard_length(&text[walk], last - walk);
         if (listing->count == listing->room)
         {
             const size_t room = (listing->room != 0u) ? (listing->room * 2u) : 1024u;

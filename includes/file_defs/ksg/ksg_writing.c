@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // ksg_writing.c: a whole file in one write, sealed as the write goes, as ksg_writing.h specifies. It goes through the
 // file calls of the run writer, which make each file durable and put it in its place
 #include "ksg_writing.h"

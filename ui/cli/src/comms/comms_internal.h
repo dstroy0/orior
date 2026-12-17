@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // comms_internal.h: what the comms sources share. That is the parts, the listeners and each channel's traffic, which
 // only a job of the comms reads and writes. Also what a grant names (comms_grants.c)
 #ifndef COMMS_INTERNAL_H

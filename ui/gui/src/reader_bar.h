@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // reader_bar.h: the reader's toolbar, a row of buttons under the bar's titles as menus.json sets it out. Each button
 // shows the icon that it names. A name that no icon has shows its first character, and with no name the label's first
 // character shows. A line goes for each "-". A button whose command the reader cannot choose now shows faded, and the

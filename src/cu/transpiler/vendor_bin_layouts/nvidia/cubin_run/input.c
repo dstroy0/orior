@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // input.c: the input. It holds a blob or a file read, the query key, and the verdict and launch rows put to the run.
 // Also the input's lines and the cases of a launch. Last, what the carrier reports of an answer, a dry run or a call.
 #include "../../../../../../includes/parsers/line_read.h"

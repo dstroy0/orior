@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // devcontainer_internal.h: what reading a description shares across devcontainer_plan.c, which reads its JSON, and
 // devcontainer_read.c, which reads it into a plan
 #ifndef DEVCONTAINER_INTERNAL_H

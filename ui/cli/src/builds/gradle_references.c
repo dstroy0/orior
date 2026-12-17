@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gradle_references.c: each name that a catalog's accessor leads in a Gradle script, read and checked against the
 // catalog's aliases. The chain of words after the accessor, less the call it ends in, names an alias of the section
 // that its first word names. A chain that names none is a finding, with the aliases near it as its fixes

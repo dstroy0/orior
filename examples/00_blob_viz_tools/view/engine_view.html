@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
 orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 
 The engine view. generate_template.py builds it from this template, the toolbox tools named below and the parts
 beside it; edit those, never the built page.
@@ -15,7 +15,7 @@ beside it; edit those, never the built page.
 <style>
 /* ---- toolbox/theme.css ---- */
 /* orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-   SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+   SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 
    The look every page shares, and the one set of controls: buttons, number fields, selects, sliders, switches,
    rows, sections, tables and notes. A page sets data-theme and data-face on its root and adds rules for its own
@@ -230,7 +230,7 @@ beside it; edit those, never the built page.
 
 /* ---- toolbox/ui/toolbar.css ---- */
 /* orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-   SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+   SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 
    The floating toolbar that EV.toolbar emits. When it closes, it is its menu button alone. When it opens, its glass
    grows out of that button, across and down, to the full size of the toolbar. It closes the same way back. Nothing
@@ -414,7 +414,7 @@ beside it; edit those, never the built page.
 const EV = {};
 // ---- toolbox/ui/toolbar.js ----
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 //
 // The floating toolbar emitter. A page passes EV.toolbar a spec, and gets back one toolbar in a corner. The toolbar has
 // a menu button that opens it, and sections of rows that fold. Each control comes out with the id that the spec gives
@@ -628,7 +628,7 @@ EV.SINE_DEGREES = [
 
 // ---- toolbox/core/angle.js ----
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 //
 // Angles are in sixteenths of a degree, and they turn through the integer sine table.
 
@@ -655,7 +655,7 @@ EV.approach = (value, target) => {
 
 // ---- toolbox/core/clock.js ----
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 //
 // When the next turn of a frame loop runs. With vsync, once per display refresh. Without it, as soon as the turn
 // before left the main thread, through a message port that the browser does not hold to the refresh. A hidden
@@ -700,7 +700,7 @@ EV.rateMeter = () => {
 
 // ---- toolbox/core/watch.js ----
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 //
 // A frame loop that reports on itself. EV.watchLoop runs the step of a page once per turn inside a guard, and asks
 // EV.nextTurn for the next one. No page schedules its own frames. A throw stops the loop.
@@ -871,7 +871,7 @@ EV.watchLoop = (label, step, options = {}) => {
 
 // ---- toolbox/core/scheme.js ----
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 //
 // Each setting has a type and a range, stored in EV.VIEW_SCHEME by name. A view applies in part: names that it
 // does not carry keep their values. The code reports by name, and does not apply, these:
@@ -953,7 +953,7 @@ EV.applyView = (view, section) => {
 
 // ---- toolbox/core/gpu.js ----
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 //
 // The device, bind groups, a stream read straight into one mapped storage buffer, and the one-pixel pick.
 
@@ -1064,7 +1064,7 @@ EV.pickAt = async (gpu, x, y) => {
 
 // ---- toolbox/volume/kernels.js ----
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 //
 // The shaders of the engine view. Each position is integer arithmetic in doubled voxel units until the clip boundary,
 // where one conversion to f32 passes it to the rasterizer. Each pick is a select, and no shader discards. The vertex
@@ -1313,7 +1313,7 @@ fn main() {
 
 // ---- toolbox/volume/render_common.js ----
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 //
 // The drawing shaders: boxes warped out of runs, cells as blobs, links and edges as lines, and the slice.
 //
@@ -1433,7 +1433,7 @@ fn lit(cell: u32, frame: u32, shade: u32) -> vec4<f32> {
 
 // ---- toolbox/shapes/cube.js ----
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 //
 // Boxes warped out of runs, and cells as blobs.
 
@@ -1528,7 +1528,7 @@ fn paint_fragment(input: Out) -> Drawn {
 
 // ---- toolbox/shapes/lines.js ----
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 //
 // Links and edges as lines.
 
@@ -1579,7 +1579,7 @@ fn paint_fragment(input: Out) -> Drawn {
 
 // ---- toolbox/shapes/map.js ----
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 //
 // The map. The image holds still: the frame seen from above, as the brightest voxel of each column, or the voxels of
 // one layer. The cells on it are flat and move with the camera.
@@ -1676,7 +1676,7 @@ fn slice_paint(@builtin(position) at: vec4<f32>) -> Drawn {
 
 // ---- toolbox/shapes/blob.js ----
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 //
 // Smooth cells. The blur: each run is an ellipsoid drawn as the ellipse it projects to. It is bright at its center,
 // and falls smoothly to nothing. The runs of one cell merge into one translucent blob from each angle.
@@ -2161,7 +2161,7 @@ fn compose(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
 
 // ---- toolbox/volume/object.js ----
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 //
 // The object as the host holds it: the header, the small sections copied out of the mapped buffer, and what the
 // panels read from them. The runs stay on the card. Each number here is an integer. A fraction shows by integer
@@ -2481,7 +2481,7 @@ EV.frameEvents = (object, frame) => {
 
 // ---- gpu.js ----
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 //
 // The side of the card. It holds the device, and each pipeline, compiled before any timer starts. It streams the
 // object from the wire or a file straight into one mapped storage buffer. It also holds the compaction, the passes and
@@ -3093,7 +3093,7 @@ EV.render = (gpu, plan) => {
 
 // ---- cfg.js ----
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 //
 // The view section of a .cfg: each setting of the page, by the name that the .cfg uses, with its type and its range.
 // The tracker copies this section into each object untouched, and the page opens in it. A .cfg applies in part: names
@@ -3229,7 +3229,7 @@ EV.parseCfg = (text) => {
 
 // ---- app.js ----
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 //
 // The state of the page and its clock. The .cfg view holds the targets, and the live values ease toward them each
 // frame. A turn, a zoom, a spread, a choice and a frame change all move, and do not jump. Angles are in sixteenths of
@@ -3622,7 +3622,7 @@ EV.startLoop = (app) => {
 
 // ---- panels.js ----
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 //
 // The panels, the labels and their leader lines, and the lines of text along the edges of the view. The human face
 // names things in words; the machine face shows the integers the file holds.
@@ -4115,7 +4115,7 @@ EV.afterRender = (app, regions) => {
 
 // ---- controls.js ----
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 //
 // The controls, emitted as one toolbar in the top left corner. Each id matches EV.CONTROLS, and each range and
 // fallback matches the scheme.
@@ -4286,7 +4286,7 @@ EV.controlBar = EV.toolbar({
 
 // ---- input.js ----
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 //
 // The controls, the pointer and the keys, load and save, and window.engineView for a program to drive the page.
 

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // command_job.c: a command of the window's menus that impero runs at a terminal or in its console, run on a bounded job
 // of the window. A command of the terminal writes into a line, and a command of the console writes to the terminal.
 // The job sets this line as the sink of its own thread's writes to the terminal, and so both go into it. Each flush

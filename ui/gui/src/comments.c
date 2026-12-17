@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // comments.c: the Review pane's rows as the CLI keeps the tree's comments. The files come in the order of their paths,
 // and each file's comments come after it. The comments of the branch's pull request come after all of them, in the
 // order of their ids (forge_comments.h)

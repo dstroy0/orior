@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // bead.c: the bead of water baked and blitted. The bake runs once for a frame of a button. It positions a dome over
 // the button and reads its normals. It refracts a ray down through the water. Each of the caller's lights at the
 // button's place lights the dome:

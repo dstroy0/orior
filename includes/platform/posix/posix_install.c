@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // posix_install.c: orior's install on Linux and macOS. The default folder is .local/orior under the reader's home, and
 // a copied program's mode lets its owner alone run it. A name reaches the PATH as a link in ~/.local/bin, or as an
 // alias in the reader's shell profiles

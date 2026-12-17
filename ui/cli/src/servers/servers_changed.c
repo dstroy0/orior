@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // servers_changed.c: a batch of changes made on the disk while the tree's check is on. Each server gets a note of them.
 // A server that checks a file at a time gets again each file that the editor has open. It then reads that file against
 // a header or a module that changed under it.

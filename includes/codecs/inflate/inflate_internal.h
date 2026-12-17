@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // What the inflate_*.c pieces share: its includes, types and the functions one piece calls in another
 #ifndef INFLATE_INTERNAL_H
 #define INFLATE_INTERNAL_H
@@ -15,8 +15,6 @@
 #define INFLATE_LITERAL_LIMIT 286u
 #define INFLATE_DISTANCE_LIMIT 30u
 #define INFLATE_END_OF_BLOCK 256u
-#define INFLATE_ADLER_MODULUS 65521u
-#define INFLATE_ADLER_RUN 5552u
 #define INFLATE_GZIP_HEADER 10u
 #define INFLATE_GZIP_TRAILER 8u
 

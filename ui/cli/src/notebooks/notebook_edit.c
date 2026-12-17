@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // notebook_edit.c: an open notebook's cells edited. That is the cell that has the keys and its view, and the notebook's
 // keys. Also the cells laid out anew as the reader adds or deletes one, and their outputs moved with them as the reader
 // moves one. Last, a cell's menu

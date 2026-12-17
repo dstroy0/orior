@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // query_internal.h: what the modules of the query share. That is its includes, its bounds, the writer, the run, and the
 // context that a loop runs under. Also the calls that the platforms give (query_calls.c, windows_query.c,
 // posix_query.c), and the functions that one module reads from another

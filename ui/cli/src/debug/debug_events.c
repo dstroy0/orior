@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // debug_events.c: an adapter's events as a session receives them: its readiness, the process that it debugs, and a
 // stop, which ends a step across. Also a stop at a breakpoint that the reader did not place, reported as the stop of a
 // data breakpoint, which it is. Then each event passed on with the session's number

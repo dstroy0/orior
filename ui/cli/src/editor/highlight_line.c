@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // highlight_line.c: a line colored by a grammar. That is its tokens as runs, each a column in UTF-16 units and the
 // place of its name. Each runs to the next run's column or the line's end. Also the state that the line ends in. It
 // runs on any thread with no lock, each coloring in a work state of its own that each context passes down. It keeps

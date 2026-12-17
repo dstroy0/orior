@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // kcr_context.c: the tower path. It codes the lifted lattice subband by subband, the coarse floor first. Each
 // coefficient takes a context of its coded neighbors and of its parent on the floor above
 #include "kcr_internal.h"

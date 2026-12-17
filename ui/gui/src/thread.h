@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // thread.h: the view's thread, the command line's own. The window is a pump and a blit. Its thread passes every event
 // that the system gives it to the view's ring. It does each order that the view writes back, and shows the rasters that
 // the orders hand it. It draws nothing, computes nothing and asks for no memory.

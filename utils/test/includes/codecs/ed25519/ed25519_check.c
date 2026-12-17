@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // ed25519_check.c: SHA-512 checked against FIPS 180-4's examples, and Ed25519 against RFC 8032's test vectors
 // (section 7.1): each seed's public key, each signature made byte for byte, and each verified; a message changed, a
 // signature changed, and a signature with the group's order added to its S each refused. Exit 0 where every one passed

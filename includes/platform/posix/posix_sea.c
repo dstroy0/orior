@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // posix_sea.c: Node's single executable on the POSIX systems. A program's file takes no extension. A copy of node
 // takes the blob as the note NODE_SEA_BLOB in a segment of its own. Each system decides whether an older node takes it
 // (linux/linux_sea.c, macos/macos_sea.c)

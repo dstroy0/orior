@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // mysql.h: MySQL and MariaDB, implemented by impero itself in the client/server protocol 4.1 over TCP, with no driver.
 // That is the handshake, and a password by mysql_native_password or caching_sha2_password as the account requires. Also
 // a statement by COM_QUERY, and its rows read off the socket a packet at a time. The rest waits in the server until the

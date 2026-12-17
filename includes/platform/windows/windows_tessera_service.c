@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // windows_tessera_service.c: the jobs of tessera's service on Windows, under the service manager, run with an
 // administrator's rights (tessera_service.h). The daemon goes in its own folder of the system's programs,
 // %ProgramFiles%\tessera. It runs as LocalService from the start of the system, with no idle end. Its own folder is

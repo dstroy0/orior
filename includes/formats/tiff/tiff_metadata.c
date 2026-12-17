@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tiff_metadata.c: rows, chains, ImageJ and OME metadata
 #include "../../../src/cu/engine/engine_note.h"
 #include "../../platform/platform.h"
@@ -72,12 +72,18 @@ int tiff_page_rows(TiffFile *file, const TiffPage *page, TiffScratch *scratch, u
                                .src = &in[(((row - row_first) * page->width) + left) * element_bytes],
                                .bytes = row_bytes);
                 }
-                tiff_chunk_encode(file, page, scratch, offsets[chunk], counts[chunk], rows, columns);
+                // the encode turns the samples to the file's order, and so the first derived level takes them first
+                tiff_derived_chunk(scratch->derived, page, scratch->chunk, chunk, rows, columns);
+                tiff_chunk_encode(file, page, scratch, file->image + offsets[chunk], counts[chunk], rows, columns);
                 continue;
             }
-            if (!tiff_chunk_decode(file, page, scratch, offsets[chunk], counts[chunk], rows) ||
-                ((scratch->record != 0u) &&
-                 !tiff_chunk_record(file, page, scratch, offsets[chunk], counts[chunk], rows, columns)))
+            if (!tiff_chunk_decode(file, page, scratch, offsets[chunk], counts[chunk], rows))
+            {
+                break;
+            }
+            tiff_derived_chunk(scratch->derived, page, scratch->chunk, chunk, rows, columns);
+            if ((scratch->record != 0u) &&
+                !tiff_chunk_record(file, page, scratch, offsets[chunk], counts[chunk], rows, columns))
             {
                 break;
             }

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // preview_latex.c: a LaTeX text as the preview's items, set as LaTeX sets an article on its pages. The text's own
 // macros expand first. Then a walk of the expanded text reads its commands and environments, and puts each character
 // into a word of the open paragraph. A paragraph's lines break as TeX breaks them, by the least sum of demerits over
@@ -234,7 +234,8 @@ typedef struct
 
 // What a group or an environment keeps and gives back at its end. First the type, the way lines set out, and the left
 // and the width of the measure. Also whether spaces hold their words together. Then the lengths, the size that a set
-// baselineskip holds for, and the stretch of the baselines in thousandths, as \linespread sets it
+// baselineskip holds for, and the stretch of the baselines in thousandths, as \linespread sets it. Last, the stretch of
+// a table's rows in thousandths, as a definition of \arraystretch sets it
 typedef struct
 {
     LayFont font;
@@ -245,6 +246,7 @@ typedef struct
     int len[LAY_LENGTHS];
     unsigned int baseline_size;
     int stretch;
+    int array_stretch;
 } LayScope;
 
 // The geometry package's options: each dimension given, with whether it was, and the scales of the text block. Then
@@ -3183,13 +3185,8 @@ static void tabular_set(unsigned int spec_from, unsigned int spec_to, unsigned i
     // the rows set: the rules above each, then its cells on one baseline, then the bars beside it
     const unsigned int line = line_at(at);
     const int size = (int)s_lay.scope.font.size;
-    // \arraystretch scales the strut of each row, as LaTeX's \@arstrut does. The last definition in the text stands,
-    // as for \baselinestretch
-    unsigned int stretch_length = 0u;
-    const char *const stretch = latex_macro_body("arraystretch", 12u, &stretch_length);
-    const int stretch_read =
-        ((stretch != NULL) && (stretch_length != 0u)) ? thousandths_of(stretch, 0u, stretch_length) : 0;
-    const int stretched = (stretch_read > 0) ? stretch_read : 1000;
+    // \arraystretch scales the strut of each row, as LaTeX's \@arstrut does
+    const int stretched = s_lay.scope.array_stretch;
     const int strut_height = (int)(((long long)840 * size * stretched) / 1000LL);
     const int strut_depth = (int)(((long long)360 * size * stretched) / 1000LL);
     const int top = px(vertical_bottom() + s_lay.pending);
@@ -3705,6 +3702,7 @@ static void page_next(void)
 #define T_NEWPAGE 54u
 #define T_SKIPAMOUNT 55u
 #define T_NEWGEOMETRY 56u
+#define T_DEFINE 57u
 
 // One command of the text: its name, its handler, a value the handler reads, and whether it takes an argument
 typedef struct
@@ -3746,6 +3744,7 @@ static const LayCommand s_commands[] = {
     {"dag", T_CHAR, 0x2020, 0},
     {"date", T_TITLE, 2, 0},
     {"ddag", T_CHAR, 0x2021, 0},
+    {"def", T_DEFINE, 0, 0},
     {"documentclass", T_CLASS, 0, 0},
     {"dots", T_CHAR, 0x2026, 0},
     {"doublespacing", T_SPACING, 2, 0},
@@ -3790,6 +3789,7 @@ static const LayCommand s_commands[] = {
     {"mdseries", T_SERIES, 0, 0},
     {"medskip", T_SKIPAMOUNT, (int)LEN_MEDSKIPAMOUNT, 0},
     {"newblock", T_SPACE, 0, 0},
+    {"newcommand", T_DEFINE, 0, 0},
     {"newgeometry", T_NEWGEOMETRY, 0, 0},
     {"newline", T_BREAK, 0, 0},
     {"newpage", T_NEWPAGE, 0, 0},
@@ -3807,6 +3807,7 @@ static const LayCommand s_commands[] = {
     {"par", T_PAR, 0, 0},
     {"paragraph", T_SECTION, 4, 0},
     {"protect", T_NOTHING, 0, 0},
+    {"providecommand", T_DEFINE, 0, 0},
     {"qed", T_QED, 0, 0},
     {"qquad", T_HSKIP, 2000, 0},
     {"quad", T_HSKIP, 1000, 0},
@@ -3814,6 +3815,7 @@ static const LayCommand s_commands[] = {
     {"raggedright", T_ALIGN, (int)LAY_LEFT, 0},
     {"ref", T_REF, 0, 0},
     {"relax", T_NOTHING, 0, 0},
+    {"renewcommand", T_DEFINE, 0, 0},
     {"restoregeometry", T_NEWGEOMETRY, 1, 0},
     {"rm", T_OLD, 0, 0},
     {"rmfamily", T_FAMILY, (int)LAY_ROMAN, 0},
@@ -4667,6 +4669,15 @@ static unsigned int command_read(unsigned int at, unsigned int to, unsigned int 
         geometry_read(range[0], range[1]);
         return past;
     }
+    case T_DEFINE: {
+        // The expansion keeps a definition of \arraystretch alone in the text. Its body sets the stretch of the
+        // rows in the scope now, and the end of the group gives the stretch before it back
+        unsigned int value[2];
+        const unsigned int past = arg_read(arg_read(args_at, to, range), to, value);
+        const int thousandths = thousandths_of(text, value[0], value[1]);
+        s_lay.scope.array_stretch = (thousandths > 0) ? thousandths : 1000;
+        return past;
+    }
     case T_NEWGEOMETRY: {
         // \newgeometry and \restoregeometry end the page, as the geometry package ends it. A page with nothing on it
         // takes the new block at once. The command \newgeometry keeps the paper and reads its options anew. The command
@@ -5020,7 +5031,7 @@ static void pass_run(void)
     const unsigned int length = g_cli_latex.length;
     // the face's space at a size of a thousand, in thousandths of an em
     s_space = text_advance(' ', 1000u, LATEX_FACE_SANS, 0u) / 1000;
-    s_lay.scope = (LayScope){.align = LAY_JUSTIFY, .stretch = 1000};
+    s_lay.scope = (LayScope){.align = LAY_JUSTIFY, .stretch = 1000, .array_stretch = 1000};
     s_lay.scope.len[LEN_PAPERWIDTH] = (85 * LAY_INCH) / 10;
     s_lay.scope.len[LEN_PAPERHEIGHT] = 11 * LAY_INCH;
     class_lengths(0u);

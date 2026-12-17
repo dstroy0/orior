@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // remote.h: the link of the remote mode, between a window that starts no process and an imp on another host. The link
 // is a session over a stream of bytes, the transport, which the caller gives. One step of the link does the work that
 // waits and returns, and no call waits on the transport. The caller steps the link from its own loop.

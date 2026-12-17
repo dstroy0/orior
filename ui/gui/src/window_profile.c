@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // window_profile.c: the profiler's commands. Profile File runs the Python file in the editor under the profiler, here
 // or on another machine, and Stop Profiling stops it. The Profile pane's rows open a function's file, and zoom in and
 // out

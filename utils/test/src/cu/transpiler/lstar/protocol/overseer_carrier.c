@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // overseer_carrier.c: a carrier for the checks of the overseer, the scheduler and the frame round. It reaches no part.
 // It also stands in for the pop and the cross of the airlock. A `--gated <name>` after the mode of a carrier names the
 // gated list that a carrier reads. This carrier does not read it.
@@ -78,6 +78,7 @@
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/engine/engine_note.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/khw_learn/frame_relation.h"
+#include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -317,14 +318,11 @@ static int overseer_carrier_framed(const char *list_name)
         {
             return 1;
         }
-        // the words of the instruction, the first byte lowest, as the teacher writes them (khw_word_write)
-        unsigned long long low = 0ULL;
-        unsigned long long high = 0ULL;
-        for (unsigned int byte = 0u; byte < 8u; byte += 1u)
-        {
-            low |= (unsigned long long)code[(place * 16u) + byte] << (8u * byte);
-            high |= (unsigned long long)code[(place * 16u) + 8u + byte] << (8u * byte);
-        }
+        // the words of the instruction, the first byte lowest, as the teacher writes them
+        const unsigned long long low =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &code[place * 16u], .width = MMGR_ENDIAN_64);
+        const unsigned long long high =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &code[(place * 16u) + 8u], .width = MMGR_ENDIAN_64);
         const unsigned int relation =
             ((low == OVERSEER_CARRIER_LANE_LOW) && (high == OVERSEER_CARRIER_LANE_HIGH))     ? (unsigned int)FRAME_LANE
             : ((low == OVERSEER_CARRIER_BLOCK_LOW) && (high == OVERSEER_CARRIER_BLOCK_HIGH)) ? (unsigned int)FRAME_BLOCK
@@ -591,8 +589,55 @@ static int overseer_carrier_listed(int count, char **words, const char *mode)
                        .other = "--follow", .ci = EMBED_FALSE));
 }
 
+// The wait of a carrier on standby (`--standby <serial> <place>`) for its call, as orior_cubin_run waits. The call
+// reads the run from <place> on. The record QRY_STANDBY_CALLED with the text <serial> calls it, and the return is 1.
+// The record QRY_STANDBY_END, or a writer that stops, ends it, and the return is 0
+static int overseer_carrier_standby_called(const char *serial, const char *place_text)
+{
+    QryShared *const run = qry_member_run();
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = serial, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    unsigned long long at = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = place_text, .end = NULL, .base = 10);
+    while ((run != NULL) && qry_member_viewed_writing(run))
+    {
+        const QryRecord *record = NULL;
+        if (!qry_member_read(&at, &record))
+        {
+            platform_paused(1ULL);
+            continue;
+        }
+        if (overseer_carrier_named(record, QRY_STANDBY_CALLED) && (record->blob_length == length) &&
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = QRY_RECORD_BLOB(record), .other = serial, .bytes = length) == 0))
+        {
+            return 1;
+        }
+        if (overseer_carrier_named(record, QRY_STANDBY_END))
+        {
+            return 0;
+        }
+    }
+    return 0;
+}
+
 int program_main(int count, char **words)
 {
+    // a carrier on standby waits for its call, then carries as the words after the standby's own words say
+    if ((count >= 5) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[1], .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                   .other = "--standby", .ci = EMBED_FALSE))
+    {
+        if (!overseer_carrier_standby_called(words[2], words[3]))
+        {
+            return QRY_STANDBY_UNCARRIED;
+        }
+        words[3] = words[0];
+        words += 3;
+        count -= 3;
+    }
+    else if (qry_member_run() != NULL)
+    {
+        // a carrier that is not on standby holds what it needs from its start, and passes QRY_CARRIER_OPENED as
+        // orior_cubin_run does
+        (void)qry_member_append(QRY_CARRIER_OPENED, "", 0ULL, QRY_ORDINARY);
+    }
     if (overseer_carrier_listed(count, words, "follow"))
     {
         return overseer_carrier_following(words[count - 1]);

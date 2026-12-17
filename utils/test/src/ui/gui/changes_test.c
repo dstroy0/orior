@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // changes_test.c: the Changes pane's check: a repository with two files git does not yet track lists them as rows,
 // each not yet tracked, the deeper one with its folder; the pane's table draws the rows under the Commit group's title
 // on the side, the row pointed on a ground of its own; a press lands on a row and opens its file; the table reads on

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // krep_io.c: words, limbs, the head, the seal and the parent's construction set
 #include "../../platform/platform.h"
 #include "krep_internal.h"
@@ -498,20 +498,21 @@ int krep_construction_read(const char *path, unsigned long long leaves, EngineSi
     return ok;
 }
 
-int krep_shard_begun(const char *path, EngineError *error)
+int krep_shard_begun(const char *path, unsigned int parent, EngineError *error)
 {
-    if ((error == NULL) || !KREP_CHECK(path != NULL, &path, error, ENGINE_ERROR_REQUEST))
+    if ((error == NULL) || !KREP_CHECK((path != NULL) && (parent != 0u) && (parent <= (unsigned int)KREP_PARENT_LAST),
+                                       &path, error, ENGINE_ERROR_REQUEST))
     {
         return 0;
     }
     // A shard goes to the disk a part at a time, each part after the last, and so it holds one part in memory. A run
     // keeps each of its files whole, and so it holds no shard yet
-    unsigned char head[KREP_HEAD_BYTES + 4u];
+    unsigned char head[KREP_HEAD_BYTES + (4u * KSH_HEAD_LIMBS)];
     VerbaLinea line = mmgr_line_over((char *)head, sizeof(head) + 1u);
-    const unsigned int format = KSH_FORMAT_PARTS;
+    const unsigned int limbs[KSH_HEAD_LIMBS] = {KSH_FORMAT_PARTS, parent};
     return KREP_CHECK(qry_member_run() == NULL, path, error, ENGINE_ERROR_REQUEST) &&
            KREP_IO(krep_head_write(&line, KREP_TYPE_SHARD) != 0, &line, error) &&
-           KREP_IO(krep_limbs_write(&line, &format, 1u) != 0, &line, error) &&
+           KREP_IO(krep_limbs_write(&line, limbs, KSH_HEAD_LIMBS) != 0, &line, error) &&
            KREP_IO(platform_file_written(path, head, sizeof(head)) != 0, path, error);
 }
 
@@ -554,8 +555,8 @@ static int krep_shard_tag_read(const char *path, unsigned long long at, unsigned
            KREP_IO(krep_words_read(&read, words, KSH_TAG_WORDS) != 0, &read, error);
 }
 
-int krep_shard_indexed(const char *path, KrepShardPart *parts, unsigned long long capacity, unsigned long long *count,
-                       EngineError *error)
+int krep_shard_indexed(const char *path, unsigned int *parent, KrepShardPart *parts, unsigned long long capacity,
+                       unsigned long long *count, EngineError *error)
 {
     if ((error == NULL) || !KREP_CHECK((path != NULL) && (count != NULL) && ((parts != NULL) || (capacity == 0ULL)),
                                        &path, error, ENGINE_ERROR_REQUEST))
@@ -564,18 +565,24 @@ int krep_shard_indexed(const char *path, KrepShardPart *parts, unsigned long lon
     }
     *count = 0ULL;
     // a run holds its files whole, and writes no shard (krep_shard_begun)
-    unsigned char head[KREP_HEAD_BYTES + 4u];
+    unsigned char head[KREP_HEAD_BYTES + (4u * KSH_HEAD_LIMBS)];
     unsigned long long size = 0ULL;
     unsigned long long got = 0ULL;
-    unsigned int format = 0u;
+    unsigned int limbs[KSH_HEAD_LIMBS] = {0u, 0u};
     KrepFileRead read = {head, sizeof(head), 0ULL, 0};
-    int ok = KREP_CHECK(qry_member_run() == NULL, &path, error, ENGINE_ERROR_REQUEST) &&
-             KREP_IO(platform_file_size(path, &size) != 0, path, error) &&
-             KREP_IO((platform_file_read_at(path, 0ULL, head, sizeof(head), &got) != 0) && (got == sizeof(head)), path,
-                     error) &&
-             KREP_IO(krep_head_read(&read, KREP_TYPE_SHARD) != 0, &read, error) &&
-             KREP_IO(krep_limbs_read(&read, &format, 1u) != 0, &read, error) &&
-             KREP_CHECK(format == KSH_FORMAT_PARTS, &format, error, ENGINE_ERROR_LOGIC);
+    int ok =
+        KREP_CHECK(qry_member_run() == NULL, &path, error, ENGINE_ERROR_REQUEST) &&
+        KREP_IO(platform_file_size(path, &size) != 0, path, error) &&
+        KREP_IO((platform_file_read_at(path, 0ULL, head, sizeof(head), &got) != 0) && (got == sizeof(head)), path,
+                error) &&
+        KREP_IO(krep_head_read(&read, KREP_TYPE_SHARD) != 0, &read, error) &&
+        KREP_IO(krep_limbs_read(&read, limbs, KSH_HEAD_LIMBS) != 0, &read, error) &&
+        KREP_CHECK((limbs[0] == KSH_FORMAT_PARTS) && (limbs[1] != 0u) && (limbs[1] <= (unsigned int)KREP_PARENT_LAST),
+                   limbs, error, ENGINE_ERROR_LOGIC);
+    if (parent != NULL)
+    {
+        *parent = ok ? limbs[1] : 0u;
+    }
     // the tags give the parts in turn, each part's bytes after its tag, and the end tag stops them at the file's end
     unsigned long long at = sizeof(head);
     unsigned long long words[KSH_TAG_WORDS] = {KSH_PART_CRYSTAL, 0ULL};

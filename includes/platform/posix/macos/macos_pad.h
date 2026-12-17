@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // macos_pad.h: the pads of macOS, which the body of the window calls on the main thread (macos_pad.c). A manager of the
 // HID on the main run loop gives each pad joined and gone, and each value that changes
 #ifndef MACOS_PAD_H

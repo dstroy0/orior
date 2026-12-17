@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // review_comments.h: the review comments of a tree, as a pull request's review leaves them on the lines of a change.
 // The tree keeps each comment by the file's path, the line's number and the line's text. A comment stays open until the
 // reader resolves it.

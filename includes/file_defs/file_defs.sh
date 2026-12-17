@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # file_defs.sh, sourced by a script: FILE_DEFS, every C source of the formats' readers and writers a program links, by
 # its path. A program that builds with any of them builds with them all. Every script that sources this links a reader
 # that comes here.
@@ -75,11 +75,12 @@ FILE_DEFS_LTO_KEY="$(printf '%s\n' "${FILE_DEFS_LTO_NVCC[*]}" "${FILE_DEFS_LTO_N
     cksum | cut -d' ' -f1)"
 
 # FILE_DEFS_LINEA, the sources of the line of MMgr (verba_scribo/verba_linea.h) and of the modules that it reaches. It
-# is for a program that writes its text through the line alone, and builds with FILE_DEFS_MMGR_FLAGS.
+# is for a program that writes its text through the line alone, and builds with FILE_DEFS_MMGR_FLAGS. It holds endian
+# too, as each read and write of a file's byte order in orior goes through parva_extremitas or magna_extremitas.
 # Each compiles under the C11 of MSVC. A module that MMgr builds with atomics or packed enums does not
 FILE_DEFS_LINEA=()
-for FILE_DEFS_MODULE in ascii_persona_bitorum verba_scribo cellularum_laboro clz fractio memoria_operor proximus_operor transformo \
-    verbum_scrutor; do
+for FILE_DEFS_MODULE in ascii_persona_bitorum verba_scribo cellularum_laboro clz endian fractio memoria_operor proximus_operor \
+    transformo verbum_scrutor; do
     FILE_DEFS_LINEA+=("$FILE_DEFS_MMGR_TOP/src/$FILE_DEFS_MODULE"/*.c)
 done
 FILE_DEFS_LINEA+=("$FILE_DEFS_MMGR_TOP/src/impensa_ancorae_acus/impensa_ancorae_acus.c"

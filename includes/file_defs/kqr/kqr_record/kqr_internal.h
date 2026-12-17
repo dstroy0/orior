@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // kqr_internal.h: what the modules of R, the .kqr's reader and writer, share (kqr.h). It holds the includes, the bounds
 // of the record and the answers' names. It also holds the functions that one module reads from another
 #ifndef KQR_INTERNAL_H

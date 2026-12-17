@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // document_changes.c: a text's changes against its last commit's file, answered off one pass of the store's diff each
 // time a caller asks. The call keeps nothing between asks. A pass passes each change to a reader that keeps the one it
 // seeks, or marks the lines of a run, and counts them all

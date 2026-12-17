@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // suggest.h: the completion panel, as the panels over the editor rank and carry it (servers/servers.h). It lists under
 // the prefix's first cell, with the chosen row on the selection's ground. Each row has its table's mark, and its label
 // with the prefix in signal and its detail quieter at the right. A detail pane goes beside the list for the chosen

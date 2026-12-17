@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 """ttf.py: a TrueType font file written from its glyphs. Each glyph is closed contours of points in font units with y
 up, each point on the outline or the control of a quadratic curve. The file holds the tables head, hhea, maxp, OS/2,
 hmtx, cmap, loca, glyf, name and post. The cmap has format 4 for the characters below U+10000 and format 12 for all

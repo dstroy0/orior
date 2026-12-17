@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // servers_own.c: the files that impero reads itself: its build files, and JSON by its schema. Its own reading checks
 // them. It checks a file as its text is, on a thread of the servers'. A later check of the same file takes the place of
 // an earlier one that still goes on. The file gets its findings, changed or the same, as a file that the editor opens

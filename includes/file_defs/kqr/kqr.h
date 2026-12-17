@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // kqr.h: the query record of a member, its .kqr (kqr.oracle.tsv), a k-file of records (krep_records.h). It holds:
 //   - each query put to the member, and what came back.
 //   - each timed query, as a sample of its own.

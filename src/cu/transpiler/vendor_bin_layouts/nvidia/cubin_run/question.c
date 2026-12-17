@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // question.c: the question. It holds the safety word positioned on the code, and a refusal's cause received and
 // reported. Also the fault recorded, the account given, one question carried, and the verdict loaded.
 #include "../../../../engine/engine_note.h"
@@ -47,9 +47,18 @@ static void cubin_run_bits_set(unsigned long long *low, unsigned long long *high
 }
 
 // The safety word, applied to `code` before the part sees it (P9). Every instruction waits on all six barriers. The
-// probe at `probe_place`, where the code holds one, stalls the longest and uses no barrier. A form that the part did
-// not name then waits on all, and the wait after a barrier that nothing releases never ends. The protocol sends the
-// code as the part accepted it, and names the probe. The carrier sets the own word of the scheduler
+// probe at `probe_place`, where the code holds one, stalls the longest that its class reads with its other bits
+// (cubin_safe_stall_longest). The vendor's disassembler reads that word as the part reads it.
+//
+// The probe sets the barriers of the assembler's rule (sass_control_safe), read off the schedule of its operation. The
+// vendor's tables name that operation (cubin_safe_mnemonic). A late operation sets write barrier 0. The next
+// instruction then waits for its result. A store sets read barrier 1. The next writer of its operands then waits until
+// the store reads them.
+//
+// Any other probe uses no barrier. A barrier that nothing releases stops the wait after it.
+//
+// The protocol sends the code as the part accepted it, and names the probe. The carrier sets the own word of the
+// scheduler
 static void cubin_run_safe_word(unsigned char *code, unsigned long long code_size, unsigned int probe_place)
 {
     const unsigned int places = (unsigned int)(code_size / 16ULL);
@@ -60,9 +69,16 @@ static void cubin_run_safe_word(unsigned char *code, unsigned long long code_siz
         cubin_run_bits_set(&low, &high, SASS_WAIT_FIRST, SASS_WAIT_FIRST + 5u, SASS_WAIT_EVERY);
         if (place == probe_place)
         {
-            cubin_run_bits_set(&low, &high, SASS_STALL_FIRST, SASS_STALL_FIRST + 3u, SASS_STALL_MAX_LEN);
-            cubin_run_bits_set(&low, &high, SASS_WRITE_BARRIER_FIRST, SASS_WRITE_BARRIER_FIRST + 2u, SASS_BARRIER_NONE);
-            cubin_run_bits_set(&low, &high, SASS_READ_BARRIER_FIRST, SASS_READ_BARRIER_FIRST + 2u, SASS_BARRIER_NONE);
+            const char *const operation = cubin_safe_mnemonic(low, high);
+            unsigned int soonest = SASS_STALL_MAX_LEN;
+            const unsigned int schedule =
+                (operation != NULL) ? sass_operation_schedule(&s_machine, operation, &soonest) : SASS_SCHEDULE_FIXED;
+            cubin_run_bits_set(&low, &high, SASS_WRITE_BARRIER_FIRST, SASS_WRITE_BARRIER_FIRST + 2u,
+                               (schedule == SASS_SCHEDULE_LATE) ? 0ULL : SASS_BARRIER_NONE);
+            cubin_run_bits_set(&low, &high, SASS_READ_BARRIER_FIRST, SASS_READ_BARRIER_FIRST + 2u,
+                               (schedule == SASS_SCHEDULE_STORE) ? 1ULL : SASS_BARRIER_NONE);
+            cubin_run_bits_set(&low, &high, SASS_STALL_FIRST, SASS_STALL_FIRST + 3u,
+                               cubin_safe_stall_longest(low, high));
         }
         cubin_run_word_set(code, place * 16u, low);
         cubin_run_word_set(code, (place * 16u) + 8u, high);
@@ -422,30 +438,9 @@ int cubin_run_question(const char *kernel, unsigned long long pattern_size, cons
     }
     // cubin_safe_image above already caught a probe instruction that the reader of the vendor blocked from the part,
     // where the gate has the verdict (cubin_safe_verdict_gated). The gate blocks the whole code, not the probe alone
-    if (!s_driver_opened)
+    if (!cubin_run_driver_opened(0))
     {
-        PlatformDeviceFacts facts;
-        if (!platform_device_facts_read(&facts))
-        {
-            {
-                EngineNote engine_note;
-                engine_note_begun(&engine_note);
-                mmgr_line_put(&engine_note.line, "the driver was not reached");
-                mmgr_line_ch(&engine_note.line, '\n');
-                engine_note_written(&engine_note);
-            }
-            return 2;
-        }
-        // the process is one job on the tessera daemon from here to its end. The facts above took the device storage,
-        // and the daemon counts it as located. A job that the daemon refuses stops the run, and the note gives why
-        if (!cubin_run_job_admitted())
-        {
-            return 2;
-        }
-        // the fault telemetry of the part, opened beside the platform, for rule 8 to read after each launch. Where it
-        // is not there, a run goes on under rule 7 alone, and prints the warning
-        cubin_run_telemetry_open();
-        s_driver_opened = 1;
+        return 2;
     }
     unsigned long long nanoseconds = 0ULL;
     const CubinRunStatus status = cubin_run_launch(kernel, &shape, launches, &nanoseconds);
@@ -531,10 +526,13 @@ int cubin_run_verdict_load(const char *name)
 {
     const unsigned char *bytes = NULL;
     unsigned long long size = 0ULL;
-    if (!qry_member_blob(name, &bytes, &size, NULL) || !cubin_safe_verdict_read((const char *)bytes, size))
+    const unsigned char *faulted = NULL;
+    unsigned long long faulted_size = 0ULL;
+    // the faulted table first: its first read can write it into the run, and the call reads the gated blob after that
+    if (((s_faulted_path[0] != '\0') && !qry_member_file_blob(s_faulted_path, &faulted, &faulted_size)) ||
+        !qry_member_blob(name, &bytes, &size, NULL))
     {
         return 0;
     }
-    return (s_faulted_path[0] == '\0') ||
-           (qry_member_file_blob(s_faulted_path, &bytes, &size) && cubin_safe_verdict_added((const char *)bytes, size));
+    return cubin_safe_verdict_read((const char *)bytes, size, (const char *)faulted, faulted_size);
 }

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #include "../../../../../includes/platform/platform.h"
 #include "../../runtime/daemon/tessera_job.h"
 #include "entropy_history.h"
@@ -45,7 +45,7 @@ PLATFORM_DEVICE_KERNEL(entropy_history_kernel, const unsigned short *lanes, unsi
         unsigned int density[ENGINE_HISTORY_WINDOWS_MAX];
         unsigned int counts[ENGINE_HISTORY_BITS];
         unsigned int totals[ENGINE_HISTORY_BITS];
-#pragma unroll
+        EMBED_UNROLL(ENGINE_HISTORY_BITS)
         for (unsigned int bit = 0u; bit < ENGINE_HISTORY_BITS; bit += 1u)
         {
             counts[bit] = 0u;
@@ -60,7 +60,7 @@ PLATFORM_DEVICE_KERNEL(entropy_history_kernel, const unsigned short *lanes, unsi
             const unsigned int now = lanes[(frame * voxels) + voxel];
             const unsigned int flipped = now ^ before;
             before = now;
-#pragma unroll
+            EMBED_UNROLL(ENGINE_HISTORY_BITS)
             for (unsigned int bit = 0u; bit < ENGINE_HISTORY_BITS; bit += 1u)
             {
                 counts[bit] += (flipped >> bit) & 1u;
@@ -71,7 +71,7 @@ PLATFORM_DEVICE_KERNEL(entropy_history_kernel, const unsigned short *lanes, unsi
             {
                 unsigned long long packed = 0ULL;
                 unsigned int changed = 0u;
-#pragma unroll
+                EMBED_UNROLL(ENGINE_HISTORY_BITS)
                 for (unsigned int bit = 0u; bit < ENGINE_HISTORY_BITS; bit += 1u)
                 {
                     packed |= (unsigned long long)counts[bit] << (4u * bit);
@@ -86,7 +86,7 @@ PLATFORM_DEVICE_KERNEL(entropy_history_kernel, const unsigned short *lanes, unsi
         }
         const unsigned int net = first ^ before;
         unsigned int parity_ok = 1u;
-#pragma unroll
+        EMBED_UNROLL(ENGINE_HISTORY_BITS)
         for (unsigned int bit = 0u; bit < ENGINE_HISTORY_BITS; bit += 1u)
         {
             parity_ok &= (unsigned int)((totals[bit] & 1u) == ((net >> bit) & 1u));

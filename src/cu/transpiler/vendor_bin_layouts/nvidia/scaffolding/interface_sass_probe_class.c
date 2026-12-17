@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // interface_sass_probe_class.c: the classification of the system, written as <part>.ksc. Every other piece here learns
 // what the system holds. This one records how the probe learned it: which channel each question went out on, and
 // whether an answer, nothing, or a refusal came back. The pipes that the system writes on belong to the part, and the

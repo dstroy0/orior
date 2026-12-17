@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // threads.c: the command line's wakes and threads on every system. A thread sleeps on a word's address through
 // embed_word_wait until the word moves, and embed_word_wake wakes it (the files of the platform). A thread starts on
 // the platform's start and runs at its priority
@@ -104,7 +104,7 @@ static void cli_thread_job_released(embed_u32 ticket, void (*run)(CliThread *thr
 {
     // the starter pushed the place before it started the thread, and so the place carries the ticket, pushed
     embed_word stamp = 0u;
-    (void)cli_ticket_pushed(&s_jobs, ticket, &stamp);
+    (void)ticket_order_pushed(&s_jobs, ticket, &stamp);
     // Explicit cast carries the address of a local of this thread as the place that the passes enter at
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
     void *popped = NULL;
@@ -148,13 +148,13 @@ int cli_thread_job_start(const CliThreadCtx *args)
     for (;;)
     {
         const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_job_wake);
-        if (cli_ticket_room(&s_jobs, ticket))
+        if (ticket_order_room(&s_jobs, ticket))
         {
             break;
         }
         EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_job_wake, .seen = seen);
     }
-    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     // Explicit cast carries the address of the record as the place that the passes enter at
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)thread;
     embed_u64 found = 0u;
@@ -178,7 +178,7 @@ void cli_thread_job_waited(const CliThreadCtx *args)
     for (;;)
     {
         const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_job_wake);
-        if (cli_ticket_done(&s_jobs, ticket))
+        if (ticket_order_done(&s_jobs, ticket))
         {
             return;
         }

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // symbols_signature.c: the signature of the call that the cursor is in, from the tree. The code finds the call off the
 // leaves of the lines that the page passes, with its arguments and each one's type. It finds every declaration of its
 // name in the tree, and reads its head off its own file's leaves. It checks each against the arguments, the best fit

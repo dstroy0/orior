@@ -1,10 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // forge_comments.c: the review comments of the open pull request of the tree's branch. The list is a job of the jobs'
 // ring of threads.c, with a pass of the pool. The job runs gh in the tree's folder. It reads the answer into one
-// movable cell, a report and then its records, sized at the count of comments. The records go in the order of their
-// ids. The job pushes the cell on a ticket ring and wakes the view's thread. The step pops the cell and takes it in
-// place of the last one.
+// movable cell, a report and then its records, sized at the count of comments.
+//
+// The records go in the order of their ids. The job pushes the cell on a ticket ring and wakes the view's thread. The
+// step pops the cell and takes it in place of the last one.
 //
 // The shape is the Containers pane's (containers_pane.c)
 #include "forge_comments.h"
@@ -296,8 +297,10 @@ EMBED_INLINE unsigned int forge_comments_of(const ForgeCommentsCtx *args)
 // The comments of gh's answer, `size` bytes of `text`, into the job's cell after its report. The answer holds the
 // review threads of the branch's open pull request, each with its comments. The call counts the comments first. It
 // takes the records in a temporary cell at that count, and puts them in the order of their ids. Then the job's cell
-// takes them. A comment with a text past its bytes counts as refused, and the first one's file and line go in the
-// report. The call gives 1, or 0 where the text is no JSON or the pool gives no cell, with why given
+// takes them.
+//
+// A comment with a text past its bytes counts as refused, and the first one's file and line go in the report. The
+// call gives 1, or 0 where the text is no JSON or the pool gives no cell, with why given
 EMBED_INLINE int forge_comments_parsed(const ForgeCommentsCtx *args)
 {
     ForgeCommentsRun *const run = args->run;
@@ -443,13 +446,13 @@ EMBED_INLINE void forge_comments_pushed(const ForgeCommentsCtx *args)
     for (;;)
     {
         const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_report_wake);
-        if (cli_ticket_room(&s_reports, ticket))
+        if (ticket_order_room(&s_reports, ticket))
         {
             break;
         }
         EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_report_wake, .seen = seen);
     }
-    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     // Explicit cast carries the address of the job as the place that the passes enter at
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)args->run;
     embed_u64 found = 0u;
@@ -469,7 +472,7 @@ EMBED_INLINE void forge_comments_pushed(const ForgeCommentsCtx *args)
 EMBED_INLINE int forge_comments_taken(const CarcerMovableEntry **cell_out)
 {
     embed_word stamp = 0u;
-    if (!cli_ticket_pushed(&s_reports, s_report_taken, &stamp))
+    if (!ticket_order_pushed(&s_reports, s_report_taken, &stamp))
     {
         return 0;
     }

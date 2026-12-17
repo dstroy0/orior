@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // maven_complete.c: what completes the word before the cursor in a POM. After `${`, it is the properties that the POM,
 // its parents and Maven set. After `</`, it is the element left open. After `<`, it is the elements that the open one
 // may contain, each written with its closing tag where no `>` follows. In an element's text, it is the values that it

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // sql.h: SQL as the database window reads it before it runs. The file sql.c reads tokens and statements, and sql_does.c
 // what a statement does. That is the statements of a text, and the one that a place in it is in. Also whether one
 // writes, and an UPDATE or a DELETE that reaches every row of its table. Last, the object that a statement that changes

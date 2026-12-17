@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // zstd_literals.c: Huffman streams, literals, tables and copies
 #include "memoria_operor/memoria_operor.h"
 #include "zstd_internal.h"
@@ -148,7 +148,8 @@ int zstd_literals(ZstdDecoder *decoder, ZstdSpan *input)
         {
             return 0;
         }
-        const unsigned long long value = zstd_little_endian(input->bytes, header);
+        const unsigned long long value =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = input->bytes, .width = (mmgr_endian_width)header);
         const unsigned long long regenerated = (header == 1u) ? (value >> 3u) : (value >> 4u);
         if (regenerated > decoder->block_max)
         {
@@ -180,7 +181,8 @@ int zstd_literals(ZstdDecoder *decoder, ZstdSpan *input)
     {
         return 0;
     }
-    const unsigned long long value = zstd_little_endian(input->bytes, header);
+    const unsigned long long value =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = input->bytes, .width = (mmgr_endian_width)header);
     const unsigned long long mask = (1ULL << width) - 1ULL;
     const unsigned long long regenerated = (value >> 4u) & mask;
     const unsigned long long compressed = (value >> (4u + width)) & mask;
@@ -212,9 +214,12 @@ int zstd_literals(ZstdDecoder *decoder, ZstdSpan *input)
     {
         return 0;
     }
-    const unsigned long long first_size = zstd_little_endian(payload.bytes, 2u);
-    const unsigned long long second_size = zstd_little_endian(&payload.bytes[2u], 2u);
-    const unsigned long long third_size = zstd_little_endian(&payload.bytes[4u], 2u);
+    const unsigned long long first_size =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = payload.bytes, .width = MMGR_ENDIAN_16);
+    const unsigned long long second_size =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &payload.bytes[2u], .width = MMGR_ENDIAN_16);
+    const unsigned long long third_size =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &payload.bytes[4u], .width = MMGR_ENDIAN_16);
     zstd_advance(&payload, 6ULL);
     const unsigned long long leading = first_size + second_size + third_size;
     const unsigned long long segment = (regenerated + 3ULL) / 4ULL;

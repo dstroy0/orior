@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tests.h: the Tests tool's side pane table, the tree's tests as the tests pane lists them (tests/testing.h). Under the
 // pane's head is a bar of actions: Run All, Run Failed, Coverage and Stop, with the Parallel choice at its right. Under
 // the bar is the run's summary while one goes or after one ended. Then a row for each file, with the worst of its

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // Whether the part may take a kernel's machine code. The host reads it before the driver gets it.
 #ifndef CUBIN_SAFE_H
 #define CUBIN_SAFE_H
@@ -120,10 +120,27 @@ int cubin_safe_tables_ready(void);
 
 // Rule 13: 1 where the encoding `low` and `high` belongs to a class of `tables` that reads the constant bank, and reads
 // a bank other than 0. Bank 0 is the bank of the parameters, the one that a container of ours carries a section for. It
-// is also 1 where `bank_size` is not 0 and a word ends past the `bank_size` bytes of the bank. The field of the offset
-// counts words of four. 0 for an encoding of no class, or of a class that reads no bank
-int cubin_constant_out_of_bank(const struct TablesSetTag *tables, unsigned long long low, unsigned long long high,
-                               unsigned long long bank_size);
+// is also 1 where the byte offset of the read is no multiple of its size. It is 1 where `bank_size` is not 0 and the
+// read ends past the `bank_size` bytes of the bank. 0 for an encoding of no class, or of a class that reads no bank
+int cubin_constant_unsafe(const struct TablesSetTag *tables, unsigned long long low, unsigned long long high,
+                          unsigned long long bank_size);
+
+// The longest stall that the class of `tables` lets the encoding `low` and `high` carry, with its other bits as they
+// are. The class's opex table gives each stall that it reads, and the vendor's disassembler stops at one that it does
+// not give. The return is SASS_STALL_MAX_LEN where `tables` is NULL, or where no stall reads legal
+unsigned int cubin_stall_longest(const struct TablesSetTag *tables, unsigned long long low, unsigned long long high);
+
+// cubin_stall_longest through the gate's own tables (cubin_safe_tables_read). The safety word sets this stall at the
+// probe, and rule 2 holds an instruction that no form matches to it
+unsigned int cubin_safe_stall_longest(unsigned long long low, unsigned long long high);
+
+// The name that `tables` give the class of the encoding `low` and `high`, `LDG` for a global load. The safety word
+// reads the schedule of the probe's operation by this name (sass_operation_schedule). The return is NULL where
+// `tables` is NULL, or where the encoding belongs to no class
+const char *cubin_class_mnemonic(const struct TablesSetTag *tables, unsigned long long low, unsigned long long high);
+
+// cubin_class_mnemonic through the gate's own tables (cubin_safe_tables_read)
+const char *cubin_safe_mnemonic(unsigned long long low, unsigned long long high);
 
 // What the driver gives for a launch the system's watchdog ended (CUDA_ERROR_LAUNCH_TIMEOUT), and for an event the part
 // has not reached yet (CUDA_ERROR_NOT_READY)
@@ -171,14 +188,17 @@ unsigned int cubin_safe_fault(int part_faulted, int status);
 // questions, valid for every language. 1, or 0 where the file did not read
 int cubin_safe_verdict_load(const char *path);
 
-// The same verdict, read from `size` bytes at `bytes`, the gated list as the cross passes it to the run (qry_member.h).
-// 1, or 0 where it did not fit memory. Then nothing loads, and the gate blocks every code from the part
-int cubin_safe_verdict_read(const char *bytes, unsigned long long size);
+// The same verdict, read from `gated_size` bytes at `gated`, the gated list as the cross passes it to the run
+// (qry_member.h). With it come the `faulted_size` bytes at `faulted`, the faulted table of the part, a line
+// `<low> <high> <cause>` each. `faulted` is NULL where there is no table. 1, or 0 where it did not fit memory. Then
+// nothing loads, and the gate blocks every code from the part
+int cubin_safe_verdict_read(const char *gated, unsigned long long gated_size, const char *faulted,
+                            unsigned long long faulted_size);
 
 // The encodings of `size` bytes at `bytes`, a line `<low> <high>` each, added to the verdict already loaded and listed
-// off the part with it. These are the encodings that faulted the part in a run before, which it never forgets
-// (cubin_run.c, the faulted table of the part). 1, or 0 where it did not fit memory. Then nothing loads, and the gate
-// blocks every code from the part
+// off the part with it. This is the encoding that faulted the part in this pass, which it never forgets (cubin_run.c,
+// the faulted table of the part). 1, or 0 where it passes the room that the load kept. Then nothing loads, and the
+// gate blocks every code from the part
 int cubin_safe_verdict_added(const char *bytes, unsigned long long size);
 
 // 1 once a verdict is in, however many encodings it listed: the airlock that a live run passes through. A path that

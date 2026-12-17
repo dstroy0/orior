@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // highlight.h: the editor's colors, which the code works out here. That is a text, a line at a time, from a grammar, as
 // the page's tokens.js reads one. The file highlight.c reads a grammar, highlight_store.c stores it, and
 // highlight_line.c colors lines by it. A grammar is the page's own, passed over as JSON with each pattern as its source

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // host.c: impero in a Flatpak's sandbox runs the machine's own programs on the machine. Inside the sandbox, none of the
 // machine's compilers, SDKs and tools are there. Each program on the machine's PATH gets a stand-in of the same name in
 // a folder of orior's own. That folder goes first on the PATH of impero and of all that it starts. The stand-in is a

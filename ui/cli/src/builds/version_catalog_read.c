@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // version_catalog_read.c: a version catalog read. It holds each `[section]` and the entries under it: a key, bare or
 // quoted, its parts joined by dots, `=` and a value, one entry a line. It passes over comments and blank lines. It also
 // holds the errors of the read, each with its span.

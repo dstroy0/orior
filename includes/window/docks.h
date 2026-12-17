@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // docks.h: a tool window that comes in from the edge of its dock as it shows, as the pages do. The panel of the
 // terminal starts GUI_TERMINAL_ARRIVES pixels of the page below its place at the foot of the work. It comes up to its
 // place over GUI_DOCKS_ARRIVING_MS on the ease-out of the page, and its opacity goes from none to whole with it. A

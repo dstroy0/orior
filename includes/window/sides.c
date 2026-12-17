@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // sides.c: the side pane's waits. Each begins as the pointer comes onto a place or leaves it, and never as a pane
 // shows. A tick runs those it reaches. The pane collapses only where the pointer is on neither it nor the side_menu at
 // that moment, and no menu is open. Else the tick looks at it again a rest later. Each change of the pane's collapse

@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #include "lz4.h"
+#include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
 
 #define LZ4_FRAME_MAGIC 0x184D2204u
@@ -35,12 +36,6 @@ typedef struct
     unsigned long long written;
 } Lz4Frames;
 
-static unsigned int lz4_little_32(const unsigned char *bytes)
-{
-    return (unsigned int)bytes[0u] | ((unsigned int)bytes[1u] << 8u) | ((unsigned int)bytes[2u] << 16u) |
-           ((unsigned int)bytes[3u] << 24u);
-}
-
 static unsigned int lz4_rotate(unsigned int value, unsigned int count)
 {
     return (value << count) | (value >> (32u - count));
@@ -62,7 +57,9 @@ static unsigned int lz4_xxh32(const unsigned char *bytes, unsigned long long cou
         {
             for (unsigned int lane = 0u; lane < 4u; lane += 1u)
             {
-                lanes[lane] = lz4_xxh32_round(lanes[lane], lz4_little_32(bytes + at + (4u * lane)));
+                const unsigned int word = (unsigned int)EMBED_CALL(
+                    parva_extremitas.rd, EndianCfg, .src = bytes + at + (4u * lane), .width = MMGR_ENDIAN_32);
+                lanes[lane] = lz4_xxh32_round(lanes[lane], word);
             }
             at += 16ULL;
         }
@@ -72,7 +69,9 @@ static unsigned int lz4_xxh32(const unsigned char *bytes, unsigned long long cou
     hash += (unsigned int)(count & 0xFFFFFFFFULL);
     while ((count - at) >= 4ULL)
     {
-        hash = lz4_rotate(hash + (lz4_little_32(bytes + at) * LZ4_PRIME_THIRD), 17u) * LZ4_PRIME_FOURTH;
+        const unsigned int word =
+            (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = bytes + at, .width = MMGR_ENDIAN_32);
+        hash = lz4_rotate(hash + (word * LZ4_PRIME_THIRD), 17u) * LZ4_PRIME_FOURTH;
         at += 4ULL;
     }
     while (at < count)
@@ -144,7 +143,7 @@ static int lz4_block(Lz4Walk *walk)
             return 0;
         }
         const unsigned long long offset =
-            (unsigned long long)walk->in[at] | ((unsigned long long)walk->in[at + 1ULL] << 8u);
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = walk->in + at, .width = MMGR_ENDIAN_16);
         at += 2ULL;
         if ((offset == 0ULL) || (offset > (walk->written - walk->history_start)))
         {
@@ -195,14 +194,16 @@ static int lz4_frame(Lz4Frames *frames)
     {
         return 0;
     }
-    const unsigned int magic = lz4_little_32(frame);
+    const unsigned int magic =
+        (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = frame, .width = MMGR_ENDIAN_32);
     if ((magic & LZ4_SKIPPABLE_MASK) == LZ4_SKIPPABLE_MAGIC)
     {
         if (available < 8ULL)
         {
             return 0;
         }
-        const unsigned long long skipped = lz4_little_32(frame + 4u);
+        const unsigned long long skipped =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = frame + 4u, .width = MMGR_ENDIAN_32);
         if ((available - 8ULL) < skipped)
         {
             return 0;
@@ -252,7 +253,8 @@ static int lz4_frame(Lz4Frames *frames)
         {
             return 0;
         }
-        const unsigned int block_word = lz4_little_32(frame + cursor);
+        const unsigned int block_word =
+            (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = frame + cursor, .width = MMGR_ENDIAN_32);
         cursor += 4ULL;
         if (block_word == 0u)
         {
@@ -264,7 +266,9 @@ static int lz4_frame(Lz4Frames *frames)
             return 0;
         }
         const unsigned char *const block = frame + cursor;
-        if ((block_checksum != 0ULL) && (lz4_little_32(block + block_size) != lz4_xxh32(block, block_size)))
+        if ((block_checksum != 0ULL) &&
+            ((unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = block + block_size,
+                                      .width = MMGR_ENDIAN_32) != lz4_xxh32(block, block_size)))
         {
             return 0;
         }
@@ -305,7 +309,8 @@ static int lz4_frame(Lz4Frames *frames)
         {
             return 0;
         }
-        if (lz4_little_32(frame + cursor) != lz4_xxh32(request->out + frame_start, produced))
+        if ((unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = frame + cursor, .width = MMGR_ENDIAN_32) !=
+            lz4_xxh32(request->out + frame_start, produced))
         {
             return 0;
         }
@@ -350,7 +355,8 @@ long long lz4_numcodecs_decode(const EngineBytesRequest *request)
     {
         return ENGINE_BYTES_ERROR;
     }
-    const unsigned long long declared = lz4_little_32(request->in);
+    const unsigned long long declared =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = request->in, .width = MMGR_ENDIAN_32);
     if (declared > request->out_capacity)
     {
         return ENGINE_BYTES_ERROR;

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // scripts_panels.c: the panels that the script plugins show. A plugin's show of a panel takes the whole place of its
 // last show of that panel. The window draws the panels in the Plugins tool, one at a time, as the Comms pane draws its
 // rows.

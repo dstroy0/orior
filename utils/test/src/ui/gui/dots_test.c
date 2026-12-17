@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // dots_test.c: the state dots' check. Each state has its color in the palette. One dot draws for each record
 // of the `role` given, right to left from the right edge given: servers, script plugins' hosts and remote sessions
 // apart. A record that blinks shows for half of each blink.

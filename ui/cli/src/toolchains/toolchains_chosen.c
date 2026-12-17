@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // toolchains_chosen.c: the folders that the reader gave orior, by tool, in toolchains.json in the folder of orior. Also
 // the result of the search of each tool, in toolchains_found.json there. The code searches for a tool again only where
 // the files of its search change

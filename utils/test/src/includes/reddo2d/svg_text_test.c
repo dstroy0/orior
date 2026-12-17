@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // svg_text_test.c: the check of the text of SVG. A character comes from the pen program that the font-family names,
 // then from the code face. A run continues from the run before it, and a `tspan` places it and paints it with its own
 // style. A text anchor moves a chunk by its length. Blanks fold into one space.

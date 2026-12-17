@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pad.c: the fold of the inputs of pads into the records of a tick (pad.h). A button sets or clears its bit, and marks
 // it pressed or released where the bit changes. A stick takes its dead zone round its middle, as XInput advises.
 // Thus a stick at a slant moves as fast as a stick straight out

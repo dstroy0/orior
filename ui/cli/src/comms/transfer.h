@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // transfer.h: the container's transfer layer. What is too large for a message goes through memory shared with the
 // process that it is for. That is a file's text, a statement's rows, or a run's output. The message carries only its
 // length and the means to reach it.

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // zstd_frame.c: sequences, XXH64, blocks, frames and the decoder
 #include "../../platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
@@ -30,10 +30,12 @@ static int zstd_sequences(ZstdDecoder *decoder, ZstdSpan *input)
     {
         return 0;
     }
-    const unsigned long long count = (header == 1u) ? (unsigned long long)first
-                                     : (header == 2u)
-                                         ? ((((unsigned long long)first - 128ULL) << 8u) + input->bytes[1u])
-                                         : (zstd_little_endian(&input->bytes[1u], 2u) + 0x7F00ULL);
+    const unsigned long long count =
+        (header == 1u) ? (unsigned long long)first
+        : (header == 2u)
+            ? ((((unsigned long long)first - 128ULL) << 8u) + input->bytes[1u])
+            : (EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &input->bytes[1u], .width = MMGR_ENDIAN_16) +
+               0x7F00ULL);
     zstd_advance(input, header);
     if (count == 0ULL)
     {
@@ -105,7 +107,7 @@ static unsigned long long zstd_xxh64_merge(unsigned long long hash, unsigned lon
     return (mixed * ZSTD_XXH64_PRIME_ONE) + ZSTD_XXH64_PRIME_FOUR;
 }
 
-static unsigned long long zstd_xxh64(const unsigned char *bytes, unsigned long long length)
+unsigned long long zstd_xxh64(const unsigned char *bytes, unsigned long long length)
 {
     unsigned long long at = 0ULL;
     unsigned long long hash = ZSTD_XXH64_PRIME_FIVE;
@@ -117,7 +119,9 @@ static unsigned long long zstd_xxh64(const unsigned char *bytes, unsigned long l
         {
             for (unsigned int lane = 0u; lane < 4u; lane += 1u)
             {
-                lanes[lane] = zstd_xxh64_round(lanes[lane], zstd_little_endian(&bytes[at + (8ULL * lane)], 8u));
+                lanes[lane] = zstd_xxh64_round(lanes[lane],
+                                               EMBED_CALL(parva_extremitas.rd, EndianCfg,
+                                                          .src = &bytes[at + (8ULL * lane)], .width = MMGR_ENDIAN_64));
             }
             at += 32ULL;
         }
@@ -131,13 +135,15 @@ static unsigned long long zstd_xxh64(const unsigned char *bytes, unsigned long l
     hash += length;
     while ((length - at) >= 8ULL)
     {
-        hash ^= zstd_xxh64_round(0ULL, zstd_little_endian(&bytes[at], 8u));
+        hash ^= zstd_xxh64_round(
+            0ULL, EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &bytes[at], .width = MMGR_ENDIAN_64));
         hash = (zstd_rotate(hash, 27u) * ZSTD_XXH64_PRIME_ONE) + ZSTD_XXH64_PRIME_FOUR;
         at += 8ULL;
     }
     if ((length - at) >= 4ULL)
     {
-        hash ^= zstd_little_endian(&bytes[at], 4u) * ZSTD_XXH64_PRIME_ONE;
+        hash ^= EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &bytes[at], .width = MMGR_ENDIAN_32) *
+                ZSTD_XXH64_PRIME_ONE;
         hash = (zstd_rotate(hash, 23u) * ZSTD_XXH64_PRIME_TWO) + ZSTD_XXH64_PRIME_THREE;
         at += 4ULL;
     }
@@ -161,7 +167,8 @@ static int zstd_block(ZstdDecoder *decoder, ZstdSpan *input, int *last)
     {
         return 0;
     }
-    const unsigned long long header = zstd_little_endian(input->bytes, 3u);
+    const unsigned long long header =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = input->bytes, .width = MMGR_ENDIAN_24);
     const unsigned int type = (unsigned int)((header >> 1u) & 3ULL);
     const unsigned long long size = header >> 3u;
     zstd_advance(input, 3ULL);
@@ -225,9 +232,16 @@ static int zstd_frame(ZstdDecoder *decoder, ZstdSpan *input)
     }
     const unsigned int window_byte = input->bytes[5u];
     const unsigned long long window_base = 1ULL << (10u + (window_byte >> 3u));
-    const unsigned long long dictionary = zstd_little_endian(&input->bytes[5u + window_width], dictionary_width);
+    // either field can be absent, a width of 0, and an absent field reads as 0
+    const unsigned long long dictionary =
+        (dictionary_width == 0u) ? 0ULL
+                                 : EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &input->bytes[5u + window_width],
+                                              .width = (mmgr_endian_width)dictionary_width);
     const unsigned long long content_field =
-        zstd_little_endian(&input->bytes[5u + window_width + dictionary_width], content_width);
+        (content_width == 0u)
+            ? 0ULL
+            : EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &input->bytes[5u + window_width + dictionary_width],
+                         .width = (mmgr_endian_width)content_width);
     const unsigned long long content = content_field + ((content_width == 2u) ? 256ULL : 0ULL);
     if ((dictionary != 0ULL) || ((content_width != 0u) && (content > (decoder->out_capacity - decoder->written))))
     {
@@ -265,7 +279,8 @@ static int zstd_frame(ZstdDecoder *decoder, ZstdSpan *input)
     {
         return 0;
     }
-    const unsigned long long stored = zstd_little_endian(input->bytes, 4u);
+    const unsigned long long stored =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = input->bytes, .width = MMGR_ENDIAN_32);
     const unsigned long long hash = zstd_xxh64(&decoder->out[decoder->frame_start], produced);
     zstd_advance(input, 4ULL);
     return stored == (hash & 0xFFFFFFFFULL);
@@ -290,8 +305,14 @@ long long zstd_decode(const EngineBytesRequest *request)
     int ok = 1;
     while (ok && (input.length > 0ULL))
     {
-        const unsigned long long magic = (input.length >= 4ULL) ? zstd_little_endian(input.bytes, 4u) : 0ULL;
-        const unsigned long long skippable = (input.length >= 8ULL) ? zstd_little_endian(&input.bytes[4u], 4u) : 0ULL;
+        const unsigned long long magic =
+            (input.length >= 4ULL)
+                ? EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = input.bytes, .width = MMGR_ENDIAN_32)
+                : 0ULL;
+        const unsigned long long skippable =
+            (input.length >= 8ULL)
+                ? EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &input.bytes[4u], .width = MMGR_ENDIAN_32)
+                : 0ULL;
         if ((input.length >= 4ULL) && (magic == ZSTD_FRAME_MAGIC))
         {
             ok = zstd_frame(decoder, &input);

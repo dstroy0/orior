@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // terminal_test.c: the terminal pane's check: a line the xterm grammar reads, each escape sequence a keyword of a
 // dotted token, drawn through the pane as a tab's line is: the sequences take no column, the character after
 // keyword.foreground.1 is in the terminal's red, the character after keyword.reset in the text's color, and the

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // khw_write_forms.c: the forms: a form of the machine file's text listed, the vendor's run, and the forms read
 #include "../../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -139,17 +139,19 @@ static unsigned int forms_bit_read(unsigned long long low, unsigned long long hi
 // The form writes a predicate at the place of the answer. That place is the last place of its runs. The form also
 // combines a predicate that has no place. A tied run is no predicate run.
 //
-// P0 goes into each predicate run at the place of the answer. The bits of the form go into each predicate run that has
-// no place. Where a tied run is the bit past the combined predicate, that bit takes the bit of the form. The call turns
-// it once for each other tied run where the seed and the form differ. Thus the combined predicate leaves the
-// comparison as it is, under the operation of the seed.
+// P0 goes into each predicate run at the place of the answer. The bits of the form go into the combined predicate.
+// Where a tied run is the bit past the combined predicate, that bit takes the bit of the form. The call turns it once
+// for each other tied run where the seed and the form differ. Thus the combined predicate leaves the comparison as it
+// is, under the operation of the seed.
 //
-// Each other bit stays as the seed has it, because a run of no predicate can turn the comparison. The result is 1, or 0
-// where no form has the key, and the seed stays as it was
+// Each other bit stays as the seed has it, because another run can turn the comparison. A predicate run with no place
+// that is not the combined predicate is such a run. The place of the not bit goes into `not_place`, or KHW_NOT_NONE
+// where the form has none. The result is 1, or 0 where no form has the key, and the seed stays as it was
 int khw_predicates_listed(const unsigned char *bytes, unsigned long long size, unsigned int key_bits,
-                          unsigned long long *low, unsigned long long *high)
+                          unsigned long long *low, unsigned long long *high, unsigned int *not_place)
 {
     const unsigned long long key = (1ULL << key_bits) - 1ULL;
+    *not_place = KHW_NOT_NONE;
     for (unsigned int pass = 0u; pass < 2u; pass += 1u)
     {
         // the first pass takes only a form with a tied bit, and the second takes any form
@@ -196,7 +198,9 @@ int khw_predicates_listed(const unsigned char *bytes, unsigned long long size, u
                 for (unsigned int next = 0u;
                      predicate && (place[run] == KHW_PLACE_NONE) && (not_run == count) && (next < count); next += 1u)
                 {
-                    not_run = ((tied[next] != 0u) && (first[next] == (last[run] + 1u))) ? next : not_run;
+                    const int follows = (tied[next] != 0u) && (first[next] == (last[run] + 1u));
+                    not_run = follows ? next : not_run;
+                    combined = follows ? run : combined;
                 }
             }
             if (!written || (combined == count) || ((want_tied != 0u) && (not_run == count)))
@@ -219,7 +223,7 @@ int khw_predicates_listed(const unsigned char *bytes, unsigned long long size, u
                 {
                     forms_bits_taken(low, high, 0ULL, 0ULL, first[run], last[run]);
                 }
-                else if (predicate && (place[run] == KHW_PLACE_NONE))
+                else if (predicate && (run == combined))
                 {
                     forms_bits_taken(low, high, listed_low, listed_high, first[run], last[run]);
                 }
@@ -228,11 +232,23 @@ int khw_predicates_listed(const unsigned char *bytes, unsigned long long size, u
             {
                 const unsigned long long set = (not_bit != 0u) ? ~0ULL : 0ULL;
                 forms_bits_taken(low, high, set, set, first[not_run], first[not_run]);
+                *not_place = first[not_run];
             }
             return 1;
         }
     }
     return 0;
+}
+
+int khw_not_turned(unsigned int not_place, unsigned long long *low, unsigned long long *high)
+{
+    if (not_place >= KHW_NOT_NONE)
+    {
+        return 0;
+    }
+    unsigned long long *const word = (not_place < 64u) ? low : high;
+    *word ^= 1ULL << (not_place & 63u);
+    return 1;
 }
 
 // The runs of the next form of the machine file from `at` whose relation is `relation`, with its encoding into `low`
@@ -430,6 +446,52 @@ int khw_form_line_answered(const char *line, KhwAnswered *answered)
     }
     forms_relation_named(relation, answered);
     return (answered->runs <= KHW_RUNS) && khw_runs_read(answered, runs_at);
+}
+
+// the type of the printed operand at place `operand` of the types at `types`, one of KHW_TYPE_*. A run past the printed
+// operands is a guard or a flag, and reads as a register, as a working-set line writes it
+static unsigned int forms_operand_type(const char *types, unsigned int operand)
+{
+    static const char *const s_type_words[] = {"predicate", "address", "immediate", "constant"};
+    static const unsigned int s_types[] = {KHW_TYPE_PREDICATE, KHW_TYPE_ADDRESS, KHW_TYPE_IMMEDIATE, KHW_TYPE_CONSTANT};
+    unsigned int type = KHW_TYPE_REGISTER;
+    for (unsigned int each = 0u; each < (sizeof(s_types) / sizeof(s_types[0])); each += 1u)
+    {
+        type = forms_operand_typed(types, operand, s_type_words[each]) ? s_types[each] : type;
+    }
+    return type;
+}
+
+int khw_machine_form_answered(const char *line, KhwAnswered *answered)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = answered, .bytes = sizeof(*answered), .val = 0);
+    if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "form ",
+                    .ci = EMBED_FALSE))
+    {
+        return 0;
+    }
+    char operation[64];
+    char types[256];
+    char runs[KHW_RUNS * 16u];
+    char relation[256];
+    const char *opening = line + 5;
+    if (!khw_form_line_read(&opening, operation, sizeof(operation), types, sizeof(types), &answered->low,
+                            &answered->high) ||
+        !line_word(&opening, runs, sizeof(runs)) || !line_word(&opening, relation, sizeof(relation)) ||
+        !line_signed(&opening, &answered->signed_read))
+    {
+        return 0;
+    }
+    unsigned int operand[KHW_RUNS];
+    unsigned int tied[KHW_RUNS];
+    answered->runs = forms_runs_read(runs, operand, answered->first, answered->last, answered->place, tied);
+    for (unsigned int run = 0u; run < answered->runs; run += 1u)
+    {
+        answered->type[run] = (tied[run] != 0u) ? KHW_TYPE_TIED : forms_operand_type(types, operand[run]);
+    }
+    forms_relation_named(relation, answered);
+    answered->phase = KHW_PHASE_CLASSIFIED;
+    return answered->runs != 0u;
 }
 
 // The forms read from the latest blob of `name` in the run into s_named. It is one of two:

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // interface_sass_probe_main.c: the operations of each form, the fields of each operation, and main. The first argument
 // is the path of interface_ptx_probe, and the second is a folder for the cubins, listings and decodings. Exit 0 where
 // the probe listed every cubin and decoded every operation, 1 where it did not, and 2 where the probe could not query

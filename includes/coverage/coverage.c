@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // coverage.c: the one rasterizer. Each number is in 16.16 fixed point. The edges are in a structure of arrays. The
 // walk takes the cover tile by tile, in x and y order. Inside a tile it takes the 16 pixels in Morton order.
 //

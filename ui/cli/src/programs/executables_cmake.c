@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // executables_cmake.c: the file that a CMake build made, as the reply of CMake's file API names it. Also the file that
 // a Meson build made, as `meson introspect` names it. The call walks each reply by key off its bytes
 #include "../command_line/callback_cfg.h"

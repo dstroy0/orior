@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // db_export.c: the buffered rows, and then the rest that the run gives, written to a file as CSV, TSV or JSON lines.
 // The code reads the run on to its end and does not run it again. It reports how many it wrote after each 4096 that it
 // reads on

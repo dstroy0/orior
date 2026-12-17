@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // report_file.c: a report filed. That is through the reporter's GitHub CLI where the CLI holds a sign-in, and as
 // nothing where its error is already an open issue. Otherwise it is the new-issue page filled in, opened in the browser
 #include "../command_line/job_ring.h"

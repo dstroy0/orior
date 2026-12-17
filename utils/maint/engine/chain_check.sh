@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # Builds and runs the things that work off the ladder's relations and the query protocol's ask. They need no device,
 # toolchain or machine file:
 #
@@ -62,6 +62,8 @@
 #     and the pipes go again under who lines, and the part's section goes again as it was.
 #   - `survivors_check` holds the gate to P2 on the ladder's own relations.
 #   - `scheduler_check` holds a round to P13 on the run channel's dry carrier.
+#   - `record_identity_check` holds R's identity of a question to the carrier's safety word. A late probe has an
+#     identity of its own. Every other question keeps the identity of its code.
 #   - `overseer_check` holds the overseer's conference to its consensus and its lessons, in a run of its own. The
 #     carrier refuses every question and reaches no part.
 #   - `query_interface_check` walks asks from inside the cell. Every ending stays as the answer of the address that
@@ -114,9 +116,11 @@ CHAIN_LINK=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${P
 CHAIN_BASE=("${FILE_DEFS_LINEA[@]}" "${EXACT_TYPES_PLATFORM[@]}" "${EXACT_TYPES_CARCER[@]}")
 CHAIN_FORMATS=("${FILE_DEFS_FORMATS[@]}" "${CHAIN_BASE[@]}")
 CHAIN_INTEGERS=("${EXACT_TYPES_ARITHMETIC[@]}")
-# the run channel, the overseer and the interface, which the checks of a round link
+# the run channel, the overseer and the interface, which the checks of a round link. The run channel reads a probe's
+# schedule through the vendor's tables, as the carrier does
 CHAIN_ROUND=("$PROTOCOL"/teacher/run_channel/*.c "$PROTOCOL"/overseer/*.c "$INTERFACE/lstar_interface.c"
-    "${PLATFORM_PROBE[@]}" "$INTERFACE/interface_names.c")
+    "${PLATFORM_PROBE[@]}" "$INTERFACE/interface_names.c" "$NVIDIA/cubin_safe/constant.c" "$NVIDIA/tables/nvidia_read.c"
+    "$NVIDIA/tables/nvidia_print.c" "$NVIDIA/sass_machine/schedule.c")
 # the teacher's sources but its program, khw_learn.c, which the relation's check and the frame round's check link
 TEACHER=()
 for source in "$PROTOCOL"/khw_learn/*.c; do
@@ -179,7 +183,7 @@ chain_programs()
     chain_program tables_read_check "$CHECKS/vendor_bin_layouts/nvidia/tables_read_check.c" "$NVIDIA/tables/nvidia_read.c" \
         "$NVIDIA/tables/seed.c" "$TOP/includes/parsers/line_read.c" "${CHAIN_BASE[@]}"
     chain_program constant_check "$CHECKS/vendor_bin_layouts/nvidia/constant_check.c" "$NVIDIA/cubin_safe/constant.c" \
-        "$NVIDIA/tables/nvidia_read.c" "$TOP/includes/parsers/line_read.c" "$TOP/includes/file_defs/qry/writer/qry_member.c" \
+        "$NVIDIA/tables/nvidia_read.c" "$NVIDIA/tables/nvidia_print.c" "$TOP/includes/parsers/line_read.c" "$TOP/includes/file_defs/qry/writer/qry_member.c" \
         "${PLATFORM_QRY_RUN[@]}" "$TOP/includes/file_defs/qry/qry_read.c" "${CHAIN_BASE[@]}"
     chain_program naming_check "$CHECKS/vendor_bin_layouts/nvidia/naming_check.c" \
         "$TOP/includes/file_defs/khw/khw_machine_write/pieces.c" "$TOP/includes/file_defs/khw/khw_machine_write/kernel.c" \
@@ -188,6 +192,15 @@ chain_programs()
         "$LAYOUTS/container_pattern.c" "$LAYOUTS/container_layout.c" "${CHAIN_FORMATS[@]}"
     chain_program cubin_listing_check "$CHECKS/vendor_bin_layouts/nvidia/cubin_listing_check.c" \
         "$NVIDIA/cubin_listing/cut.c" "${CHAIN_BASE[@]}"
+    chain_program gate_lists_check "$CHECKS/vendor_bin_layouts/nvidia/gate_lists_check.c" \
+        "$NVIDIA/cubin_safe/verdicts.c" "$TOP/includes/parsers/line_read.c" "${CHAIN_BASE[@]}"
+    chain_program address_check "$CHECKS/vendor_bin_layouts/nvidia/address_check.c" \
+        "$NVIDIA/measuring_stick_query/kernel_read.c" "$NVIDIA/measuring_stick_query/listing.c" \
+        "$NVIDIA/cubin_safe/constant.c" "$NVIDIA/tables/nvidia_read.c" "$NVIDIA/tables/nvidia_print.c" \
+        "$TOP/includes/parsers/line_read.c" "$TOP/includes/file_defs/qry/writer/qry_member.c" "${PLATFORM_QRY_RUN[@]}" \
+        "$TOP/includes/file_defs/qry/qry_read.c" "${CHAIN_BASE[@]}"
+    chain_program seeds_check "$CHECKS/vendor_bin_layouts/nvidia/seeds_check.c" \
+        "$NVIDIA/sass_listing_seeds/memory_operands.c" "${CHAIN_BASE[@]}"
     local format
     for format in kqr who ksc krf kdm; do
         chain_program "${format}_check" "$TOP/utils/test/src/cu/types/file_defs/$format/${format}_check.c" "${CHAIN_FORMATS[@]}"
@@ -204,6 +217,8 @@ chain_programs()
     chain_program scheduler_check "$CHECKS/lstar/protocol/scheduler_check.c" "$PROTOCOL/order/scheduler.c" \
         "${CHAIN_ROUND[@]}" "${CHAIN_FORMATS[@]}"
     chain_program overseer_check "$CHECKS/lstar/protocol/overseer_check.c" "${CHAIN_ROUND[@]}" "${CHAIN_FORMATS[@]}"
+    chain_program record_identity_check "$CHECKS/lstar/protocol/record_identity_check.c" "${CHAIN_ROUND[@]}" \
+        "${CHAIN_FORMATS[@]}"
     chain_program overseer_carrier "$CHECKS/lstar/protocol/overseer_carrier.c" "${CHAIN_FORMATS[@]}"
     # the walk runs as its own program, in a child the cell can lose
     chain_program query_walk "$PROTOCOL/query/query_walk.c" "$PROTOCOL/query/query_put.c" "${CHAIN_FORMATS[@]}"
@@ -314,8 +329,12 @@ fi
 "$OUT/tables_funnel_check" || exit 1
 "$OUT/tables_read_check" || exit 1
 "$OUT/constant_check" || exit 1
+"$OUT/record_identity_check" || exit 1
 "$OUT/naming_check" "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/mnemonic_nvidia.tsv" || exit 1
 "$OUT/cubin_listing_check" || exit 1
+"$OUT/address_check" || exit 1
+"$OUT/seeds_check" || exit 1
+"$OUT/gate_lists_check" || exit 1
 # R's check, the who's and the rows' in a run of their own, which ends with the subshell. Its writer writes the records
 # and the file that holds them
 (

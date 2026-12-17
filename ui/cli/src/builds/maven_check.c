@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // maven_check.c: a POM checked: the faults that stopped the read of its XML, each element that it leaves open, and its
 // model version. Also each element where its parent may not contain it, with the elements near its name, outside a
 // `configuration` and a `properties`. Then each property that it names outside its comments that neither it, its

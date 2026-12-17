@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // file_writing.c: files written whole through a stage. The call passes each whole stage to the sealed writer
 // (ksg_writing.h). It writes the file beside its place, under a name of this process's own. It seals the file where it
 // is of a type that ksg seals. Then it puts it in its place once every byte is on the disk. Thus a write that fails

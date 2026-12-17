@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // raster_device_test.cu: the device arm of the renderer against the host arm. The test draws a seeded corpus with a
 // period in it, a needle from the corpus and two probes. It renders each layout, channel and reduce rule as a sheet
 // and as a volume, of two sizes each, on the device and on the host. The device must answer each case, its bytes must

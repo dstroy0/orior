@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // platform_process.c: the entry of every program, which the platform owns. The process stage comes first: the entry
 // places the pool of the program before program_main runs, and ends the stage after program_main returns. A program
 // defines program_main and no main, and so no program can skip the order or run it in another order
@@ -16,8 +16,10 @@ EMBED_WEAK_ZERO(const unsigned long long, g_program_pool_bytes)
 
 // the bytes of the pool where the program defines no call of its own: its constant
 EMBED_WEAK_DEFAULT(program_pool_bytes)
-EMBED_WEAK unsigned long long EMBED_WEAK_NAME(program_pool_bytes)(void)
+EMBED_WEAK unsigned long long EMBED_WEAK_NAME(program_pool_bytes)(int count, char **words)
 {
+    (void)count;
+    (void)words;
     return g_program_pool_bytes;
 }
 
@@ -25,13 +27,14 @@ EMBED_WEAK unsigned long long EMBED_WEAK_NAME(program_pool_bytes)(void)
 // The code of the process, or 1 where the platform could not place the pool
 static int platform_staged(int count, char **words)
 {
-    if (platform_open(program_pool_bytes()) == 0)
+    // the words come first: a program can size its pool by a word of its command line
+    char **const arguments = (words != NULL) ? words : platform_arguments_read(&count);
+    if (platform_open(program_pool_bytes(count, arguments)) == 0)
     {
         static const char refused[] = "  FAILED: the platform places the pool of the program\n";
         platform_terminal_write(1, refused, sizeof(refused) - 1u);
         return 1;
     }
-    char **const arguments = (words != NULL) ? words : platform_arguments_read(&count);
     const int code = program_main(count, arguments);
     platform_close();
     return code;

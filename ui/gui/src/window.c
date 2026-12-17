@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // window.c: the window on the view's thread. This file holds the begin and the end of the window, the frames that
 // it reads, its scroll, its size and its tick. The other window_*.c files hold the rest of the window, and
 // window_internal.h holds what they share.

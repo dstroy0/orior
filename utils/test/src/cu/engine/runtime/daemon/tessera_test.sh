@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # The two tesseras held to each other (tessera_test.cu): the device's tessera makes the host daemon's ledger's
 # decisions, answer for answer and ledger for ledger. The test is one job on the device's tessera daemon, built beside
 # it; the host's ledger is the object tessera_build compiles for the daemon.

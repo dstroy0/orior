@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // noise_detector_paths_test.cu: the paths of the noise detector on the device, with the engine linked into the program.
 // The test draws two seeded volumes of frames. Each has a fixed pattern, an offset on each row, noise that changes from
 // frame to frame, pixels stuck at 0, at the top and at one level, clips and spikes. It reads each volume through the

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cli_crumbs.c: the crumbs of the displayed file. A read splits the path at its separators, and finds the declarations
 // in the outline that the line is inside. A binary search finds the last whose line is at max the cursor's, and their
 // depths give the ones it is in before it. Then the read sets out every crumb and its text in one cell with their size.

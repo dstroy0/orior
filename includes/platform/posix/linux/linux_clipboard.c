@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // linux_clipboard.c: the clipboard of the system on Linux, the CLIPBOARD selection of the X server. The call speaks to
 // it over the socket of the display in X11's own protocol, which Wayland desktops share through XWayland. It reads the
 // text as UTF8_STRING. It puts text and files as the owner of the selection, with its own thread to answer each program

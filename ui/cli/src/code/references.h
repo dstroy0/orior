@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // references.h: the definition, the references and the rename of the name at a place in the editor. The call answers
 // each from the tree that the CLI read, and a file's text from the editor where it holds one. The table of references
 // is one, the view's thread's alone. It holds the last references found until the next ones come or it ends

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // document_branch_internal.h: what the files of the walk share. It holds the walk's defines and types, its
 // state that two files read, and the calls that one file makes into another (document_branch.c)
 #ifndef CLI_DOCUMENT_BRANCH_INTERNAL_H

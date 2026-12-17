@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // comms_test.c: the Comms pane's check through its table's hooks: the Comms tool's table is in the panel at the
 // work's foot; no parts and no channels draw two empty groups; two parts registered and a message sent list the Parts
 // group with 2, the Channels group with 1 and the rows by name; the part refused draws its dot in the error's color and

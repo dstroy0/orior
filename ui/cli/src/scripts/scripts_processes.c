@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // scripts_processes.c: the programs that a plugin asks orior to start (scripts_internal.h). The host gives the plugin a
 // stand-in of each program at once, under a key of the host's own. Then it sends `process.start`. Then orior checks the
 // start against the plugin's right `starts`, and the reader answers that right as each other right. Then orior starts

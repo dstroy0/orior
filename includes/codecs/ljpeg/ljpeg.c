@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // ljpeg.c: lossless JPEG (ITU-T T.81 Annex H, process 14, Huffman coding). The decoder is here. The record and replay
 // here give a stream back byte for byte from its samples
 #include "ljpeg.h"
+#include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
 
 #define LJPEG_TABLES 4u
@@ -105,11 +106,6 @@ static int ljpeg_fail(LjpegWalk *walk, const char *reason)
         walk->reason = reason;
     }
     return 0;
-}
-
-static unsigned int ljpeg_big_16(const unsigned char *bytes)
-{
-    return ((unsigned int)bytes[0u] << 8u) | (unsigned int)bytes[1u];
 }
 
 // NEXTBIT (F.2.2.5, Figure F.18), a byte at a time: the bits ahead sit at the top of `buffer`. The decoder drops the
@@ -285,7 +281,8 @@ static int ljpeg_segment(LjpegWalk *walk, unsigned long long *length)
     {
         return ljpeg_fail(walk, "a marker segment runs past the end of the stream");
     }
-    *length = ljpeg_big_16(&walk->in[walk->at]);
+    *length =
+        (unsigned int)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = &walk->in[walk->at], .width = MMGR_ENDIAN_16);
     if ((*length < 2ULL) || (*length > (walk->in_bytes - walk->at)))
     {
         return ljpeg_fail(walk, "a marker segment whose length runs past the end of the stream");
@@ -438,8 +435,8 @@ static int ljpeg_frame(LjpegWalk *walk, unsigned long long length)
     }
     const unsigned char *const head = &walk->in[walk->at + 2ULL];
     walk->precision = head[0u];
-    walk->height = ljpeg_big_16(&head[1u]);
-    walk->width = ljpeg_big_16(&head[3u]);
+    walk->height = (unsigned int)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = &head[1u], .width = MMGR_ENDIAN_16);
+    walk->width = (unsigned int)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = &head[3u], .width = MMGR_ENDIAN_16);
     walk->components = head[5u];
     if ((walk->precision < 2u) || (walk->precision > 16u))
     {
@@ -1061,7 +1058,10 @@ static int ljpeg_walk(LjpegWalk *walk)
         else if (marker == LJPEG_DRI)
         {
             done = (length == 4ULL) ? 1 : ljpeg_fail(walk, "a DRI segment whose length is not 4");
-            walk->restart_interval = done ? ljpeg_big_16(&walk->in[walk->at + 2ULL]) : 0ULL;
+            walk->restart_interval =
+                done ? (unsigned int)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = &walk->in[walk->at + 2ULL],
+                                                .width = MMGR_ENDIAN_16)
+                     : 0ULL;
         }
         else if (marker == LJPEG_SOS)
         {
@@ -1363,7 +1363,10 @@ static int ljpeg_replay_markers(LjpegWalk *walk, LjpegScan *scan, int *scanning,
         else if (marker == LJPEG_DRI)
         {
             done = (length == 4ULL) ? 1 : ljpeg_fail(walk, "a DRI segment whose length is not 4");
-            walk->restart_interval = done ? ljpeg_big_16(&walk->in[walk->at + 2ULL]) : 0ULL;
+            walk->restart_interval =
+                done ? (unsigned int)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = &walk->in[walk->at + 2ULL],
+                                                .width = MMGR_ENDIAN_16)
+                     : 0ULL;
         }
         else if (marker == LJPEG_SOS)
         {

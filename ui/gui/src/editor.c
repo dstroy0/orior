@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // editor.c: the editor part. It draws the view's frame as the window took it of the view. It reads the frame's rows,
 // runs, folds and matches where they are in the frame's cell. A run's column counts the units that the view counts.
 // Thus a character past the basic plane counts two

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // query.h: the query, that is the run's lifecycle and every loop of the protocol, each a command of `imp protocol`. The
 // writer, the carrier, the cross and the teacher are C programs. The query builds them where their sources are newer,
 // and runs them as processes, with the run a database they share. The query records which program runs after which and

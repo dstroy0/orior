@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 """harness.py cu: a thin wrapper for each .cu under src/cu and includes, and nvcc builds the wrappers through CMake.
 
     harness.py cu wrappers          writes the wrapper of each source under utils/test/src/cu/unit or utils/test/includes/unit.
@@ -40,7 +40,7 @@ BUILD = os.path.join(ROOT, "build", "cu_unit")
 SUFFIX = "_wrap.cu"
 # Unity's generator options for the runner of each suite here, which holds the entry, as the suites do not link the platform
 RUNNER_OPTIONS = os.path.join(TREES[0][1], "unity_runner.yml")
-HEAD = "// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>\n// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational\n"
+HEAD = "// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>\n// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational\n"
 PROGRAM_ENTRY = re.compile(r"^\s*int\s+main\s*\(", re.M)
 
 

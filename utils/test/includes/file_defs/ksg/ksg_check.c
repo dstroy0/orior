@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // ksg_check.c: a file's seal checked against what ksg.h specifies. The root the seal folds as the lines come is the
 // root of the leaves made again whole and joined as RFC 6962 joins a Merkle tree's, at the largest power of two below
 // their count; the same bytes passed in pieces of every size seal alike; one line changed changes that leaf and the

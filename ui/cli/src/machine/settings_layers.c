@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // settings_layers.c: the settings in force from the reader's chain and the tree's. Each part of a file goes over the
 // parts before it, and the call reads each `${name}`. It reports every problem once
 #include "../command_line/callback_cfg.h"

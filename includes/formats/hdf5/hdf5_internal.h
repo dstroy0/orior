@@ -1,10 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // What the hdf5_*.c pieces share: its includes, types and the functions one piece calls in another
 #ifndef HDF5_INTERNAL_H
 #define HDF5_INTERNAL_H
 
 #include "embed_types.h"
+#include "endian/endian.h"
 #include "hdf5.h"
 
 #define HDF5_REASON_CAPACITY 256u
@@ -244,10 +245,6 @@ int hdf5_error_number(Hdf5File *file, const char *reason, unsigned long long num
 Hdf5Walk hdf5_walk_error(Hdf5File *file, const char *reason);
 
 void hdf5_report(const Hdf5File *file);
-
-unsigned long long hdf5_little(const unsigned char *bytes, unsigned int width);
-
-unsigned long long hdf5_big(const unsigned char *bytes, unsigned int width);
 
 unsigned long long hdf5_take(Hdf5Cursor *cursor, unsigned int width);
 

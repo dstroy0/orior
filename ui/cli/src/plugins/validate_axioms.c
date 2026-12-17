@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // validate_axioms.c: the last check's messages, read. That is the mathematics that it found wrong, and each axiom that
 // a theorem rests on past the trusted ones. The call finds each by the theorem's declaration in the code
 #include "../messages/messages.h"

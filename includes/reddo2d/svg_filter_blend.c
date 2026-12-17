@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // svg_filter_blend.c: the primitives of a filter of SVG that work on two inputs, `in` over `in2`.
 //
 // The primitive feComposite puts them together by an operator of Porter and Duff, by lighter, or by arithmetic. The

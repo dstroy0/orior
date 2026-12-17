@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // sha512.c: SHA-512 as FIPS 180-4 states it. The constants are section 4.2.3's and 5.3.5's, the functions section
 // 4.1.3's, the padding section 5.1.2's and the compression section 6.4.2's
 #include "sha512.h"
+#include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
 
 _Static_assert(8 == 8, "sha512: a byte contains 8 bits");
@@ -46,24 +47,14 @@ static unsigned long long sha512_rotate(unsigned long long word, unsigned int co
     return (word >> count) | (word << (64u - count));
 }
 
-// the eight big-endian bytes at `bytes` as one word
-static unsigned long long sha512_word_read(const unsigned char *bytes)
-{
-    unsigned long long word = 0ULL;
-    for (unsigned int at = 0u; at < 8u; at += 1u)
-    {
-        word = (word << 8u) | bytes[at];
-    }
-    return word;
-}
-
 // the hash value `state` carried through the 128-byte block at `block` (section 6.4.2)
 static void sha512_compress(unsigned long long state[SHA512_STATE_WORDS], const unsigned char block[SHA512_BLOCK_BYTES])
 {
     unsigned long long schedule[SHA512_SCHEDULE_WORDS];
     for (unsigned int round = 0u; round < SHA512_BLOCK_WORDS; round += 1u)
     {
-        schedule[round] = sha512_word_read(&block[8u * round]);
+        schedule[round] =
+            EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = &block[8u * round], .width = MMGR_ENDIAN_64);
     }
     for (unsigned int round = SHA512_BLOCK_WORDS; round < SHA512_SCHEDULE_WORDS; round += 1u)
     {
@@ -145,20 +136,15 @@ void sha512_ended(Sha512 *sha, unsigned char digest[SHA512_BYTES])
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = sha->block + sha->buffered, .bytes = SHA512_BLOCK_BYTES - sha->buffered,
                .val = 0);
-    for (unsigned int at = 0u; at < 8u; at += 1u)
-    {
-        // each byte of the length shifted down to its own retains only that byte
-        sha->block[SHA512_BLOCK_BYTES - 16u + at] = (unsigned char)(high_bits >> (56u - (8u * at)));
-        sha->block[SHA512_BLOCK_BYTES - 8u + at] = (unsigned char)(low_bits >> (56u - (8u * at)));
-    }
+    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = &sha->block[SHA512_BLOCK_BYTES - 16u], .val = high_bits,
+                     .width = MMGR_ENDIAN_64);
+    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = &sha->block[SHA512_BLOCK_BYTES - 8u], .val = low_bits,
+                     .width = MMGR_ENDIAN_64);
     sha512_compress(sha->state, sha->block);
     for (unsigned int word = 0u; word < SHA512_STATE_WORDS; word += 1u)
     {
-        for (unsigned int at = 0u; at < 8u; at += 1u)
-        {
-            // each byte of a word shifted down to its own retains only that byte
-            digest[(8u * word) + at] = (unsigned char)(sha->state[word] >> (56u - (8u * at)));
-        }
+        (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = &digest[8u * word], .val = sha->state[word],
+                         .width = MMGR_ENDIAN_64);
     }
 }
 

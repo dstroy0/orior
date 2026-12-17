@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 """The motions a recording of the window holds, read: each track a part's channel, as `bar.top` or
 `strip.--reveal-left`, its value on every frame motion.js retained; each motion a stretch of a track that moves, a few
 frames retained still inside it retained as part of it; each motion checked on its own, and each pair of motions that should

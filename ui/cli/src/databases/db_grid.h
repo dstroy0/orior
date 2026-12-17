@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // db_grid.h: the right column of the Database tool as the window reads it, the result of a statement as numbers. The
 // grid takes the answer of a run into two movable cells, and reads each by copy. The head holds the label and type of
 // each column, the sentence of the result, and its message lines. The stretch holds the stored rows: one start a cell

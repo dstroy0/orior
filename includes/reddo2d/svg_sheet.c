@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // svg_sheet.c: the read of the `<style>` sheets of an SVG file, and the match of a rule to an element. The read jumps
 // from one rule to the next by the bytes `{` and `}`. A rule at a keyword of the sheet goes by whole, and its brackets
 // can nest. Its depth is a step of the walk, which jumps from one bracket to the next.

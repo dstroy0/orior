@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // table_draw.h: the draws of the table's tools. The first is the 32-bit Mersenne twister of the C++ standard
 // ([rand.predef], mt19937). It takes a seed as its constructor of one value or of a seed sequence takes one. The second
 // is a shuffle that takes its draws from it as MSVC's std::shuffle takes them. That shuffle comes from the toolset that

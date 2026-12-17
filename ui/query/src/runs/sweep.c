@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // sweep.c: the host swept, in a run of its own. That is a list walk of the sizes that the run's writer and the editor's
 // file window take. The call times each entry on the run's one clock. The nanoseconds that it took a MiB go a word each
 // in the run's blob `sweep`, with an entry's QUERY_SWEEP_ROUNDS words together. Each round starts one entry further
@@ -274,8 +274,9 @@ EMBED_INLINE int sweep_pick(const SweepCtx *args)
     }
     char text[1024];
     VerbaLinea header = {text, sizeof(text), 0ULL};
-    mmgr_line_put(&header, "// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR "
-                           "LicenseRef-Educational\n// qry_host.h: this host's steps for the run's writer, the fastest "
+    mmgr_line_put(&header, "// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR "
+                           "LicenseRef-Commercial OR LicenseRef-Educational\n// qry_host.h: this host's steps for the "
+                           "run's writer, the fastest "
                            "of each size's median over the host's\n// sweeps, written by `imp protocol sweep` and "
                            "read by qry_writer_internal.h\n#ifndef QRY_HOST_H\n#define QRY_HOST_H\n\n#define "
                            "QRY_WRITER_PIECE_BYTES ");

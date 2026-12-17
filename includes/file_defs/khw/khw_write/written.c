@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // written.c: what the pass writes: the run's texts, the runs read, the answers and the working set
 #include "../../../platform/platform.h"
 #include "../../../parsers/who.h"
@@ -266,6 +266,19 @@ int khw_answers_written(void)
         text_character('\n');
     }
     return khw_text_passed(KHW_FORMS_NAME);
+}
+
+int khw_forms_left_written(const KhwLeft *left, unsigned int count)
+{
+    static char s_left_bytes[KHW_FORMS * (sizeof(left[0].relation) + 36u)];
+    text_begun(s_left_bytes, sizeof(s_left_bytes));
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        text_put(left[at].relation);
+        khw_encoding_printed(left[at].low, left[at].high);
+        text_character('\n');
+    }
+    return khw_text_passed(KHW_LEFT_NAME);
 }
 
 // The working set, passed to the run as KHW_WORK_NAME. Each form of it is a line, and khw_forms_read reads it back the

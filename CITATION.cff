@@ -19,7 +19,7 @@ authors:
     alias: dstroy0
 repository-code: "https://github.com/dstroy0/orior"
 url: "https://dstroy0.github.io/orior/"
-license: AGPL-3.0-or-later
+license-url: "https://github.com/dstroy0/orior/blob/main/docs/licensing.md"
 version: 1.10.0
 date-released: "2026-11-13"
 keywords:

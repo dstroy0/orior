@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // themes_test.c: the themes' check. The entry's list reads and writes back the same. The check finds a theme, makes a
 // free name, adds one theme from another, renames it and takes it out. It sets the colors and puts them back, and it
 // sets the icons, takes them off and matches them to a file's name. It shares one theme as text and reads it back, with

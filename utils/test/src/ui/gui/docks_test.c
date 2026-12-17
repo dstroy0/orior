@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // docks_test.c: the docks' check: a panel displayed begins its arrival with all its way left, the ease-out brings it
 // past half its way by half its time and leaves less at each moment after, and at GUI_DOCKS_ARRIVING_MS it has arrived
 // and the arrival ends; the arrival's end is while it runs and not after; a panel displayed while motion is still is at

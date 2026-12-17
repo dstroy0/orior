@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // platform_device.cu: the hooks of embedded_types and MMgr in the device pass of nvcc, and the device copy of the owner
 // table. It also holds the crossings of the host and the device. A device has no weak default, and the device link of a
 // program that links MMgr's device objects names each of them. The host pass of this unit defines no hook. The platform
@@ -790,6 +790,12 @@ static int platform_device_stack_set(unsigned long long bytes);
 static int platform_device_memory_taken(unsigned long long bytes, void **memory);
 static int platform_device_host_mapped(void *host, unsigned long long bytes, void **device);
 
+// the bytes of the stack of each device thread: those that the program declares, else PLATFORM_DEVICE_STACK_BYTES
+static unsigned long long platform_device_stack_bytes(void)
+{
+    return (g_device_stack_bytes != 0ULL) ? g_device_stack_bytes : (unsigned long long)PLATFORM_DEVICE_STACK_BYTES;
+}
+
 extern "C" int platform_device_storage_taken(void)
 {
     if (s_device_storage_taken != 0)
@@ -804,15 +810,16 @@ extern "C" int platform_device_storage_taken(void)
     void *storage = NULL;
     void *stage_device = NULL;
     // The acquisition of the program from the system, one time for its life, as the host pool comes. The stack of each
-    // device thread comes up to PLATFORM_DEVICE_STACK_BYTES first, as the CUDA guide of MMgr asks. Every kernel that
+    // device thread comes up to platform_device_stack_bytes first, as the CUDA guide of MMgr asks. Every kernel that
     // takes a cell then runs on it, the kernels of one thread among them
     if (!platform_device_driver_opened())
     {
         return 0;
     }
     unsigned long long stack = 0ULL;
-    const int stacked = platform_device_stack_read(&stack) && ((stack >= PLATFORM_DEVICE_STACK_BYTES) ||
-                                                               platform_device_stack_set(PLATFORM_DEVICE_STACK_BYTES));
+    const int stacked =
+        platform_device_stack_read(&stack) &&
+        ((stack >= platform_device_stack_bytes()) || platform_device_stack_set(platform_device_stack_bytes()));
     // The memory of the pool of the device. The system aligns it to 256 bytes, past MMGR_ALIGN_BYTES
     int taken = stacked && platform_device_memory_taken(bytes, &storage);
     if (!taken)
@@ -1047,8 +1054,8 @@ extern "C" int platform_device_stack_given(void)
     {
         return 0;
     }
-    return (stack <= PLATFORM_DEVICE_STACK_BYTES) ||
-           (platform_device_waited() && platform_device_stack_set(PLATFORM_DEVICE_STACK_BYTES));
+    return (stack <= platform_device_stack_bytes()) ||
+           (platform_device_waited() && platform_device_stack_set(platform_device_stack_bytes()));
 }
 
 // The prefix sum of `count` words of the device at `in` into `out` (Crossing/Scan.lean). It takes at most

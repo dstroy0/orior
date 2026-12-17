@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // schema.h: JSON by its schema. The code reads a JSON file with the place of each of its values. It checks it against
 // the schema that its `$schema` names, or the one that its file name maps to, and completes it from that schema. That
 // gives each key that the schema gives an object, and each value that it allows. The code checks a schema against its

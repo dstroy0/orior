@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // mmio.h: the words that the userspace reader and the kernel driver share (mmio_read.h, bar0_driver.c). They use them
 // to listen to the BAR0 register aperture of the GPU. They are the device that the driver makes and the reader opens,
 // and the control codes that the driver answers. Then the shape of a read and of the mapped extent.

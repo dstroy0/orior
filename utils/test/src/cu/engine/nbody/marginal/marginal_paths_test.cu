@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // marginal_paths_test.cu: the path of the marginals on the device, with the engine linked into the program. The test
 // draws seeded questions of sources and options, and runs them through marginal_run and through marginal_run_host. The
 // sums of the device must equal the sums of the host, and their signum must equal the signum of the device path

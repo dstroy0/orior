@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // exact_counts.h: the exact counts of C0 in the compression workbook. A group of n values with counts c_v has
 // n! / prod c_v! arrangements. The enumerative code of the group spends ceil(log2) of that number in bits. The count
 // here is that bit length, of an exact integer. It uses no float, it does not round, and it puts no two values in one

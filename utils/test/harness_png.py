@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 """harness_png.py: rows of RGB pixels, made from a system's raw bytes, scaled, and written as a PNG file. The Windows
 side (harness_win32.py) and the X11 side (harness_x11.py) both read the screen into these rows. Thus one file holds
 them, and it loads no system library."""

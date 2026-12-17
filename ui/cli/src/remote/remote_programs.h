@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // remote_programs.h: the programs that the far host runs for the near end of the remote mode. The near end starts no
 // program. A start here goes over the link instead, and the caller gets the ends of pipes of this process.
 // The far host's output comes into them, and the caller's input goes out of them. A wait, a kill, an interrupt and a

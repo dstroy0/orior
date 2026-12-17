@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // latex_faces.c: the LaTeX preview's font files, found as the window finds its faces and read whole once. cli_raster.c
 // gives the shape of the read: the file's bytes in a cell of its size and the slack, and the ranges of its cmap in a
 // cell of their own. A file past FONT_BYTES goes unread

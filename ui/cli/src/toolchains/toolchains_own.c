@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // toolchains_own.c: orior's own folder, and whether it is on the PATH. Also a folder added to the reader's own PATH and
 // taken off it again. Last, a line of the reader's shell profiles, put in and taken out
 #include "../messages/messages.h"

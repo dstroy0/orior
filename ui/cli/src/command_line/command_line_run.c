@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // command_line_run.c: the words given on the command line, run. The call takes --root out of them first. Then come the
 // help, the completions, the words after a menu, the version, and the programs of their own. Then the commands that the
 // terminal runs here, and the menus. A command that acts in the window goes to a window open on the tree. Where no

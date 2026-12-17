@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // at_terminal_tests.c: the tree's tests run at the terminal and waited for. The code reports each failed test with the
 // first line that it printed, and each file's coverage and the counts. It refuses a run that ran no test or failed one.
 // Also the settings that a file or a folder syncs, taken in: each named file and setting, or every one that differs.

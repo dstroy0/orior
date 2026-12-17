@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #
 # A window of the sweep's own: the released window started on a tree of dummy files, with a home of its own. Thus a
 # sweep neither reads nor changes the reader's orior. It goes on the display that the sweep gets: \\.\DISPLAY1 on

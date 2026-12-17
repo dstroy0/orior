@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // svg_text_face.h: a TrueType face for the check of the text of SVG. Its em is 1000 units, and it holds one letter,
 // T, a bar from 200 to 400 across and from 0 to 700 up, with an advance of 600
 #ifndef SVG_TEXT_FACE_H

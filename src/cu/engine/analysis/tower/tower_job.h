@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tower_job.h: the lift and the lower of the tower as stages of a job of the device (tessera_job.h). The host crosses a
 // stage in, and the kernel of the job runs it as a device function between its other stages. After the launch, the
 // host agrees with the answer of the stage. The record of a stage holds the cells of the device that the host and the

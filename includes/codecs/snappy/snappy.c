@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #include "snappy.h"
+#include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
 
 #define SNAPPY_PREAMBLE_BYTES 5u
@@ -40,16 +41,6 @@ static int snappy_preamble(SnappyWalk *walk)
     return 0;
 }
 
-static unsigned long long snappy_little_endian(const unsigned char *bytes, unsigned int count)
-{
-    unsigned long long value = 0ULL;
-    for (unsigned int byte = 0u; byte < count; byte += 1u)
-    {
-        value |= (unsigned long long)bytes[byte] << (8u * byte);
-    }
-    return value;
-}
-
 static int snappy_literal(SnappyWalk *walk, unsigned int tag)
 {
     const unsigned int short_length = tag >> 2u;
@@ -61,7 +52,9 @@ static int snappy_literal(SnappyWalk *walk, unsigned int tag)
         {
             return 0;
         }
-        length = snappy_little_endian(walk->in + walk->at, length_bytes) + 1ULL;
+        length = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = walk->in + walk->at,
+                            .width = (mmgr_endian_width)length_bytes) +
+                 1ULL;
         walk->at += length_bytes;
     }
     if ((length > (walk->in_bytes - walk->at)) || (length > (walk->expected - walk->written)))
@@ -83,7 +76,21 @@ static int snappy_copy(SnappyWalk *walk, unsigned int tag)
     {
         return 0;
     }
-    const unsigned long long stored = snappy_little_endian(walk->in + walk->at, offset_bytes);
+    // a read of each type's own fixed width folds to one load, where one read of the width as a value would not
+    const unsigned char *const at = walk->in + walk->at;
+    unsigned long long stored = 0ULL;
+    if (type == SNAPPY_COPY_ONE)
+    {
+        stored = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = at, .width = MMGR_ENDIAN_8);
+    }
+    else if (type == SNAPPY_COPY_TWO)
+    {
+        stored = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = at, .width = MMGR_ENDIAN_16);
+    }
+    else
+    {
+        stored = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = at, .width = MMGR_ENDIAN_32);
+    }
     walk->at += offset_bytes;
     const unsigned long long offset =
         (type == SNAPPY_COPY_ONE) ? (((unsigned long long)(tag >> 5u) << 8u) | stored) : stored;

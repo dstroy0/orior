@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // khw_machine_write_internal.h: what the modules of the machine writer share. That is its includes and the bounds of
 // the pattern, the kernel and the pieces. Then the pieces, the pattern, the kernel and the machine read, and the
 // functions one module reads from another
@@ -13,6 +13,7 @@
 #include "../../kernel_blob/kernel_blob.h"
 #include "../../kernel_blob/writings_blob.h"
 #include "../../qry/writer/qry_member.h"
+#include "endian/endian.h"
 
 // the max bytes a container takes, the max places its code contains, the bytes of one instruction, and the max
 // endings the container records
@@ -63,6 +64,8 @@
 
 // the blob of the run that holds the machine file as the pass found it. The final mode begins from its forms
 #define KHW_FOUND_NAME "machine_found.txt"
+// the blob of the run that names the found forms that the pass lets go. The final mode takes them out of the machine
+#define KHW_LEFT_NAME "machine_left.txt"
 
 // What the protocol answered of one form, read from the answers file:
 //   - the relation that each case of it answered.
@@ -92,7 +95,6 @@ extern unsigned char s_kernel_text[KHW_PLACES * KHW_INSTRUCTION];
 extern unsigned int s_kernel_places;
 extern SassMachine s_machine;
 
-unsigned long long khw_word_read(const unsigned char *instruction, unsigned int byte);
 int khw_pieces_read(const char *path);
 const char *khw_piece_reading(const char *type, const char *word);
 // the field that the .ksc of the part names the guard, `first` and `bits`. A predicate run inside it prints as the
@@ -109,6 +111,10 @@ int khw_form_store(SassMachine *machine, const KhwForm *form, const char *text);
 // it. These are the forms that the part answered for before the pass. Where `found` is NULL, the machine begins with
 // no form. The result is 1, or 0 where the bytes do not read as a machine file
 int khw_machine_begun(SassMachine *machine, const unsigned char *found, unsigned long long size, const char *part);
+// The forms of `machine` that the `size` bytes at `left` name, taken out (sass_machine_form_left). Each line of them is
+// `<relation> <low> <high>`, the encoding in hex. A line names the form of that relation at that encoding, and no
+// other. The return is the count taken out
+unsigned int khw_machine_left(SassMachine *machine, const unsigned char *left, unsigned long long size);
 int khw_kernel_read(const char *path);
 unsigned int khw_kernel_forms_store(void);
 // the bits of the low word that hold the key of a form, as the teacher reads the key

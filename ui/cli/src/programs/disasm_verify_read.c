@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // disasm_verify_read.c: the texts that the verification reads. That is the functions that an IR text defines, and the
 // program's symbol of a function as llvm-nm lists it. Also the instructions of a function as llvm-objdump prints them,
 // and as the script of the plugin ghidra writes them. Also whether two readings give the same instructions, with the

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // platform_internal.h: the calls that platform_pool.c and the two systems of this folder share. The files
 // platform_windows.c and platform_posix.c each define every call below on their own system. The file platform_pool.c
 // reads them through this header alone. Each system also defines the host hooks that embedded_types leaves to the

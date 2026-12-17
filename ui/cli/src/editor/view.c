@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // view.c: the editor's view of a stored text. One cell holds the views, which only a job of the views reads and
 // writes. This file holds the views' records, and opens, closes and lists the views. The other view_*.c files
 // hold the rest of the view, and view_internal.h holds what they share.

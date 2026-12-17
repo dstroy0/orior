@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // png_write.c: the write of a PNG file. The rows go into one cell of the temporary tier as RGBA, each after its
 // filter's byte. The filters go on in place from the last row to the first, and each row from its last byte. Thus the
 // bytes that a filter reads are still as the raster gave them. Deflate then writes the rows into the file.
@@ -9,6 +9,7 @@
 #include "../codecs/deflate/deflate.h"
 #include "../codecs/zip/zip.h"
 #include "../platform/platform_pool.h"
+#include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
 
 // The signature of the file, and the bytes of the chunks round the rows. They are the IHDR chunk, the frame of the IDAT
@@ -20,13 +21,9 @@ static const unsigned char s_signature[8] = {0x89u, 'P', 'N', 'G', '\r', '\n', 0
 #define PNG_WRITE_IEND 12ULL
 #define PNG_WRITE_AROUND (8ULL + PNG_WRITE_IHDR + PNG_WRITE_FRAME + PNG_WRITE_ZLIB + PNG_WRITE_IEND)
 
-// the bytes of a pixel, the filters of the format, and the modulus of Adler-32
+// the bytes of a pixel and the filters of the format
 #define PNG_WRITE_PIXEL 4u
 #define PNG_WRITE_FILTERS 5u
-#define PNG_WRITE_ADLER 65521u
-
-// the most bytes that Adler-32 adds before its sums pass a 64-bit word
-#define PNG_WRITE_ADLER_RUN 1048576ULL
 
 typedef struct
 {
@@ -37,42 +34,12 @@ typedef struct
     unsigned int at;
 } PngWriteCtx;
 
-// `value` at `out` as a big-endian word
-static void png_write_word(unsigned char *out, unsigned int value)
-{
-    out[0] = (unsigned char)(value >> 24u);
-    out[1] = (unsigned char)((value >> 16u) & 0xffu);
-    out[2] = (unsigned char)((value >> 8u) & 0xffu);
-    out[3] = (unsigned char)(value & 0xffu);
-}
-
 // the CRC of the chunk at `chunk`, whose data is `length` bytes, put after its data
 static void png_write_crc(unsigned char *chunk, unsigned int length)
 {
     // the CRC of a chunk is 32 bits, the low word of the call
-    png_write_word(chunk + 8u + length, (unsigned int)zip_crc32(chunk + 4u, 4ULL + length));
-}
-
-// the Adler-32 sum of `count` bytes at `bytes`
-static unsigned int png_write_adler(const unsigned char *bytes, unsigned long long count)
-{
-    unsigned long long low = 1ULL;
-    unsigned long long high = 0ULL;
-    unsigned long long at = 0ULL;
-    while (at < count)
-    {
-        const unsigned long long run_end = ((count - at) > PNG_WRITE_ADLER_RUN) ? (at + PNG_WRITE_ADLER_RUN) : count;
-        while (at < run_end)
-        {
-            low += bytes[at];
-            high += low;
-            at += 1ULL;
-        }
-        low %= PNG_WRITE_ADLER;
-        high %= PNG_WRITE_ADLER;
-    }
-    // each sum is below the modulus, which 16 bits hold
-    return (unsigned int)((high << 16u) | low);
+    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = chunk + 8u + length,
+                     .val = (unsigned int)zip_crc32(chunk + 4u, 4ULL + length), .width = MMGR_ENDIAN_32);
 }
 
 // The prediction of the filter `filter` from the byte to the left, the byte above, and the byte above the left one
@@ -168,10 +135,10 @@ static void png_write_head(const Reddo2dPngCfg *args, unsigned char *out)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = s_signature, .bytes = sizeof(s_signature));
     unsigned char *const header = out + sizeof(s_signature);
-    png_write_word(header, 13u);
+    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = header, .val = 13u, .width = MMGR_ENDIAN_32);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = header + 4u, .src = "IHDR", .bytes = 4u);
-    png_write_word(header + 8u, args->width);
-    png_write_word(header + 12u, args->height);
+    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = header + 8u, .val = args->width, .width = MMGR_ENDIAN_32);
+    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = header + 12u, .val = args->height, .width = MMGR_ENDIAN_32);
     // the bit depth, then RGBA, then the compress, the filters and the order of the format's one way, with no Adam7
     const unsigned char rest[5] = {8u, 6u, 0u, 0u, 0u};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = header + 16u, .src = rest, .bytes = sizeof(rest));
@@ -213,7 +180,8 @@ unsigned int reddo2d_png_written(const Reddo2dPngCfg *args)
     const unsigned long long deflate_room = bound - PNG_WRITE_AROUND;
     const long long packed = deflate_raw_encode(
         &(EngineBytesRequest){.in = rows, .in_bytes = rows_bytes, .out = data + 10u, .out_capacity = deflate_room});
-    const unsigned int adler = png_write_adler(rows, rows_bytes);
+    // Adler-32 is 32 bits, the low word of the call
+    const unsigned int adler = (unsigned int)zip_adler32(rows, rows_bytes);
     g_platform_guard->buf_release(rows, args->owner);
     if (packed == ENGINE_BYTES_ERROR)
     {
@@ -221,11 +189,12 @@ unsigned int reddo2d_png_written(const Reddo2dPngCfg *args)
     }
     // the deflated rows fit the bound, below 2^31 bytes for a side of REDDO2D_PNG_SIDE
     const unsigned int length = (unsigned int)packed + 6u;
-    png_write_word(data, length);
-    png_write_word(data + 8u + length - 4u, adler);
+    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = data, .val = length, .width = MMGR_ENDIAN_32);
+    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = data + 8u + length - 4u, .val = adler,
+                     .width = MMGR_ENDIAN_32);
     png_write_crc(data, length);
     unsigned char *const end = data + PNG_WRITE_FRAME + length;
-    png_write_word(end, 0u);
+    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = end, .val = 0u, .width = MMGR_ENDIAN_32);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = end + 4u, .src = "IEND", .bytes = 4u);
     png_write_crc(end, 0u);
     *args->size_out = (unsigned long long)(end - out) + PNG_WRITE_IEND;

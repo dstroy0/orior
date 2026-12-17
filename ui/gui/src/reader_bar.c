@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // reader_bar.c: the reader's toolbar row. The buttons go along the row from its start. A line has its own room
 // between two of them. Each item comes from the catalog's job of the reader's menus as the call reads it
 #include "reader_bar.h"

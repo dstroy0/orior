@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // servers_parse.c: the parse of a file that the editor has open. It is its server's semantic tokens and folding ranges,
 // where its server gives them. It is none where no server reads the file, or where its server gets the file as a slice.
 // Then orior's highlighter colors it, and the call does not ask its server.

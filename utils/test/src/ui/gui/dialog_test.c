@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // dialog_test.c: the dialog's check. It checks the ask and its refusals, the size the texts want, the layout of the
 // head, the body and the foot, each button's press and release, Enter, Escape and the keys that move the mark, and the
 // drawn grounds against the editor's and the tabs row's

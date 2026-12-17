@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // notebook_cells_rows.c: an open notebook's rows. The row that each cell starts at settles as the cells change. A
 // binary search over those starts, and over its cell's outputs' starts, finds a row. The rows from the top go into a
 // frame with their texts, runs and sentences. The top moves by a wheel or to a place. Last, the sentences that the rows

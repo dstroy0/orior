@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // templates.h: templates, the reader's own starts for a project, each a folder under `templates/` in orior's own
 // folder. A project begun from one is a copy of it in a new folder. The call writes the project's name for `{{name}}`
 // in every file's name and in every file's text. A tree saved as a template is a copy of the files that the tree's

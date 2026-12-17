@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // builds.c: a build file's type by its name. Also its check, its completion, the names that SCons gives it, and the
 // line that updates every snapshot dependency of its build. Each goes to the reader of its type. One check runs at a
 // time, with its findings in their own capacity

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // obsignatio_job_test.cu: the test compares the seal of the lanes as one job of the device (obsignatio_lanes_job)
 // with obsignatio_lanes, node for node. The rows go below one chunk and across several chunks. It compares the seal of
 // a stream of bits as one job (obsignatio_bits_job) with obsignatio_bits, signum for signum. It compares the seals of

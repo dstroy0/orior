@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // toolchains_internal.h: what toolchains_added.c and toolchains_chosen.c share. That is the files of orior's own folder
 // that they cache, read and write. Also what the toolchains' check reaches inside toolchains.c and toolchains_path.c
 #ifndef TOOLCHAINS_INTERNAL_H

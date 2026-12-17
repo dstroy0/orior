@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // host_entry_check.c: the type an address shows and the width a sizing register names, read from the two words put
 // and the word given back, with no bus. The reads and writes themselves are checked elsewhere
 // (query_interface_check.c); here the decision over the read-back words and the width over a sizing register's mask are

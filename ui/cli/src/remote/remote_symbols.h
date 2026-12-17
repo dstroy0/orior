@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // remote_symbols.h: the far tree's symbols that the panels of the window read in the remote mode. The far imp walks
 // its tree, and the near end walks none. A hover, a completion and a signature each ask the far imp. The asker waits
 // for the answer, CLI_REMOTE_SYMBOLS_WAIT_MS at most, and gets nothing at once where the link is down.

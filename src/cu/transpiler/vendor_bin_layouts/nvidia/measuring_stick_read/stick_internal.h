@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // stick_internal.h: what the modules of the stick's reader share. They are its includes, the spaces and the prefix, and
 // the bounds of its texts. Also the records of an operation, a kernel and an engine's line, and the tables the reader
 // keeps. Last, the functions one module reads from another.

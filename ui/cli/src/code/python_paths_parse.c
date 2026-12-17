@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // python_paths_parse.c: an expression read from a script's text as the Python paths reading takes it. That is names,
 // strings, whole numbers, tuples and lists, attributes, calls, indexes and slices, `/` and `+`. The call passes over a
 // keyword argument's name

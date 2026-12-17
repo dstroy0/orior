@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # build_needs.sh: build.sh sources this file, with TOP, CC, AR, OBJCOPY and lld set. The function build_needs_met finds
 # the programs, headers and submodules that the build needs. When the machine does not have one, it gives the developer
 # a list and the command that installs each part. Then the build stops before it compiles a file.

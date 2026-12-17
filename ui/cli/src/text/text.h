@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // text.h: a text of UTF-8, read character by character. Its whitespace as Unicode reads it, a text without it, and a
 // text cut into words at it. Also the count of the characters and UTF-16 units of a text (text.c)
 #ifndef TEXT_H

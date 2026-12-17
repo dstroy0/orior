@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // code_page.c: a code page read from the system's own file, once for the run, and bytes decoded through it. A Windows
 // page file gives a table for the first byte and a table for each lead byte. A charmap gives one line for each code,
 // and the call sorts the codes once and makes the blocks from them

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // executables_sign.c: what each system's signing shares. That is the settings that say how to sign the programs that a
 // build makes, and a printed line of a signature. Each system's steps and its report of a signature are in its platform
 // file, windows_sign.c and posix_sign.c

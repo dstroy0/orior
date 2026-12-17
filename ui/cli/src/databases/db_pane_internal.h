@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // db_pane_internal.h: the state of the Database pane that its four sources share, and the entries that each lends the
 // others. The connections with their labels, the nodes of the schema over one text, and the rows on show as places
 // among the nodes. Also the sentence row, the form, the owner of the ask and the run on its thread (db_pane.c,

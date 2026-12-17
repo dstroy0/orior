@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // png_write_test.c: the check of the write of a PNG file. A raster of many colors and alphas goes through the write,
 // then through the read of png.h, and comes back pixel for pixel. The file opens with the signature and fits its
 // bound. A page of one color packs far below its rows. A side of 0 or past the most is a refusal, and so is a room

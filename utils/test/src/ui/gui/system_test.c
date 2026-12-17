@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // system_test.c: the check of the system body on Windows and on X11. On Windows the check opens a window and posts
 // messages to its queue. The window gives them on as its events. A key with the modifiers before it gets the name that
 // the editor of the page gives it. A character comes as text, and a key with the control key down types no text. Alt+F4

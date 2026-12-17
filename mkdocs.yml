@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #
 # Site configuration. The markdown under docs/ is the source and nothing here rewrites it, which
 # retains a file reading the same on GitHub as it does on the site.
@@ -16,7 +16,7 @@ site_url: https://dstroy0.github.io/orior/
 repo_url: https://github.com/dstroy0/orior
 repo_name: dstroy0/orior
 edit_uri: edit/main/docs/
-copyright: Copyright &copy; 2026 Douglas Quigg (dstroy0). AGPL-3.0-or-later, commercial, or educator license.
+copyright: Copyright &copy; 2026 Douglas Quigg (dstroy0). AGPL-3.0-or-later with the game exception, commercial, or educator license.
 
 theme:
   name: material

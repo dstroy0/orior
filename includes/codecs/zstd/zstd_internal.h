@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // What the zstd_*.c pieces share: its includes, types and the functions one piece calls in another
 #ifndef ZSTD_INTERNAL_H
 #define ZSTD_INTERNAL_H
 
+#include "endian/endian.h"
 #include "zstd.h"
 
 #define ZSTD_FRAME_MAGIC 0xFD2FB528ULL
@@ -134,7 +135,94 @@ typedef struct
     unsigned long long block_max;
 } ZstdDecoder;
 
-unsigned long long zstd_little_endian(const unsigned char *bytes, unsigned int count);
+// The bits written forward, the low bit of each byte first
+typedef struct
+{
+    unsigned char *out;
+    unsigned long long capacity;
+    unsigned long long written;
+    unsigned long long bits;
+    unsigned int count;
+    int overflow;
+} ZstdWriter;
+
+// The constants of the writer of libzstd's frames (zstd_libzstd.c), with the names of libzstd 1.5.6. They are its
+// strategies, the repeat modes of a table, the most bits of a literal's code, and the largest table of states
+#define ZSTD_LIBZSTD_FAST 1u
+#define ZSTD_LIBZSTD_DFAST 2u
+#define ZSTD_LIBZSTD_LAZY 4u
+#define ZSTD_LIBZSTD_REPEAT_NONE 0u
+#define ZSTD_LIBZSTD_REPEAT_CHECK 1u
+#define ZSTD_LIBZSTD_REPEAT_VALID 2u
+#define ZSTD_LIBZSTD_HUFFMAN_LOG 11u
+#define ZSTD_LIBZSTD_FSE_LOG_MAX 12u
+#define ZSTD_LIBZSTD_FSE_SYMBOLS 64u
+
+// A Huffman table of the literals, in the form of libzstd's HUF_CElt. It holds the code and the bits of each symbol,
+// then the most bits of the table and its largest symbol
+typedef struct
+{
+    unsigned short value[ZSTD_HUFFMAN_WEIGHTS];
+    unsigned char bits[ZSTD_HUFFMAN_WEIGHTS];
+    unsigned int table_log;
+    unsigned int max_symbol;
+} ZstdLibzstdHuffman;
+
+// A table of the states of a code, in the form of libzstd's FSE_CTable. It holds the next state of each cell by symbol.
+// Then it holds the offset of each symbol into those, and the bits that the symbol takes. For a block, libzstd builds
+// no table of more than 9 bits, the most that its sequences take
+typedef struct
+{
+    unsigned short states[ZSTD_FSE_CELLS];
+    unsigned int delta_bits[ZSTD_LIBZSTD_FSE_SYMBOLS];
+    int delta_state[ZSTD_LIBZSTD_FSE_SYMBOLS];
+    unsigned int table_log;
+    unsigned int max_symbol;
+} ZstdLibzstdFse;
+
+// What a block leaves for the next: the tables of its literals and its three codes, each with its repeat mode
+typedef struct
+{
+    ZstdLibzstdHuffman huffman;
+    ZstdLibzstdFse literal_lengths;
+    ZstdLibzstdFse offsets;
+    ZstdLibzstdFse match_lengths;
+    unsigned int huffman_repeat;
+    unsigned int literal_lengths_repeat;
+    unsigned int offsets_repeat;
+    unsigned int match_lengths_repeat;
+} ZstdLibzstdEntropy;
+
+// One sequence as libzstd's seqDef holds it: its literals, its match less 3, and its offset past the repeat codes
+typedef struct
+{
+    unsigned int literal_length;
+    unsigned int match_base;
+    unsigned int off_base;
+} ZstdLibzstdSequence;
+
+// A block's sequences and the room for their codes, three bytes for each sequence
+typedef struct
+{
+    const ZstdLibzstdSequence *sequences;
+    unsigned long long count;
+    unsigned char *literal_codes;
+    unsigned char *offset_codes;
+    unsigned char *match_codes;
+} ZstdLibzstdSequences;
+
+void zstd_bits_put(ZstdWriter *writer, unsigned long long value, unsigned int count);
+
+void zstd_bytes_put(ZstdWriter *writer, unsigned long long value, unsigned int count);
+
+unsigned long long zstd_xxh64(const unsigned char *bytes, unsigned long long length);
+
+int zstd_libzstd_literals_put(ZstdWriter *writer, const unsigned char *literals, unsigned long long count,
+                              const ZstdLibzstdEntropy *previous, ZstdLibzstdEntropy *next, unsigned int strategy,
+                              unsigned int suspect);
+
+int zstd_libzstd_sequences_put(ZstdWriter *writer, const ZstdLibzstdSequences *block,
+                               const ZstdLibzstdEntropy *previous, ZstdLibzstdEntropy *next, unsigned int strategy);
 
 void zstd_advance(ZstdSpan *span, unsigned long long count);
 

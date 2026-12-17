@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // fill.c: Fill Paragraph. The call walks the text's lines from the cursor's, and gathers the paragraph's words by the
 // texts they are in. It fills them into lines no wider than the margin. One fill runs at a time.
 //

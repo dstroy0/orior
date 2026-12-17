@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gui_preview.c: the preview's items drawn as the CLI lays them out, each type in the raster's own strokes. That is a
 // run of text in its face and size, struck through or underlined by its flags. Also a box filled in its role and
 // bordered in its stroke, a rule, a line segment, and an image. Last, a block that the cursor's line marks, outlined

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // folder_watch.h: what the watch of a folder shares with the file of each system that watches it. These files are
 // windows/windows_folder_watch.c, posix/linux/linux_folder_watch.c and posix/macos/macos_folder_watch.c. The header
 // holds the record of one open folder, the walk of its tree, and the calls of each system

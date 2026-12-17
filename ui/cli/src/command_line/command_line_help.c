@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // command_line_help.c: the help, made from the menus. That is a line for each command, with the ones that act in the
 // window marked. Its usage goes in a left column, and what it does wraps beside it. Also the keys of every command that
 // has some, by menu. Then the words that can follow a menu: its commands and its jobs or their subjects. Last, the

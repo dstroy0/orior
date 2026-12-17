@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // exact_counts_test.c: the counts of exact_counts against multinomials worked apart from it, each the bit length of
 // M - 1 for M = total! / prod parts!. Exact integers outside the tree's code gave the large cases.
 #include "../../../../../../../includes/platform/platform.h"

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // Proves the exact integer's multiplication ladder at the width it is built at: the ladder (long multiplication,
 // Karatsuba, the Schonhage-Strassen transform) and the transform alone both equal a long multiplication implemented
 // here, on keyed and edge-shaped limbs, balanced and unbalanced, across every rung boundary up to half the width;

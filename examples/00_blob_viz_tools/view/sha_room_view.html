@@ -1050,7 +1050,7 @@
 <script>const EV = {};
 // ---- toolbox/core/clock.js ----
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 //
 // When the next turn of a frame loop runs. With vsync, once per display refresh. Without it, as soon as the turn
 // before left the main thread, through a message port that the browser does not hold to the refresh. A hidden
@@ -1095,7 +1095,7 @@ EV.rateMeter = () => {
 
 // ---- toolbox/core/watch.js ----
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 //
 // A frame loop that reports on itself. EV.watchLoop runs the step of a page once per turn inside a guard, and asks
 // EV.nextTurn for the next one. No page schedules its own frames. A throw stops the loop.
@@ -1266,7 +1266,7 @@ EV.watchLoop = (label, step, options = {}) => {
 
 // ---- toolbox/ui/bar.js ----
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 //
 // The shared control bar: one option model for every blob viz unit, carrying the discipline the
 // toolbox's core/scheme.js holds. A unit passes the bar a schema, one entry per setting with its type,

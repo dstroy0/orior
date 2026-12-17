@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // messages.h: the program's messages. Each notice, error, label and hint that a person reads has an ID. Its text is in
 // a catalog of ui/cli/messages, one file for each locale. The file en.json holds every ID. A file such as de.json
 // holds the IDs that it translates, and an ID that it does not hold reads in English.

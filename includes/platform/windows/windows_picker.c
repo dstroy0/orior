@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // windows_picker.c: the picker of the system on Windows, its common item dialog: a file to open, a folder, or a file
 // to save. It shows on a thread of its own in a single-threaded apartment, as the dialog must, while the caller waits
 #include "../../../ui/cli/src/command_line/cli_internal.h"

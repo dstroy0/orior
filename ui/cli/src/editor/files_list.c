@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // files_list.c: a folder's entries, less what the explorer's patterns hide. Each has a mark where the tree's ignore
 // files leave it out. Also an archive, and a folder within one, that lists what the archive contains
 #include "../code/symbols.h"

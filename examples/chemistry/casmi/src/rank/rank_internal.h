@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // rank_internal.h: what the ranker's parts share. The spectra as the ranker stores them, the record machine's loaded
 // programs, and the sweep that runs one over host records on the device
 #ifndef CASMI_RANK_INTERNAL_H

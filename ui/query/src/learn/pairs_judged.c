@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pairs_judged.c: the modes over the stick's questions and the host's answers: `stall`, `register`, `end`, `queue`,
 // `pair`, `cost`, `writings`, `curve`, `frame` and `fixed`. Each goes to the part through the airlock, and the decoder
 // reads a pair

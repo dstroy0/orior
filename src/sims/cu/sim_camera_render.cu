@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // sim_camera_render.cu: the render kernel of the camera (sim_camera_render.h). It has one definition in the device
 // link of each sim. Every sim links this file, as it links sim_job.cu
 #include "sim_camera.h"

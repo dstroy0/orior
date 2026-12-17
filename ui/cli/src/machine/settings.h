@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // settings.h: settings by file, each part of a file in force over the parts before it (settings.c, settings_layers.c).
 // That is the files that the reader's settings.json takes, settings.json itself, the files that a tree's
 // `.orior/settings.json` takes, and that file. A settings file is JSON, with comments, and with a comma after the last

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // notebook.h: a notebook as cells over the editor, the work host's view of the CLI's notebook model
 // (notebooks/notebook_cells.h). A bar at its top holds the kernel's text and the kernel's tools, each an icon. They
 // stand for Run All, Restart and Run All, Interrupt, Restart and Stop. A tool that cannot act now is quieter.

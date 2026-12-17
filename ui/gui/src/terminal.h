@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // terminal.h: the terminal's panel at the work's foot under both views, as the terminal's tabs are. It has its top
 // line, and its side_menu of tabs. Each tab has its number and folder, and a × that ends it. The displayed tab is on
 // the ground with the signal under it, and an ended shell's tab is quieter. Then New Terminal and Split, with Split in

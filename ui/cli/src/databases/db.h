@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // db.h: the connections of the database window. That is the ones that a tree names in databases.json at its top folder,
 // each a PostgreSQL, a MySQL or MariaDB, or a SQLite database. Each opens as two links: one runs the reader's
 // statements, and one reads the schema, and neither waits on the other.

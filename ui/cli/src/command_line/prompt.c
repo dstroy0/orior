@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // prompt.c: the one ask. Its sentence, its statement and its buttons' labels are in the ask's own bytes, with their
 // ends. The call lays them out as the ask opens, and cuts the sentence and the statement each to
 // CLI_PROMPT_STATEMENT_MAX bytes. Its field is in a cell of its own, with the size of the typed characters. The count

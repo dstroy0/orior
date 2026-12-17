@@ -1,10 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // What the zarr_*.c pieces share: its includes, types and the functions one piece calls in another
 #ifndef ZARR_INTERNAL_H
 #define ZARR_INTERNAL_H
 
 #include "zarr.h"
+
+#include "endian/endian.h"
 
 #define ZARR_PATH_CAPACITY ENGINE_PATH_CAPACITY
 
@@ -31,10 +33,6 @@ typedef struct
 } ZarrWalk;
 
 unsigned int zarr_crc32c(const unsigned char *bytes, unsigned long long count);
-
-unsigned long long zarr_little(const unsigned char *bytes, unsigned int count);
-
-unsigned long long zarr_big(const unsigned char *bytes, unsigned int count);
 
 int zarr_reserve(unsigned char **buffer, unsigned long long *capacity, unsigned long long wanted);
 

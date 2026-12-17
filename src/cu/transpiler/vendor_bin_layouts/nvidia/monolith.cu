@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // monolith.cu: one program that contains every base primitive (precepts.h), each in its own block between two tags.
 // NVIDIA's compiler builds it once, and its listing is the answer key. The instructions between tag n and tag n + 1
 // are the NVIDIA form of precept n. The program compares the SASS of our compiler for the same precept against them.
@@ -304,7 +304,7 @@ template <unsigned int place_> static __device__ __forceinline__ void monolith_s
     const unsigned long long began = monolith_clock();
     for (unsigned int turn = 0u; turn < run.turns; turn += 1u)
     {
-#pragma unroll
+        EMBED_UNROLL(MONOLITH_BLOCK)
         for (unsigned int step = 0u; step < MONOLITH_BLOCK; step += 1u)
         {
             monolith_step<MONOLITH_COSTED(place_)>(word, right, count, run.flag);
@@ -329,7 +329,7 @@ static __device__ __forceinline__ void monolith_pair(const MonolithRun &run)
     const unsigned long long began = monolith_clock();
     for (unsigned int turn = 0u; turn < run.turns; turn += 1u)
     {
-#pragma unroll
+        EMBED_UNROLL(MONOLITH_BLOCK)
         for (unsigned int step = 0u; step < MONOLITH_BLOCK; step += 1u)
         {
             monolith_step<MONOLITH_COSTED(first_)>(one, right, right_count, run.flag);

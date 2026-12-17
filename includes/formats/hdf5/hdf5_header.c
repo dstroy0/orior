@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // hdf5_header.c: the file's opening and the object header's messages
 #include "../../platform/platform.h"
 #include "hdf5_internal.h"
@@ -60,8 +60,10 @@ int hdf5_open(Hdf5File *file, const char *path, const EngineIngestTools *tools)
         return hdf5_error(file, "sizes of offsets or lengths other than 2, 4 or 8 bytes");
     }
     const size_t fixed = old ? ((version == 0u) ? 24u : 28u) : 12u;
-    const unsigned long long total =
-        old ? (fixed + (6ULL * file->offset_bytes) + 24ULL) : (fixed + (4ULL * file->offset_bytes) + 4ULL);
+    // An old superblock ends in the root group's symbol table entry. libhdf5 writes its name offset at the size of a
+    // length. The object header address and 24 bytes of cache type, reserved bytes and scratch pad follow it
+    const unsigned long long total = old ? (fixed + (5ULL * file->offset_bytes) + file->length_bytes + 24ULL)
+                                         : (fixed + (4ULL * file->offset_bytes) + 4ULL);
     unsigned char *const block = hdf5_load(file, place, total);
     if (block == NULL)
     {
@@ -72,7 +74,7 @@ int hdf5_open(Hdf5File *file, const char *path, const EngineIngestTools *tools)
     (void)hdf5_take(&cursor, file->offset_bytes);
     const unsigned long long stored_end = hdf5_take(&cursor, file->offset_bytes);
     const unsigned long long fourth = hdf5_take(&cursor, file->offset_bytes);
-    (void)hdf5_take(&cursor, old ? file->offset_bytes : 0u);
+    (void)hdf5_take(&cursor, old ? file->length_bytes : 0u);
     const unsigned long long root = old ? hdf5_take(&cursor, file->offset_bytes) : fourth;
     const int sealed = old || hdf5_sealed(block, (size_t)total);
     platform_cell_released(block, platform_place_g_program_owner);
@@ -163,7 +165,9 @@ Hdf5Walk hdf5_header_walk(Hdf5File *file, unsigned long long address, Hdf5Messag
         return hdf5_walk_error(file, "an object header of an unknown version");
     }
     const unsigned long long chunk =
-        modern ? hdf5_little(&prefix[6u + times + phases], width) : hdf5_little(&prefix[8u], 4u);
+        modern ? EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &prefix[6u + times + phases],
+                            .width = (mmgr_endian_width)width)
+               : EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &prefix[8u], .width = MMGR_ENDIAN_32);
     const unsigned int version = modern ? 2u : 1u;
     const int ordered = modern && ((flags & 0x04u) != 0u);
     const unsigned long long total = start + chunk + (modern ? HDF5_SEAL_BYTES : 0u);

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // platform.h: the boundary between a program and its system. Every call into the system goes through platform_windows.c
 // or platform_posix.c of this folder, and through nothing else. The model above this boundary includes no header of the
 // C library and no header of the system.
@@ -47,9 +47,9 @@ int program_main(int argc, char **argv);
 // this constant, and every other program takes the default of the platform
 extern const unsigned long long g_program_pool_bytes;
 // The bytes of the pool that the program asks for as it starts, before the pool is there. A program defines this call
-// where a setting of its own sizes its pool. The call then takes no cell. Every other program takes
-// g_program_pool_bytes
-unsigned long long program_pool_bytes(void);
+// where a setting of its own or a word of its command line sizes its pool. It reads the `count` words of `words`, the
+// words that program_main then takes, and takes no cell. Every other program takes g_program_pool_bytes
+unsigned long long program_pool_bytes(int count, char **words);
 
 // the process stage, which main runs. The pool of `bytes`, at least
 // PLATFORM_POOL_BYTES_LEAST, goes over pages from the system, with the regions of the temporary tier beside it. The

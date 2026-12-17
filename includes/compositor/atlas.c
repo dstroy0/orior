@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // atlas.c: the compositor's glyph atlas. Pages of coverage bytes, each packed by a skyline (skyline.c). The
 // place of a glyph of a reserved range in the range finds it, and a hash of its key finds any other. A page with no
 // room lets the page drawn from least recently go, unless a range keeps it. The contrast tables lift a byte of coverage

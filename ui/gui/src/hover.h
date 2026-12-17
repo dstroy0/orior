@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // hover.h: the hover panel, as the panels over the editor carry it (servers/servers.h). Its Markdown goes in a box
 // under the word's row, with a rule between its parts. The panels decide when the call asks for it and when it goes
 // (hover.c)

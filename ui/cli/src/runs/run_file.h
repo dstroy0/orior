@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // run_file.h: one file run with the toolchain of its language. That is Python with python, R with Rscript, MATLAB with
 // matlab -batch, Octave with octave-cli, and Lean with lean --run. Also TeX with latexmk, a netlist with ngspice or
 // LTspice in batch, and VHDL with ghdl. Last, C, C++, CUDA and Rust, compiled to build/run/ and then run. Each

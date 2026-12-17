@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tiff_io.c: errors, file access and directory entries
 #include "../../platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
@@ -72,6 +72,38 @@ int tiff_reserve(TiffFile *file, unsigned char **buffer, unsigned long long *cap
     return (*buffer != NULL) ? (file->reason == NULL) : tiff_fail(file, "out of memory");
 }
 
+// The bytes from `offset` read from the kept bytes, a run between two holes at a time. The tags of a file never lie
+// in its chunks, and a fetch that reaches a hole fails
+static int tiff_fetch_kept(TiffFile *file, unsigned long long offset, unsigned long long bytes, unsigned char *out)
+{
+    // the first hole that ends past `offset`
+    unsigned long long hole = 0ULL;
+    unsigned long long high = file->hole_count;
+    while (hole < high)
+    {
+        const unsigned long long middle = hole + ((high - hole) / 2ULL);
+        const unsigned int before = (file->holes[middle].offset + file->holes[middle].bytes) <= offset;
+        hole = before ? (middle + 1ULL) : hole;
+        high = before ? high : middle;
+    }
+    unsigned long long at = offset;
+    unsigned long long put = 0ULL;
+    while ((file->reason == NULL) && (put < bytes))
+    {
+        if ((hole < file->hole_count) && (file->holes[hole].offset <= at))
+        {
+            return tiff_fail(file, "a tag points into a strip or tile");
+        }
+        const unsigned long long run_end = (hole < file->hole_count) ? file->holes[hole].offset : file->file_bytes;
+        const unsigned long long held = (hole < file->hole_count) ? file->holes[hole].held_before : file->held;
+        const unsigned long long run = ((run_end - at) < (bytes - put)) ? (run_end - at) : (bytes - put);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + put, .src = file->kept + (at - held), .bytes = (size_t)run);
+        put += run;
+        at += run;
+    }
+    return file->reason == NULL;
+}
+
 int tiff_fetch(TiffFile *file, unsigned long long offset, unsigned long long bytes, unsigned char *out)
 {
     if ((file->reason != NULL) || (bytes == 0ULL))
@@ -86,6 +118,10 @@ int tiff_fetch(TiffFile *file, unsigned long long offset, unsigned long long byt
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = file->image + offset, .bytes = (size_t)bytes);
         return file->reason == NULL;
+    }
+    if (file->kept != NULL)
+    {
+        return tiff_fetch_kept(file, offset, bytes, out);
     }
     const EngineFileRange range = {file->path, offset, bytes, out};
     const long long got = file->tools->read(&range);
@@ -191,6 +227,22 @@ int tiff_open_image(TiffFile *file, unsigned char *image, unsigned long long byt
     file->image = image;
     file->file_bytes = bytes;
     if (bytes < 8ULL)
+    {
+        return tiff_fail(file, "the file is too short to be a TIFF");
+    }
+    return tiff_header(file);
+}
+
+int tiff_open_kept(TiffFile *file, const unsigned char *kept, const TiffHole *holes, unsigned long long count,
+                   unsigned long long held, unsigned long long whole)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = file, .bytes = sizeof(*file), .val = 0);
+    file->kept = kept;
+    file->holes = holes;
+    file->hole_count = count;
+    file->held = held;
+    file->file_bytes = whole;
+    if (whole < 8ULL)
     {
         return tiff_fail(file, "the file is too short to be a TIFF");
     }
@@ -419,4 +471,22 @@ int tiff_ifd_full(TiffFile *file, unsigned long long *ifd)
 int tiff_ifd_next(TiffFile *file, unsigned long long ifd, unsigned long long *next)
 {
     return tiff_ifd_link(file, ifd, next) && tiff_ifd_full(file, next);
+}
+
+int tiff_ifd_overview(TiffFile *file, unsigned long long ifd, unsigned long long *next)
+{
+    static const unsigned long long tags[3u] = {254ULL, 255ULL, 256ULL};
+    TiffEntry found[3u];
+    unsigned long long new_kind = 0ULL;
+    unsigned long long old_kind = 0ULL;
+    if (!tiff_ifd_link(file, ifd, next) || (*next == 0ULL) || !tiff_ifd_find(file, *next, tags, 3u, found) ||
+        !tiff_entry_scalar(file, &found[0u], 0ULL, &new_kind) || !tiff_entry_scalar(file, &found[1u], 0ULL, &old_kind))
+    {
+        *next = 0ULL;
+        return file->reason == NULL;
+    }
+    // a mask (bit 2) is no overview, though it may also carry the reduced bit (TIFF 6.0, Section 8)
+    const unsigned int reduced = ((new_kind & 1ULL) != 0ULL) || (old_kind == 2ULL);
+    *next = (reduced && ((new_kind & 4ULL) == 0ULL) && found[2u].present) ? *next : 0ULL;
+    return file->reason == NULL;
 }

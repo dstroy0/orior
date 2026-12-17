@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // ksa.h: the approvals of the seal of a file, beside it as `<file>.ksa`. That is a list, each approval the signature of
 // one approver, by one of the schemes that the table of schemes names. The signature is over KSA_CONTEXT and then the
 // trailer of the seal. The trailer holds the size of the file, the max bytes of a leaf, the count of leaves and the

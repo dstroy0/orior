@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // nvidia_read.c: the vendor's instruction set read: each CLASS with its opcode, its fields by name and its
 // constant-bank operand
 #include "../../../../../../includes/platform/platform.h"
@@ -36,6 +36,10 @@ static const char *tables_past_spaces(const char *at)
 
 // the characters of a name of the vendor's text: a list, a table, an operand or a choice
 #define TABLES_NAME_CHARACTERS "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_"
+
+// the characters of a name that can hold a dot: a list, `F64.F16ONLY`, an operand, `dstfmt.srcfmt`, and a choice in a
+// condition, `LODLC@LC.FDV`
+#define TABLES_DOTTED_CHARACTERS "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_."
 
 // What a line gave to a part of the reader. The line holds nothing of that part, the part read, or a part past a bound.
 // A part past a bound refuses the text
@@ -270,6 +274,14 @@ static TablesLineRead tables_fields_line(const char *line, TablesField *into, un
         {
             return TABLES_LINE_PAST;
         }
+        // `ConstBankAddress<n>(bank,address)` writes the address with its low n bits dropped
+        if (arguments && (read == TABLES_LINE_READ) && (index == parts - 1u) &&
+            EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = operand, .cap = operand_length,
+                       .other = "ConstBankAddress", .ci = EMBED_FALSE) &&
+            EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)operand[16]))
+        {
+            into[*made].shift = (unsigned int)(operand[16] - '0');
+        }
         *made += (read == TABLES_LINE_READ) ? 1u : 0u;
         part = part_end + 1;
     }
@@ -314,7 +326,7 @@ static TablesLineRead tables_name_before(const char *text, const char *end, char
         return TABLES_LINE_NONE;
     }
     const size_t length = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = colon + 1, .cap = (size_t)(end - (colon + 1)),
-                                     .other = TABLES_NAME_CHARACTERS);
+                                     .other = TABLES_DOTTED_CHARACTERS);
     return tables_name_copied(name, colon + 1, length) ? TABLES_LINE_READ : TABLES_LINE_PAST;
 }
 
@@ -552,13 +564,13 @@ static int tables_format_operands_read(const char *line, TablesClass *class_)
     for (;;)
     {
         at += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                         .other = TABLES_NAME_CHARACTERS);
+                         .other = TABLES_DOTTED_CHARACTERS);
         if (*at == '\0')
         {
             return 1;
         }
         const size_t list = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                       .other = TABLES_NAME_CHARACTERS);
+                                       .other = TABLES_DOTTED_CHARACTERS);
         const char *after = at + list;
         const char *standing = NULL;
         size_t standing_length = 0u;
@@ -582,7 +594,7 @@ static int tables_format_operands_read(const char *line, TablesClass *class_)
             continue;
         }
         const size_t operand = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = after + 1,
-                                          .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = TABLES_NAME_CHARACTERS);
+                                          .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = TABLES_DOTTED_CHARACTERS);
         if (operand != 0u)
         {
             if (class_->format_operands >= TABLES_FORMAT_OPERANDS)
@@ -627,7 +639,7 @@ static int tables_qualifiers_read(const char *line, TablesClass *class_)
         TablesQualifier *const qualifier = &class_->qualifier[class_->qualifiers];
         at += 1;
         const size_t list = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                       .other = TABLES_NAME_CHARACTERS);
+                                       .other = TABLES_DOTTED_CHARACTERS);
         if (!tables_list_copied(qualifier->list, at, list))
         {
             return 0;
@@ -653,7 +665,7 @@ static int tables_qualifiers_read(const char *line, TablesClass *class_)
         }
         at += 1;
         const size_t operand = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                          .other = TABLES_NAME_CHARACTERS);
+                                          .other = TABLES_DOTTED_CHARACTERS);
         if (!tables_name_copied(qualifier->operand, at, operand))
         {
             return 0;
@@ -662,6 +674,107 @@ static int tables_qualifiers_read(const char *line, TablesClass *class_)
         class_->qualifiers += 1u;
     }
 }
+
+// The FORMAT line `line` added to the FORMAT text of `class_`. The line that opens the FORMAT adds the text past
+// `FORMAT `. A space goes before each run of text, and the call leaves out each `$( ... )$` group. The call gives
+// TABLES_LINE_READ, or TABLES_LINE_PAST where the text passes the room of the FORMAT text
+static TablesLineRead tables_format_kept(const char *line, TablesClass *class_)
+{
+    const char *at = tables_past_spaces(line);
+    at += (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "FORMAT ",
+                      .ci = EMBED_FALSE))
+              ? 7
+              : 0;
+    size_t kept = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = class_->format, .cap = TABLES_FORMAT_TEXT);
+    while (*at != '\0')
+    {
+        const char *const group =
+            EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "$(",
+                       .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
+        // the group lies past the place of the walk
+        const size_t length =
+            (group != NULL) ? (size_t)(group - at)
+                            : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+        if ((kept + 1u + length) >= TABLES_FORMAT_TEXT)
+        {
+            return TABLES_LINE_PAST;
+        }
+        class_->format[kept] = ' ';
+        kept += (kept != 0u) ? 1u : 0u;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = class_->format + kept, .src = at, .bytes = length);
+        kept += length;
+        class_->format[kept] = '\0';
+        if (group == NULL)
+        {
+            break;
+        }
+        const char *const close =
+            EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = group, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ")$",
+                       .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
+        at = (close != NULL)
+                 ? (close + 2)
+                 : (group + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = group, .cap = PLATFORM_TEXT_TO_TERMINATOR));
+    }
+    return TABLES_LINE_READ;
+}
+
+// The name of an OPCODES line, `IMAD =  0b...;`, into the mnemonic of `class_`. The call gives TABLES_LINE_READ, or
+// TABLES_LINE_PAST where its name passes the bound of a name
+static TablesLineRead tables_mnemonic_read(const char *line, TablesClass *class_)
+{
+    const char *const at = tables_past_spaces(line);
+    // the name runs to its space or its `=`, and holds a dot where the vendor prints one, `UIADD3.64`
+    const size_t length =
+        EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " \t=");
+    return tables_name_copied(class_->mnemonic, at, length) ? TABLES_LINE_READ : TABLES_LINE_PAST;
+}
+
+// A line of PROPERTIES or PREDICATES. `SIDL_NAME = `SIDL_NAMES@IMAD_Imm_Rc ;` gives the SIDL name of `class_`, the name
+// past the `@`. `MASK_INSTR_PREDICATE = (1);` gives its mask, the text past the `=` and short of the `;`. The line
+// holds neither, one of them read, or one past its bound
+static TablesLineRead tables_property_read(const char *line, TablesClass *class_)
+{
+    const char *const at = tables_past_spaces(line);
+    if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "SIDL_NAME",
+                   .ci = EMBED_FALSE) &&
+        ((at[9] == ' ') || (at[9] == '=')))
+    {
+        const char *const sign =
+            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '@');
+        if (sign == NULL)
+        {
+            return TABLES_LINE_NONE;
+        }
+        const size_t length = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = sign + 1,
+                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = TABLES_NAME_CHARACTERS);
+        return tables_name_copied(class_->sidl, sign + 1, length) ? TABLES_LINE_READ : TABLES_LINE_PAST;
+    }
+    if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                    .other = "MASK_INSTR_PREDICATE", .ci = EMBED_FALSE))
+    {
+        return TABLES_LINE_NONE;
+    }
+    const char *const sign =
+        EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '=');
+    if (sign == NULL)
+    {
+        return TABLES_LINE_NONE;
+    }
+    const char *const expression = tables_past_spaces(sign + 1);
+    const size_t before = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = expression,
+                                     .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ";");
+    const size_t length =
+        before - EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = expression, .cap = before, .other = " \t");
+    if (length >= TABLES_MASK_TEXT)
+    {
+        return TABLES_LINE_PAST;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = class_->mask, .src = expression, .bytes = length);
+    class_->mask[length] = '\0';
+    return TABLES_LINE_READ;
+}
+
+static unsigned int tables_argument_place(const char *open, const char *operand);
 
 // The place of `operand` among the arguments of the call that `field` writes from, `TABLES_mem_1(sem,sco,private)`.
 // Also the length of the name of the table of the call, through `table_length`. TABLES_ROW_VALUES where the field
@@ -681,6 +794,13 @@ static unsigned int tables_call_place(const TablesField *field, const char *oper
     }
     // the name of the table lies before the parenthesis
     *table_length = (size_t)(open - field->operand);
+    return tables_argument_place(open, operand);
+}
+
+// The place of `operand` among the arguments of the call whose parenthesis opens at `open`, `(sem,sco,private)`.
+// TABLES_ROW_VALUES where the call does not take it
+static unsigned int tables_argument_place(const char *open, const char *operand)
+{
     const size_t operand_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = operand, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const char *at = open + 1;
@@ -952,7 +1072,7 @@ static int tables_named_walk(TablesSet *set, const TablesLines *lines, const Tab
             continue;
         }
         const size_t name = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = start, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                       .other = TABLES_NAME_CHARACTERS);
+                                       .other = TABLES_DOTTED_CHARACTERS);
         if ((name == 0u) || !tables_named_holds(named, count, start, name))
         {
             continue;
@@ -1076,28 +1196,138 @@ static int tables_qualifiers_kept(TablesSet *set, const TablesLines *lines)
     return kept;
 }
 
-// The place of a walk in the CONDITIONS of a class. `within` is 1 where the line is inside them. `register_type` is 1
-// where the conditions after the last type are on the registers, under OOR_REG_ERROR or MISALIGNED_REG_ERROR
+// The name of the mask of the unused bits of one class, and the place of the class in its set
+typedef struct
+{
+    char name[TABLES_NAME + 24u];
+    unsigned int place;
+} TablesUnusedNamed;
+
+static int tables_unused_order(const void *left, const void *right)
+{
+    return read_text_order(((const TablesUnusedNamed *)left)->name, ((const TablesUnusedNamed *)right)->name,
+                           TABLES_NAME + 24u);
+}
+
+// The mask of the unused bits of each class of `set` that names one, read off the lines of `lines` before the first
+// class. A mask line is the name, a space and 128 marks in single quotes, `imad__RRR_RRR_unused 'XXX....X'`. The first
+// mark is bit 127 and the last is bit 0. An X marks a bit that the class does not use. The names of the classes are
+// on a temporary cell, sorted once, that the call gives back. 1, or 0 where there was no memory
+static int tables_unused_kept(TablesSet *set, const TablesLines *lines)
+{
+    unsigned int count = 0u;
+    for (unsigned int each = 0u; each < set->count; each += 1u)
+    {
+        count += (set->class_[each].unused[0] != '\0') ? 1u : 0u;
+    }
+    if (count == 0u)
+    {
+        return 1;
+    }
+    TablesUnusedNamed *const named =
+        (TablesUnusedNamed *)tables_cell(count, sizeof(TablesUnusedNamed), PLATFORM_TIER_TEMPORARY);
+    if (named == NULL)
+    {
+        return 0;
+    }
+    unsigned int filled = 0u;
+    for (unsigned int each = 0u; each < set->count; each += 1u)
+    {
+        if (set->class_[each].unused[0] != '\0')
+        {
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = named[filled].name, .src = set->class_[each].unused,
+                       .bytes = sizeof(named[filled].name));
+            named[filled].place = each;
+            filled += 1u;
+        }
+    }
+    int kept = tables_sorted(named, count, sizeof(TablesUnusedNamed), tables_unused_order);
+    unsigned long long at = 0ULL;
+    while (kept && line_read(lines->text, lines->size, &at, lines->line, lines->room))
+    {
+        const char *const start = tables_past_spaces(lines->line);
+        const size_t name = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = start, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                       .other = TABLES_NAME_CHARACTERS);
+        if ((name == 0u) || (name >= sizeof(named[0].name)) || (start[name] != ' ') || (start[name + 1u] != '\''))
+        {
+            continue;
+        }
+        TablesUnusedNamed key;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &key, .bytes = sizeof(key), .val = 0);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key.name, .src = start, .bytes = name);
+        unsigned int low = 0u;
+        unsigned int high = count;
+        while (low < high)
+        {
+            const unsigned int middle = low + ((high - low) / 2u);
+            if (tables_unused_order(&named[middle], &key) < 0)
+            {
+                low = middle + 1u;
+            }
+            else
+            {
+                high = middle;
+            }
+        }
+        // several classes can name one mask, and each takes it
+        const char *const marks = start + name + 2u;
+        const size_t marked = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = marks,
+                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "'");
+        unsigned long long mask_low = 0ULL;
+        unsigned long long mask_high = 0ULL;
+        // each X is one unused bit, and the walk jumps from one X to the next
+        const char *mark =
+            (marked == 128u) ? EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = marks, .cap = marked, .byte = 'X') : NULL;
+        while (mark != NULL)
+        {
+            // the mark lies inside the 128 marks. Thus its bit is below 128
+            const unsigned int bit = 127u - (unsigned int)(mark - marks);
+            mask_low |= (bit < 64u) ? (1ULL << bit) : 0ULL;
+            mask_high |= (bit >= 64u) ? (1ULL << (bit - 64u)) : 0ULL;
+            const size_t past = (size_t)(mark - marks) + 1u;
+            mark = (past < marked)
+                       ? EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = mark + 1, .cap = marked - past, .byte = 'X')
+                       : NULL;
+        }
+        for (unsigned int each = low; (each < count) && (tables_unused_order(&named[each], &key) == 0); each += 1u)
+        {
+            set->class_[named[each].place].unused_low = mask_low;
+            set->class_[named[each].place].unused_high = mask_high;
+        }
+    }
+    platform_cell_released(named, platform_place_g_program_owner);
+    return kept;
+}
+
+// The place of a walk in the CONDITIONS of a class. `within` is 1 where the line is inside them. `kept_type` is 1 where
+// the conditions after the last type are on the registers, under OOR_REG_ERROR or MISALIGNED_REG_ERROR. It is 2 where
+// they are on the encoding, under ILLEGAL_INSTR_ENCODING_ERROR or ILLEGAL_INSTR_ENCODING_SASS_ONLY_ERROR. It is 0
+// under every other type
 typedef struct
 {
     int within;
-    int register_type;
+    int kept_type;
 } TablesConditionsPlace;
 
-// The length of the condition on the registers that `line` holds, through `text`, with no closing colon and no spaces
-// before it. A condition is a line that ends in a colon, under a type on the registers. The line after it, in quotes,
-// is its message. The return is 0 where the line holds no such condition. The call moves `place` past the line.
+#define TABLES_KEPT_REGISTER 1
+#define TABLES_KEPT_ENCODING 2
+
+// The length of the kept condition that `line` holds, through `text`, with no closing colon and no spaces before it.
+// A condition is a line that ends in a colon, under a type that the reader keeps. The line after it, in quotes, is its
+// message. `encoding` is 1 where the type is on the encoding and 0 where it is on the registers. The return is 0
+// where the line holds no such condition. The call moves `place` past the line.
 //
 // Both walks of the classes read the conditions through this call. The count of the first walk is then the fill of
 // the second
-static size_t tables_register_condition(const char *line, TablesConditionsPlace *place, const char **text)
+static size_t tables_register_condition(const char *line, TablesConditionsPlace *place, const char **text,
+                                        int *encoding)
 {
     const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "CONDITIONS",
                    .ci = EMBED_FALSE))
     {
         place->within = 1;
-        place->register_type = 0;
+        place->kept_type = 0;
         return 0u;
     }
     // Explicit cast reads the byte as its code point
@@ -1111,9 +1341,13 @@ static size_t tables_register_condition(const char *line, TablesConditionsPlace 
             EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = line + length - 6u, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = "_ERROR", .ci = EMBED_FALSE))
         {
-            place->register_type =
+            const int on_registers =
                 EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                            .other = "REG_ERROR", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
+            const int on_encoding =
+                EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                           .other = "ILLEGAL_INSTR_ENCODING_", .ci = EMBED_FALSE);
+            place->kept_type = on_registers ? TABLES_KEPT_REGISTER : (on_encoding ? TABLES_KEPT_ENCODING : 0);
         }
         else
         {
@@ -1127,10 +1361,11 @@ static size_t tables_register_condition(const char *line, TablesConditionsPlace 
         place->within = 0;
         return 0u;
     }
-    if (!place->within || !place->register_type || (length == 0u) || (line[length - 1u] != ':'))
+    if (!place->within || (place->kept_type == 0) || (length == 0u) || (line[length - 1u] != ':'))
     {
         return 0u;
     }
+    *encoding = (place->kept_type == TABLES_KEPT_ENCODING);
     *text = tables_past_spaces(line);
     const size_t rest = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = *text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     return rest - EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = *text, .cap = rest, .other = " :");
@@ -1166,6 +1401,7 @@ static int tables_set_lines_read(TablesSet *set, const TablesLines *lines)
         char name[TABLES_NAME + 16u];
         unsigned int classes = 0u;
         const char *condition_text = NULL;
+        int encoding = 0;
         while (line_read(text, size, &at, line, room))
         {
             if (tables_class_head(line, name, sizeof(name)) != TABLES_LINE_NONE)
@@ -1179,13 +1415,13 @@ static int tables_set_lines_read(TablesSet *set, const TablesLines *lines)
                 continue;
             }
             field_room += tables_line_fields(line);
-            condition_room += (tables_register_condition(line, &place, &condition_text) != 0u) ? 1u : 0u;
+            condition_room += (tables_register_condition(line, &place, &condition_text, &encoding) != 0u) ? 1u : 0u;
         }
         at = 0ULL;
         place.within = 0;
         set->class_ = (TablesClass *)tables_cell(classes, sizeof(TablesClass), PLATFORM_TIER_PERSISTENT);
-        set->condition = (TablesRegisterCondition *)tables_cell(condition_room, sizeof(TablesRegisterCondition),
-                                                                PLATFORM_TIER_PERSISTENT);
+        set->condition =
+            (TablesClassCondition *)tables_cell(condition_room, sizeof(TablesClassCondition), PLATFORM_TIER_PERSISTENT);
         set->field = (TablesField *)tables_cell(field_room, sizeof(TablesField), PLATFORM_TIER_PERSISTENT);
         if ((set->class_ == NULL) || (set->condition == NULL) || (set->field == NULL))
         {
@@ -1216,6 +1452,7 @@ static int tables_set_lines_read(TablesSet *set, const TablesLines *lines)
             set->count += 1u;
             EMBED_CALL(memor.set, MemoriaCfg, .dst = class_, .bytes = sizeof(*class_), .val = 0);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = class_->name, .src = name, .bytes = sizeof(name));
+            class_->alternate = (read_text_order(line, "ALTERNATE ", (size_t)(10u)) == 0);
             class_->condition_first = set->conditions;
             class_->field = &set->field[set->fields];
             part = ELSEWHERE;
@@ -1228,7 +1465,8 @@ static int tables_set_lines_read(TablesSet *set, const TablesLines *lines)
             continue;
         }
         const char *condition_text = NULL;
-        const size_t condition_length = tables_register_condition(line, &place, &condition_text);
+        int encoding = 0;
+        const size_t condition_length = tables_register_condition(line, &place, &condition_text, &encoding);
         if (condition_length != 0u)
         {
             // the count of the first walk bounds the second, over the same text
@@ -1243,6 +1481,7 @@ static int tables_set_lines_read(TablesSet *set, const TablesLines *lines)
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = set->condition[set->conditions].text, .src = condition_text,
                        .bytes = condition_length);
             set->condition[set->conditions].text[condition_length] = '\0';
+            set->condition[set->conditions].encoding = encoding;
             set->conditions += 1u;
             class_->conditions += 1u;
             continue;
@@ -1282,10 +1521,22 @@ static int tables_set_lines_read(TablesSet *set, const TablesLines *lines)
             part = ELSEWHERE;
             continue;
         }
-        if (part == FORMAT)
+        if (part == ELSEWHERE)
         {
+            if (tables_property_read(line, class_) == TABLES_LINE_PAST)
+            {
+                return tables_refused(set, line);
+            }
+        }
+        else if (part == FORMAT)
+        {
+            // FORMAT_ALIAS names the choice of a pseudo opcode, and is no part of the FORMAT text
+            const int alias =
+                EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                           .other = "FORMAT_ALIAS", .ci = EMBED_FALSE);
             if ((tables_constant_read(line, class_) == TABLES_LINE_PAST) ||
-                (tables_size_read(line, class_) == TABLES_LINE_PAST) || !tables_format_operands_read(line, class_))
+                (tables_size_read(line, class_) == TABLES_LINE_PAST) || !tables_format_operands_read(line, class_) ||
+                (!alias && (tables_format_kept(line, class_) == TABLES_LINE_PAST)))
             {
                 return tables_refused(set, line);
             }
@@ -1301,11 +1552,24 @@ static int tables_set_lines_read(TablesSet *set, const TablesLines *lines)
         {
             unsigned long long opcode = 0ULL;
             const TablesLineRead read = tables_opcode_read(line, &opcode);
-            if (read == TABLES_LINE_PAST)
+            if ((read == TABLES_LINE_PAST) ||
+                ((read == TABLES_LINE_READ) && (tables_mnemonic_read(line, class_) == TABLES_LINE_PAST)))
             {
                 return tables_refused(set, line);
             }
             class_->opcode = (read == TABLES_LINE_READ) ? opcode : class_->opcode;
+        }
+        else if ((part == ENCODING) && (line[0] == '!'))
+        {
+            // the name of the mask of the unused bits, `!imad__RRR_RRR_unused;`, which tables_unused_kept reads
+            const size_t name = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = line + 1,
+                                           .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = TABLES_NAME_CHARACTERS);
+            if (name >= sizeof(class_->unused))
+            {
+                return tables_refused(set, line);
+            }
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = class_->unused, .src = line + 1, .bytes = name);
+            class_->unused[name] = '\0';
         }
         else if (part == ENCODING)
         {
@@ -1324,7 +1588,7 @@ static int tables_set_lines_read(TablesSet *set, const TablesLines *lines)
         }
     }
     const TablesLines head = {text, classes_at, line, room};
-    return tables_qualifiers_kept(set, &head);
+    return tables_unused_kept(set, &head) && tables_qualifiers_kept(set, &head);
 }
 
 // The opcodes of the classes of `set` that have an opcode field. The call takes one persistent cell at the count of the
@@ -1367,6 +1631,8 @@ static int tables_opcodes_kept(TablesSet *set)
     return 1;
 }
 
+static int tables_steps_kept(TablesSet *set);
+
 int tables_set_read(TablesSet *set, const unsigned char *text, size_t size)
 {
     // one line cell for the whole read, at the longest line of the text and its terminator. The read gives it back
@@ -1382,9 +1648,11 @@ int tables_set_read(TablesSet *set, const unsigned char *text, size_t size)
     const TablesLines lines = {text, size, line, (size_t)room};
     const int read = tables_set_lines_read(set, &lines);
     platform_cell_released(line, platform_place_g_program_owner);
-    // A refused read keeps the opcodes of the classes that it read. Then tables_class_of finds those classes
+    // A refused read keeps the opcodes and the steps of the classes that it read. Then tables_class_of finds those
+    // classes, and the judgments of them read their steps
     const int kept = tables_opcodes_kept(set);
-    return read && kept;
+    const int compiled = tables_steps_kept(set);
+    return read && kept && compiled;
 }
 
 void tables_set_freed(TablesSet *set)
@@ -1395,6 +1663,9 @@ void tables_set_freed(TablesSet *set)
     platform_cell_released(set->condition, platform_place_g_program_owner);
     platform_cell_released(set->field, platform_place_g_program_owner);
     platform_cell_released(set->opcode, platform_place_g_program_owner);
+    platform_cell_released(set->step, platform_place_g_program_owner);
+    set->step = NULL;
+    set->steps = 0u;
     set->opcode = NULL;
     set->opcodes = 0u;
     set->condition = NULL;
@@ -1481,6 +1752,22 @@ static const TablesRow *tables_row_first(const TablesSet *set, const char *table
 // through. The value in that row is at the place of the operand among the arguments of the call. Where no field gives
 // it and the operand has no default, the class fixes it. It is then the value of the one choice of its list,
 // `WIDEONLY "WIDE"=1`
+// The field of `class_` starred at the operand `operand`, `BITS_8_31_24_Ra=*Ra`, or NULL. Such a field holds the
+// operand where no other field gives it
+static const TablesField *tables_field_starred(const TablesClass *class_, const char *operand)
+{
+    for (unsigned int each = 0u; each < class_->fields; each += 1u)
+    {
+        const TablesField *const starred = &class_->field[each];
+        if (starred->fixed && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = tables_past_spaces(starred->operand + 1),
+                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = operand, .ci = EMBED_FALSE))
+        {
+            return starred;
+        }
+    }
+    return NULL;
+}
+
 static int tables_qualifier_value(const TablesSet *set, const TablesClass *class_, const TablesQualifier *qualifier,
                                   unsigned long long low, unsigned long long high, unsigned long long *value)
 {
@@ -1508,6 +1795,12 @@ static int tables_qualifier_value(const TablesSet *set, const TablesClass *class
         *value = row->value[place];
         return 1;
     }
+    const TablesField *const starred = tables_field_starred(class_, operand);
+    if (starred != NULL)
+    {
+        *value = tables_field_read(starred, low, high);
+        return 1;
+    }
     if (qualifier->standing[0] != '\0')
     {
         return 0;
@@ -1529,10 +1822,19 @@ static int tables_qualifier_value(const TablesSet *set, const TablesClass *class
             past = middle;
         }
     }
-    const int one = (first < set->choices) &&
-                    (read_text_order(set->choice[first].list, key.list, TABLES_LIST_NAME) == 0) &&
-                    ((first + 1u == set->choices) ||
-                     (read_text_order(set->choice[first + 1u].list, key.list, TABLES_LIST_NAME) != 0));
+    if ((first >= set->choices) || (read_text_order(set->choice[first].list, key.list, TABLES_LIST_NAME) != 0))
+    {
+        return 0;
+    }
+    // the list holds one value where each of its choices names it, `ONLY64 "_64"=1, "64"=1`
+    unsigned int past_value = first + 1u;
+    while ((past_value < set->choices) && (set->choice[past_value].value == set->choice[first].value) &&
+           (read_text_order(set->choice[past_value].list, key.list, TABLES_LIST_NAME) == 0))
+    {
+        past_value += 1u;
+    }
+    const int one = (past_value == set->choices) ||
+                    (read_text_order(set->choice[past_value].list, key.list, TABLES_LIST_NAME) != 0);
     if (one)
     {
         *value = set->choice[first].value;
@@ -1547,21 +1849,27 @@ unsigned int tables_class_qualified(const TablesSet *set, const TablesClass *cla
     unsigned int written = 0u;
     for (unsigned int each = 0u; each < class_->qualifiers; each += 1u)
     {
-        unsigned long long value = 0ULL;
-        const TablesChoice *const choice =
-            tables_qualifier_value(set, class_, &class_->qualifier[each], low, high, &value)
-                ? tables_choice_named(set, &class_->qualifier[each], value)
-                : NULL;
-        if (choice == NULL)
+        const char *const name = tables_qualifier_named(set, class_, &class_->qualifier[each], low, high);
+        if (name == NULL)
         {
             continue;
         }
         mmgr_line_ch(&line, '.');
-        mmgr_line_put(&line, choice->name);
+        mmgr_line_put(&line, name);
         written += 1u;
     }
     (void)mmgr_line_finish(&line);
     return written;
+}
+
+const char *tables_qualifier_named(const TablesSet *set, const TablesClass *class_, const TablesQualifier *qualifier,
+                                   unsigned long long low, unsigned long long high)
+{
+    unsigned long long value = 0ULL;
+    const TablesChoice *const choice = tables_qualifier_value(set, class_, qualifier, low, high, &value)
+                                           ? tables_choice_named(set, qualifier, value)
+                                           : NULL;
+    return (choice != NULL) ? choice->name : NULL;
 }
 
 const TablesField *tables_field_named(const TablesClass *class_, const char *name)
@@ -1652,17 +1960,170 @@ void tables_field_write(const TablesField *field, unsigned long long *low, unsig
     }
 }
 
-// A condition read: the text walked, and the class and the encoding that the reader judges it over. Then whether a
-// thing that it names is past the judgment of this reader. The reader does not judge a condition that names one such
-// thing
+// The kinds of a step. The first five push a value. That is a number, a field read and moved by its shift, or a field
+// read bare. It is also the value at a place of the row that a field calls, or whether that row is there. The next two
+// take one value and push one. The rest take two values and push one
+#define TABLES_STEP_NUMBER 1u
+#define TABLES_STEP_FIELD 2u
+#define TABLES_STEP_FIELD_BARE 3u
+#define TABLES_STEP_ROW_VALUE 4u
+#define TABLES_STEP_DEFINED 5u
+#define TABLES_STEP_NOT 6u
+#define TABLES_STEP_NEGATED 7u
+#define TABLES_STEP_PRODUCT 8u
+#define TABLES_STEP_REMAINDER 9u
+#define TABLES_STEP_QUOTIENT 10u
+#define TABLES_STEP_SUM 11u
+#define TABLES_STEP_DIFFERENCE 12u
+#define TABLES_STEP_EQUAL 13u
+#define TABLES_STEP_NOT_EQUAL 14u
+#define TABLES_STEP_AT_MOST 15u
+#define TABLES_STEP_AT_LEAST 16u
+#define TABLES_STEP_BELOW 17u
+#define TABLES_STEP_ABOVE 18u
+#define TABLES_STEP_BOTH 19u
+#define TABLES_STEP_EITHER 20u
+#define TABLES_STEP_IMPLIES 21u
+
+// The deepest stack of values that the steps of one expression need. The read refuses an expression that needs more
+#define TABLES_STEP_DEPTH 64u
+
+// A condition compiled: the text walked, and the class that the reader compiles it for. The steps go to `step`, and
+// `step` is NULL in the pass that counts them. `depth` is the depth of the stack after the last step, and `deepest`
+// is the most that it was. Then whether a thing that the text names is past the judgment of this reader. The reader
+// does not judge a condition that names one such thing
 typedef struct
 {
     const char *at;
+    const TablesSet *set;
     const TablesClass *class_;
-    unsigned long long low;
-    unsigned long long high;
+    TablesStep *step;
+    unsigned int steps;
+    unsigned int depth;
+    unsigned int deepest;
     int unjudged;
 } TablesCondition;
+
+static int tables_choice_value(const TablesSet *set, const char *list, const char *name, size_t length,
+                               unsigned long long *value);
+
+// The value that the step `step` pushes, over the encoding `low` and `high`. `*judged` goes to 0 where the step reads
+// a row that the table does not hold
+static long long tables_step_value(const TablesSet *set, const TablesStep *step, unsigned long long low,
+                                   unsigned long long high, int *judged)
+{
+    switch (step->kind)
+    {
+    case TABLES_STEP_FIELD:
+        // a field stores at max 64 bits, read as the operand it stores
+        return (long long)(tables_field_read(step->field, low, high) << step->field->shift);
+    case TABLES_STEP_FIELD_BARE:
+        // a field stores at max 64 bits, read as the operand it stores
+        return (long long)tables_field_read(step->field, low, high);
+    case TABLES_STEP_ROW_VALUE: {
+        const TablesRow *const row =
+            tables_row_first(set, step->field->operand, step->length, tables_field_read(step->field, low, high));
+        if ((row == NULL) || (step->place >= row->values))
+        {
+            *judged = 0;
+            return 0LL;
+        }
+        // a value of a row is a small number, which a long long represents
+        return (long long)row->value[step->place];
+    }
+    case TABLES_STEP_DEFINED:
+        return (tables_row_first(set, step->field->operand, step->length, tables_field_read(step->field, low, high)) !=
+                NULL)
+                   ? 1LL
+                   : 0LL;
+    default:
+        return step->number;
+    }
+}
+
+// How a field of `class_` gives the operand `operand`, where no field stores the operand by its name. Each argument of
+// `IDENTICAL(Rb,Rc)` holds the value of the field, TABLES_STEP_FIELD_BARE. Or the field writes the operand through
+// the call of a table, `TABLES_opex_3(batch_t,usched_info,...)`, TABLES_STEP_ROW_VALUE. The row for the value of the
+// field holds the operand at `*place`, and `*length` is the length of the name of the table.
+// The first field that gives the operand is `*source`. 0 where no field gives the operand
+static unsigned int tables_operand_source(const TablesClass *class_, const char *operand, const TablesField **source,
+                                          unsigned int *place, size_t *length)
+{
+    for (unsigned int each = 0u; each < class_->fields; each += 1u)
+    {
+        const char *const field_operand = class_->field[each].operand;
+        if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = field_operand, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                       .other = "IDENTICAL(", .ci = EMBED_FALSE) &&
+            (tables_argument_place(field_operand + 9, operand) != TABLES_ROW_VALUES))
+        {
+            *source = &class_->field[each];
+            return TABLES_STEP_FIELD_BARE;
+        }
+        size_t table_length = 0u;
+        const unsigned int at = tables_call_place(&class_->field[each], operand, &table_length);
+        if (at != TABLES_ROW_VALUES)
+        {
+            *source = &class_->field[each];
+            *place = at;
+            *length = table_length;
+            return TABLES_STEP_ROW_VALUE;
+        }
+    }
+    return 0u;
+}
+
+// The value of the operand `operand` of `class_` in the encoding `low` and `high`, as tables_operand_source gives it.
+// 1, or 0 where no field gives the operand or the table has no row for the value of the field
+static int tables_operand_called(const TablesSet *set, const TablesClass *class_, const char *operand,
+                                 unsigned long long low, unsigned long long high, unsigned long long *value)
+{
+    TablesStep step = {0u, 0u, 0LL, NULL, 0u};
+    step.kind = tables_operand_source(class_, operand, &step.field, &step.place, &step.length);
+    int judged = (step.kind != 0u);
+    const long long read = judged ? tables_step_value(set, &step, low, high, &judged) : 0LL;
+    if (judged)
+    {
+        // Explicit cast gives back the bits of the field or the row that tables_step_value read
+        *value = (unsigned long long)read;
+    }
+    return judged;
+}
+
+int tables_operand_read(const TablesSet *set, const TablesClass *class_, const char *operand, unsigned long long low,
+                        unsigned long long high, unsigned long long *value)
+{
+    const TablesField *const field = tables_field_by_operand(class_, operand);
+    if (field != NULL)
+    {
+        *value = tables_field_read(field, low, high) << field->shift;
+        return 1;
+    }
+    if (tables_operand_called(set, class_, operand, low, high, value))
+    {
+        return 1;
+    }
+    const TablesField *const starred = tables_field_starred(class_, operand);
+    if (starred != NULL)
+    {
+        *value = tables_field_read(starred, low, high);
+        return 1;
+    }
+    return 0;
+}
+
+// The field of `class_` that writes through the call of the table named by the `length` bytes at `table`, or NULL
+static const TablesField *tables_field_calling(const TablesClass *class_, const char *table, size_t length)
+{
+    for (unsigned int each = 0u; each < class_->fields; each += 1u)
+    {
+        const TablesField *const field = &class_->field[each];
+        if ((tables_call_length(field) == length) && (read_text_order(field->operand, table, length) == 0))
+        {
+            return field;
+        }
+    }
+    return NULL;
+}
 
 // the registers' own constants, as a condition names them after the backquote: RZ, R<n>, URZ, UR<n>, PT and UPT
 #define TABLES_REGISTER_ZERO 255LL
@@ -1692,11 +2153,11 @@ static int tables_condition_word(TablesCondition *condition, const char *word)
     return 1;
 }
 
-// the bytes of a name at the place of `condition`, of TABLES_NAME_CHARACTERS
+// the bytes of a name at the place of `condition`, of TABLES_DOTTED_CHARACTERS
 static size_t tables_condition_name_length(const TablesCondition *condition)
 {
     return EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = condition->at, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                      .other = TABLES_NAME_CHARACTERS);
+                      .other = TABLES_DOTTED_CHARACTERS);
 }
 
 // The `length` bytes at the place of `condition` copied into `text`, with room for `room`, and the place moved past
@@ -1712,8 +2173,8 @@ static int tables_condition_copied(TablesCondition *condition, size_t length, ch
 }
 
 // a constant after the backquote, `` `Register@RZ ``, `` `SZ_U8_S8_U16_S16_32_64@"64" ``. It is the own constant of the
-// registers by name, or a choice of the size list of the class by its list place. The reader leaves all else
-// undecided, a list or a value past its room too
+// registers by name, or the value of a choice of a list. The reader leaves all else undecided, a list or a value past
+// its room too
 static long long tables_condition_constant(TablesCondition *condition)
 {
     char list[TABLES_LIST_NAME];
@@ -1777,48 +2238,120 @@ static long long tables_condition_constant(TablesCondition *condition)
     {
         return TABLES_PREDICATE_TRUE;
     }
-    if ((condition->class_->size_list[0] != '\0') &&
-        (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = list, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                    .other = condition->class_->size_list, .ci = EMBED_FALSE)))
+    // any other list, by the value that the list line of the head gives its choice of that name. The name of a list
+    // does not give the values: SZ_U32_32_S32_U64_64_S64_F32FTZRN_F16x2RN_F64RN gives U64 the value 2, not 3
+    unsigned long long chosen = 0ULL;
+    if (tables_choice_value(condition->set, list, value,
+                            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = value, .cap = PLATFORM_TEXT_TO_TERMINATOR),
+                            &chosen))
     {
-        // the choice's place in the list, counted from the first underscore past the list's prefix: the size field
-        // stores that place
-        const char *choice =
-            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = list, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '_');
-        long long place = 0LL;
-        while (choice != NULL)
-        {
-            choice += 1;
-            const char *const end =
-                EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = choice, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '_');
-            const size_t choice_length = (end != NULL) ? (size_t)(end - choice)
-                                                       : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = choice,
-                                                                    .cap = PLATFORM_TEXT_TO_TERMINATOR);
-            if ((choice_length ==
-                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = value, .cap = PLATFORM_TEXT_TO_TERMINATOR)) &&
-                (read_text_order(choice, value, (size_t)(choice_length)) == 0))
-            {
-                return place;
-            }
-            place += 1LL;
-            choice = end;
-        }
+        // a choice's value is a small number, which a long long represents
+        return (long long)chosen;
     }
     condition->unjudged = 1;
     return 0LL;
 }
 
-static long long tables_condition_implies(TablesCondition *condition);
+static void tables_condition_implies(TablesCondition *condition);
 
-// a primary: a parenthesized condition, a number, a constant after a backquote, or a register count after a percent.
-// Else it is an operand of the class, read from the encoding. The reader leaves all else undecided
-static long long tables_condition_primary(TablesCondition *condition)
+// One step of `kind` put after the steps of `condition`. The pass that counts the steps only counts it. A step of a
+// value adds one to the depth of the stack, and a step of two values takes one off it
+static void tables_condition_step(TablesCondition *condition, unsigned int kind, long long number,
+                                  const TablesField *field, unsigned int place, size_t length)
+{
+    if (condition->step != NULL)
+    {
+        TablesStep *const step = &condition->step[condition->steps];
+        step->kind = kind;
+        step->place = place;
+        step->number = number;
+        step->field = field;
+        step->length = length;
+    }
+    condition->steps += 1u;
+    if (kind <= TABLES_STEP_DEFINED)
+    {
+        condition->depth += 1u;
+    }
+    else if (kind > TABLES_STEP_NEGATED)
+    {
+        condition->depth -= 1u;
+    }
+    condition->deepest = (condition->depth > condition->deepest) ? condition->depth : condition->deepest;
+}
+
+// a number pushed, the value of a primary that the text gives whole
+static void tables_condition_number(TablesCondition *condition, long long number)
+{
+    tables_condition_step(condition, TABLES_STEP_NUMBER, number, NULL, 0u, 0u);
+}
+
+// a primary that is past the judgment of this reader. Its zero holds the place of the value on the stack
+static void tables_condition_unread(TablesCondition *condition)
+{
+    condition->unjudged = 1;
+    tables_condition_number(condition, 0LL);
+}
+
+// An operand of the class by name. A field of the class stores it, or a field gives it through IDENTICAL or the call
+// of a table, as tables_operand_source gives it. The reader leaves all else undecided
+static void tables_condition_operand(TablesCondition *condition)
+{
+    char operand[TABLES_NAME];
+    const size_t length = tables_condition_name_length(condition);
+    const int fits = tables_condition_copied(condition, length, operand, sizeof(operand));
+    const TablesField *const field =
+        (fits && (length != 0u)) ? tables_field_by_operand(condition->class_, operand) : NULL;
+    if (field != NULL)
+    {
+        tables_condition_step(condition, TABLES_STEP_FIELD, 0LL, field, 0u, 0u);
+        return;
+    }
+    const TablesField *source = NULL;
+    unsigned int place = 0u;
+    size_t table_length = 0u;
+    const unsigned int kind = (fits && (length != 0u))
+                                  ? tables_operand_source(condition->class_, operand, &source, &place, &table_length)
+                                  : 0u;
+    if (kind != 0u)
+    {
+        tables_condition_step(condition, kind, 0LL, source, place, table_length);
+        return;
+    }
+    // a name that no field of the class comes from, a name past its room, or no name where the line must have one
+    condition->at += (length == 0u && *condition->at != '\0') ? 1 : 0;
+    tables_condition_unread(condition);
+}
+
+// A primary: a parenthesized condition, a number, a constant after a backquote, or a register count after a percent.
+// It can also be `DEFINED` and the call of a table. That is 1 where a row of the table gives the value of the field
+// that writes through the call. Else it is an operand of the class, read from the encoding
+static void tables_condition_primary(TablesCondition *condition)
 {
     tables_condition_spaces(condition);
+    if (tables_condition_word(condition, "DEFINED "))
+    {
+        tables_condition_spaces(condition);
+        const char *const table = condition->at;
+        const size_t length = tables_condition_name_length(condition);
+        const char *const close = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = table + length,
+                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ')');
+        const TablesField *const field = ((length != 0u) && (table[length] == '(') && (close != NULL))
+                                             ? tables_field_calling(condition->class_, table, length)
+                                             : NULL;
+        condition->at = (close != NULL) ? (close + 1) : (table + length);
+        if (field == NULL)
+        {
+            tables_condition_unread(condition);
+            return;
+        }
+        tables_condition_step(condition, TABLES_STEP_DEFINED, 0LL, field, 0u, length);
+        return;
+    }
     if (*condition->at == '(')
     {
         condition->at += 1;
-        const long long value = tables_condition_implies(condition);
+        tables_condition_implies(condition);
         tables_condition_spaces(condition);
         if (*condition->at == ')')
         {
@@ -1828,7 +2361,7 @@ static long long tables_condition_primary(TablesCondition *condition)
         {
             condition->unjudged = 1;
         }
-        return value;
+        return;
     }
     // Explicit cast reads the byte as its code point
     if (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)*condition->at))
@@ -1839,180 +2372,301 @@ static long long tables_condition_primary(TablesCondition *condition)
         const long long value =
             (long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = condition->at, .end = &end, .base = 0u);
         condition->at = end;
-        return value;
+        tables_condition_number(condition, value);
+        return;
     }
     if (*condition->at == '`')
     {
         condition->at += 1;
-        return tables_condition_constant(condition);
+        tables_condition_number(condition, tables_condition_constant(condition));
+        return;
     }
     if (*condition->at == '%')
     {
         condition->at += 1;
         if (tables_condition_word(condition, "MAX_REG_COUNT"))
         {
-            return TABLES_REGISTER_COUNT;
+            tables_condition_number(condition, TABLES_REGISTER_COUNT);
+            return;
         }
         if (tables_condition_word(condition, "MAX_UNIFORM_REG_COUNT"))
         {
-            return TABLES_UNIFORM_COUNT;
+            tables_condition_number(condition, TABLES_UNIFORM_COUNT);
+            return;
         }
         condition->at += tables_condition_name_length(condition);
-        condition->unjudged = 1;
-        return 0LL;
+        tables_condition_unread(condition);
+        return;
     }
-    char operand[TABLES_NAME];
-    const size_t length = tables_condition_name_length(condition);
-    const int fits = tables_condition_copied(condition, length, operand, sizeof(operand));
-    const TablesField *const field =
-        (fits && (length != 0u)) ? tables_field_by_operand(condition->class_, operand) : NULL;
-    if (field == NULL)
-    {
-        // a name that no field of the class comes from, a name past its room, or no name where the line must have one
-        condition->at += (length == 0u && *condition->at != '\0') ? 1 : 0;
-        condition->unjudged = 1;
-        return 0LL;
-    }
-    // a field stores at max 64 bits, read as the number it stores
-    return (long long)tables_field_read(field, condition->low, condition->high);
+    tables_condition_operand(condition);
 }
 
-static long long tables_condition_unary(TablesCondition *condition)
+static void tables_condition_unary(TablesCondition *condition)
 {
     tables_condition_spaces(condition);
     if ((*condition->at == '!') && (condition->at[1] != '='))
     {
         condition->at += 1;
-        return (tables_condition_unary(condition) == 0LL) ? 1LL : 0LL;
+        tables_condition_unary(condition);
+        tables_condition_step(condition, TABLES_STEP_NOT, 0LL, NULL, 0u, 0u);
+        return;
     }
     if (*condition->at == '-')
     {
         condition->at += 1;
-        return -tables_condition_unary(condition);
+        tables_condition_unary(condition);
+        tables_condition_step(condition, TABLES_STEP_NEGATED, 0LL, NULL, 0u, 0u);
+        return;
     }
-    return tables_condition_primary(condition);
+    tables_condition_primary(condition);
 }
 
-static long long tables_condition_product(TablesCondition *condition)
+static void tables_condition_product(TablesCondition *condition)
 {
-    long long value = tables_condition_unary(condition);
+    tables_condition_unary(condition);
     for (;;)
     {
         tables_condition_spaces(condition);
+        unsigned int kind = 0u;
         if (*condition->at == '*')
         {
-            condition->at += 1;
-            value *= tables_condition_unary(condition);
+            kind = TABLES_STEP_PRODUCT;
         }
         else if ((*condition->at == '%') && (condition->at[1] != 'M'))
         {
-            condition->at += 1;
-            const long long divisor = tables_condition_unary(condition);
-            value = (divisor != 0LL) ? (value % divisor) : 0LL;
-            condition->unjudged = condition->unjudged || (divisor == 0LL);
+            kind = TABLES_STEP_REMAINDER;
         }
         else if (*condition->at == '/')
         {
-            condition->at += 1;
-            const long long divisor = tables_condition_unary(condition);
-            value = (divisor != 0LL) ? (value / divisor) : 0LL;
-            condition->unjudged = condition->unjudged || (divisor == 0LL);
+            kind = TABLES_STEP_QUOTIENT;
         }
         else
         {
-            return value;
+            return;
         }
+        condition->at += 1;
+        tables_condition_unary(condition);
+        tables_condition_step(condition, kind, 0LL, NULL, 0u, 0u);
     }
 }
 
-static long long tables_condition_sum(TablesCondition *condition)
+static void tables_condition_sum(TablesCondition *condition)
 {
-    long long value = tables_condition_product(condition);
+    tables_condition_product(condition);
     for (;;)
     {
         tables_condition_spaces(condition);
+        unsigned int kind = 0u;
         if (*condition->at == '+')
         {
-            condition->at += 1;
-            value += tables_condition_product(condition);
+            kind = TABLES_STEP_SUM;
         }
         else if ((*condition->at == '-') && (condition->at[1] != '>'))
         {
-            condition->at += 1;
-            value -= tables_condition_product(condition);
+            kind = TABLES_STEP_DIFFERENCE;
         }
         else
         {
-            return value;
+            return;
+        }
+        condition->at += 1;
+        tables_condition_product(condition);
+        tables_condition_step(condition, kind, 0LL, NULL, 0u, 0u);
+    }
+}
+
+// The comparison operators in the order that the reader tries them, and the step of each. A two-byte operator comes
+// before the one-byte operator that it starts with
+static const struct
+{
+    const char *word;
+    unsigned int kind;
+} s_tables_compared[] = {
+    {"==", TABLES_STEP_EQUAL},    {"!=", TABLES_STEP_NOT_EQUAL}, {"<=", TABLES_STEP_AT_MOST},
+    {">=", TABLES_STEP_AT_LEAST}, {"<", TABLES_STEP_BELOW},      {">", TABLES_STEP_ABOVE},
+};
+
+static void tables_condition_compared(TablesCondition *condition)
+{
+    tables_condition_sum(condition);
+    tables_condition_spaces(condition);
+    for (unsigned int each = 0u; each < (sizeof(s_tables_compared) / sizeof(s_tables_compared[0])); each += 1u)
+    {
+        // a one-byte operator is not the first byte of a shift, `<<` or `>>`
+        const int shift = (s_tables_compared[each].word[1] == '\0') && (condition->at[1] == condition->at[0]);
+        if (!shift && tables_condition_word(condition, s_tables_compared[each].word))
+        {
+            tables_condition_sum(condition);
+            tables_condition_step(condition, s_tables_compared[each].kind, 0LL, NULL, 0u, 0u);
+            return;
         }
     }
 }
 
-static long long tables_condition_compared(TablesCondition *condition)
+static void tables_condition_both(TablesCondition *condition)
 {
-    const long long left = tables_condition_sum(condition);
-    tables_condition_spaces(condition);
-    if (tables_condition_word(condition, "=="))
-    {
-        return (left == tables_condition_sum(condition)) ? 1LL : 0LL;
-    }
-    if (tables_condition_word(condition, "!="))
-    {
-        return (left != tables_condition_sum(condition)) ? 1LL : 0LL;
-    }
-    if (tables_condition_word(condition, "<="))
-    {
-        return (left <= tables_condition_sum(condition)) ? 1LL : 0LL;
-    }
-    if (tables_condition_word(condition, ">="))
-    {
-        return (left >= tables_condition_sum(condition)) ? 1LL : 0LL;
-    }
-    if ((*condition->at == '<') && (condition->at[1] != '<'))
-    {
-        condition->at += 1;
-        return (left < tables_condition_sum(condition)) ? 1LL : 0LL;
-    }
-    if ((*condition->at == '>') && (condition->at[1] != '>'))
-    {
-        condition->at += 1;
-        return (left > tables_condition_sum(condition)) ? 1LL : 0LL;
-    }
-    return left;
-}
-
-static long long tables_condition_both(TablesCondition *condition)
-{
-    long long value = tables_condition_compared(condition);
+    tables_condition_compared(condition);
     while (tables_condition_word(condition, "&&"))
     {
-        const long long right = tables_condition_compared(condition);
-        value = ((value != 0LL) && (right != 0LL)) ? 1LL : 0LL;
+        tables_condition_compared(condition);
+        tables_condition_step(condition, TABLES_STEP_BOTH, 0LL, NULL, 0u, 0u);
     }
-    return value;
 }
 
-static long long tables_condition_either(TablesCondition *condition)
+static void tables_condition_either(TablesCondition *condition)
 {
-    long long value = tables_condition_both(condition);
+    tables_condition_both(condition);
     while (tables_condition_word(condition, "||"))
     {
-        const long long right = tables_condition_both(condition);
-        value = ((value != 0LL) || (right != 0LL)) ? 1LL : 0LL;
+        tables_condition_both(condition);
+        tables_condition_step(condition, TABLES_STEP_EITHER, 0LL, NULL, 0u, 0u);
     }
-    return value;
 }
 
 // `left -> right`: the right is true where the left is, and the whole is true where the left is not
-static long long tables_condition_implies(TablesCondition *condition)
+static void tables_condition_implies(TablesCondition *condition)
 {
-    const long long left = tables_condition_either(condition);
+    tables_condition_either(condition);
     if (tables_condition_word(condition, "->"))
     {
-        const long long right = tables_condition_implies(condition);
+        tables_condition_implies(condition);
+        tables_condition_step(condition, TABLES_STEP_IMPLIES, 0LL, NULL, 0u, 0u);
+    }
+}
+
+// The value of the step `kind` of two values over `left` and `right`. `*judged` goes to 0 on a division by zero
+static long long tables_step_joined(unsigned int kind, long long left, long long right, int *judged)
+{
+    switch (kind)
+    {
+    case TABLES_STEP_PRODUCT:
+        return left * right;
+    case TABLES_STEP_REMAINDER:
+        *judged = *judged && (right != 0LL);
+        return (right != 0LL) ? (left % right) : 0LL;
+    case TABLES_STEP_QUOTIENT:
+        *judged = *judged && (right != 0LL);
+        return (right != 0LL) ? (left / right) : 0LL;
+    case TABLES_STEP_SUM:
+        return left + right;
+    case TABLES_STEP_DIFFERENCE:
+        return left - right;
+    case TABLES_STEP_EQUAL:
+        return (left == right) ? 1LL : 0LL;
+    case TABLES_STEP_NOT_EQUAL:
+        return (left != right) ? 1LL : 0LL;
+    case TABLES_STEP_AT_MOST:
+        return (left <= right) ? 1LL : 0LL;
+    case TABLES_STEP_AT_LEAST:
+        return (left >= right) ? 1LL : 0LL;
+    case TABLES_STEP_BELOW:
+        return (left < right) ? 1LL : 0LL;
+    case TABLES_STEP_ABOVE:
+        return (left > right) ? 1LL : 0LL;
+    case TABLES_STEP_BOTH:
+        return ((left != 0LL) && (right != 0LL)) ? 1LL : 0LL;
+    case TABLES_STEP_EITHER:
+        return ((left != 0LL) || (right != 0LL)) ? 1LL : 0LL;
+    default:
         return ((left == 0LL) || (right != 0LL)) ? 1LL : 0LL;
     }
-    return left;
+}
+
+// The value of the run of `count` steps of `set` from `first`, over the encoding `low` and `high`, into `*value`. 1,
+// or 0 where the reader does not judge the expression. That is a run of no steps, a row that a table does not hold,
+// or a division by zero
+static int tables_steps_run(const TablesSet *set, unsigned int first, unsigned int count, unsigned long long low,
+                            unsigned long long high, long long *value)
+{
+    long long stack[TABLES_STEP_DEPTH];
+    unsigned int depth = 0u;
+    int judged = (count != 0u);
+    const TablesStep *const step = &set->step[first];
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const unsigned int kind = step[at].kind;
+        if (kind <= TABLES_STEP_DEFINED)
+        {
+            stack[depth] = tables_step_value(set, &step[at], low, high, &judged);
+            depth += 1u;
+        }
+        else if (kind == TABLES_STEP_NOT)
+        {
+            stack[depth - 1u] = (stack[depth - 1u] == 0LL) ? 1LL : 0LL;
+        }
+        else if (kind == TABLES_STEP_NEGATED)
+        {
+            stack[depth - 1u] = -stack[depth - 1u];
+        }
+        else
+        {
+            depth -= 1u;
+            stack[depth - 1u] = tables_step_joined(kind, stack[depth - 1u], stack[depth], &judged);
+        }
+    }
+    *value = (depth != 0u) ? stack[0] : 0LL;
+    return judged;
+}
+
+// The steps of the expression `text` of `class_`, put at `step` + `*steps`, where `step` is not NULL. The call adds
+// the count of them to `*steps`, and gives the run through `*first` and `*count`. The count is 0 where the reader does
+// not judge the expression, though the steps keep their room. 1, or 0 where the expression needs a stack deeper than
+// TABLES_STEP_DEPTH
+static int tables_expression_compiled(const TablesSet *set, const TablesClass *class_, const char *text,
+                                      TablesStep *step, unsigned int *steps, unsigned int *first, unsigned int *count)
+{
+    TablesCondition condition = {text, set, class_, (step != NULL) ? (step + *steps) : NULL, 0u, 0u, 0u, 0};
+    tables_condition_implies(&condition);
+    tables_condition_spaces(&condition);
+    // text left over is a condition this reader did not read whole, and does not judge
+    condition.unjudged = condition.unjudged || (*condition.at != '\0');
+    *first = *steps;
+    *count = condition.unjudged ? 0u : condition.steps;
+    *steps += condition.steps;
+    return condition.deepest <= TABLES_STEP_DEPTH;
+}
+
+// The steps of every condition and every mask of `set`. The call counts them in one pass, takes one persistent cell at
+// the count, and fills it in a second pass, as tables_opcodes_kept does. The set holds the cell for as long as it
+// holds its classes. 1, or 0 where there was no memory or an expression needs a stack deeper than TABLES_STEP_DEPTH
+static int tables_steps_kept(TablesSet *set)
+{
+    unsigned int counted = 0u;
+    for (unsigned int pass = 0u; pass < 2u; pass += 1u)
+    {
+        if (pass == 1u)
+        {
+            set->step = (TablesStep *)tables_cell(counted, sizeof(TablesStep), PLATFORM_TIER_PERSISTENT);
+            if (set->step == NULL)
+            {
+                return 0;
+            }
+            set->steps = counted;
+        }
+        TablesStep *const step = (pass == 1u) ? set->step : NULL;
+        unsigned int steps = 0u;
+        for (unsigned int place = 0u; place < set->count; place += 1u)
+        {
+            TablesClass *const class_ = &set->class_[place];
+            for (unsigned int at = 0u; at < class_->conditions; at += 1u)
+            {
+                TablesClassCondition *const kept = &set->condition[class_->condition_first + at];
+                if (!tables_expression_compiled(set, class_, kept->text, step, &steps, &kept->step_first, &kept->steps))
+                {
+                    return tables_refused(set, kept->text);
+                }
+            }
+            class_->mask_step_first = steps;
+            class_->mask_steps = 0u;
+            if ((class_->mask[0] != '\0') && !tables_expression_compiled(set, class_, class_->mask, step, &steps,
+                                                                         &class_->mask_step_first, &class_->mask_steps))
+            {
+                return tables_refused(set, class_->mask);
+            }
+        }
+        counted = steps;
+    }
+    return 1;
 }
 
 int tables_class_legal(const TablesSet *set, const TablesClass *class_, unsigned long long low, unsigned long long high,
@@ -2020,25 +2674,484 @@ int tables_class_legal(const TablesSet *set, const TablesClass *class_, unsigned
 {
     for (unsigned int at = 0u; at < class_->conditions; at += 1u)
     {
-        const char *const text = set->condition[class_->condition_first + at].text;
-        TablesCondition condition = {text, class_, low, high, 0};
-        const long long implied = tables_condition_implies(&condition);
-        tables_condition_spaces(&condition);
-        // text left over is a condition this reader did not read whole, and does not judge
-        if (*condition.at != '\0')
+        const TablesClassCondition *const kept = &set->condition[class_->condition_first + at];
+        if (kept->encoding)
         {
-            condition.unjudged = 1;
+            continue;
         }
-        if (!condition.unjudged && (implied == 0LL))
+        long long implied = 0LL;
+        if (tables_steps_run(set, kept->step_first, kept->steps, low, high, &implied) && (implied == 0LL))
         {
             if (failed != NULL)
             {
-                *failed = text;
+                *failed = kept->text;
             }
             return 0;
         }
     }
     return 1;
+}
+
+// the list that the FORMAT of `class_` names for the operand `operand`, `Register:Rd` or `/FMT("S32"):fmt`, or NULL
+static const char *tables_operand_list(const TablesClass *class_, const char *operand)
+{
+    for (unsigned int each = 0u; each < class_->format_operands; each += 1u)
+    {
+        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = class_->format_operand[each].operand,
+                       .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = operand, .ci = EMBED_FALSE))
+        {
+            return class_->format_operand[each].list;
+        }
+    }
+    for (unsigned int each = 0u; each < class_->qualifiers; each += 1u)
+    {
+        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = class_->qualifier[each].operand,
+                       .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = operand, .ci = EMBED_FALSE))
+        {
+            return class_->qualifier[each].list;
+        }
+    }
+    return NULL;
+}
+
+// the place of the first choice of `set` at or past the list `list` and the value `value`, by tables_choice_order
+static unsigned int tables_choice_from(const TablesSet *set, const char *list, unsigned long long value)
+{
+    TablesChoice key = {{0}, {0}, value};
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key.list, .src = list, .bytes = sizeof(key.list));
+    unsigned int low = 0u;
+    unsigned int high = set->choices;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        if (tables_choice_order(&set->choice[middle], &key) < 0)
+        {
+            low = middle + 1u;
+        }
+        else
+        {
+            high = middle;
+        }
+    }
+    return low;
+}
+
+// 1 where the list `list` names a choice of the value `value`, or where the set holds no choice of the list
+static int tables_list_holds(const TablesSet *set, const char *list, unsigned long long value)
+{
+    const unsigned int first = tables_choice_from(set, list, 0ULL);
+    if ((first >= set->choices) || (read_text_order(set->choice[first].list, list, TABLES_LIST_NAME) != 0))
+    {
+        return 1;
+    }
+    const unsigned int at = tables_choice_from(set, list, value);
+    return (at < set->choices) && (read_text_order(set->choice[at].list, list, TABLES_LIST_NAME) == 0) &&
+           (set->choice[at].value == value);
+}
+
+unsigned int tables_choices_of(const TablesSet *set, const char *list, const TablesChoice **first)
+{
+    const unsigned int start = tables_choice_from(set, list, 0ULL);
+    unsigned int end = start;
+    while ((end < set->choices) && (read_text_order(set->choice[end].list, list, TABLES_LIST_NAME) == 0))
+    {
+        end += 1u;
+    }
+    *first = (start < set->choices) ? &set->choice[start] : NULL;
+    return end - start;
+}
+
+const char *tables_choice_name(const TablesSet *set, const char *list, unsigned long long value)
+{
+    const char *name = NULL;
+    for (unsigned int at = tables_choice_from(set, list, value);
+         (at < set->choices) && (read_text_order(set->choice[at].list, list, TABLES_LIST_NAME) == 0) &&
+         (set->choice[at].value == value);
+         at += 1u)
+    {
+        name = set->choice[at].name;
+    }
+    return name;
+}
+
+int tables_choice_valued(const TablesSet *set, const char *list, const char *name, size_t length,
+                         unsigned long long *value)
+{
+    return tables_choice_value(set, list, name, length, value);
+}
+
+unsigned int tables_rows_of(const TablesSet *set, const char *table, size_t length, const TablesRow **first)
+{
+    *first = NULL;
+    TablesRow key;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &key, .bytes = sizeof(key), .val = 0);
+    if (!tables_name_copied(key.table, table, length))
+    {
+        return 0u;
+    }
+    // the first row of the table, the one of the lowest result, by tables_row_order
+    unsigned int start = 0u;
+    unsigned int above = set->rows;
+    while (start < above)
+    {
+        const unsigned int middle = start + ((above - start) / 2u);
+        if (read_text_order(set->row[middle].table, key.table, TABLES_NAME) < 0)
+        {
+            start = middle + 1u;
+        }
+        else
+        {
+            above = middle;
+        }
+    }
+    unsigned int end = start;
+    while ((end < set->rows) && (read_text_order(set->row[end].table, key.table, TABLES_NAME) == 0))
+    {
+        end += 1u;
+    }
+    *first = (end != start) ? &set->row[start] : NULL;
+    return end - start;
+}
+
+int tables_class_masked(const TablesSet *set, const TablesClass *class_, unsigned long long low,
+                        unsigned long long high)
+{
+    long long masked = 0LL;
+    return tables_steps_run(set, class_->mask_step_first, class_->mask_steps, low, high, &masked) && (masked != 0LL);
+}
+
+// The rule that `field` of `class_` breaks in the encoding `low` and `high`, one TABLES_RULE_ bit. It is 0 where the
+// field breaks none, or where the reader cannot read what the field must hold
+static unsigned int tables_field_broken(const TablesSet *set, const TablesClass *class_, const TablesField *field,
+                                        unsigned long long low, unsigned long long high)
+{
+    const unsigned long long value = tables_field_read(field, low, high);
+    const char *const operand = field->operand;
+    // Explicit cast reads the byte as its code point
+    if (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)operand[0]))
+    {
+        const unsigned long long fixed =
+            EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = operand, .end = NULL, .base = 0);
+        return (value != fixed) ? TABLES_RULE_FIXED : 0u;
+    }
+    if (field->fixed)
+    {
+        const char *const starred = tables_past_spaces(operand + 1);
+        unsigned long long wanted = 0ULL;
+        // Explicit cast reads the byte as its code point
+        if (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)starred[0]))
+        {
+            wanted = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = starred, .end = NULL, .base = 0);
+            return (value != wanted) ? TABLES_RULE_DEFAULT : 0u;
+        }
+        else
+        {
+            // a starred operand with a list holds a value that its list names, as /HIONLY_lea:hilo holds 1 only
+            const char *const list = tables_operand_list(class_, starred);
+            if ((list != NULL) && !tables_list_holds(set, list, value))
+            {
+                return TABLES_RULE_STARRED;
+            }
+            const TablesField *const source = tables_field_by_operand(class_, starred);
+            if (source != NULL)
+            {
+                wanted = tables_field_read(source, low, high);
+            }
+            else if (!tables_operand_called(set, class_, starred, low, high, &wanted))
+            {
+                return 0u;
+            }
+        }
+        return (value != wanted) ? TABLES_RULE_STARRED : 0u;
+    }
+    const size_t call = tables_call_length(field);
+    if (call != 0u)
+    {
+        const int table = EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = operand, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                     .other = "TABLES_", .ci = EMBED_FALSE);
+        return (table && (tables_row_first(set, operand, call, value) == NULL)) ? TABLES_RULE_ROW : 0u;
+    }
+    const char *const list = tables_operand_list(class_, operand);
+    return ((list != NULL) && !tables_list_holds(set, list, value)) ? TABLES_RULE_CHOICE : 0u;
+}
+
+// The REGISTER and ENCODING bits that the encoding `low` and `high` breaks under the conditions of `class_`. The call
+// counts the conditions that it cannot judge into `judgment->unjudged`. It names the first condition that broke a rule
+// through `judgment->failed`, where that is NULL
+static unsigned int tables_conditions_broken(const TablesSet *set, const TablesClass *class_, unsigned long long low,
+                                             unsigned long long high, TablesJudgment *judgment)
+{
+    unsigned int broken = 0u;
+    for (unsigned int at = 0u; at < class_->conditions; at += 1u)
+    {
+        const TablesClassCondition *const kept = &set->condition[class_->condition_first + at];
+        long long implied = 0LL;
+        if (!tables_steps_run(set, kept->step_first, kept->steps, low, high, &implied))
+        {
+            judgment->unjudged += 1u;
+            continue;
+        }
+        if (implied == 0LL)
+        {
+            broken |= kept->encoding ? TABLES_RULE_ENCODING : TABLES_RULE_REGISTER;
+            judgment->failed = (judgment->failed == NULL) ? kept->text : judgment->failed;
+        }
+    }
+    return broken;
+}
+
+// The TABLES_RULE_ bits that the encoding `low` and `high` breaks under `class_`. The call counts the conditions that
+// it cannot judge into `judgment->unjudged`, and names the first field or condition that broke a rule through
+// `judgment->failed`. The call judges the conditions only where `rules` holds REGISTER or ENCODING, because no other
+// rule comes from a condition
+static unsigned int tables_class_broken(const TablesSet *set, const TablesClass *class_, unsigned long long low,
+                                        unsigned long long high, unsigned int rules, TablesJudgment *judgment)
+{
+    unsigned int broken = 0u;
+    judgment->unjudged = 0u;
+    judgment->failed = NULL;
+    for (unsigned int each = 0u; each < class_->fields; each += 1u)
+    {
+        const unsigned int field = tables_field_broken(set, class_, &class_->field[each], low, high);
+        if ((field != 0u) && (judgment->failed == NULL))
+        {
+            judgment->failed = class_->field[each].name;
+        }
+        broken |= field;
+    }
+    if ((rules & (TABLES_RULE_REGISTER | TABLES_RULE_ENCODING)) != 0u)
+    {
+        broken |= tables_conditions_broken(set, class_, low, high, judgment);
+    }
+    if (((low & class_->unused_low) != 0ULL) || ((high & class_->unused_high) != 0ULL))
+    {
+        broken |= TABLES_RULE_UNUSED;
+        judgment->failed = (judgment->failed == NULL) ? class_->unused : judgment->failed;
+    }
+    return broken;
+}
+
+// the count of the bits set in `bits`
+static unsigned int tables_bits_counted(unsigned int bits)
+{
+    unsigned int count = 0u;
+    while (bits != 0u)
+    {
+        bits &= bits - 1u;
+        count += 1u;
+    }
+    return count;
+}
+
+// The rank of the rules `broken` under the rules `rules` that make an encoding illegal: each rule of `rules` weighs
+// more than all the other rules together
+static unsigned int tables_rules_ranked(unsigned int broken, unsigned int rules)
+{
+    return (tables_bits_counted(broken & rules) * 16u) + tables_bits_counted(broken & ~rules);
+}
+
+int tables_class_judged(const TablesSet *set, const TablesClass *class_, unsigned long long low,
+                        unsigned long long high, TablesJudgment *judgment)
+{
+    for (unsigned int each = 0u; each < class_->fields; each += 1u)
+    {
+        const TablesField *const field = &class_->field[each];
+        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = field->operand, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                       .other = "Opcode", .ci = EMBED_FALSE) &&
+            (tables_field_read(field, low, high) == class_->opcode))
+        {
+            judgment->class_ = class_;
+            judgment->unjudged = 0u;
+            judgment->failed = NULL;
+            judgment->broken = tables_class_broken(set, class_, low, high, TABLES_RULES_EVERY, judgment);
+            return 1;
+        }
+    }
+    return 0;
+}
+
+void tables_encoding_judged(const TablesSet *set, unsigned long long low, unsigned long long high, unsigned int rules,
+                            TablesJudgment *judgment)
+{
+    judgment->class_ = NULL;
+    judgment->broken = TABLES_RULE_NO_CLASS;
+    judgment->unjudged = 0u;
+    judgment->failed = NULL;
+    // the class with the lowest place that keeps `rules`
+    TablesJudgment kept = {NULL, 0u, 0u, NULL};
+    unsigned int kept_place = set->count;
+    unsigned int layout = 0u;
+    while (layout < set->opcodes)
+    {
+        const TablesOpcode *const head = &set->opcode[layout];
+        const TablesOpcode key = {head->field, tables_field_read(head->field, low, high), 0u, 0u};
+        unsigned int below = layout;
+        unsigned int above = head->layout_end;
+        while (below < above)
+        {
+            const unsigned int middle = below + ((above - below) / 2u);
+            if (tables_opcode_order(&set->opcode[middle], &key) < 0)
+            {
+                below = middle + 1u;
+            }
+            else
+            {
+                above = middle;
+            }
+        }
+        // every class of the layout with this opcode, in the order of their places
+        for (unsigned int at = below; (at < head->layout_end) && (set->opcode[at].value == key.value); at += 1u)
+        {
+            const unsigned int place = set->opcode[at].place;
+            if (place >= kept_place)
+            {
+                break;
+            }
+            const TablesClass *const class_ = &set->class_[place];
+            // the vendor's disassembler reads no encoding by an alternate class
+            if (class_->alternate)
+            {
+                continue;
+            }
+            TablesJudgment judged = {class_, 0u, 0u, NULL};
+            judged.broken = tables_class_broken(set, class_, low, high, rules, &judged);
+            if ((judged.broken & rules) == 0u)
+            {
+                kept = judged;
+                kept_place = place;
+                break;
+            }
+            if ((judgment->class_ == NULL) ||
+                (tables_rules_ranked(judged.broken, rules) < tables_rules_ranked(judgment->broken, rules)))
+            {
+                *judgment = judged;
+            }
+        }
+        layout = head->layout_end;
+    }
+    if (kept.class_ != NULL)
+    {
+        *judgment = kept;
+    }
+}
+
+// 1 where a run of `field` holds a bit of `first` to `last`
+static int tables_field_over(const TablesField *field, unsigned int first, unsigned int last)
+{
+    for (unsigned int run = 0u; run < field->runs; run += 1u)
+    {
+        if ((field->run[run].first <= last) && (field->run[run].last >= first))
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// The values of the run `first` to `last` under which `class_` breaks none of `rules` in the encoding `low` and
+// `high`, one bit each. A field outside the run that reads only its own bits gives the same rule for each value. The
+// call judges such a field once. It judges each other field, the conditions and the unused bits for each value
+static unsigned long long tables_class_values(const TablesSet *set, const TablesClass *class_, unsigned long long low,
+                                              unsigned long long high, unsigned int first, unsigned int last,
+                                              unsigned int rules)
+{
+    for (unsigned int each = 0u; each < class_->fields; each += 1u)
+    {
+        const TablesField *const field = &class_->field[each];
+        if (!field->fixed && !tables_field_over(field, first, last) &&
+            ((tables_field_broken(set, class_, field, low, high) & rules) != 0u))
+        {
+            return 0ULL;
+        }
+    }
+    const unsigned long long values = 1ULL << (last - first + 1u);
+    unsigned long long legal = 0ULL;
+    for (unsigned long long value = 0ULL; value < values; value += 1ULL)
+    {
+        unsigned long long value_low = low;
+        unsigned long long value_high = high;
+        tables_bits_write(&value_low, &value_high, first, last, value);
+        unsigned int broken = 0u;
+        for (unsigned int each = 0u; (each < class_->fields) && ((broken & rules) == 0u); each += 1u)
+        {
+            const TablesField *const field = &class_->field[each];
+            if (field->fixed || tables_field_over(field, first, last))
+            {
+                broken |= tables_field_broken(set, class_, field, value_low, value_high);
+            }
+        }
+        if (((broken & rules) == 0u) && ((rules & (TABLES_RULE_REGISTER | TABLES_RULE_ENCODING)) != 0u))
+        {
+            TablesJudgment judgment = {class_, 0u, 0u, NULL};
+            broken |= tables_conditions_broken(set, class_, value_low, value_high, &judgment);
+        }
+        if (((value_low & class_->unused_low) != 0ULL) || ((value_high & class_->unused_high) != 0ULL))
+        {
+            broken |= TABLES_RULE_UNUSED;
+        }
+        legal |= ((broken & rules) == 0u) ? (1ULL << value) : 0ULL;
+    }
+    return legal;
+}
+
+// tables_encoding_judged reads an encoding legal where a class that is not an alternate breaks none of the rules. Thus
+// a value is legal where any such class reads it legal. Where an opcode field holds a bit of the run, the classes
+// differ by value, and the call judges each value whole
+unsigned long long tables_values_legal(const TablesSet *set, unsigned long long low, unsigned long long high,
+                                       unsigned int first, unsigned int width, unsigned int rules)
+{
+    const unsigned int last = first + width - 1u;
+    const unsigned long long values = 1ULL << width;
+    const unsigned long long every = (width >= 6u) ? ~0ULL : ((1ULL << values) - 1ULL);
+    unsigned long long legal = 0ULL;
+    for (unsigned int layout = 0u; layout < set->opcodes; layout = set->opcode[layout].layout_end)
+    {
+        if (tables_field_over(set->opcode[layout].field, first, last))
+        {
+            for (unsigned long long value = 0ULL; value < values; value += 1ULL)
+            {
+                unsigned long long value_low = low;
+                unsigned long long value_high = high;
+                tables_bits_write(&value_low, &value_high, first, last, value);
+                TablesJudgment judgment;
+                tables_encoding_judged(set, value_low, value_high, rules, &judgment);
+                legal |= ((judgment.class_ != NULL) && ((judgment.broken & rules) == 0u)) ? (1ULL << value) : 0ULL;
+            }
+            return legal;
+        }
+    }
+    unsigned int layout = 0u;
+    while ((layout < set->opcodes) && (legal != every))
+    {
+        const TablesOpcode *const head = &set->opcode[layout];
+        const TablesOpcode key = {head->field, tables_field_read(head->field, low, high), 0u, 0u};
+        unsigned int below = layout;
+        unsigned int above = head->layout_end;
+        while (below < above)
+        {
+            const unsigned int middle = below + ((above - below) / 2u);
+            if (tables_opcode_order(&set->opcode[middle], &key) < 0)
+            {
+                below = middle + 1u;
+            }
+            else
+            {
+                above = middle;
+            }
+        }
+        // every class of the layout with this opcode. The vendor's disassembler reads no encoding by an alternate class
+        for (unsigned int at = below;
+             (at < head->layout_end) && (set->opcode[at].value == key.value) && (legal != every); at += 1u)
+        {
+            const TablesClass *const class_ = &set->class_[set->opcode[at].place];
+            if (!class_->alternate)
+            {
+                legal |= tables_class_values(set, class_, low, high, first, last, rules);
+            }
+        }
+        layout = head->layout_end;
+    }
+    return legal;
 }
 
 // For each layout, the call reads the opcode of the encoding and searches the layout's opcodes for the first equal one.

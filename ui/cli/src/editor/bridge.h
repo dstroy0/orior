@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // bridge.h: the bridge between languages as the editor reads it (bridge.c). That is Lstar.klq, each language's .klm,
 // and every ruleset, all in src/cu/transpiler/lstar/protocol/table.
 //

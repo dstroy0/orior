@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // minimap.h: the minimap part: the text drawn small down the editor's right edge. Each word is a bar in its token's
 // color, as the CLI's view passes the lines' bars. A slider that drags marks the part in view. Where every line fits,
 // the map shows them all. Where they do not, it scrolls with the text, and the slider stays over the part in view.

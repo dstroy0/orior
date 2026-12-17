@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 """fraktur.py: the fraktur letters, each a skeleton of broken strokes in font units with y up and the baseline at 0. A
 stroke of a small letter is a minim: a diagonal entry at the top, a straight stem, and a diagonal foot. A bowl is two
 broken halves that meet at a point. A capital is a swash at its left and broken strokes. A Letter of letters.py

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // compositor.h: the layers that make the pixels of a window, and the one way that they move. A compositor holds
 // surfaces, one for each window that the system shows. A surface holds six layers in a fixed order over a grid of tiles
 // 64 pixels on a side. The backdrop is at the bottom and the cursor at the top. A part of the window records what it

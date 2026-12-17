@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // linux_picker.c: the picker of the system on Linux, the FileChooser of the desktop portal. The call asks it for a file
 // to open, a folder, or a file to save, over the session D-Bus in its wire protocol. The answer of the portal
 // comes as the Response signal of the request that it names

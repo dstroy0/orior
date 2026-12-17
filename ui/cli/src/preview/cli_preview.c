@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cli_preview.c: the preview's state, one for the window. It holds the mode, and the view that it is bound to with its
 // path, in a cell with the size of the two. Also the text last arranged, in a cell of its own, the items set out from
 // it, the width they had, and the rectangle's height. Then the scroll top, and when the call last looked at the text.

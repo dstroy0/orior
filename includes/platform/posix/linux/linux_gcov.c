@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // linux_gcov.c: the runtime of gcov's counters for a coverage build of Linux, with no C library. Clang's --coverage
 // gives each object its counters, a constructor that calls llvm_gcov_init, and a writeout that calls the five
 // llvm_gcda_* calls. Clang's own runtime of them (compiler-rt, GCDAProfiling.c) needs the C library. These calls take

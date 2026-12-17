@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // shape_match.c: the match of a pattern's parts against the code's tokens. A word matches a token of its type and its
 // text, and a statement's end any statement's end. A placeholder bound already matches the same tokens again. One not
 // bound tries each end that it can reach, in order, until the rest matches. It reads its brackets and its statements'

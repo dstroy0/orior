@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // vector_test.c: the check of the vector outlines. A path reads into contours of lines, and a close returns to the
 // first point. A quadratic curve, a smooth curve and an arc pass through their known points. A path that the language
 // has no place for is a refusal, and an outline past its room is a refusal.

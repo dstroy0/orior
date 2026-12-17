@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // version_catalog_entries.c: the check of the sections and entries of a version catalog. It finds the faults that
 // stopped the read, and a section that it has no place for, with the sections near its name. Also each alias's form and
 // accessor. Then each library, plugin and bundle in its form, against the versions and libraries that the catalog

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // engine.c: the engine. It holds nvcc's listing read and its operations, the lane operations, and the engine's writing
 // read. Also the ruleset's operations, the engine of a kernel, the orders, and the counts written.
 #include "../../../../../../includes/file_defs/klang/klang.h"

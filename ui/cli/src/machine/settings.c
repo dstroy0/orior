@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // settings.c: a settings file's own keys, the settings that a tree's file does not set, and `${name}` read. Also a
 // chain of files, each of which takes the next, read and written as the window reads it
 #include "../command_line/callback_cfg.h"

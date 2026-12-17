@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// measuring_stick_query.c: the questions of the query, read against the own disassembler of the vendor. The input is
-// the object that the carrier popped out under --diff-output-against-vendor. The gate passed some questions that it
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// measuring_stick_query.c: the questions of the query, read as the own disassembler of the vendor reads them. The input
+// is the object that the carrier popped out under --diff-output-against-vendor. The gate passed some questions that it
 // must block before a series reaches the part. Such a question has a probe instruction that the vendor reads as one of
 // these:
 //   - an illegal instruction;
@@ -23,13 +23,17 @@
 //
 // Every name but that of the disassembler is a blob of the run, in the .qry that QRY names (qry_member.h). The blobs
 // are the list, the code of each question, and the code that the carrier popped for it as `<answers stem>.code`.
-// The list has one question to a line as `<code> <registers> <cases> <answers> <probe> [<launches>]` (run_channel.h).
+// The list has one question to a line as `<code> <registers> <cases> <answers> <probe> [<launches> <case bytes>
+// <record bytes>]` (run_channel.h).
 // The popped code is the code of the question as the part would get it, after the safety word of the carrier.
 //
-// The vendor reads a raw run of encodings (nvdisasm --binary <architecture>) only from the path of a file. Thus the
-// program passes each run to the writer of the run as a stream of the .qry (qry_streamed). It points the vendor at that
-// stream. The writer is the only thing that writes a file, and everything that the vendor prints of a run is a blob of
-// the run.
+// The tables of the vendor for the part print each raw run of encodings as the disassembler prints it (nvdisasm
+// --binary <architecture>). The disassembler runs only to capture the known answers (vendor.c). The tables give a line
+// for each instruction, and no line for one that the vendor keeps silent. They stop at the first that the vendor calls
+// illegal.
+//
+// Before the first reading, the program holds the tables to the known answers of the vendor for the part. It refuses
+// to read where they do not hold. Everything that a run prints is a blob of the run.
 //
 // The program reads each distinct encoding of a probe instruction once. It reads them in as many runs as the host has
 // processors, each on its own reader thread, with the frames and tails. The vendor stops at the first instruction that
@@ -108,6 +112,12 @@ int program_main(int count, char **words)
         }
         return 2;
     }
+    // The tables of the part print every run. They do so only where they give each known answer as the vendor does
+    // (vendor.c), and the call notes why where they do not
+    if (!msq_tables_read())
+    {
+        return 2;
+    }
     const unsigned char *list = NULL;
     unsigned long long list_size = 0ULL;
     if (!qry_member_blob(list_name, &list, &list_size, NULL))
@@ -174,6 +184,16 @@ int program_main(int count, char **words)
             mmgr_line_put(&buffer_line, code_name);
             (void)mmgr_line_finish(&buffer_line);
         }
+        // the launches, then the bytes of a thread's case and of its record. A list line without them gives sizes of 0,
+        // and the probe then reaches no memory
+        unsigned int launches = 0u;
+        unsigned int case_bytes = 0u;
+        unsigned int record_bytes = 0u;
+        if (line_unsigned(&read, &launches) && line_unsigned(&read, &case_bytes) && line_unsigned(&read, &record_bytes))
+        {
+            question->case_bytes = case_bytes;
+            question->record_bytes = record_bytes;
+        }
         question->place = probe_place;
         question->registers = registers;
         question->placed =
@@ -206,26 +226,45 @@ int program_main(int count, char **words)
         if (question->placed)
         {
             const MsqBytes word = {question->word, 16ULL};
-            question->word_index = msq_distinct_index(&place_words, &word);
+            msq_distinct_put(&place_words, &word, &question->word_index);
             const MsqBytes tail = {question->code.bytes + ((question->place + 1ULL) * 16ULL),
                                    question->code.size - ((question->place + 1ULL) * 16ULL)};
-            question->tail_index = msq_distinct_index(&tails, &tail);
+            msq_distinct_put(&tails, &tail, &question->tail_index);
             const MsqBytes prefix = {question->code.bytes, question->place * 16ULL};
-            question->prefix_index = msq_distinct_index(&prefixes, &prefix);
-            question->piece_key[0] = question->prefix_index;
-            question->piece_key[1] = question->tail_index;
-            const MsqBytes key = {(const unsigned char *)question->piece_key, sizeof(question->piece_key)};
-            const size_t before = pieces.count;
-            question->piece_index = msq_distinct_index(&pieces, &key);
-            // the question a frame is first found by gives its bytes
-            if (pieces.count != before)
-            {
-                piece_of[question->piece_index] = place;
-            }
+            msq_distinct_put(&prefixes, &prefix, &question->prefix_index);
         }
         else
         {
-            question->whole_index = msq_distinct_index(&whole_codes, &question->code);
+            msq_distinct_put(&whole_codes, &question->code, &question->whole_index);
+        }
+    }
+    if (!msq_distinct_sorted(&place_words) || !msq_distinct_sorted(&tails) || !msq_distinct_sorted(&prefixes) ||
+        !msq_distinct_sorted(&whole_codes))
+    {
+        return 2;
+    }
+    // a frame is the pair of the distinct code before its probe and the distinct code past it
+    for (size_t place = 0u; place < question_count; place += 1u)
+    {
+        MsqQuestion *const question = &questions[place];
+        if (question->placed)
+        {
+            question->piece_key[0] = question->prefix_index;
+            question->piece_key[1] = question->tail_index;
+            const MsqBytes key = {(const unsigned char *)question->piece_key, sizeof(question->piece_key)};
+            msq_distinct_put(&pieces, &key, &question->piece_index);
+        }
+    }
+    if (!msq_distinct_sorted(&pieces))
+    {
+        return 2;
+    }
+    // the question a frame is first found by gives its bytes, the last one that the walk back from the end meets
+    for (size_t place = question_count; place > 0u; place -= 1u)
+    {
+        if (questions[place - 1u].placed)
+        {
+            piece_of[questions[place - 1u].piece_index] = place - 1u;
         }
     }
     // The reads of the distinct probe encodings, and every frame read whole. A question with no probe has its whole
@@ -342,28 +381,7 @@ int program_main(int count, char **words)
     pool.readings = readings;
     pool.frame_read = frame_read;
     pool.addressed = addressed;
-    const unsigned int processors = msq_processors();
-    const unsigned int threads = (aside_count < processors) ? (unsigned int)aside_count : processors;
-    // Explicit cast reads the cleared cell as the workers of the readers
-    PlatformWorker *const started = (PlatformWorker *)platform_cell_cleared(
-        (size_t)threads + 1u, sizeof(PlatformWorker), platform_place_g_program_owner, 0);
-    unsigned int readers = 0u;
-    for (unsigned int thread = 0u; whole && (started != NULL) && (thread < threads); thread += 1u)
-    {
-        if (!platform_worker_started(&started[thread], msq_pool_worker, &pool))
-        {
-            pool.why = "a reader thread could not be started";
-            EMBED_CALL(embed_atomic_u32_store, EmbedAtomicU32StoreCfg, &pool.failed, 1);
-            break;
-        }
-        readers += 1u;
-    }
-    for (unsigned int thread = 0u; thread < readers; thread += 1u)
-    {
-        platform_worker_joined(&started[thread]);
-    }
-    platform_cell_released(started, platform_place_g_program_owner);
-    whole = whole && (started != NULL) && !EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &pool.failed);
+    whole = whole && msq_pool_ran(&pool);
     const unsigned long long accumulated_calls = reader.calls;
     platform_cell_released(reader.output, platform_place_g_program_owner);
     platform_cell_released(reader.raw, platform_place_g_program_owner);
@@ -391,9 +409,8 @@ int program_main(int count, char **words)
         {
             EngineNote engine_note;
             engine_note_begun(&engine_note);
-            mmgr_line_put(&engine_note.line, "orior_measuring_stick_query: the vendor's disassembler ");
-            mmgr_line_put(&engine_note.line, s_nvdisasm);
-            mmgr_line_put(&engine_note.line, " could not be run, or there was no memory: ");
+            mmgr_line_put(&engine_note.line, "orior_measuring_stick_query: a reading did not finish, or there was no "
+                                             "memory: ");
             mmgr_line_put(&engine_note.line, (pool.why != NULL) ? pool.why : "the work could not be queued");
             mmgr_line_ch(&engine_note.line, '\n');
             engine_note_written(&engine_note);
@@ -481,8 +498,13 @@ int program_main(int count, char **words)
         char why[256] = "";
         unsigned int clearing = 0u;
         unsigned long long reached = 0ULL;
+        // the registers that the probe writes, read from its encoding: a predicate it writes can print before them
+        unsigned long long low = 0ULL;
+        unsigned long long high = 0ULL;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &low, .src = question->word, .bytes = 8u);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &high, .src = question->word + 8u, .bytes = 8u);
         MsqRegisters written;
-        msq_registers_written(body, &written);
+        msq_registers_encoded(msq_tables(), low, high, body, &written);
         long long overwritten = -1;
         if (question->placed)
         {
@@ -534,12 +556,16 @@ int program_main(int count, char **words)
         else if (overwritten >= 0)
         {
             VerbaLinea buffer_line = mmgr_line_over(why, sizeof(why));
-            mmgr_line_put(&buffer_line, "the vendor reads R");
-            mmgr_line_decimal_signed(&buffer_line, overwritten);
+            // a uniform register stands at MSQ_UNIFORM_FIRST past its number in the set
+            const int uniform = overwritten >= (long long)MSQ_UNIFORM_FIRST;
+            mmgr_line_put(&buffer_line, uniform ? "the vendor reads UR" : "the vendor reads R");
+            mmgr_line_decimal_signed(&buffer_line,
+                                     uniform ? (overwritten - (long long)MSQ_UNIFORM_FIRST) : overwritten);
             mmgr_line_put(&buffer_line, " written at the probe, a register the code after it addresses memory through");
             (void)mmgr_line_finish(&buffer_line);
         }
-        else if ((body[0] != '\0') && msq_memory(body))
+        else if ((body[0] != '\0') && msq_memory(body) &&
+                 !msq_access_bounded(msq_tables(), question, &frame->listing, body))
         {
             VerbaLinea buffer_line = mmgr_line_over(why, sizeof(why));
             mmgr_line_put(
@@ -550,9 +576,9 @@ int program_main(int count, char **words)
         if ((why[0] == '\0') && (type == MSQ_READ))
         {
             // the probe read clear: a legal instruction that is no control transfer and names no register past the
-            // count. It overwrites no register that the code addresses memory through, and reaches no memory. The
-            // program reports it to the teacher with its encoding. Its conference admits it where the gate blocks its
-            // unknown key (overseer.h)
+            // count. It overwrites no register that the code addresses memory through. It reaches no memory, or only
+            // the case or the record of its thread (msq_access_bounded). The program reports it to the teacher with its
+            // encoding. Its conference admits it where the gate blocks its unknown key (overseer.h)
             msq_clear_reported(&verdicts, question, body, question->word);
         }
         if (why[0] == '\0')
@@ -560,12 +586,8 @@ int program_main(int count, char **words)
             continue;
         }
         gated_count += gated_question ? 0u : 1u;
-        // the blocked encoding, the question's own code at its probe
-        const unsigned char *code = NULL;
-        unsigned long long code_size = 0ULL;
-        const int coded = qry_member_blob(question->code_name, &code, &code_size, NULL) &&
-                          (question->place < (code_size / 16ULL)) && (((question->place * 16ULL) + 16ULL) <= code_size);
-        msq_gate_reported(&verdicts, question, coded ? (code + (question->place * 16ULL)) : NULL, why, clearing);
+        // the blocked encoding, the probe as it reaches the part with the safety word on it. The cross read that word
+        msq_gate_reported(&verdicts, question, question->word, why, clearing);
     }
     const unsigned long long readings_count =
         accumulated_calls + EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &pool.calls);

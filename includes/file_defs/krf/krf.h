@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // krf.h: the removals of a part, its .krf (krf.oracle.tsv), a k-file that people read and write (kfile_lines.h). It
 // has a row for each row that a k-file of the part let go and did not put back: `removed <type> <query> <reason>
 // <row>`. That is the type of the k-file that the row left, the run that let it go, why, and the whole text of the row.

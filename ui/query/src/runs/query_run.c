@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // query_run.c: a query run (qry_member.h): its folder, its .qry, its writer's process, whether it joined, and the files
 // it read and may leave. Every process that a loop starts reaches the run by QRY. A run's .qry contains everything the
 // run did and every file it ran against. It holds each file as the run read it, and as the run left each one that it

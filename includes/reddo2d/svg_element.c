@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // svg_element.c: one step of the walk of an SVG document, at one element. An element is a row of a table in the order
 // of the names, which a binary search finds (svg_style.c). An element with no row does not draw. The step takes the
 // style, the transform and the group of the element. A container opens on the stack of the walk, and a shape goes in

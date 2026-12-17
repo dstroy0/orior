@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cli_raster.c: the pages as pixels, for a printer that takes no PDF. The call draws each on white at the printer's
 // resolution, in the system's monospace font. It uses the font's own bold and italic, or makes them from the regular
 // face. A page on its side turns onto the paper as it feeds

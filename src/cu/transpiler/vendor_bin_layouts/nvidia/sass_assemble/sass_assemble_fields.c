@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // sass_assemble_fields.c: the fields. They are bits written, and a register's, a constant's, an address's and an
 // operand's value. Also the fields of a type and the field at a place, and the places of an instruction found. Last,
 // the high word written, and the control word made safe.

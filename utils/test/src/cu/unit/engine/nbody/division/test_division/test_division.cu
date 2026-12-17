@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_division.cu: the division program's writer, a static helper of division.cu reached through its wrapper, and the program it writes:
 // a voxel size of zero refused, every step written, the scale constants divided by the common unit and the outputs at their steps
 #include "engine/nbody/division/division_wrap.cu"

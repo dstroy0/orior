@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // raster_test.c: the raster's check. A raster made is clear. A fill colors its rectangle and nothing about it, stops at
 // the raster's sides and blends by its alpha. A mask blends by its coverage inside the clip. Two rectangles meet in
 // their overlap, and a round fill leaves its corners short.

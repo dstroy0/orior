@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // max_tree_objects_test.cu: the objects of the max tree on the device (max_tree_objects), with the engine linked into
 // the program. Each case builds a seeded residual of positive blobs over a negative background, and runs the objects
 // with its grade off and on. The mass of each body must equal the count of the voxels that carry its peak as their

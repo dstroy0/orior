@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // fill_comment.c: a block comment of documentation written again whole. The call reads its lines without their stars,
 // and keeps the opening and the closing lines' text where they contain any. It splits them into paragraphs at blank
 // lines and at each tag. It fills each paragraph's words under ` * `, and lines up each run of tags of one type. That

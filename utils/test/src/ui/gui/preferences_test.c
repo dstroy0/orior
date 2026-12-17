@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // preferences_test.c: Preferences's check. It checks the zoom's steps, the opacities' ends, and each row as a sentence.
 // The keys and presses mark and move what they name. The part draws one section at a time, and the brightness of each
 // thing tells them apart. Last come the colors' grid, a value typed as hex that the grid takes, and one that is no

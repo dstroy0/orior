@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // posix_container.c: the command line's calls on the POSIX systems. The container is this process and every process
 // under it in the system's list, less what it started outside. Each member is its own process group. The calls end
 // every member, first by request and then by force. They also give this process's folder, words and sockets. Each

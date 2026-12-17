@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // framebuffer.c: a window's rasters. The two framebuffers are the two segments of the frames ring: the window draws
 // one while the display shows the other. The ground's two rasters are the two segments of the background ring: the
 // window draws from one while a paint draws into the other. A ring keeps its state beside its bytes. Thus nothing but

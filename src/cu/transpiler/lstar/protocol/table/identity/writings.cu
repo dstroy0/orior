@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // writings.cu: the writings of the part (Open 1). The forms of the machine file put at the probe place and read against
 // every relation. Then the arrangements of the .kdm and of the descent written from the writings found and put at their
 // operator's link. Last, the ruleset's words of one precept looked for among the writings found

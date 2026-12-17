@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // rename.h: Rename Symbol's box over the name at the cursor. The box selects the name in it as it opens, and typed text
 // goes over the selection and after it. Backspace erases, Enter accepts the new name, and Escape closes the box. Every
 // key and all text go to the box first while it is open, and a press off it closes it (rename.c)

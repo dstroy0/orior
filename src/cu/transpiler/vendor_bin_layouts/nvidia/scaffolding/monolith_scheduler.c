@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // monolith_scheduler.c: the scheduler bits that the compiler of NVIDIA writes, read from its cubins and gathered by
 // operation. The program reads no listing and runs no disassembler. It reads the code sections of each cubin from the
 // ELF, and our reader names each instruction through the machine file. The program reads its bits 105 to 127 through

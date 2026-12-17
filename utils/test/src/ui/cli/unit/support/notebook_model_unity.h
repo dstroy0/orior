@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // notebook_model_unity.h: the notebook suites' reads of a model's movable cells: a cell, an output, a gone cell and the
 // row a cell starts at read by copy, a cell written back, and whether the outputs' texts contain a text
 #ifndef NOTEBOOK_MODEL_UNITY_H

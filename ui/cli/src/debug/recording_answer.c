@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // recording_answer.c: what the replay answers. That is the threads, the stack, a frame's names and their values, a name
 // looked up, and the exception raised at a step. Also a move and the stop it ends at. Last, orior's own two: a name's
 // history through the run, and a step gone to

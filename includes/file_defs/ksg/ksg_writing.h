@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // ksg_writing.h: a whole file in one write, with its seal where ksg seals its type. The writer puts the file and its
 // seal each beside its place, under a name of its own, and makes them durable. Then it moves them into place, the file
 // first and then its seal. A write that fails thus leaves the file and its old seal as they were. A cut between the two

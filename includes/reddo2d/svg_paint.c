@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // svg_paint.c: the paint of the shapes of an SVG document into a raster. Each shape gives its outline in its units
 // (svg_outline.c), and the outline of its stroke from that (vector_stroke.c). A transform moves both into the pixels
 // of the raster, and a fill gives the cover of each. Each row of a cover takes the color of its paint times the cover.

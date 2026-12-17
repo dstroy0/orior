@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // reach.c: the windows stored in orior's home, each in a file of its own, written beside and moved into place whole.
 // Also a command sent to the window open on a tree, with its answer waited for on a channel of the command's own
 #include "reach.h"
@@ -476,9 +476,9 @@ static void reach_wake(const ReachCtx *args)
 // land yet
 static int reach_popped(CliReachCommand **command_out, embed_word *stamp_out)
 {
-    if (!cli_ticket_pushed(&s_interface.ring,
-                           EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &s_interface.taken),
-                           stamp_out))
+    if (!ticket_order_pushed(&s_interface.ring,
+                             EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &s_interface.taken),
+                             stamp_out))
     {
         return 0;
     }
@@ -555,14 +555,14 @@ static int reach_received(const CliCommsRecvCfg *args)
     command.ran = 0;
     EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &command.done, .value = 0u);
     const embed_u32 ticket = EMBED_ATOMIC_ADD_32(&s_interface.ticket, 1u);
-    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     // Explicit cast carries the command's address as the pass's entry
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&command;
     embed_word seen = 0u;
     for (;;)
     {
         const unsigned int room = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_interface.room);
-        if (cli_ticket_room(&s_interface.ring, ticket) &&
+        if (ticket_order_room(&s_interface.ring, ticket) &&
             EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &s_interface.turnstiles, address,
                        &s_interface.ring, stamp, &seen))
         {

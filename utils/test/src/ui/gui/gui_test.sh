@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # gui_test.sh: the window's C checked, and one check alone opens a window of its own. ui/cli/build.sh builds the
 # command line's library for this machine. The script compiles the view's modules, the window's, its system body and
 # the checks' cli_check.c once, on all processors. It compiles each *_test.c here and links it against them and the

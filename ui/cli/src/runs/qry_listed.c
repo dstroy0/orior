@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // qry_listed.c: the Runs pane's rows. The tree's folders of runs come from one walk of the tree's files. The call walks
 // them again only where the watch lost changes. The watch passes the folder of each run or overseer.txt that it sees in
 // a write, through a ring that the window's thread drains. It also marks the list stale.

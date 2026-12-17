@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #include "blosc.h"
 #include "../../../src/cu/engine/engine_note.h"
 #include "../../platform/platform.h"
+#include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
 
 #define BLOSC_HEADER_BYTES 16ULL
@@ -46,12 +47,6 @@ typedef struct
 
 static const EngineCodec blosc_engine_codecs[BLOSC_CODEC_COUNT] = {
     ENGINE_CODEC_BLOSCLZ, ENGINE_CODEC_LZ4, ENGINE_CODEC_SNAPPY, ENGINE_CODEC_ZLIB, ENGINE_CODEC_ZSTD};
-
-static unsigned long long blosc_word(const unsigned char *at)
-{
-    return (unsigned long long)at[0u] | ((unsigned long long)at[1u] << 8u) | ((unsigned long long)at[2u] << 16u) |
-           ((unsigned long long)at[3u] << 24u);
-}
 
 static unsigned long long blosc_transpose(unsigned long long word)
 {
@@ -120,7 +115,8 @@ static int blosc_stream(const BloscChunk *chunk, unsigned long long *at, unsigne
     {
         return 0;
     }
-    const unsigned long long packed_bytes = blosc_word(chunk->chunk + *at);
+    const unsigned long long packed_bytes =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = chunk->chunk + *at, .width = MMGR_ENDIAN_32);
     const unsigned long long packed_from = *at + BLOSC_START_BYTES;
     if (packed_bytes > (chunk->chunk_bytes - packed_from))
     {
@@ -139,7 +135,9 @@ static int blosc_stream(const BloscChunk *chunk, unsigned long long *at, unsigne
 
 static int blosc_block(const BloscChunk *chunk, unsigned long long block)
 {
-    const unsigned long long start = blosc_word(chunk->chunk + BLOSC_HEADER_BYTES + (block * BLOSC_START_BYTES));
+    const unsigned long long start =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg,
+                   .src = chunk->chunk + BLOSC_HEADER_BYTES + (block * BLOSC_START_BYTES), .width = MMGR_ENDIAN_32);
     if ((start < chunk->streams_from) || (start >= chunk->chunk_bytes))
     {
         return 0;
@@ -204,9 +202,12 @@ long long blosc_decode(const BloscDecodeRequest *request)
     }
     const unsigned int flags = header[2u];
     const unsigned long long element_bytes = header[3u];
-    const unsigned long long total_bytes = blosc_word(header + 4u);
-    const unsigned long long block_bytes = blosc_word(header + 8u);
-    const unsigned long long chunk_bytes = blosc_word(header + 12u);
+    const unsigned long long total_bytes =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = header + 4u, .width = MMGR_ENDIAN_32);
+    const unsigned long long block_bytes =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = header + 8u, .width = MMGR_ENDIAN_32);
+    const unsigned long long chunk_bytes =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = header + 12u, .width = MMGR_ENDIAN_32);
     const unsigned int both_shuffles = BLOSC_FLAG_SHUFFLE | BLOSC_FLAG_BIT_SHUFFLE;
     if ((version != BLOSC_FORMAT_VERSION) || (chunk_bytes != bytes->in_bytes) ||
         ((flags & BLOSC_FLAG_RESERVED) != 0u) || ((flags & both_shuffles) == both_shuffles) ||
@@ -348,7 +349,8 @@ long long blosclz_decode(const EngineBytesRequest *request)
             {
                 return ENGINE_BYTES_ERROR;
             }
-            distance = ((unsigned long long)in[at] << 8u) + (unsigned long long)in[at + 1ULL] + BLOSCLZ_FAR_BASE + 1ULL;
+            distance = EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = in + at, .width = MMGR_ENDIAN_16) +
+                       BLOSCLZ_FAR_BASE + 1ULL;
             at += 2ULL;
         }
         if ((length > (capacity - written)) || (distance > written) || (at >= in_bytes))

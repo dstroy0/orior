@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // servers_calls.c: the call hierarchy. Its top is the function at a place, as its server finds it where the server
 // answers for calls. Else it is as the tree's leaves give it, where the file's grammar names its functions and regions
 // (symbols_calls.c). Then come the functions that call a function, or that it calls. Each has the places of its calls,

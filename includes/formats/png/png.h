@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // png.h: a PNG file read into a raster. The call reads each color type at each bit depth, with Adam7 or without
 // it. A palette's alpha and the one clear color of gray or of RGB give alpha. The raster takes the image at its own
 // size, or at the largest size inside a bound with the same shape. A smaller raster takes the mean of each box of

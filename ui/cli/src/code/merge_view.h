@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // merge_view.h: a file that a merge left in conflict, read from the marks that git writes in it. Git writes <<<<<<<
 // before the open branch's lines. It writes ||||||| before the lines that both came from, where it writes them at all.
 // Then ======= goes before the lines that the merge brought in, and >>>>>>> after them. A conflict that git did not

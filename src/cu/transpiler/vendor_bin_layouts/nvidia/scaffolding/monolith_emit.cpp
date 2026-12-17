@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // monolith_emit.cpp: the monolith (monolith.cu), a block at a time, checked against what our compiler writes.
 //
 // NVIDIA's listing of the tagged build is the answer key. The instructions between tag n and tag n + 1 are its writing

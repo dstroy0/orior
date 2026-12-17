@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // scheduler_check.c: the check of a round against P13 on the dry carrier of the run channel. The dry carrier writes
 // each question in the order that the channel gives it, and answers none.
 //
@@ -62,6 +62,8 @@ static void check_that(int passed, const char *what)
 }
 
 #define CHECK_QUESTIONS 300u
+// the questions of the round that the faulted table splits
+#define CHECK_SPLIT 20u
 // the questions of the round that the faulting carrier carries
 #define CHECK_FAULTED 8u
 // the first question of the two rounds that the carrier that follows carries, each round CHECK_FAULTED questions
@@ -78,6 +80,59 @@ static unsigned int check_records_counted(const char *name)
         counted += (s_gathered[at] == '\n') ? 1u : 0u;
     }
     return counted;
+}
+
+// The count of the records of `name` in the run, read from its start. A record with an empty blob counts too
+static unsigned int check_named_counted(const char *name)
+{
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    unsigned long long at = 0ULL;
+    const QryRecord *record = NULL;
+    unsigned int counted = 0u;
+    while (qry_member_read(&at, &record))
+    {
+        counted +=
+            ((record->name_length == length) &&
+             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = QRY_RECORD_NAME(record), .other = name, .bytes = length) == 0))
+                ? 1u
+                : 0u;
+    }
+    return counted;
+}
+
+// The number of each question on the list of the last round that the channel passed, read off the code of each in the
+// run. The numbers go into `written`, at max `room` of them. The return is the count read
+static unsigned int check_listed(unsigned int *written, unsigned int room)
+{
+    unsigned int written_count = 0u;
+    const unsigned char *list = NULL;
+    unsigned long long list_size = 0ULL;
+    const int listed = qry_member_blob("questions.txt", &list, &list_size, NULL);
+    check_that(listed, "the dry channel passed its list to the run's buffer");
+    unsigned long long at_line = 0ULL;
+    while (listed && (at_line < list_size) && (written_count < room))
+    {
+        const unsigned char *const line_end = (const unsigned char *)EMBED_CALL(
+            memor.chr, MemoriaCfg, .src = list + at_line, .bytes = (size_t)(list_size - at_line), .val = '\n');
+        const size_t line_length =
+            (line_end != NULL) ? (size_t)(line_end - (list + at_line)) : (size_t)(list_size - at_line);
+        char line[256];
+        const size_t copied = (line_length < (sizeof(line) - 1u)) ? line_length : (sizeof(line) - 1u);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line, .src = list + at_line, .bytes = copied);
+        line[copied] = '\0';
+        at_line += (unsigned long long)line_length + 1ULL;
+        char code_name[256];
+        const unsigned char *code = NULL;
+        unsigned long long code_size = 0ULL;
+        PlatformFields scanned;
+        if (((platform_fields_text(&scanned, line) && platform_field_word(&scanned, code_name, 256u))) &&
+            qry_member_blob(code_name, &code, &code_size, NULL) && (code_size >= 2ULL))
+        {
+            written[written_count] = (unsigned int)code[0] | ((unsigned int)code[1] << 8u);
+            written_count += 1u;
+        }
+    }
+    return written_count;
 }
 
 int program_main(int count, char **words)
@@ -143,34 +198,7 @@ int program_main(int count, char **words)
 
     // the order the dry channel passed them in, read back off each question's code in the run
     unsigned int written[CHECK_QUESTIONS];
-    unsigned int written_count = 0u;
-    const unsigned char *list = NULL;
-    unsigned long long list_size = 0ULL;
-    const int listed = qry_member_blob("questions.txt", &list, &list_size, NULL);
-    check_that(listed, "the dry channel passed its list to the run's buffer");
-    unsigned long long at_line = 0ULL;
-    while (listed && (at_line < list_size) && (written_count < CHECK_QUESTIONS))
-    {
-        const unsigned char *const line_end = (const unsigned char *)EMBED_CALL(
-            memor.chr, MemoriaCfg, .src = list + at_line, .bytes = (size_t)(list_size - at_line), .val = '\n');
-        const size_t line_length =
-            (line_end != NULL) ? (size_t)(line_end - (list + at_line)) : (size_t)(list_size - at_line);
-        char line[256];
-        const size_t copied = (line_length < (sizeof(line) - 1u)) ? line_length : (sizeof(line) - 1u);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line, .src = list + at_line, .bytes = copied);
-        line[copied] = '\0';
-        at_line += (unsigned long long)line_length + 1ULL;
-        char code_name[256];
-        const unsigned char *code = NULL;
-        unsigned long long code_size = 0ULL;
-        PlatformFields scanned;
-        if (((platform_fields_text(&scanned, line) && platform_field_word(&scanned, code_name, 256u))) &&
-            qry_member_blob(code_name, &code, &code_size, NULL) && (code_size >= 2ULL))
-        {
-            written[written_count] = (unsigned int)code[0] | ((unsigned int)code[1] << 8u);
-            written_count += 1u;
-        }
-    }
+    const unsigned int written_count = check_listed(written, CHECK_QUESTIONS);
     check_that(written_count == CHECK_QUESTIONS, "the dry channel passed every question of the round");
     // in each process, the questions that settle three come first, in the order of the round, then the rest
     int ordered = 1;
@@ -188,6 +216,40 @@ int program_main(int count, char **words)
         }
     }
     check_that(ordered, "the max settling first, and the order passed between equals");
+
+    // the faulted table splits a round. The probe of question 5 and that of question 12 have an opcode class that the
+    // table names. The two go in a round of their own after the others, and that round is the last that the channel
+    // lists
+    {
+        char table[RUN_PATH_MAX_LEN];
+        VerbaLinea table_line = mmgr_line_over(table, sizeof(table));
+        mmgr_line_put(&table_line, words[1]);
+        mmgr_line_put(&table_line, ".faulted.txt");
+        (void)mmgr_line_finish(&table_line);
+        static const char s_faulted_lines[] = "0000000000000005 0000000000000000 instruction\n"
+                                              "000000000000000c 0000000000000000 exception\n";
+        check_that(qry_member_filed(table, s_faulted_lines, sizeof(s_faulted_lines) - 1u) != 0ULL,
+                   "the faulted table of the check goes into the run");
+        const char *const faulting_table[] = {"dry", "--gated", "gated.txt", "--faulted", table, NULL};
+        check_that(run_channel_open(faulting_table, 1000000ULL) == 1, "the channel with a faulted table opens");
+        unsigned int settled_once[CHECK_SPLIT];
+        for (unsigned int at = 0u; at < CHECK_SPLIT; at += 1u)
+        {
+            settled_once[at] = 1u;
+        }
+        (void)scheduler_round(question, settled_once, CHECK_SPLIT);
+        run_channel_close();
+        unsigned int last_round[CHECK_SPLIT];
+        const unsigned int last_count = check_listed(last_round, CHECK_SPLIT);
+        check_that((last_count == 2u) && (last_round[0] == 5u) && (last_round[1] == 12u),
+                   "the questions of a faulted class go last, in a round of their own");
+        unsigned int split_gated = 0u;
+        for (unsigned int at = 0u; at < CHECK_SPLIT; at += 1u)
+        {
+            split_gated += (pool[at].outcome == RUN_GATED) ? 1u : 0u;
+        }
+        check_that(split_gated == CHECK_SPLIT, "each question of the split round is put once, and reads gated");
+    }
 
     // the halt inside a round: the check's carrier puts a panic on the line as it carries the round's first process
     // and ends with it. The questions from the third on are the round, so that the conferences of the first two stay
@@ -309,8 +371,14 @@ int program_main(int count, char **words)
         {
             even[at] = 1u;
         }
+        const unsigned int called_before = check_named_counted(QRY_STANDBY_CALLED);
+        const unsigned int standby_ends = check_named_counted(QRY_STANDBY_END);
         const unsigned int carried = scheduler_round(question + 2, even, CHECK_FAULTED);
+        check_that(check_named_counted(QRY_STANDBY_CALLED) == (called_before + 1u),
+                   "the process after the fault is a carrier on standby, called by the channel");
         run_channel_close();
+        check_that(check_named_counted(QRY_STANDBY_END) == (standby_ends + 1u),
+                   "the close of the channel ends each carrier on standby");
         check_that(!run_channel_panic_ruled() && (run_channel_on_line() == 0ULL),
                    "a fault ruled the question's own instruction closes the line, and the run goes on");
         unsigned int fresh = 0u;

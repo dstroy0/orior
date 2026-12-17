@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // What the cycle_{sweep,launch}.cu pieces share: its includes, types and the functions one piece calls in another
 #ifndef CYCLE_INTERNAL_H
 #define CYCLE_INTERNAL_H
@@ -99,7 +99,7 @@ __device__ static inline void cycle_rows_multiply(const unsigned int *row, unsig
     for (unsigned int tap = 0u; tap < taps; tap += 1u)
     {
         const unsigned int sample = (unsigned int)source[fold[tap]];
-#pragma unroll
+        EMBED_UNROLL(ROWS)
         for (unsigned int each = 0u; each < ROWS; each += 1u)
         {
             cycle_multiply_add(row[(each * taps) + tap], sample, sum[each][0], sum[each][1], sum[each][2]);
@@ -117,7 +117,7 @@ __device__ static inline void cycle_rows_land(const CycleLaunch &launch, const D
     for (unsigned int input_limb = 0u; input_limb < sweep.in_limbs; input_limb += 1u)
     {
         unsigned int sum[ROWS][3];
-#pragma unroll
+        EMBED_UNROLL(ROWS)
         for (unsigned int each = 0u; each < ROWS; each += 1u)
         {
             sum[each][0] = 0u;
@@ -136,7 +136,7 @@ __device__ static inline void cycle_rows_land(const CycleLaunch &launch, const D
                                 line],
                 fold, sum);
         }
-#pragma unroll
+        EMBED_UNROLL(ROWS)
         for (unsigned int each = 0u; each < ROWS; each += 1u)
         {
             const unsigned int at = first_row + each + input_limb;

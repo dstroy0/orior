@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cubin_run.c: a question carried to the part. The carrier puts its code in the container that the system accepted, and
 // checks it against cubin_safe on the host. Then it runs it over its cases, a thread a case. This is the carrier of the
 // run channel for a part behind NVIDIA's driver (run_channel.h).
@@ -109,9 +109,24 @@
 #include "cubin_run/cubin_run_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
+// The pool of the program. It holds the vendor's tables for the gate on the persistent tier, about 20 MB for sm_86. It
+// also holds the staging region of the device, 16 MiB, and the cells of a round. The default pool of 64 MiB does not
+// hold the three together
+const unsigned long long g_program_pool_bytes = 1ULL << 27u;
+
+// The stack of each device thread of the carrier. The system keeps it for every thread that the part holds at once.
+// The code of a question has no calls, and the widest frame of the platform, that of cellul.find, takes 1344 bytes on
+// sm_86. Thus 2 KiB keeps the carrier near 140 MiB of stack on sm_86, and carriers on standby fit beside it
+const unsigned long long g_device_stack_bytes = 2048ULL;
+
 // the names of the gated list and of the lessons, empty where the words name none
 static char s_gated_name[CUBIN_RUN_INPUT_NAME];
 static char s_lessons_name[CUBIN_RUN_INPUT_NAME];
+
+// the serial of a carrier on standby (--standby), empty where the process is not on standby. The place in the run that
+// its wait starts from
+static char s_standby_serial[CUBIN_RUN_INPUT_NAME];
+static unsigned long long s_standby_place;
 
 // the bounds of the line that reports where the time of a round went
 #define CUBIN_RUN_CLOCKS_LINE 320u
@@ -290,6 +305,59 @@ static int cubin_run_round_followed(const char *list_name, unsigned long long at
     }
 }
 
+// The wait of a carrier on standby for its call. The call reads the run from s_standby_place on. The record
+// QRY_STANDBY_CALLED with the text s_standby_serial calls it, and the return is 1. The record QRY_STANDBY_END, or a
+// writer that stops, ends it, and the return is 0
+static int cubin_run_standby_called(void)
+{
+    const size_t length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_standby_serial, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    unsigned long long at = s_standby_place;
+    for (;;)
+    {
+        const QryRecord *record = NULL;
+        while (qry_member_read(&at, &record))
+        {
+            if (cubin_run_record_named(record, QRY_STANDBY_CALLED) && (record->blob_length == length) &&
+                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = QRY_RECORD_BLOB(record), .other = s_standby_serial,
+                            .bytes = length) == 0))
+            {
+                return 1;
+            }
+            if (cubin_run_record_named(record, QRY_STANDBY_END))
+            {
+                return 0;
+            }
+        }
+        if (!qry_member_viewed_writing(s_run))
+        {
+            return 0;
+        }
+        platform_paused(1u);
+    }
+}
+
+// A carrier on standby: the driver opened at the start, then the wait for the call. A fault of another process can
+// lose the context of the part. Thus the call waits on the device once after the call, before the first round. It
+// then loads the gated list and the lessons again. The return is 1 where the carrier can carry the round
+static int cubin_run_standby_ready(void)
+{
+    if (!cubin_run_driver_opened(1) || !cubin_run_standby_called())
+    {
+        return 0;
+    }
+    if (!platform_device_waited())
+    {
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "the carrier on standby lost its context before its call");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
+        return 0;
+    }
+    return cubin_run_inputs_loaded();
+}
+
 int program_main(int count, char **words)
 {
     // the run: every input after comes from it, and every answer goes to it. A live run's record of what the part got
@@ -347,6 +415,27 @@ int program_main(int count, char **words)
             words[2] = words[0];
             words += 2;
             count -= 2;
+            continue;
+        }
+        // --standby <serial> <place> puts a live carrier that follows its list on standby (QRY_STANDBY_CALLED)
+        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[1], .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                       .other = "--standby", .ci = EMBED_FALSE))
+        {
+            if ((count < 4) || !cubin_run_name_kept(s_standby_serial, words[2]))
+            {
+                {
+                    EngineNote engine_note;
+                    engine_note_begun(&engine_note);
+                    mmgr_line_put(&engine_note.line, "--standby names no serial and place");
+                    mmgr_line_ch(&engine_note.line, '\n');
+                    engine_note_written(&engine_note);
+                }
+                return 2;
+            }
+            s_standby_place = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[3], .end = NULL, .base = 10);
+            words[3] = words[0];
+            words += 3;
+            count -= 3;
             continue;
         }
         // --faulted <path> names the faulted table of the part, a file of the tree. It comes before --gated, which
@@ -453,7 +542,19 @@ int program_main(int count, char **words)
                 "orior_cubin_run <machine file> <layout> <code> <registers> <cases> <answers> <probe> [<launches> "
                 "[<threads> <blocks>]]\norior_cubin_run <machine file> <layout> --list|--follow <list>\n"
                 "orior_cubin_run [--dry [--full|--query|--gate-check|--diff-output-against-vendor]...] [--faulted "
-                "<path>] [--gated <file>] [--lessons <file>] <machine file> ...");
+                "<path>] [--gated <file>] [--lessons <file>] [--standby <serial> <place>] <machine file> ...");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
+        return 2;
+    }
+    // a carrier on standby is live, and follows its list
+    if ((s_standby_serial[0] != '\0') && (s_dry || !followed))
+    {
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "--standby needs a live carrier with --follow");
             mmgr_line_ch(&engine_note.line, '\n');
             engine_note_written(&engine_note);
         }
@@ -487,7 +588,8 @@ int program_main(int count, char **words)
     }
     // the gate reads every instruction of every question against the forms, and finds the places of the forms once
     sass_encoding_places_built(&s_machine);
-    // the vendor's instruction set for the part, where the tables step pulled it, for the gate's rule 13
+    // the vendor's instruction set for the part, where the tables step pulled it. It gives the gate's rule 13, and the
+    // longest stall of a probe that the safety word and rule 2 read
     cubin_safe_tables_read(s_machine.part);
     // the clock the part named beside the machine file, where it names one and the listener answers. A dry run takes
     // the part out, and opens nothing of it
@@ -523,7 +625,14 @@ int program_main(int count, char **words)
     // The list carried in this process. With --follow, the carrier then passes QRY_ROUND_CARRIED, and waits in the
     // run for the next record of the list. That is the next round, and the carrier carries it in this same process,
     // with the gated list and the lessons loaded again. A round that faulted the part or hung ends the process, as
-    // with --list
+    // with --list.
+    //
+    // A carrier on standby opens the driver first, and waits for its call before the first round
+    if ((s_standby_serial[0] != '\0') && !cubin_run_standby_ready())
+    {
+        cubin_run_job_released();
+        return QRY_STANDBY_UNCARRIED;
+    }
     char clocks_text[CUBIN_RUN_CLOCKS_LINE];
     int carried = 0;
     int next = 1;

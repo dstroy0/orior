@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 """harness.py window: the released window started, ended, watched, pictured and measured. On Windows the calls go
 through harness_win32.py, and on an X11 display through harness_x11.py, which has the same calls (screen()).
 
@@ -382,7 +382,7 @@ def cmd_click(a):
     process_id, handle, _ = found
     moved =[(a.to[0], a.to[1])] if a.to else []
     for _ in range(a.count):
-        win.pointer_sent(handle, a.x, a.y, True, True, moved, a.button)
+        win.pointer_sent(handle, a.x, a.y, True, True, moved, a.button, a.hold)
     print("window %d pressed the %s button %d times at %d,%d%s" % (process_id, a.button, a.count, a.x, a.y,
                                                                    (" to %d,%d" % tuple(a.to)) if a.to else ""))
     return 0
@@ -1736,6 +1736,7 @@ def register(sub):
     p.add_argument("--to", type=int, nargs=2, metavar=("X", "Y"), help="where the press is dragged to before the release")
     p.add_argument("--count", type=int, default=1, help="how many presses in a row, two for a word, three for a line")
     p.add_argument("--button", choices=("left", "right", "middle"), default="left", help="the button pressed")
+    p.add_argument("--hold", nargs="+", default=(), choices=("Shift", "Mod", "Ctrl", "Alt"), help="the modifiers held down through the click, as Shift for a click that extends a selection")
     p.add_argument("--id", type=int, default=0, help="the window's process, the started one where 0")
     p.add_argument("--title", default="", help="another window of the process by its title, as Preferences")
     p.set_defaults(fn=cmd_click)

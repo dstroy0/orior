@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // hdf5_heap.c: the fractal heap, version 2 B-trees and dense links
 #include "../../platform/platform.h"
 #include "embed_types.h"
@@ -120,11 +120,15 @@ static int hdf5_heap_locate(Hdf5File *file, const Hdf5Heap *heap, unsigned long 
         }
         const int sound = (EMBED_CALL(memor.cmp, MemoriaCfg, .src = node, .other = "FHIB", .bytes = 4u) == 0) &&
                           (node[4u] == 0u) && hdf5_sealed(node, (size_t)bytes) &&
-                          (hdf5_little(&node[5u], file->offset_bytes) == heap->header) &&
-                          (hdf5_little(&node[5u + file->offset_bytes], heap->position_bytes) == base_offset);
+                          (EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &node[5u],
+                                      .width = (mmgr_endian_width)file->offset_bytes) == heap->header) &&
+                          (EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &node[5u + file->offset_bytes],
+                                      .width = (mmgr_endian_width)heap->position_bytes) == base_offset);
         const unsigned long long entry = ((unsigned long long)row * heap->width) + column;
-        const unsigned long long child =
-            sound ? hdf5_little(&node[head + (size_t)(entry * file->offset_bytes)], file->offset_bytes) : 0ULL;
+        const unsigned long long child = sound ? EMBED_CALL(parva_extremitas.rd, EndianCfg,
+                                                            .src = &node[head + (size_t)(entry * file->offset_bytes)],
+                                                            .width = (mmgr_endian_width)file->offset_bytes)
+                                               : 0ULL;
         platform_cell_released(node, platform_place_g_program_owner);
         if (!sound || hdf5_undefined(file, child))
         {
@@ -165,11 +169,15 @@ static int hdf5_heap_block(Hdf5File *file, Hdf5Heap *heap, unsigned long long ad
     const size_t prefix = head + (summed ? HDF5_SEAL_BYTES : 0u);
     int sound = (bytes > prefix) &&
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = block, .other = "FHDB", .bytes = 4u) == 0) &&
-                (block[4u] == 0u) && (hdf5_little(&block[5u], file->offset_bytes) == heap->header) &&
-                (hdf5_little(&block[5u + file->offset_bytes], heap->position_bytes) == block_offset);
+                (block[4u] == 0u) &&
+                (EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &block[5u],
+                            .width = (mmgr_endian_width)file->offset_bytes) == heap->header) &&
+                (EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &block[5u + file->offset_bytes],
+                            .width = (mmgr_endian_width)heap->position_bytes) == block_offset);
     if (sound && summed)
     {
-        const embed_u32 stored = (embed_u32)hdf5_little(&block[head], 4u);
+        const embed_u32 stored =
+            (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &block[head], .width = MMGR_ENDIAN_32);
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &block[head], .bytes = HDF5_SEAL_BYTES, .val = 0);
         sound = (stored == hdf5_lookup3(block, (size_t)bytes));
     }
@@ -220,8 +228,11 @@ static int hdf5_heap_object(Hdf5File *file, Hdf5Heap *heap, const unsigned char 
     {
         return hdf5_error(file, "a malformed fractal heap identifier");
     }
-    const unsigned long long offset = hdf5_little(&identifier[1u], heap->position_bytes);
-    const unsigned long long length = hdf5_little(&identifier[1u + heap->position_bytes], heap->size_bytes);
+    const unsigned long long offset = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &identifier[1u],
+                                                 .width = (mmgr_endian_width)heap->position_bytes);
+    const unsigned long long length =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &identifier[1u + heap->position_bytes],
+                   .width = (mmgr_endian_width)heap->size_bytes);
     unsigned long long block = 0ULL;
     unsigned long long block_bytes = 0ULL;
     unsigned long long block_offset = 0ULL;
@@ -243,7 +254,8 @@ static int hdf5_heap_object(Hdf5File *file, Hdf5Heap *heap, const unsigned char 
 
 static int hdf5_tree2_ordered(Hdf5Tree2 *tree, const unsigned char *record)
 {
-    const embed_u32 hash = (embed_u32)hdf5_little(record, 4u);
+    const embed_u32 hash =
+        (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = record, .width = MMGR_ENDIAN_32);
     if (tree->ordered_any && (hash < tree->last_hash))
     {
         return 0;
@@ -302,17 +314,25 @@ static Hdf5Walk hdf5_tree2_node(Hdf5File *file, Hdf5Tree2 *tree, unsigned long l
         const unsigned char *const record = &node[6u + ((size_t)place * tree->record_bytes)];
         const unsigned char *const before =
             (place > 0ULL) ? &node[6u + ((size_t)(place - 1ULL) * tree->record_bytes)] : record;
-        const int after_low = !tree->hashed || (place == 0ULL) || ((embed_u32)hdf5_little(before, 4u) <= tree->hash);
-        const int before_high =
-            !tree->hashed || (place == records) || ((embed_u32)hdf5_little(record, 4u) >= tree->hash);
+        const int after_low = !tree->hashed || (place == 0ULL) ||
+                              ((embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = before,
+                                                     .width = MMGR_ENDIAN_32) <= tree->hash);
+        const int before_high = !tree->hashed || (place == records) ||
+                                ((embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = record,
+                                                       .width = MMGR_ENDIAN_32) >= tree->hash);
         if ((level > 0u) && after_low && before_high)
         {
             const unsigned char *const entry = &node[6u + records_bytes + ((size_t)place * pointer)];
-            const unsigned long long child = hdf5_little(entry, file->offset_bytes);
-            const unsigned long long child_records = hdf5_little(&entry[file->offset_bytes], tree->count_bytes);
+            const unsigned long long child = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = entry,
+                                                        .width = (mmgr_endian_width)file->offset_bytes);
+            const unsigned long long child_records =
+                EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &entry[file->offset_bytes],
+                           .width = (mmgr_endian_width)tree->count_bytes);
             step = hdf5_tree2_node(file, tree, child, child_records, level - 1u, 0);
         }
-        const int matches = !tree->hashed || ((place < records) && ((embed_u32)hdf5_little(record, 4u) == tree->hash));
+        const int matches =
+            !tree->hashed || ((place < records) && ((embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = record,
+                                                                          .width = MMGR_ENDIAN_32) == tree->hash));
         if ((step == HDF5_WALK_ON) && (place < records) && matches)
         {
             step = hdf5_tree2_ordered(tree, record)

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // platform_pool.c: the memory of a program as the prison site of MMgr. One cellblock lies over a pool of pages that the
 // system gives at the process stage. The owner table of the program comes from owners.h as data, and the movable option
 // has a mover thread of its own. The block of fixed parts lies beside the pool, and the line of the output stream is

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // halted_round_check.c: the fields of a frame form, queried on a channel that halts after `starts` starts of the
 // check's carrier (overseer_carrier frame_halt). The form is the lane encoding at the probe place. A round after the
 // halt reaches no part, and the pass keeps what the rounds before it left.
@@ -48,8 +48,10 @@ static void kernel_written(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_kernel_text, .bytes = sizeof(s_kernel_text), .val = 0);
     for (unsigned int place = 0u; place < 3u; place += 1u)
     {
-        khw_word_write(&s_kernel_text[place * KHW_INSTRUCTION], 0u, s_low[place]);
-        khw_word_write(&s_kernel_text[place * KHW_INSTRUCTION], 8u, s_high[place]);
+        (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = &s_kernel_text[place * KHW_INSTRUCTION],
+                         .val = s_low[place], .width = MMGR_ENDIAN_64);
+        (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = &s_kernel_text[place * KHW_INSTRUCTION] + 8u,
+                         .val = s_high[place], .width = MMGR_ENDIAN_64);
     }
     s_kernel_places = 3u;
     s_opening_places = 0u;

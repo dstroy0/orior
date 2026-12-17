@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // reader_menus.c: the reader's menus and toolbar, read from menus.json and set out at fixed bounds. The items of one
 // list lie next to each other in the table. The list of an item lies after the list that holds it. The order of the
 // bar's titles goes into a table of its own as the code reads the file. A job of the catalog sets the tables out, and

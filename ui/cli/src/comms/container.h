@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // container.h: orior's container, read. That is whether a process is under another in the system's tree, and the
 // processes under one. Also how often a supervised process can die and start again (container.c). Last, the calls that
 // the system gives for the container itself (cli_internal.h, the platform files)

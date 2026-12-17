@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 /**
  * @file bench_scope.cu
  * @brief The digest stream on a spectrum analyzer, and folded on itself, full band, on the device.
@@ -93,7 +93,7 @@ __device__ __forceinline__ embed_u32 spread_high(embed_u32 value)
 #if defined(__CUDACC__)
 __device__ __forceinline__ void compress_block(embed_u32 *state, embed_u32 *schedule, unsigned rounds)
 {
-#pragma unroll
+    EMBED_UNROLL(48)
     for (int slot = 16; slot < 64; slot += 1)
     {
         schedule[slot] = spread_high(schedule[slot - 2]) + schedule[slot - 7] + spread_low(schedule[slot - 15]) +
@@ -101,7 +101,7 @@ __device__ __forceinline__ void compress_block(embed_u32 *state, embed_u32 *sche
     }
 
     embed_u32 working[8];
-#pragma unroll
+    EMBED_UNROLL(8)
     for (int slot = 0; slot < 8; slot += 1)
     {
         working[slot] = state[slot];
@@ -127,7 +127,7 @@ __device__ __forceinline__ void compress_block(embed_u32 *state, embed_u32 *sche
         working[0] = carry_one + mix_low + majority;
     }
 
-#pragma unroll
+    EMBED_UNROLL(8)
     for (int slot = 0; slot < 8; slot += 1)
     {
         state[slot] += working[slot];
@@ -185,7 +185,7 @@ PLATFORM_DEVICE_KERNEL(fill_stream, float *samples, size_t length, int which, un
         {
             embed_u32 schedule[64];
             embed_u32 state[8];
-#pragma unroll
+            EMBED_UNROLL(8)
             for (int slot = 0; slot < 8; slot += 1)
             {
                 state[slot] = midstate[slot];
@@ -195,7 +195,7 @@ PLATFORM_DEVICE_KERNEL(fill_stream, float *samples, size_t length, int which, un
             schedule[2] = tail[2];
             schedule[3] = __byte_perm((embed_u32)nonce, 0u, 0x0123u);
             schedule[4] = 0x80000000u;
-#pragma unroll
+            EMBED_UNROLL(10)
             for (int slot = 5; slot < 15; slot += 1)
             {
                 schedule[slot] = 0u;
@@ -205,14 +205,14 @@ PLATFORM_DEVICE_KERNEL(fill_stream, float *samples, size_t length, int which, un
             if (rounds >= 64u)
             {
                 compress_block(state, schedule, 64u);
-#pragma unroll
+                EMBED_UNROLL(8)
                 for (int slot = 0; slot < 8; slot += 1)
                 {
                     schedule[slot] = state[slot];
                     state[slot] = d_initial_state[slot];
                 }
                 schedule[8] = 0x80000000u;
-#pragma unroll
+                EMBED_UNROLL(6)
                 for (int slot = 9; slot < 15; slot += 1)
                 {
                     schedule[slot] = 0u;
