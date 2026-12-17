@@ -104,6 +104,19 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 #define REDDO2D_VERB_LAYER_SET 11u
 #define REDDO2D_VERB_LAYER_ADD 12u
 #define REDDO2D_VERB_DRAW_TEXT 13u
+#define REDDO2D_VERB_DRAW_HEALTHBAR 14u
+// the verb that multiplies a variable by its value, which moves an instance as `set` and `add` do
+#define REDDO2D_VERB_MULTIPLY 15u
+
+// whether the verb `verb` is an action of the game, which names no instance
+#define REDDO2D_VERB_OF_GAME(verb_) (((verb_) >= REDDO2D_VERB_INSTANCE_CREATE) && ((verb_) != REDDO2D_VERB_MULTIPLY))
+
+// Where the value of an action or a condition comes from. It is a number of its line, or a variable of `self` or of
+// `other`. It is also a variable of the first instance of an object, in the order of the rows of the world
+#define REDDO2D_SOURCE_NUMBER 0u
+#define REDDO2D_SOURCE_SELF 1u
+#define REDDO2D_SOURCE_OTHER 2u
+#define REDDO2D_SOURCE_OBJECT 3u
 
 // Who an action moves: the instance of the event, the other instance of a collision, each instance of an object, or
 // no instance
@@ -162,8 +175,12 @@ typedef struct
 // values in 16.16, the unit of its values, and the name that it takes, a sprite. For an action of the game, `object`
 // is the object or the map that it names. An action of a layer takes the name of the layer, and hspeed or vspeed.
 //
-// A text takes the word that it draws as its name, and REDDO2D_NONE as its variable. A text of a variable of `self`
-// takes the name of the variable and its code. Its values are its place in the view, in whole pixels
+// The first value can come from a variable. Then `source` says whose variable it is, with the object of
+// REDDO2D_SOURCE_OBJECT and the code of the variable. `relative` is 1 for an instance made from the place of `self`.
+//
+// A text takes the word that it draws as its name, and REDDO2D_NONE as its variable. A text of a variable takes its
+// name, and its source gives the variable. Its values are its place in the view, in whole pixels. A health bar takes
+// its amount as its first value or from its source. Its corners in the view are `box`, in whole pixels
 typedef struct
 {
     unsigned int target;
@@ -173,12 +190,19 @@ typedef struct
     embed_i32 value[2];
     unsigned int unit;
     char name[REDDO2D_CHAIN_BYTES];
+    unsigned int source;
+    unsigned int source_object;
+    unsigned int source_variable;
+    unsigned int relative;
+    embed_i32 box[4];
 } Reddo2dAction;
 
 // A rule: one line of an event. It holds the event and its object, REDDO2D_NONE for an event of the game. Then come
 // the other object of a collision, and the alarm or the button. Then the state of a key or a button, and the name of a
-// key or of the flag of a tile. Then the object of a line of an event of the game, whose instances run it,
-// REDDO2D_NONE where none. Last are its conditions, its action, its line, and the place of its line in the text
+// key or of the flag of a tile. The pad of an event of a pad comes next, REDDO2D_NONE for any pad.
+//
+// Then comes the object of a line of an event of the game, whose instances run it, REDDO2D_NONE where none. Last are
+// its conditions, its action, its line, and the place of its line in the text
 typedef struct
 {
     unsigned int event;
@@ -187,6 +211,7 @@ typedef struct
     unsigned int detail;
     unsigned int state;
     char key[REDDO2D_CHAIN_BYTES];
+    unsigned int pad;
     unsigned int subject;
     unsigned int conditions;
     Reddo2dAction condition[REDDO2D_CONDITIONS];

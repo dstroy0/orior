@@ -14,22 +14,24 @@ static const char s_blanks[] = " \t\r";
 static const char s_links_end[] = " \t\r(";
 
 // The code of the verb that sets an alarm. The read gives it as REDDO2D_VERB_SET with an alarm for its variable
-#define GAME_VERB_ALARM 16u
+#define GAME_VERB_ALARM 32u
 
 // The codes of the verbs of a layer, from GAME_VERB_LAYER: hspeed.add, hspeed.set, vspeed.add and vspeed.set. The
 // read gives each as REDDO2D_VERB_LAYER_ADD or REDDO2D_VERB_LAYER_SET, with hspeed or vspeed for its variable
-#define GAME_VERB_LAYER 17u
+#define GAME_VERB_LAYER 33u
 #define GAME_LAYER_VERBS 4u
 
 // The rows of the verbs, in the order of their bytes, which the check of the rows holds
-#define GAME_VERBS 17u
+#define GAME_VERBS 19u
 static const Reddo2dVerbRow s_verbs[GAME_VERBS] = {{"*.above", REDDO2D_VERB_ABOVE},
                                                    {"*.add", REDDO2D_VERB_ADD},
                                                    {"*.below", REDDO2D_VERB_BELOW},
                                                    {"*.equal", REDDO2D_VERB_EQUAL},
+                                                   {"*.multiply", REDDO2D_VERB_MULTIPLY},
                                                    {"*.set", REDDO2D_VERB_SET},
                                                    {"alarm.*.set", GAME_VERB_ALARM},
                                                    {"destroy", REDDO2D_VERB_DESTROY},
+                                                   {"draw_healthbar", REDDO2D_VERB_DRAW_HEALTHBAR},
                                                    {"draw_text", REDDO2D_VERB_DRAW_TEXT},
                                                    {"game.end", REDDO2D_VERB_GAME_END},
                                                    {"instance.create", REDDO2D_VERB_INSTANCE_CREATE},
@@ -143,10 +145,15 @@ static unsigned int game_chains_split(const char *text, unsigned int length, Sta
     }
 }
 
-// The key or the button and its state from the terminated `rest`, `<name>.<state>`. The answer is REDDO2D_READ, or
-// REDDO2D_UNKNOWN
-static unsigned int game_pressed_read(Reddo2dRule *rule, const char *rest)
+// The key or the button and its state from the terminated `rest`, `<name>.<state>`. A button can come after the
+// number of one pad, from 0 to 7, and a dot. The answer is REDDO2D_READ, or REDDO2D_UNKNOWN
+static unsigned int game_pressed_read(Reddo2dRule *rule, const char *text)
 {
+    const int one = (rule->event == REDDO2D_EVENT_PAD) && (text[0] >= '0') && (text[0] < (char)('0' + GUI_GAMEPADS)) &&
+                    (text[1] == '.');
+    // a digit below the count of the pads is the pad
+    rule->pad = one ? (unsigned int)(text[0] - '0') : REDDO2D_NONE;
+    const char *const rest = one ? (text + 2) : text;
     const StatementWord whole = game_word(rest);
     const char *const dot = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = rest, .cap = whole.length, .byte = '.');
     if ((dot == NULL) || (dot == rest))
@@ -290,9 +297,11 @@ unsigned int game_variable_found(const Reddo2dGame *game, unsigned int object, c
     return REDDO2D_NAME_UNKNOWN;
 }
 
-// The value of a verb of a variable: one number in the units of the variable, or a sprite for `sprite_index` and
-// `mask_index`. The answer is REDDO2D_READ, or a refusal
-static unsigned int game_value_read(const Reddo2dGame *game, const Reddo2dChain *chain, Reddo2dAction *action)
+// The value of a verb of a variable. It is one number in the units of the variable, or a variable of a source. It is a
+// sprite for `sprite_index` and `mask_index`. A multiply takes a number or a source with no unit. The answer is
+// REDDO2D_READ, or a refusal
+static unsigned int game_value_read(const Reddo2dGame *game, const Reddo2dRule *rule, const Reddo2dChain *chain,
+                                    Reddo2dAction *action)
 {
     const int sprite =
         (action->variable == REDDO2D_VARIABLE_SPRITE_INDEX) || (action->variable == REDDO2D_VARIABLE_MASK_INDEX);
@@ -308,7 +317,13 @@ static unsigned int game_value_read(const Reddo2dGame *game, const Reddo2dChain 
         return ((place != REDDO2D_NONE) && (REDDO2D_GAME_KIND(place) == REDDO2D_GAME_ATLAS)) ? REDDO2D_READ
                                                                                              : REDDO2D_NAME_UNKNOWN;
     }
-    const unsigned int units = game_variable_units(action->variable);
+    const unsigned int sourced = game_source_read(game, rule, chain->argument[0], action);
+    if (sourced != REDDO2D_NONE)
+    {
+        return (chain->unit == REDDO2D_UNIT_NONE) ? sourced : REDDO2D_UNKNOWN;
+    }
+    const unsigned int units =
+        (action->verb == REDDO2D_VERB_MULTIPLY) ? GAME_UNITS_NONE : game_variable_units(action->variable);
     const unsigned int unit = chain->unit;
     const int fits = (unit == REDDO2D_UNIT_NONE) || ((units == GAME_UNITS_PLACE) && (unit == REDDO2D_UNIT_PX)) ||
                      ((units == GAME_UNITS_TURN) && ((unit == REDDO2D_UNIT_DEG) || (unit == REDDO2D_UNIT_RAD))) ||
@@ -381,22 +396,24 @@ static unsigned int game_action_read(const Reddo2dGame *game, Reddo2dRule *rule,
     const unsigned int layer_verb = ((layer & 1u) != 0u) ? REDDO2D_VERB_LAYER_SET : REDDO2D_VERB_LAYER_ADD;
     action->verb = alarm ? REDDO2D_VERB_SET : ((layer < GAME_LAYER_VERBS) ? layer_verb : chain.verb);
     action->variable = (layer < 2u) ? REDDO2D_VARIABLE_HSPEED : REDDO2D_VARIABLE_VSPEED;
-    const int world = action->verb >= REDDO2D_VERB_INSTANCE_CREATE;
+    const int world = REDDO2D_VERB_OF_GAME(action->verb);
     const int asks = (action->verb >= REDDO2D_VERB_BELOW) && (action->verb <= REDDO2D_VERB_EQUAL);
-    // the draw of the GUI changes nothing in the world, and a text draws in that event alone
+    // the draw of the GUI changes nothing in the world, and a text or a bar draws in that event alone
     const int drawn = (rule->event == REDDO2D_EVENT_DRAW_GUI) && !condition;
+    const int draws = (action->verb == REDDO2D_VERB_DRAW_TEXT) || (action->verb == REDDO2D_VERB_DRAW_HEALTHBAR);
     if ((world != (action->target == REDDO2D_TARGET_GAME)) || (condition != asks) || (world && condition) ||
-        (drawn != (action->verb == REDDO2D_VERB_DRAW_TEXT)))
+        (drawn != draws))
     {
         return REDDO2D_UNKNOWN;
     }
     if (drawn)
     {
-        return game_text_read(game, rule, &chain, action);
+        return (action->verb == REDDO2D_VERB_DRAW_TEXT) ? game_text_read(game, rule, &chain, action)
+                                                        : game_healthbar_read(game, rule, &chain, action);
     }
     if (world)
     {
-        return game_world_read(game, &chain, action);
+        return game_world_read(game, rule, &chain, action);
     }
     if (action->verb == REDDO2D_VERB_DESTROY)
     {
@@ -418,7 +435,7 @@ static unsigned int game_action_read(const Reddo2dGame *game, Reddo2dRule *rule,
     answer = ((answer == REDDO2D_READ) && (number != (action->target == REDDO2D_TARGET_OBJECT && condition)))
                  ? REDDO2D_UNKNOWN
                  : answer;
-    return (answer == REDDO2D_READ) ? game_value_read(game, &chain, action) : answer;
+    return (answer == REDDO2D_READ) ? game_value_read(game, rule, &chain, action) : answer;
 }
 
 unsigned int game_rule_read(const Reddo2dGame *game, const char *text, unsigned int length, unsigned int at,
@@ -435,6 +452,7 @@ unsigned int game_rule_read(const Reddo2dGame *game, const char *text, unsigned 
     rule->object = REDDO2D_NONE;
     rule->other = REDDO2D_NONE;
     rule->subject = REDDO2D_NONE;
+    rule->pad = REDDO2D_NONE;
     answer = game_event_read(game, rule, chains[0]);
     answer = (answer == REDDO2D_READ) ? game_action_read(game, rule, chains[count - 1u], 0, &rule->action) : answer;
     rule->conditions = count - 2u;

@@ -42,8 +42,8 @@ typedef struct
     unsigned int code;
 } Reddo2dVerbRow;
 
-// A chain as the read gives it. The place of its name, REDDO2D_NONE for a verb alone, and the code of its verb. Then the
-// links that a `*` of the row took, empty where the row has none. Then the unit of the words, and the words in the
+// A chain as the read gives it. The place of its name, REDDO2D_NONE for a verb alone, and the code of its verb. Then
+// the links that a `*` of the row took, empty where the row has none. Then the unit of the words, and the words in the
 // brackets after the unit
 typedef struct
 {

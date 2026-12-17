@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// scene_gui.c: the texts of the draw of the GUI, in the pixels of the window. The lay puts the glyphs of each text at
-// its place for one frame, before the compose of the view. Where they differ from the last frame, it gives the box of
-// both frames, and the caller marks that box dirty. The show draws the laid texts over the window after the view
-// scales into it, inside the dirty box alone. The bake of the glyphs is in scene_text.c
+// scene_gui.c: the texts and the health bars of the draw of the GUI, in the pixels of the window. Before the compose
+// of the view, the lay puts each glyph and each bar of one frame at its place. Where they
+// differ from the last frame, it gives the box of both frames, and the caller marks that box dirty. The show draws the
+// laid bars and texts over the window after the view scales into it, inside the dirty box alone. The bake of the
+// glyphs is in scene_text.c
 #include "scene.h"
 
 // the farthest place of a text in the window, in pixels, which keeps each place inside 16.16
@@ -70,13 +71,17 @@ static void gui_text(GuiLay *lay, unsigned int rule, unsigned int row)
     const Reddo2dAction *const action = &lay->world->game->rules[rule].action;
     const embed_i32 x = gui_placed(action->value[0], lay->scale, lay->left);
     const embed_i32 y = gui_placed(action->value[1], lay->scale, lay->top);
+    embed_i32 value = 0;
+    // a variable whose source names no instance draws nothing
+    if ((action->variable != REDDO2D_NONE) &&
+        !EMBED_CALL(reddo2d_world.sourced, Reddo2dWorldCfg, .world_read = lay->world, .rule = rule, .row = row,
+                    .value_out = &value))
+    {
+        return;
+    }
     unsigned int figures[16];
     const unsigned int count =
-        (action->variable == REDDO2D_NONE)
-            ? scene->text_count[rule]
-            : gui_figures(EMBED_CALL(reddo2d_world.value, Reddo2dWorldCfg, .world_read = lay->world, .row = row,
-                                     .variable = action->variable),
-                          figures);
+        (action->variable == REDDO2D_NONE) ? scene->text_count[rule] : gui_figures(value, figures);
     const unsigned int first = scene->laid_glyphs_count;
     if ((scene->laid_runs == REDDO2D_TEXT_RUNS) || ((first + count) > REDDO2D_TEXT_GLYPHS))
     {
@@ -100,12 +105,59 @@ static void gui_text(GuiLay *lay, unsigned int rule, unsigned int row)
     scene->laid_glyphs_count += count;
 }
 
-// the text of each rule of the run `first` to `end` whose conditions hold for the row `row`
+// The health bar of the rule `rule` for the row `row`, laid at its corners in the window, as GameMaker draws one. The
+// back is black. The fill goes from the first corner toward the second by the amount, from 0 to 100. Its color goes
+// from red at 0 to green at 100
+static void gui_bar(GuiLay *lay, unsigned int rule, unsigned int row)
+{
+    Reddo2dScene *const scene = lay->scene;
+    const Reddo2dAction *const action = &lay->world->game->rules[rule].action;
+    embed_i32 amount = 0;
+    if (!EMBED_CALL(reddo2d_world.sourced, Reddo2dWorldCfg, .world_read = lay->world, .rule = rule, .row = row,
+                    .value_out = &amount))
+    {
+        return;
+    }
+    if (scene->laid_bars_count == REDDO2D_BARS)
+    {
+        lay->refused += 1u;
+        return;
+    }
+    const embed_i32 kept = (amount < 0) ? 0 : ((amount > REDDO2D_FIXED(100)) ? REDDO2D_FIXED(100) : amount);
+    // the amount in hundredths of 256, whole, as the parts of the fill and of its color take it
+    const embed_i32 part = (embed_i32)(((embed_i64)kept * 256) / REDDO2D_FIXED(100));
+    const embed_i32 x1 = GUI_COMPOSITOR_PIXEL(gui_placed(action->box[0], lay->scale, lay->left));
+    const embed_i32 y1 = GUI_COMPOSITOR_PIXEL(gui_placed(action->box[1], lay->scale, lay->top));
+    const embed_i32 x2 = GUI_COMPOSITOR_PIXEL(gui_placed(action->box[2], lay->scale, lay->left));
+    const embed_i32 y2 = GUI_COMPOSITOR_PIXEL(gui_placed(action->box[3], lay->scale, lay->top));
+    const embed_i32 left = (x1 < x2) ? x1 : x2;
+    const embed_i32 top = (y1 < y2) ? y1 : y2;
+    const embed_i32 width = ((x1 < x2) ? (x2 - x1) : (x1 - x2)) + lay->scale;
+    const embed_i32 height = ((y1 < y2) ? (y2 - y1) : (y1 - y2)) + lay->scale;
+    const embed_i32 filled = (width * part) / 256;
+    Reddo2dSceneBar *const bar = &scene->laid_bars[scene->laid_bars_count];
+    bar->back = (GuiCompositorRect){left, top, width, height};
+    bar->fill = (GuiCompositorRect){(x1 <= x2) ? left : (left + width - filled), top, filled, height};
+    // each part of the color is below 256
+    const embed_u32 green = (embed_u32)((part > 255) ? 255 : part);
+    bar->color = 0xff000000u | ((255u - green) << 16u) | (green << 8u);
+    scene->laid_bars_count += 1u;
+}
+
+// the text or the health bar of each rule of the run `first` to `end` whose conditions hold for the row `row`
 static void gui_texts(GuiLay *lay, unsigned int first, unsigned int end, unsigned int row)
 {
     for (unsigned int rule = first; rule < end; rule += 1u)
     {
-        if (EMBED_CALL(reddo2d_world.held, Reddo2dWorldCfg, .world_read = lay->world, .rule = rule, .row = row))
+        if (!EMBED_CALL(reddo2d_world.held, Reddo2dWorldCfg, .world_read = lay->world, .rule = rule, .row = row))
+        {
+            continue;
+        }
+        if (lay->world->game->rules[rule].action.verb == REDDO2D_VERB_DRAW_HEALTHBAR)
+        {
+            gui_bar(lay, rule, row);
+        }
+        else
         {
             gui_text(lay, rule, row);
         }
@@ -132,12 +184,37 @@ static GuiCompositorRect gui_joined(GuiCompositorRect one, GuiCompositorRect oth
     return (GuiCompositorRect){left, top, right - left, bottom - top};
 }
 
-// The box of the laid glyphs of `scene`, cut to `clip`, with the digest of their pens and entries into `digest`
+// the part of the box `box` inside `clip`, an empty box where none
+static GuiCompositorRect gui_cut(GuiCompositorRect box, GuiCompositorRect clip)
+{
+    const embed_i32 left = (box.x > clip.x) ? box.x : clip.x;
+    const embed_i32 top = (box.y > clip.y) ? box.y : clip.y;
+    const embed_i32 right = ((box.x + box.width) < (clip.x + clip.width)) ? (box.x + box.width) : (clip.x + clip.width);
+    const embed_i32 bottom =
+        ((box.y + box.height) < (clip.y + clip.height)) ? (box.y + box.height) : (clip.y + clip.height);
+    return ((right > left) && (bottom > top)) ? (GuiCompositorRect){left, top, right - left, bottom - top}
+                                              : (GuiCompositorRect){0, 0, 0, 0};
+}
+
+// The box of the laid glyphs and bars of `scene`, cut to `clip`. The digest of their pens, entries, boxes and colors
+// goes into `digest`
 static GuiCompositorRect gui_box(const Reddo2dScene *scene, const GuiCompositor *compositor, GuiCompositorRect clip,
                                  embed_u32 *digest)
 {
     GuiCompositorRect box = {0, 0, 0, 0};
     embed_u32 fold = 2166136261u;
+    for (unsigned int at = 0u; at < scene->laid_bars_count; at += 1u)
+    {
+        const Reddo2dSceneBar *const bar = &scene->laid_bars[at];
+        box = gui_joined(box, bar->back);
+        // the bits of a place go into the fold as they are
+        const embed_u32 words[6] = {(embed_u32)bar->back.x,      (embed_u32)bar->back.y,     (embed_u32)bar->back.width,
+                                    (embed_u32)bar->back.height, (embed_u32)bar->fill.width, bar->color};
+        for (unsigned int word = 0u; word < 6u; word += 1u)
+        {
+            fold = (fold ^ words[word]) * 16777619u;
+        }
+    }
     for (unsigned int at = 0u; at < scene->laid_glyphs_count; at += 1u)
     {
         const GuiCompositorGlyph *const glyph = &scene->laid_glyphs[at];
@@ -158,14 +235,8 @@ static GuiCompositorRect gui_box(const Reddo2dScene *scene, const GuiCompositor 
             fold = (fold ^ words[word]) * 16777619u;
         }
     }
-    *digest = fold ^ scene->laid_runs;
-    const embed_i32 left = (box.x > clip.x) ? box.x : clip.x;
-    const embed_i32 top = (box.y > clip.y) ? box.y : clip.y;
-    const embed_i32 right = ((box.x + box.width) < (clip.x + clip.width)) ? (box.x + box.width) : (clip.x + clip.width);
-    const embed_i32 bottom =
-        ((box.y + box.height) < (clip.y + clip.height)) ? (box.y + box.height) : (clip.y + clip.height);
-    return ((right > left) && (bottom > top)) ? (GuiCompositorRect){left, top, right - left, bottom - top}
-                                              : (GuiCompositorRect){0, 0, 0, 0};
+    *digest = fold ^ scene->laid_runs ^ (scene->laid_bars_count << 16u);
+    return gui_cut(box, clip);
 }
 
 unsigned int reddo2d_scene_laid(const Reddo2dSceneCfg *args)
@@ -176,6 +247,7 @@ unsigned int reddo2d_scene_laid(const Reddo2dSceneCfg *args)
     GuiLay lay = {scene, world, args->compositor, (embed_i32)args->scale, args->left, args->top, 0u};
     scene->laid_glyphs_count = 0u;
     scene->laid_runs = 0u;
+    scene->laid_bars_count = 0u;
     gui_texts(&lay, scene->gui_first, scene->gui_end, REDDO2D_NONE);
     for (unsigned int at = 0u; at < world->count; at += 1u)
     {
@@ -201,6 +273,19 @@ unsigned int reddo2d_scene_shown(const Reddo2dSceneCfg *args)
 {
     const Reddo2dScene *const scene = args->scene;
     unsigned int refused = 0u;
+    // the bars go under the texts, each back before its fill
+    for (unsigned int at = 0u; at < scene->laid_bars_count; at += 1u)
+    {
+        const Reddo2dSceneBar *const bar = &scene->laid_bars[at];
+        const GuiCompositorRect parts[2] = {gui_cut(bar->back, args->clip), gui_cut(bar->fill, args->clip)};
+        const GuiColor colors[2] = {0xff000000u, bar->color};
+        for (unsigned int part = 0u; part < 2u; part += 1u)
+        {
+            const GuiCompositorRect *const cut = &parts[part];
+            EMBED_CALL(gui_raster_fill, GuiRasterRectColorCfg, .rect = {cut->x, cut->y, cut->width, cut->height},
+                       .raster = args->raster, .color = colors[part]);
+        }
+    }
     for (unsigned int run = 0u; run < scene->laid_runs; run += 1u)
     {
         const int drawn = EMBED_CALL(gui_compositor_atlas.over, GuiCompositorGlyphsCfg, .compositor = args->compositor,

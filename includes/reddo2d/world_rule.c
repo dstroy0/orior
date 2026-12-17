@@ -5,6 +5,7 @@
 // its run by a binary search, from the object of the instance and each of its parents. An event of the game runs once,
 // or once for each instance of the object of its action. The draw of the GUI reads the conditions of a rule and the
 // variables of an instance, and changes nothing
+#include "memoria_operor/memoria_operor.h"
 #include "world_internal.h"
 
 // the order of the event, the object, the other object and the detail of a rule against those sought
@@ -38,11 +39,38 @@ unsigned int world_rules_bound(const Reddo2dGame *game, unsigned int event, unsi
     return low;
 }
 
-// whether the condition `condition` holds for the rows `self` and `other`
+// the first row of `world` whose object is `object` or descends from it, REDDO2D_NONE where none
+static unsigned int rule_first(const Reddo2dWorld *world, unsigned int object)
+{
+    for (unsigned int row = 0u; row < world->count; row += 1u)
+    {
+        if (((world->flags[row] & REDDO2D_ALIVE) != 0u) && world_kin(world, world->object[row], object))
+        {
+            return row;
+        }
+    }
+    return REDDO2D_NONE;
+}
+
+int world_sourced(const Reddo2dWorld *world, const Reddo2dAction *action, unsigned int self, unsigned int other,
+                  embed_i32 *value)
+{
+    const unsigned int source = action->source;
+    const unsigned int row = (source == REDDO2D_SOURCE_SELF)     ? self
+                             : (source == REDDO2D_SOURCE_OTHER)  ? other
+                             : (source == REDDO2D_SOURCE_OBJECT) ? rule_first(world, action->source_object)
+                                                                 : REDDO2D_NONE;
+    *value = (row != REDDO2D_NONE) ? world_variable(world, row, action->source_variable) : action->value[0];
+    return (source == REDDO2D_SOURCE_NUMBER) || (row != REDDO2D_NONE);
+}
+
+// whether the condition `condition` holds for the rows `self` and `other`. A source with no instance holds nothing
 static int rule_holds(const Reddo2dWorld *world, const Reddo2dAction *condition, unsigned int self, unsigned int other)
 {
     const unsigned int row = (condition->target == REDDO2D_TARGET_SELF) ? self : other;
-    if ((condition->target != REDDO2D_TARGET_OBJECT) && (row == REDDO2D_NONE))
+    embed_i32 sought = 0;
+    if (((condition->target != REDDO2D_TARGET_OBJECT) && (row == REDDO2D_NONE)) ||
+        !world_sourced(world, condition, self, other, &sought))
     {
         return 0;
     }
@@ -50,19 +78,18 @@ static int rule_holds(const Reddo2dWorld *world, const Reddo2dAction *condition,
     const embed_i32 value = (condition->target == REDDO2D_TARGET_OBJECT)
                                 ? REDDO2D_FIXED((embed_i32)world->number[condition->object])
                                 : world_variable(world, row, condition->variable);
-    const embed_i32 sought = condition->value[0];
     return (condition->verb == REDDO2D_VERB_BELOW)   ? (value < sought)
            : (condition->verb == REDDO2D_VERB_ABOVE) ? (value > sought)
                                                      : (value == sought);
 }
 
-// The value that the action of the rule `rule` writes: a sprite as its place, or an alarm in steps in 16.16. A time in
-// seconds or in milliseconds goes as steps at the speed of the game
-static embed_i32 rule_value(const Reddo2dWorld *world, unsigned int rule)
+// The value that the action of the rule `rule` writes from its value `number`. A sprite goes as its place, and an
+// alarm goes in steps in 16.16. A time in seconds or in milliseconds goes as steps at the speed of the game
+static embed_i32 rule_value(const Reddo2dWorld *world, unsigned int rule, embed_i32 number)
 {
     const Reddo2dAction *const action = &world->game->rules[rule].action;
     const embed_i64 speed = (embed_i64)world->game->speed;
-    const embed_i64 value = (embed_i64)action->value[0];
+    const embed_i64 value = (embed_i64)number;
     const embed_i64 steps = (action->unit == REDDO2D_UNIT_S)    ? (value * speed)
                             : (action->unit == REDDO2D_UNIT_MS) ? ((value * speed) / 1000)
                                                                 : value;
@@ -73,8 +100,9 @@ static embed_i32 rule_value(const Reddo2dWorld *world, unsigned int rule)
     return sprite ? (embed_i32)world->rule_sprite[rule] : (embed_i32)((steps > 2147483647) ? 2147483647 : steps);
 }
 
-// the action of the rule `rule` on the row `row`
-static void rule_put(Reddo2dWorld *world, unsigned int rule, unsigned int row)
+// The action of the rule `rule` on the row `row`, with the value `number` of its source. A multiply takes the product
+// in 16.16, cut to the range of 32 bits
+static void rule_put(Reddo2dWorld *world, unsigned int rule, unsigned int row, embed_i32 number)
 {
     const Reddo2dAction *const action = &world->game->rules[rule].action;
     if (action->verb == REDDO2D_VERB_DESTROY)
@@ -82,10 +110,43 @@ static void rule_put(Reddo2dWorld *world, unsigned int rule, unsigned int row)
         world_gone(world, row);
         return;
     }
-    const embed_i32 value = rule_value(world, rule);
+    const embed_i32 value = rule_value(world, rule, number);
+    const embed_i32 held = world_variable(world, row, action->variable);
     // a sum wraps through 32 bits without a fault, as the motion adds
-    const embed_i32 added = (embed_i32)((embed_u32)world_variable(world, row, action->variable) + (embed_u32)value);
-    world_variable_put(world, row, action->variable, (action->verb == REDDO2D_VERB_ADD) ? added : value);
+    const embed_i32 added = (embed_i32)((embed_u32)held + (embed_u32)value);
+    const embed_i64 product = ((embed_i64)held * (embed_i64)value) / 65536;
+    const embed_i64 kept =
+        (product < -2147483647LL) ? -2147483647LL : ((product > 2147483647LL) ? 2147483647LL : product);
+    // the product keeps inside 32 bits
+    const embed_i32 multiplied = (embed_i32)kept;
+    world_variable_put(world, row, action->variable,
+                       (action->verb == REDDO2D_VERB_ADD)        ? added
+                       : (action->verb == REDDO2D_VERB_MULTIPLY) ? multiplied
+                                                                 : value);
+}
+
+// The instance of the action `action` made, from the place of the row `self` where the action is relative. The
+// `image_xscale` of `self` mirrors its place across, and the new instance takes that `image_xscale`
+static void rule_created(Reddo2dWorld *world, const Reddo2dAction *action, unsigned int self)
+{
+    if ((action->relative != 0u) && (self == REDDO2D_NONE))
+    {
+        return;
+    }
+    const int relative = action->relative != 0u;
+    const embed_i32 facing = relative ? world->image_xscale[self] : REDDO2D_FIXED(1);
+    const embed_i32 across = (facing < 0) ? -action->value[0] : action->value[0];
+    // a place and an offset each keep inside 16 bits of whole pixels, and their sum wraps as the motion adds
+    const embed_i32 x = relative ? (embed_i32)((embed_u32)world->x[self] + (embed_u32)across) : action->value[0];
+    const embed_i32 y =
+        relative ? (embed_i32)((embed_u32)world->y[self] + (embed_u32)action->value[1]) : action->value[1];
+    const unsigned int row = world_made(world, action->object, x, y);
+    if (row == REDDO2D_NONE)
+    {
+        return;
+    }
+    world->image_xscale[row] = relative ? facing : world->image_xscale[row];
+    world_kind_run(world, row, REDDO2D_EVENT_CREATE);
 }
 
 // The speed of the layer of the action `action` of the rule `rule` set or added. An action whose layer the room does
@@ -104,15 +165,14 @@ static void rule_layer_put(Reddo2dWorld *world, unsigned int rule, const Reddo2d
     *speed = (action->verb == REDDO2D_VERB_LAYER_ADD) ? added : action->value[0];
 }
 
-// the action of the game of the rule `rule`
-static void rule_world_put(Reddo2dWorld *world, unsigned int rule)
+// the action of the game of the rule `rule`, with `self` the row of its event
+static void rule_world_put(Reddo2dWorld *world, unsigned int rule, unsigned int self)
 {
     const Reddo2dAction *const action = &world->game->rules[rule].action;
     switch (action->verb)
     {
     case REDDO2D_VERB_INSTANCE_CREATE:
-        (void)EMBED_CALL(reddo2d_world_created, Reddo2dWorldCfg, .world = world, .object = action->object,
-                         .x = action->value[0], .y = action->value[1]);
+        rule_created(world, action, self);
         break;
     case REDDO2D_VERB_VIEW_FOLLOW:
         world->view_follow = action->object;
@@ -150,7 +210,13 @@ static void rule_run(Reddo2dWorld *world, unsigned int rule, unsigned int self, 
     const unsigned int target = held->action.target;
     if (target == REDDO2D_TARGET_GAME)
     {
-        rule_world_put(world, rule);
+        rule_world_put(world, rule, self);
+        return;
+    }
+    // the value of the source comes once, before the action moves any instance
+    embed_i32 number = 0;
+    if (!world_sourced(world, &held->action, self, other, &number))
+    {
         return;
     }
     if (target != REDDO2D_TARGET_OBJECT)
@@ -158,7 +224,7 @@ static void rule_run(Reddo2dWorld *world, unsigned int rule, unsigned int self, 
         const unsigned int row = (target == REDDO2D_TARGET_SELF) ? self : other;
         if (row != REDDO2D_NONE)
         {
-            rule_put(world, rule, row);
+            rule_put(world, rule, row, number);
         }
         return;
     }
@@ -167,7 +233,7 @@ static void rule_run(Reddo2dWorld *world, unsigned int rule, unsigned int self, 
     {
         if (((world->flags[row] & REDDO2D_ALIVE) != 0u) && world_kin(world, world->object[row], held->action.object))
         {
-            rule_put(world, rule, row);
+            rule_put(world, rule, row, number);
         }
     }
 }
@@ -231,6 +297,14 @@ embed_i32 reddo2d_world_value(const Reddo2dWorldCfg *args)
     return world_variable(args->world_read, args->row, args->variable);
 }
 
+unsigned int reddo2d_world_sourced(const Reddo2dWorldCfg *args)
+{
+    return world_sourced(args->world_read, &args->world_read->game->rules[args->rule].action, args->row, REDDO2D_NONE,
+                         args->value_out)
+               ? 1u
+               : 0u;
+}
+
 // The rule `rule` of an event of the game run once, or once for each instance of its subject in the world
 static void rule_game_run(Reddo2dWorld *world, unsigned int rule)
 {
@@ -253,12 +327,17 @@ static void rule_game_run(Reddo2dWorld *world, unsigned int rule)
 void world_game_run(Reddo2dWorld *world, unsigned int event, const Reddo2dPads *pads)
 {
     const Reddo2dGame *const game = world->game;
-    embed_u32 buttons[3] = {0u, 0u, 0u};
+    // the buttons of each pad in its states, and last those of any pad
+    embed_u32 buttons[GUI_GAMEPADS + 1u][3];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = buttons, .val = 0, .bytes = sizeof(buttons));
     for (unsigned int pad = 0u; (pads != NULL) && (pad < GUI_GAMEPADS); pad += 1u)
     {
-        buttons[REDDO2D_PRESSED] |= pads->pads[pad].pressed;
-        buttons[REDDO2D_RELEASED] |= pads->pads[pad].released;
-        buttons[REDDO2D_DOWN] |= pads->pads[pad].down;
+        buttons[pad][REDDO2D_PRESSED] = pads->pads[pad].pressed;
+        buttons[pad][REDDO2D_RELEASED] = pads->pads[pad].released;
+        buttons[pad][REDDO2D_DOWN] = pads->pads[pad].down;
+        buttons[GUI_GAMEPADS][REDDO2D_PRESSED] |= pads->pads[pad].pressed;
+        buttons[GUI_GAMEPADS][REDDO2D_RELEASED] |= pads->pads[pad].released;
+        buttons[GUI_GAMEPADS][REDDO2D_DOWN] |= pads->pads[pad].down;
     }
     const embed_u64 keys[3] = {world->key_pressed, world->key_released, world->key_down};
     const unsigned int first = world_rules_bound(game, event, REDDO2D_NONE, REDDO2D_NONE, 0u, 0);
@@ -268,7 +347,8 @@ void world_game_run(Reddo2dWorld *world, unsigned int event, const Reddo2dPads *
         const Reddo2dRule *const held = &game->rules[rule];
         const unsigned int key = world->rule_key[rule];
         const int keyed = (key != REDDO2D_NONE) && (((keys[held->state] >> key) & 1u) != 0u);
-        const int pressed = ((buttons[held->state] >> held->detail) & 1u) != 0u;
+        const unsigned int pad = (held->pad < GUI_GAMEPADS) ? held->pad : GUI_GAMEPADS;
+        const int pressed = ((buttons[pad][held->state] >> held->detail) & 1u) != 0u;
         const int runs = (event == REDDO2D_EVENT_KEY) ? keyed : ((event == REDDO2D_EVENT_PAD) ? pressed : 1);
         if (runs)
         {

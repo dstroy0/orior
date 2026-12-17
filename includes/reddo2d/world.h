@@ -169,6 +169,9 @@ void reddo2d_world_digest(const Reddo2dWorldCfg *args);
 unsigned int reddo2d_world_held(const Reddo2dWorldCfg *args);
 // the value of the variable `variable` of the row `row` of `world_read`, in 16.16
 embed_i32 reddo2d_world_value(const Reddo2dWorldCfg *args);
+// The value of the action of the rule `rule` into `value_out`, from its source with the row `row` as `self`. The
+// answer is 1, or 0 where its source names no instance in the world. The call changes nothing
+unsigned int reddo2d_world_sourced(const Reddo2dWorldCfg *args);
 
 struct Reddo2dWorldCfg
 {
@@ -192,6 +195,7 @@ struct Reddo2dWorldCfg
     unsigned int rule;
     unsigned int row;
     unsigned int variable;
+    embed_i32 *value_out;
 };
 
 typedef struct
@@ -203,8 +207,9 @@ typedef struct
     void (*digest)(const Reddo2dWorldCfg *args);
     unsigned int (*held)(const Reddo2dWorldCfg *args);
     embed_i32 (*value)(const Reddo2dWorldCfg *args);
+    unsigned int (*sourced)(const Reddo2dWorldCfg *args);
 } Reddo2dWorldNs;
-EMBED_TABLE_LAYOUT(Reddo2dWorldNs, begun, keyed, stepped, created, digest, held, value);
+EMBED_TABLE_LAYOUT(Reddo2dWorldNs, begun, keyed, stepped, created, digest, held, value, sourced);
 EMBED_TABLE_STORAGE Reddo2dWorldNs reddo2d_world EMBED_UNUSED = {
     .begun = reddo2d_world_begun,
     .keyed = reddo2d_world_keyed,
@@ -213,6 +218,7 @@ EMBED_TABLE_STORAGE Reddo2dWorldNs reddo2d_world EMBED_UNUSED = {
     .digest = reddo2d_world_digest,
     .held = reddo2d_world_held,
     .value = reddo2d_world_value,
+    .sourced = reddo2d_world_sourced,
 };
 
 #endif

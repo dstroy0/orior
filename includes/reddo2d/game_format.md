@@ -198,6 +198,7 @@ holds. The lines of one event run in the order of the file, as the actions of a 
 | `collision.<object>.<other>` | in each step, for each instance of the object whose mask touches the mask of an instance of the other |
 | `key.<key>.pressed`, `.released`, `.down` | in the step where the key goes down, in the step where it comes up, and in each step while it is down |
 | `pad.<button>.pressed`, `.released`, `.down` | the same for a button of any pad |
+| `pad.<n>.<button>.pressed`, `.released`, `.down` | the same for a button of the pad `<n>` alone, from 0 to 7 |
 | `animation_end.<object>` | when the sprite of an instance passes its last frame |
 | `outside_room.<object>` | in each step where the mask of an instance is all outside the room |
 | `outside_view.<object>` | in each step where the mask of an instance is all outside the view |
@@ -208,7 +209,8 @@ holds. The lines of one event run in the order of the file, as the actions of a 
 An event of an object runs for each instance of the object and of each object that has it as a parent. An object with
 lines of its own for an event runs those lines alone, as GameMaker gives an object the events of its parent. A
 collision runs the lines of the nearest of the object and its parents that has lines for the nearest of the other
-object and its parents. A key is the name of a key as the window gives it: `Left`, `A`, `Space` or `Shift`. A button has its name in the mapping of SDL: `a`,
+object and its parents. A key is the name of a key as the window gives it: `Left`, `A`, `Space` or `Shift`. A pad has
+its number in the order that the pads join, from 0. A button has its name in the mapping of SDL: `a`,
 `b`, `x`, `y`, `back`, `guide`, `start`, `leftstick`, `rightstick`, `leftshoulder`, `rightshoulder`, `lefttrigger`,
 `righttrigger`, `dpup`, `dpdown`, `dpleft` or `dpright`.
 
@@ -229,6 +231,7 @@ An action or a condition is a chain: who it moves, a dot, the verb, and the valu
 |---|---|
 | `<variable>.set(<value>)` | the variable takes the value |
 | `<variable>.add(<value>)` | the value adds to the variable |
+| `<variable>.multiply(<value>)` | the variable takes its product with the value, which has no unit |
 | `alarm.<n>.set(<steps>)` | the alarm counts down from the steps; `s` or `ms` before a time |
 | `destroy` | the instance goes |
 | `<variable>.below(<value>)`, `.above`, `.equal` | a condition: the variable is below, above or equal to the value |
@@ -239,11 +242,24 @@ The variables that the world keeps are `x`, `y`, `hspeed`, `vspeed`, `speed`, `d
 `visible`, `sprite_index` and `mask_index`. `sprite_index` and `mask_index` take a sprite, and they take `set` alone. A
 place or a speed can have `px` before it, and a turn can have `deg` or `rad` before it.
 
+A value can be a variable, in place of a number:
+
+| Value | Meaning |
+|---|---|
+| `self.<variable>` | the variable of the instance of the event |
+| `other.<variable>` | the variable of the other instance of a collision |
+| `<object>.<variable>` | the variable of the first instance of the object, in the order of the instances |
+
+A value from a variable has no unit before it, and it is the variable as the world keeps it. `number`, `sprite_index`
+and `mask_index` are no value. The value comes once as the line runs, before the action moves any instance. Where the
+object has no instance, the action does nothing and the condition fails.
+
 These actions name no instance.
 
 | Action | Meaning |
 |---|---|
 | `instance.create(<object> px <x> <y>)` | an instance of the object comes at the place |
+| `instance.create(<object> relative px <x> <y>)` | an instance comes at the place from `self`, mirrored by its `image_xscale` |
 | `view.follow(<object>)` | the view follows the first instance of the object |
 | `view.set(px <x> <y>)` | the view moves its top left corner to the place |
 | `layer.<layer>.hspeed.set(<speed>)`, `.add` | the layer of the room moves across by the speed in each step |
@@ -251,6 +267,10 @@ These actions name no instance.
 | `room.goto(<map>)` | the game goes to the room of the map |
 | `game.end` | the game ends |
 | `draw_text(<value> px <x> <y>)` | the value draws with its top left at the place in the view |
+| `draw_healthbar(<amount> px <x1> <y1> <x2> <y2>)` | a bar of the amount, from 0 to 100, draws between the corners |
+
+A relative place needs an event with an instance. Where the `image_xscale` of `self` is -1, the place across goes the
+other way. The new instance takes the `image_xscale` of `self` before its create event runs.
 
 A layer is a layer of the map of the room, by its name in the map. Each layer of a room is at its place and still as
 the room begins. An action whose layer the room does not hold moves nothing, as a line can name a layer of another
@@ -258,13 +278,17 @@ room.
 
 ## Texts
 
-`draw_gui` takes no action but `draw_text`, and `draw_text` draws in no other event. The draw of the GUI reads the world and
-changes nothing in it. Its conditions hold or fail as the conditions of a step do. The texts of `draw_gui` draw first.
-Then the texts of each instance draw, in the order of the draw of the instances.
+`draw_gui` takes no action but `draw_text` and `draw_healthbar`, and they draw in no other event. The draw of the GUI
+reads the world and changes nothing in it. Its conditions hold or fail as the conditions of a step do. The texts and
+bars of `draw_gui` draw first. Then those of each instance draw, in the order of the draw of the instances.
 
-The value of a text is one word. `self.<variable>` is a variable of the instance, and it draws as GameMaker writes a
-number: a whole number has no point, and any other number has two figures after its point. Any other word draws as it
-is. A text draws in white, in the font of the `font` line, over the view.
+The value of a text is one word. A variable draws as GameMaker writes a number: a whole number has no point, and any
+other number has two figures after its point. Any other word draws as it is. A text draws in white, in the font of the
+`font` line, over the view.
+
+A health bar draws as GameMaker draws one. Its amount is a number or a variable, and it is kept from 0 to 100. The back
+of the bar is black, and it covers the corners and each pixel between them. The fill starts at the first corner and
+goes toward the second by the amount. Its color goes from red at 0 to green at 100. The bars draw under the texts.
 
 The size and the place of a text are in the pixels of the view. The view shows at the largest whole scale that fits
 the window, and a text draws at the pixels of the window, at its size times that scale. Thus a text stays sharp where

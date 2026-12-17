@@ -203,6 +203,98 @@ static void rules_checked(void)
     cli_check((keys == 3u) && (pads == 1u), "a key keeps its name, and a button of a pad its place");
 }
 
+// the game of the check of the values from variables, the multiply, the relative make, one pad and the health bar
+static const char s_grown[] = "game g\n"
+                              "object a\n"
+                              "object b\n"
+                              "variable a h 1\n"
+                              "step.a self.hspeed.set(self.vspeed)\n"
+                              "step.a self.x.multiply(-0.5)\n"
+                              "collision.a.b self.hspeed.add(other.hspeed)\n"
+                              "step.a self.h.below(b.x) self.destroy\n"
+                              "pad.1.dpleft.down a.x.add(px 1)\n"
+                              "pad.a.down a.x.add(px 1)\n"
+                              "step.a instance.create(b relative px 8 -4)\n"
+                              "draw_gui.a draw_healthbar(self.h px 4 4 104 12)\n"
+                              "draw_gui draw_healthbar(50 4 20 104 28)\n";
+
+// the first rule whose action has the verb `verb`, NULL where none
+static const Reddo2dRule *verb_of(unsigned int verb)
+{
+    for (unsigned int at = 0u; at < s_game.count.rules; at += 1u)
+    {
+        if (s_game.rules[at].action.verb == verb)
+        {
+            return &s_game.rules[at];
+        }
+    }
+    return NULL;
+}
+
+static void grown_checked(void)
+{
+    unsigned int line = 0u;
+    const unsigned int answer = read_of(s_grown, &line);
+    cli_check(answer == REDDO2D_READ, "a game of values from variables, a relative make, one pad and a bar reads");
+    if (answer != REDDO2D_READ)
+    {
+        return;
+    }
+    const unsigned int a = index_of("a");
+    const unsigned int b = index_of("b");
+    const Reddo2dRule *const set = verb_of(REDDO2D_VERB_SET);
+    cli_check((set != NULL) && (set->action.source == REDDO2D_SOURCE_SELF) && (set->action.source_object == a) &&
+                  (set->action.source_variable == REDDO2D_VARIABLE_VSPEED),
+              "a value of `self` names the variable of the object of the event");
+    const Reddo2dRule *const multiply = verb_of(REDDO2D_VERB_MULTIPLY);
+    cli_check((multiply != NULL) && (multiply->action.source == REDDO2D_SOURCE_NUMBER) &&
+                  (multiply->action.value[0] == -(REDDO2D_FIXED(1) / 2)),
+              "a multiply takes a number with no unit");
+    const Reddo2dRule *const add = verb_of(REDDO2D_VERB_ADD);
+    cli_check((add != NULL) && (add->event == REDDO2D_EVENT_COLLISION) &&
+                  (add->action.source == REDDO2D_SOURCE_OTHER) && (add->action.source_object == b),
+              "a value of `other` in a collision names the variable of the other object");
+    const Reddo2dRule *const below = rule_of(REDDO2D_EVENT_STEP, a);
+    int conditioned = 0;
+    for (unsigned int at = 0u; at < s_game.count.rules; at += 1u)
+    {
+        const Reddo2dRule *const rule = &s_game.rules[at];
+        conditioned |= (rule->conditions == 1u) && (rule->condition[0].source == REDDO2D_SOURCE_OBJECT) &&
+                       (rule->condition[0].source_object == b) &&
+                       (rule->condition[0].source_variable == REDDO2D_VARIABLE_X);
+    }
+    cli_check((below != NULL) && conditioned, "a condition takes a value of the first instance of an object");
+    unsigned int one = 0u;
+    unsigned int any = 0u;
+    for (unsigned int at = 0u; at < s_game.count.rules; at += 1u)
+    {
+        const Reddo2dRule *const rule = &s_game.rules[at];
+        one +=
+            ((rule->event == REDDO2D_EVENT_PAD) && (rule->pad == 1u) && (rule->detail == GUI_GAMEPAD_LEFT)) ? 1u : 0u;
+        any +=
+            ((rule->event == REDDO2D_EVENT_PAD) && (rule->pad == REDDO2D_NONE) && (rule->detail == GUI_GAMEPAD_SOUTH))
+                ? 1u
+                : 0u;
+    }
+    cli_check((one == 1u) && (any == 1u), "a button takes one pad after its number, and any pad with no number");
+    const Reddo2dRule *const create = verb_of(REDDO2D_VERB_INSTANCE_CREATE);
+    cli_check((create != NULL) && (create->action.relative == 1u) && (create->action.object == b) &&
+                  (create->action.value[0] == REDDO2D_FIXED(8)) && (create->action.value[1] == REDDO2D_FIXED(-4)),
+              "a relative make keeps its object and its offset");
+    unsigned int bars = 0u;
+    unsigned int sourced = 0u;
+    for (unsigned int at = 0u; at < s_game.count.rules; at += 1u)
+    {
+        const Reddo2dAction *const action = &s_game.rules[at].action;
+        const int bar = action->verb == REDDO2D_VERB_DRAW_HEALTHBAR;
+        bars += (bar && (action->box[0] == REDDO2D_FIXED(4)) && (action->box[2] == REDDO2D_FIXED(104))) ? 1u : 0u;
+        sourced += (bar && (action->source == REDDO2D_SOURCE_SELF) && (action->source_object == a)) ? 1u : 0u;
+        sourced +=
+            (bar && (action->source == REDDO2D_SOURCE_NUMBER) && (action->value[0] == REDDO2D_FIXED(50))) ? 1u : 0u;
+    }
+    cli_check((bars == 2u) && (sourced == 2u), "a bar keeps its corners, and its amount from a number or a variable");
+}
+
 // whether the text is a refusal of `answer` at the line `line`
 static int refused(const char *text, unsigned int answer, unsigned int line)
 {
@@ -241,8 +333,7 @@ static void refusals_checked(void)
               "a unit that the variable does not take is a refusal");
     cli_check(refused("game g\nobject a\nstep.a self.x.below(1)\n", REDDO2D_UNKNOWN, 3u),
               "a condition in the place of the action is a refusal");
-    cli_check(refused("game g\nobject a\nstep.a\n", REDDO2D_WORD_COUNT, 3u),
-              "a line with no action is a refusal");
+    cli_check(refused("game g\nobject a\nstep.a\n", REDDO2D_WORD_COUNT, 3u), "a line with no action is a refusal");
     cli_check(refused("game g\nobject a\nkey.Left.held a.destroy\n", REDDO2D_UNKNOWN, 3u),
               "an unknown state of a key is a refusal");
     cli_check(refused("game g\nobject a\npad.z.down a.destroy\n", REDDO2D_UNKNOWN, 3u),
@@ -251,6 +342,22 @@ static void refusals_checked(void)
               "a number past 16.16 is a refusal");
     cli_check(refused("game g\nobject a\ncreate room.goto(nowhere)\n", REDDO2D_NAME_UNKNOWN, 3u),
               "a room of no map is a refusal");
+    cli_check(refused("game g\nobject a\nstep.a self.x.add(other.x)\n", REDDO2D_NAME_UNKNOWN, 3u),
+              "a value of `other` outside a collision is a refusal");
+    cli_check(refused("game g\nobject a\nstep.a self.x.add(px self.y)\n", REDDO2D_UNKNOWN, 3u),
+              "a value from a variable with a unit is a refusal");
+    cli_check(refused("game g\nobject a\nstep.a self.x.set(self.sprite_index)\n", REDDO2D_UNKNOWN, 3u),
+              "a value from a sprite is a refusal");
+    cli_check(refused("game g\nobject a\nstep.a self.x.multiply(px 2)\n", REDDO2D_UNKNOWN, 3u),
+              "a multiply with a unit is a refusal");
+    cli_check(refused("game g\nobject a\ncreate instance.create(a relative 1 2)\n", REDDO2D_UNKNOWN, 3u),
+              "a relative make in an event with no instance is a refusal");
+    cli_check(refused("game g\nobject a\npad.9.dpleft.down a.destroy\n", REDDO2D_UNKNOWN, 3u),
+              "a pad past the count of the pads is a refusal");
+    cli_check(refused("game g\nobject a\ndraw_gui draw_healthbar(101 0 0 1 1)\n", REDDO2D_RANGE, 3u),
+              "a bar past 100 is a refusal");
+    cli_check(refused("game g\nobject a\nstep.a draw_healthbar(1 0 0 1 1)\n", REDDO2D_UNKNOWN, 3u),
+              "a bar outside the draw of the GUI is a refusal");
 }
 
 int program_main(int word_count, char **words)
@@ -261,6 +368,7 @@ int program_main(int word_count, char **words)
     head_checked();
     objects_checked();
     rules_checked();
+    grown_checked();
     refusals_checked();
     return cli_on_check();
 }

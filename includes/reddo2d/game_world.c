@@ -1,9 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // game_world.c: the values of an action of the game, which names no instance. An action that makes an instance takes
-// an object and a place. A follow of the view takes an object, and a move of the view takes a place. A change of room
-// takes a map. A speed of a layer takes the name of the layer, which each room finds in its map. A text takes a word or
-// a variable of `self`, and a place in the view
+// an object and a place, which can be from the place of `self`. A follow of the view takes an object, and a move of
+// the view takes a place. A change of room takes a map. A speed of a layer takes the name of the layer, which each
+// room finds in its map.
+//
+// A text takes a word or a variable, and a place in the view. A health bar takes an amount or a variable, and its
+// corners in the view. The source of a value from a variable is here too
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "game_internal.h"
 #include "memoria_operor/memoria_operor.h"
@@ -24,69 +27,105 @@ static unsigned int world_layer_read(const Reddo2dChain *chain, Reddo2dAction *a
     return (answer == REDDO2D_READ) ? statement_fixed(number, &action->value[0]) : answer;
 }
 
-// the front of the value of a text that names a variable of `self`
-static const char s_self[] = "self.";
-
-unsigned int game_text_read(const Reddo2dGame *game, const Reddo2dRule *rule, const Reddo2dChain *chain,
-                            Reddo2dAction *action)
+// The `places` whole places in the view of a draw of the GUI from the words of `chain` after its first, into `out`. A
+// `px` can come before them. The answer is REDDO2D_READ, or a refusal
+static unsigned int world_places_read(const Reddo2dChain *chain, unsigned int places, embed_i32 *out)
 {
     const unsigned int count = chain->arguments;
-    if ((chain->unit != REDDO2D_UNIT_NONE) || ((count != 3u) && (count != 4u)))
+    if ((chain->unit != REDDO2D_UNIT_NONE) || ((count != places + 1u) && (count != places + 2u)))
     {
         return (chain->unit != REDDO2D_UNIT_NONE) ? REDDO2D_UNKNOWN : REDDO2D_WORD_COUNT;
     }
-    if ((count == 4u) && !statement_word_is(game_word(chain->argument[1]), "px"))
+    if ((count == places + 2u) && !statement_word_is(game_word(chain->argument[1]), "px"))
     {
         return REDDO2D_UNKNOWN;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = action->name, .src = chain->argument[0], .bytes = REDDO2D_CHAIN_BYTES);
-    action->variable = REDDO2D_NONE;
-    unsigned int answer = (game->font_line != 0u) ? REDDO2D_READ : REDDO2D_NAME_UNKNOWN;
-    if ((answer == REDDO2D_READ) &&
-        EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = action->name, .cap = REDDO2D_CHAIN_BYTES, .other = s_self))
-    {
-        // a variable of `self` is a variable of the object of the event, and a count or a sprite is no number to draw.
-        // The name of the variable goes into a name of its own, whole, as the search compares whole names
-        char star[REDDO2D_CHAIN_BYTES] = {0};
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = star, .src = action->name + sizeof(s_self) - 1u,
-                   .bytes = REDDO2D_CHAIN_BYTES - (sizeof(s_self) - 1u));
-        answer = (rule->object != REDDO2D_NONE) ? game_variable_found(game, rule->object, star, &action->variable)
-                                                : REDDO2D_NAME_UNKNOWN;
-        const unsigned int variable = action->variable;
-        answer = ((answer == REDDO2D_READ) &&
-                  ((variable == REDDO2D_VARIABLE_NUMBER) || (variable == REDDO2D_VARIABLE_SPRITE_INDEX) ||
-                   (variable == REDDO2D_VARIABLE_MASK_INDEX)))
-                     ? REDDO2D_UNKNOWN
-                     : answer;
-    }
-    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < 2u); at += 1u)
+    unsigned int answer = REDDO2D_READ;
+    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < places); at += 1u)
     {
         double number = 0.0;
-        answer = EMBED_CALL(reddo2d_chain.number, Reddo2dChainCfg, .chain_read = chain, .argument = count - 2u + at,
+        answer = EMBED_CALL(reddo2d_chain.number, Reddo2dChainCfg, .chain_read = chain, .argument = count - places + at,
                             .low = -32768.0, .high = 32767.0, .value_out = &number);
-        answer = (answer == REDDO2D_READ) ? statement_fixed(number, &action->value[at]) : answer;
-        // a text draws at whole pixels, where the atlas holds each glyph. The mask takes the fraction off the bits
-        action->value[at] = (embed_i32)((embed_u32)action->value[at] & 0xffff0000u);
+        answer = (answer == REDDO2D_READ) ? statement_fixed(number, &out[at]) : answer;
+        // a draw of the GUI is at whole pixels. The mask takes the fraction off the bits
+        out[at] = (embed_i32)((embed_u32)out[at] & 0xffff0000u);
     }
     return answer;
 }
 
-// The values of an action of the game. The answer is REDDO2D_READ, or a refusal
-unsigned int game_world_read(const Reddo2dGame *game, const Reddo2dChain *chain, Reddo2dAction *action)
+unsigned int game_text_read(const Reddo2dGame *game, const Reddo2dRule *rule, const Reddo2dChain *chain,
+                            Reddo2dAction *action)
+{
+    unsigned int answer = world_places_read(chain, 2u, action->value);
+    if (answer != REDDO2D_READ)
+    {
+        return answer;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = action->name, .src = chain->argument[0], .bytes = REDDO2D_CHAIN_BYTES);
+    action->variable = REDDO2D_NONE;
+    answer = (game->font_line != 0u) ? REDDO2D_READ : REDDO2D_NAME_UNKNOWN;
+    const unsigned int sourced =
+        (answer == REDDO2D_READ) ? game_source_read(game, rule, action->name, action) : REDDO2D_NONE;
+    // a text of a variable draws its figures, and a text of no variable draws its word
+    action->variable = (sourced == REDDO2D_READ) ? action->source_variable : REDDO2D_NONE;
+    return (sourced == REDDO2D_NONE) ? answer : sourced;
+}
+
+unsigned int game_healthbar_read(const Reddo2dGame *game, const Reddo2dRule *rule, const Reddo2dChain *chain,
+                                 Reddo2dAction *action)
+{
+    unsigned int answer = world_places_read(chain, 4u, action->box);
+    const unsigned int sourced =
+        (answer == REDDO2D_READ) ? game_source_read(game, rule, chain->argument[0], action) : REDDO2D_NONE;
+    if ((answer != REDDO2D_READ) || (sourced != REDDO2D_NONE))
+    {
+        return (answer != REDDO2D_READ) ? answer : sourced;
+    }
+    double number = 0.0;
+    answer = EMBED_CALL(reddo2d_chain.number, Reddo2dChainCfg, .chain_read = chain, .argument = 0u, .low = 0.0,
+                        .high = 100.0, .value_out = &number);
+    return (answer == REDDO2D_READ) ? statement_fixed(number, &action->value[0]) : answer;
+}
+
+// The object and the place of an instance that an action makes: `<object> [relative] [px] <x> <y>`. A relative place
+// is from the place of `self`, which the event of the rule `rule` must have. The answer is REDDO2D_READ, or a refusal
+static unsigned int world_create_read(const Reddo2dGame *game, const Reddo2dRule *rule, const Reddo2dChain *chain,
+                                      Reddo2dAction *action)
+{
+    const unsigned int count = chain->arguments;
+    if ((count < 3u) || (count > 5u))
+    {
+        return REDDO2D_WORD_COUNT;
+    }
+    action->object = game_named(game, chain->argument[0], REDDO2D_GAME_OBJECT);
+    action->relative = statement_word_is(game_word(chain->argument[1]), "relative") ? 1u : 0u;
+    // the words between the object and the place are `relative`, then `px`, each where the line gives it
+    const unsigned int between = count - 3u;
+    const unsigned int px = 1u + action->relative;
+    const int fits = (between == action->relative) ||
+                     ((between == (action->relative + 1u)) && statement_word_is(game_word(chain->argument[px]), "px"));
+    const int self = (rule->object != REDDO2D_NONE) || (rule->subject != REDDO2D_NONE);
+    if (!fits || ((action->relative != 0u) && !self))
+    {
+        return REDDO2D_UNKNOWN;
+    }
+    return (action->object != REDDO2D_NONE) ? REDDO2D_READ : REDDO2D_NAME_UNKNOWN;
+}
+
+// The values of an action of the game of the rule `rule`. The answer is REDDO2D_READ, or a refusal
+unsigned int game_world_read(const Reddo2dGame *game, const Reddo2dRule *rule, const Reddo2dChain *chain,
+                             Reddo2dAction *action)
 {
     const unsigned int count = chain->arguments;
     unsigned int first = 0u;
+    unsigned int answer = REDDO2D_READ;
     switch (action->verb)
     {
     case REDDO2D_VERB_INSTANCE_CREATE:
-        if ((count != 3u) && (count != 4u))
+        answer = world_create_read(game, rule, chain, action);
+        if (answer != REDDO2D_READ)
         {
-            return REDDO2D_WORD_COUNT;
-        }
-        action->object = game_named(game, chain->argument[0], REDDO2D_GAME_OBJECT);
-        if ((count == 4u) && !statement_word_is(game_word(chain->argument[1]), "px"))
-        {
-            return REDDO2D_UNKNOWN;
+            return answer;
         }
         first = count - 2u;
         break;
@@ -111,11 +150,6 @@ unsigned int game_world_read(const Reddo2dGame *game, const Reddo2dChain *chain,
     default:
         return ((count == 0u) && (chain->unit == REDDO2D_UNIT_NONE)) ? REDDO2D_READ : REDDO2D_WORD_COUNT;
     }
-    if ((action->verb == REDDO2D_VERB_INSTANCE_CREATE) && (action->object == REDDO2D_NONE))
-    {
-        return REDDO2D_NAME_UNKNOWN;
-    }
-    unsigned int answer = REDDO2D_READ;
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < 2u); at += 1u)
     {
         double number = 0.0;
@@ -124,4 +158,48 @@ unsigned int game_world_read(const Reddo2dGame *game, const Reddo2dChain *chain,
         answer = (answer == REDDO2D_READ) ? statement_fixed(number, &action->value[at]) : answer;
     }
     return answer;
+}
+
+// the fronts of a value that names a variable of `self` or of `other`
+static const char s_self_front[] = "self.";
+static const char s_other_front[] = "other.";
+
+unsigned int game_source_read(const Reddo2dGame *game, const Reddo2dRule *rule, const char *word, Reddo2dAction *action)
+{
+    const int self =
+        EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = word, .cap = REDDO2D_CHAIN_BYTES, .other = s_self_front);
+    const int other =
+        EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = word, .cap = REDDO2D_CHAIN_BYTES, .other = s_other_front);
+    const unsigned int place = EMBED_CALL(reddo2d_chain.parent, Reddo2dChainCfg, .names = game->names,
+                                          .names_count = game->count.names, .name = word);
+    const unsigned int object = (place != REDDO2D_NONE) && (REDDO2D_GAME_KIND(place) == REDDO2D_GAME_OBJECT)
+                                    ? REDDO2D_GAME_INDEX(place)
+                                    : REDDO2D_NONE;
+    const unsigned int front = (object != REDDO2D_NONE) ? game_word(game->objects[object].name).length : 0u;
+    const int named = (object != REDDO2D_NONE) && (word[front] == '.');
+    if (!self && !other && !named)
+    {
+        action->source = REDDO2D_SOURCE_NUMBER;
+        return REDDO2D_NONE;
+    }
+    const unsigned int whose = (rule->object != REDDO2D_NONE) ? rule->object : rule->subject;
+    action->source = self ? REDDO2D_SOURCE_SELF : (other ? REDDO2D_SOURCE_OTHER : REDDO2D_SOURCE_OBJECT);
+    action->source_object = self ? whose : (other ? rule->other : object);
+    const int lost = (action->source_object == REDDO2D_NONE) || (other && (rule->event != REDDO2D_EVENT_COLLISION));
+    if (lost)
+    {
+        return REDDO2D_NAME_UNKNOWN;
+    }
+    // the name of the variable goes into a name of its own, whole, as the search compares whole names
+    const size_t skip = self ? (sizeof(s_self_front) - 1u) : (other ? (sizeof(s_other_front) - 1u) : (front + 1u));
+    char star[REDDO2D_CHAIN_BYTES] = {0};
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = star, .src = word + skip, .bytes = REDDO2D_CHAIN_BYTES - skip);
+    const unsigned int answer = game_variable_found(game, action->source_object, star, &action->source_variable);
+    // a count or a sprite is no number that a value takes
+    const unsigned int variable = action->source_variable;
+    return ((answer == REDDO2D_READ) &&
+            ((variable == REDDO2D_VARIABLE_NUMBER) || (variable == REDDO2D_VARIABLE_SPRITE_INDEX) ||
+             (variable == REDDO2D_VARIABLE_MASK_INDEX)))
+               ? REDDO2D_UNKNOWN
+               : answer;
 }

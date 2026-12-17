@@ -30,6 +30,8 @@ typedef struct Reddo2dSceneCfg Reddo2dSceneCfg;
 // glyphs of a game in the atlas, and the color of a text
 #define REDDO2D_TEXT_GLYPHS 16384u
 #define REDDO2D_TEXT_RUNS 4096u
+// the health bars that one frame draws at most
+#define REDDO2D_BARS 64u
 #define REDDO2D_TEXT_FIGURES 12u
 #define REDDO2D_TEXT_FACE 0u
 #define REDDO2D_TEXT_COLOR 0xffffffffu
@@ -61,6 +63,14 @@ typedef struct
     unsigned int part;
     char path[REDDO2D_MAP_PATH_BYTES];
 } Reddo2dSceneImage;
+
+// A health bar that a frame draws, at the pixels of the window: its back, then its fill and the color of the fill
+typedef struct
+{
+    GuiCompositorRect back;
+    GuiCompositorRect fill;
+    embed_u32 color;
+} Reddo2dSceneBar;
 
 // A scene. It holds the sprites in the order of their names, which the world takes, and the first frame of each. It
 // holds the frames, then the images with the handle of each page, tileset and image layer. It holds the layer of the
@@ -112,6 +122,8 @@ typedef struct
     unsigned int laid_first[REDDO2D_TEXT_RUNS];
     unsigned int laid_count[REDDO2D_TEXT_RUNS];
     unsigned int laid_runs;
+    Reddo2dSceneBar laid_bars[REDDO2D_BARS];
+    unsigned int laid_bars_count;
     GuiCompositorRect laid_box;
     embed_u32 laid_digest;
 } Reddo2dScene;

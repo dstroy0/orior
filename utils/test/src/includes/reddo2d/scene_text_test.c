@@ -5,8 +5,9 @@
 // lay puts a word, and the value of a variable as GameMaker writes a number, at its place in the window. It gives the
 // box of the texts where they change. A condition, and an instance that is not visible, keep a text from the lay.
 //
-// A bake at the scale 2 draws the texts at the pixels of the window. Last, the bake refuses a character that the font
-// does not hold, and an atlas with no room
+// A bake at the scale 2 draws the texts at the pixels of the window. A health bar fills from its first corner by its
+// amount, in a color from red to green. Last, the bake refuses a character that the font does not hold, and an atlas
+// with no room
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/reddo2d/scene.h"
 #include "../../ui/cli/cli_check.h"
@@ -231,6 +232,56 @@ static void drawn_checked(void)
               "a text at the scale 2 lays at twice its place and draws at the pixels of the window");
 }
 
+// a bar of the health of the hero from left to right, and a bar of a quarter from right to left
+static const char s_bars_text[] = "game bars\n"
+                                  "view 32 24\n"
+                                  "font check.pen 8\n"
+                                  "object hero\n"
+                                  "variable hero health 50\n"
+                                  "instance hero 0 0\n"
+                                  "draw_gui.hero draw_healthbar(self.health px 2 2 21 5)\n"
+                                  "draw_gui draw_healthbar(25 px 30 10 11 13)\n";
+
+// the count of the pixels of the last show of the color `color`, in the box of `width` by `height` at `x`, `y`
+static unsigned int colored_in(GuiColor color, unsigned int x, unsigned int y, unsigned int width, unsigned int height)
+{
+    unsigned int count = 0u;
+    for (unsigned int row = y; row < (y + height); row += 1u)
+    {
+        for (unsigned int column = x; column < (x + width); column += 1u)
+        {
+            count += (s_pixels[(row * CHECK_WIDTH) + column] == color) ? 1u : 0u;
+        }
+    }
+    return count;
+}
+
+static void bars_checked(void)
+{
+    unsigned int line = 0u;
+    cli_check((game_of(s_bars_text, &line) == REDDO2D_READ) && (baked(64u, &line) == REDDO2D_READ) &&
+                  (EMBED_CALL(reddo2d_world.begun, Reddo2dWorldCfg, .world = &s_world, .game = &s_game,
+                              .line_out = &line) == REDDO2D_READ),
+              "the game of the bars reads, and its world begins");
+    GuiCompositorRect box = {0, 0, 0, 0};
+    // the color of a bar at half, from red to green
+    const GuiColor half = 0xff7f8000u;
+    cli_check((drawn(1u, &box) == 0u) && (s_scene.laid_bars_count == 2u) &&
+                  (colored_in(half, 2u, 2u, 10u, 4u) == 40u) && (colored_in(half, 12u, 2u, 10u, 4u) == 0u) &&
+                  (box.x <= 2) && (box.width >= 29),
+              "a bar at half fills half of its box from its first corner, and the bars give the box that they cover");
+    // the color of a bar at a quarter
+    const GuiColor quarter = 0xffbf4000u;
+    cli_check((colored_in(quarter, 26u, 10u, 5u, 4u) == 20u) && (colored_in(quarter, 11u, 10u, 15u, 4u) == 0u),
+              "a bar whose first corner is on the right fills from the right");
+    (void)drawn(1u, &box);
+    cli_check((box.width == 0) && (box.height == 0), "bars that do not change give an empty box");
+    s_world.variable[0][0] = REDDO2D_FIXED(100);
+    (void)drawn(1u, &box);
+    cli_check((colored_in(0xff00ff00u, 2u, 2u, 20u, 4u) == 80u) && (box.width > 0),
+              "a full bar is green across its box, and its change gives a box");
+}
+
 static void refusals_checked(void)
 {
     unsigned int line = 0u;
@@ -253,6 +304,7 @@ int program_main(int word_count, char **words)
     cli_check(read == FONT_READ, "the font of the check reads");
     read_checked();
     drawn_checked();
+    bars_checked();
     refusals_checked();
     EMBED_CALL(font_program.release, FontProgramCfg, .program = &s_program);
     return cli_on_check();

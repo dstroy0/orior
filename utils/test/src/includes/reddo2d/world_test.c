@@ -5,6 +5,9 @@
 // takes a value off one instance and destroys the other. Then an event of the game makes a new one, and the view
 // follows the hero inside the room. A button of a pad runs its event.
 //
+// The `image_xscale` of `self` mirrors a make from its place. A value comes from a variable of `self` or of the first
+// instance of an object, and a multiply takes the product. A button of one pad runs on that pad alone.
+//
 // Two worlds with the same keys give the same digest at each step, and a world with other keys does not. Last, the
 // solid tiles of a room stop a solid instance and its speed
 #include "../../../../../includes/platform/platform.h"
@@ -15,14 +18,18 @@
 #define CHECK_CELL_DOUBLES (1u << 16u)
 static double s_cell[CHECK_CELL_DOUBLES];
 static double s_cell_walls[CHECK_CELL_DOUBLES];
+static double s_cell_grown[CHECK_CELL_DOUBLES];
 static Reddo2dGame s_game;
 static Reddo2dGame s_game_walls;
+static Reddo2dGame s_game_grown;
 
-// the worlds of the check: the world of the hero, its twin, another with other keys, and the world of the walls
+// The worlds of the check: the world of the hero, its twin, and another with other keys. Then the world of the walls,
+// and the world of the grown grammar
 static Reddo2dWorld s_world;
 static Reddo2dWorld s_twin;
 static Reddo2dWorld s_other;
 static Reddo2dWorld s_walls;
+static Reddo2dWorld s_grown;
 
 // the game of the hero
 static const char s_text[] = "game check\n"
@@ -45,6 +52,23 @@ static const char s_text[] = "game check\n"
                              "create view.follow(actor.hero)\n"
                              "step rock.number.below(1) instance.create(rock px 90 20)\n"
                              "pad.a.pressed actor.hero.y.set(px 5)\n";
+
+// The game of the grown grammar: a fighter that faces left makes a punch from its place. It reads the place of a foe,
+// halves its power each step, and moves on a press of the second pad alone
+static const char s_grown_text[] = "game grown\n"
+                                   "atlas a a.atlas\n"
+                                   "object fighter sprite_index a.hero image_xscale -1\n"
+                                   "object punch sprite_index a.rock\n"
+                                   "object foe sprite_index a.rock\n"
+                                   "variable fighter power 4\n"
+                                   "variable fighter seen 0\n"
+                                   "instance fighter 40 20\n"
+                                   "instance foe 200 20\n"
+                                   "create.fighter instance.create(punch relative px 10 -2)\n"
+                                   "step.fighter self.seen.set(foe.x)\n"
+                                   "step.fighter self.power.multiply(0.5)\n"
+                                   "step.fighter self.power.below(self.seen) self.vspeed.set(self.power)\n"
+                                   "pad.1.a.pressed fighter.x.add(px 3)\n";
 
 // the game of the walls: a solid box that moves right into a wall
 static const char s_walls_text[] = "game walls\n"
@@ -186,6 +210,36 @@ static void digests_checked(void)
     cli_check(other == 1u, "a world with other keys gives another digest");
 }
 
+static void grown_checked(void)
+{
+    cli_check(read_of(s_grown_text, &s_game_grown, s_cell_grown, sizeof(s_cell_grown)) == REDDO2D_READ,
+              "the game of the grown grammar reads");
+    cli_check(EMBED_CALL(reddo2d_world.begun, Reddo2dWorldCfg, .world = &s_grown, .game = &s_game_grown,
+                         .sprites = s_sprites, .sprites_count = 2u, .room_width = 400u,
+                         .room_height = 80u) == REDDO2D_READ,
+              "the world of the grown grammar begins");
+    const unsigned int fighter = row_of(&s_grown, "fighter");
+    const unsigned int punch = row_of(&s_grown, "punch");
+    cli_check((punch != REDDO2D_NONE) && (s_grown.x[punch] == REDDO2D_FIXED(30)) &&
+                  (s_grown.y[punch] == REDDO2D_FIXED(18)) && (s_grown.image_xscale[punch] == REDDO2D_FIXED(-1)),
+              "the `image_xscale` of `self` mirrors a relative make, and the new instance takes that `image_xscale`");
+    (void)EMBED_CALL(reddo2d_world.stepped, Reddo2dWorldCfg, .world = &s_grown);
+    cli_check((s_grown.variable[1][fighter] == REDDO2D_FIXED(200)) &&
+                  (s_grown.variable[0][fighter] == REDDO2D_FIXED(2)),
+              "a value comes from the first instance of an object, and a multiply takes the product");
+    cli_check(s_grown.vspeed[fighter] == REDDO2D_FIXED(2), "a condition and an action take values of `self`");
+    Reddo2dPads pads;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &pads, .val = 0, .bytes = sizeof(pads));
+    pads.pads[0].pressed = 1u << GUI_GAMEPAD_SOUTH;
+    const embed_i32 x = s_grown.x[fighter];
+    (void)EMBED_CALL(reddo2d_world.stepped, Reddo2dWorldCfg, .world = &s_grown, .pads = &pads);
+    cli_check(s_grown.x[fighter] == x, "a press of another pad does not run the event of one pad");
+    pads.pads[0].pressed = 0u;
+    pads.pads[1].pressed = 1u << GUI_GAMEPAD_SOUTH;
+    (void)EMBED_CALL(reddo2d_world.stepped, Reddo2dWorldCfg, .world = &s_grown, .pads = &pads);
+    cli_check(s_grown.x[fighter] == (x + REDDO2D_FIXED(3)), "a press of its pad runs the event of one pad");
+}
+
 static void walls_checked(void)
 {
     for (unsigned int at = 0u; at < 8u; at += 1u)
@@ -216,6 +270,7 @@ int program_main(int word_count, char **words)
     start_checked();
     steps_checked();
     digests_checked();
+    grown_checked();
     walls_checked();
     return cli_on_check();
 }
