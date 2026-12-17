@@ -5,6 +5,7 @@
 #ifndef CUBIN_WRITE_H
 #define CUBIN_WRITE_H
 
+#include "../../../../../includes/transpiler_cubin_write/transpiler_cubin_write_calls.h"
 #include "../container_write.h"
 
 // A cubin is an ELF, and almost all of it tells what the kernel takes and not what it does. That is its parameters, the
@@ -64,35 +65,10 @@ int cubin_kernels_write(const CubinKernels *args, unsigned char *written, unsign
 int cubin_code_of(const unsigned char *pattern, unsigned long long pattern_size, const char *kernel,
                   unsigned long long *offset, unsigned long long *size);
 
-// the container that a system accepted, read from the container rows of its layout at `path`. Its bytes go into
-// `pattern`, which has room for `room`. The kernel where it enters goes into `kernel`, which has room for
-// `kernel_room`. The return is the bytes read. It is 0, with the reason printed, where the file has no such rows, a row
-// is not hex, or the bytes do not fit
-unsigned long long cubin_pattern_read(const char *path, unsigned char *pattern, unsigned long long room, char *kernel,
-                                      unsigned int kernel_room);
-
 // the offsets of the exits in `code`, into `exits`, which has room for `room` of them. The return is the count found.
 // An exit is the instruction EXIT, whose encoding comes from `exit_low` masked to the own bits of the operation
 unsigned int cubin_exits_find(const unsigned char *code, unsigned long long code_size, unsigned long long exit_low,
                               unsigned int *exits, unsigned int room);
-
-// where every exit of `kernel` lies in its code, in bytes, as the cubin itself records them in the own info section of
-// the kernel. They go into `exits`, which has room for `room` of them, and the return is the count found. It is 0
-// where the pattern holds no such kernel, or its info carries no exit. The call reads the own record of the cubin, and
-// names no instruction to find one
-unsigned int cubin_exits_read(const unsigned char *pattern, unsigned long long pattern_size, const char *kernel,
-                              unsigned int *exits, unsigned int room);
-
-// how many registers a thread of `kernel` uses in `pattern`, which is `pattern_size` bytes. Its code section carries
-// the count in the top byte of its info. It is 0 where the pattern holds no such kernel, or a table, a section or a
-// name lies past its end
-unsigned int cubin_registers_read(const unsigned char *pattern, unsigned long long pattern_size, const char *kernel);
-
-// every code section of `cubin`, which is `size` bytes, each a section named .text.<function>. The offset of each goes
-// through `offsets` and its length through `sizes`, which have room for `room`. The return is the count found. It is 0
-// where there is none or more than `room`, or where a header, a name or a section lies past the cubin end
-unsigned int cubin_code_sections(const unsigned char *cubin, unsigned long long size, unsigned long long *offsets,
-                                 unsigned long long *sizes, unsigned int room);
 
 // every section of the constant bank of `cubin`, which is `size` bytes, each named .nv.constant0.<function>. It is as
 // cubin_code_sections gives the sections of the code: the parameter bank of each kernel, in the order of the kernels

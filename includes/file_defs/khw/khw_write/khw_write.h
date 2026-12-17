@@ -6,9 +6,9 @@
 #ifndef KHW_WRITE_H
 #define KHW_WRITE_H
 
-#include "../../../../src/cu/transpiler/lstar/protocol/counterexample/ladder.h"
-#include "../../../../src/cu/transpiler/lstar/protocol/khw_learn/frame_relation.h"
-#include "../../../../src/cu/transpiler/lstar/protocol/khw_learn/wide_relation.h"
+#include "../../../transpiler_ladder/transpiler_ladder_calls.h"
+#include "../../../transpiler_frame_relation/transpiler_frame_relation_calls.h"
+#include "../../../transpiler_wide_relation/transpiler_wide_relation_calls.h"
 #include "../../../parsers/line_read.h"
 #include "../../qry/writer/qry_member.h"
 #include "../../vendor_writer_run.h"

@@ -11,7 +11,7 @@
 
 #include "../klang/klang.h"
 
-#include "../../../src/cu/transpiler/lstar/protocol/table_text.h"
+#include "../../transpiler_table_text/transpiler_table_text_calls.h"
 #include "../../parsers/who.h"
 
 // the bytes of a who line, `who <code>` or `who -`, with its terminator

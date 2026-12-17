@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // file.c: the file. The code opens it, walks and notes its bytes, reads it and files it in the run. It writes the file
 // by a who, frees it, and puts it in a table by a who
-#include "../../../../src/cu/transpiler/lstar/protocol/table_text.h"
+#include "../../../transpiler_table_text/transpiler_table_text_calls.h"
 #include "../../../parsers/who.h"
 #include "../../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"

@@ -64,7 +64,7 @@
 
 #include "../qry/writer/qry_member.h"
 
-#include "../../../src/cu/transpiler/lstar/protocol/table_text.h"
+#include "../../transpiler_table_text/transpiler_table_text_calls.h"
 #include "../../parsers/who.h"
 #include "../../platform/platform.h"
 #include "embed_types.h"

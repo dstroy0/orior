@@ -6,6 +6,7 @@
 #ifndef INTERFACE_INTERNAL_H
 #define INTERFACE_INTERNAL_H
 
+#include "../../../../../includes/transpiler_interface/transpiler_interface_calls.h"
 #include "../../../../../includes/platform/platform.h"
 #include "interface.h"
 
@@ -27,9 +28,5 @@ void interface_output_appended(InterfaceAnswer *answer, unsigned long long *tota
                                unsigned long long read);
 void interface_output_ended(InterfaceAnswer *answer, unsigned long long total);
 unsigned long long interface_now(void);
-
-// The call of each system (platform/windows/windows_probe.c, platform/posix/posix_probe.c): the ending of a probe and
-// its code read into the answer by the rule of the system
-void interface_ending_read(const PlatformEnding *ending, InterfaceAnswer *answer);
 
 #endif

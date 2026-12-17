@@ -48,30 +48,6 @@ enum Precept
     PRECEPTS(PRECEPT_NAMED) PRECEPT_COUNT
 };
 
-// A child of a node is another node of the same tree, by its number, or a leaf. The nodes of a tree have numbers from
-// 0, and its root is its last node. A child below PRECEPT_ARG reads as a node, and one at or above it as a leaf. The
-// leaves are the operands that the tree got, by their place. They are also the two words that a rewrite needs and that
-// no operand carries: a word of zeroes and a word of ones
-#define PRECEPT_ARG 0xf0u
-#define PRECEPT_ARG_AT(place_) ((unsigned char)(PRECEPT_ARG + (place_)))
-#define PRECEPT_ZERO 0xfeu
-#define PRECEPT_ONES 0xffu
-// a node whose precept takes one child leaves the other here
-#define PRECEPT_NONE 0xfdu
-// the first two operands. That is the own arity of every precept, and how the alphabet web below reads
-#define PRECEPT_LEFT PRECEPT_ARG_AT(0u)
-#define PRECEPT_RIGHT PRECEPT_ARG_AT(1u)
-
-typedef struct
-{
-    unsigned char precept;
-    unsigned char left;
-    unsigned char right;
-} PreceptNode;
-
-// the max nodes a tree contains, the Word's own count (word_web.h)
-#define PRECEPT_NODES 12u
-
 // One precept written as a tree over the others: what a target that does not have it gets instead. These rewrites are
 // the difference between a web and a list. Every gate reaches every other gate. A part that answers yes to NAND alone
 // can still take compiled code. A part that answers yes to XOR saves the three nodes that XOR costs from NAND.

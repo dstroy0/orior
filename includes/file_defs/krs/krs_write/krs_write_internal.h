@@ -6,8 +6,9 @@
 #ifndef KRS_WRITE_INTERNAL_H
 #define KRS_WRITE_INTERNAL_H
 
-#include "../../../../src/cu/engine/rmc/word_web.h"
-#include "../../../../src/cu/transpiler/lstar/protocol/counterexample/ladder.h"
+#include "../../../engine_word_web/engine_word_web_calls.h"
+#include "../../../engine_precepts/engine_precepts_calls.h"
+#include "../../../transpiler_ladder/transpiler_ladder_calls.h"
 #include "../../kernel_blob/forms_blob.h"
 #include "../../ksc/ksc.h"
 #include "../../qry/writer/qry_member.h"

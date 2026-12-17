@@ -5,6 +5,7 @@
 #ifndef WIDE_RELATION_H
 #define WIDE_RELATION_H
 
+#include "../../../../../../includes/transpiler_wide_relation/transpiler_wide_relation_calls.h"
 #include "../../../../../../includes/file_defs/kernel_blob/kernel_blob.h"
 
 #ifdef __cplusplus
@@ -33,9 +34,6 @@ extern "C"
     static const char *const s_wide_text[] = {WIDE_RELATIONS(WIDE_TEXT)};
 
 #undef WIDE_TEXT
-
-// the name that a wide relation has in the answers and the working set, beside those of the ladder and the frame
-#define WIDE_READS "wide."
 
 // the two words of a 64-bit answer. One question of a wide form reads one of them
 #define WIDE_LOW 0u
@@ -165,12 +163,6 @@ extern "C"
         default:
             return 0;
         }
-    }
-
-    // 1 where `relation` is a relation of the frame in two words: the load, the store or the parameter
-    static inline int wide_frame(unsigned int relation)
-    {
-        return (relation == WIDE_LOAD) || (relation == WIDE_STORE) || (relation == WIDE_PARAMETER);
     }
 
     // The answer of the host for `relation` to the case of words `word`, in 64 bits. `word` holds WIDE_CASE_WORDS

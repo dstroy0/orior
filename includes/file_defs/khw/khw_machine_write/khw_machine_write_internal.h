@@ -6,8 +6,8 @@
 #ifndef KHW_MACHINE_WRITE_INTERNAL_H
 #define KHW_MACHINE_WRITE_INTERNAL_H
 
-#include "../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_write.h"
-#include "../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine.h"
+#include "../../../transpiler_cubin_write/transpiler_cubin_write_calls.h"
+#include "../../../transpiler_sass_machine/transpiler_sass_machine_calls.h"
 #include "../../../parsers/line_read.h"
 #include "../../kernel_blob/assembled_blob.h"
 #include "../../kernel_blob/forms_blob.h"

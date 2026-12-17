@@ -20,32 +20,16 @@
 // - the offset of a constant, and of an address, at 40 to 63
 // - the own bits of the scheduler at 105 to 127
 
+#include "../../../../../includes/transpiler_sass_assemble/transpiler_sass_assemble_calls.h"
 #include "sass_machine.h"
 
 #include "embed_types.h"
-
-// what the assembler does with the scheduler's bits, which no listing prints and no probe read
-enum SassControl
-{
-    // the own bits of the base, for an instruction that the call writes back as it read it
-    SASS_CONTROL_BASE = 0,
-    // every instruction stalls until the soonest read of the result of its operation. Where there is no measured count,
-    // it stalls the longest that the field allows. It waits on every barrier, and one whose result comes back late sets
-    // a barrier. That order is always in order
-    SASS_CONTROL_SAFE = 1
-};
 
 // `text` assembled into `low` and `high` against `machine`. `address` is where the instruction lies in its section,
 // which a branch counts its target from. `target` is the address of that target, and the call reads it only where the
 // instruction takes a label. The return is 1, or 0 with the reason printed
 int sass_assemble(const SassMachine *machine, const char *text, unsigned long long address, unsigned long long target,
                   unsigned int control, unsigned long long *low, unsigned long long *high);
-
-// the count of instructions `text` contains, one a line, and each assembled into `code` at sixteen bytes apiece, labels
-// resolved from the lines that name them. 0 where a line did not assemble, with the reason printed; `code` contains
-// `room` bytes
-unsigned int sass_assemble_lines(const SassMachine *machine, const char *text, unsigned int control,
-                                 unsigned char *code, unsigned long long room);
 
 // The read back: the assembler run the other way through the same forms and fields. The form that matches an encoding
 // is a form whose own bits it holds. That excludes the fields of its operands, its guard and the bits of the scheduler.

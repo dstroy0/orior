@@ -8,14 +8,10 @@
 // Then the forms that it writes into the sink of a lane, and what it reads of the step table of the program
 // (codegen_core.h)
 
+#include "../../../../includes/engine_machine_ir_types/engine_machine_ir_types_calls.h"
 #include "../../../../includes/platform/platform.h"
 #include "target.h"
 
-#if defined(__CUDACC__)
-#define CODEGEN_CORE __host__ __device__ static inline
-#else
-#define CODEGEN_CORE static inline
-#endif
 #include "schema_forms.h"
 
 // clang-format off

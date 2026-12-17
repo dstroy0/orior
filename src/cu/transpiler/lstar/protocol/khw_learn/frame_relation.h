@@ -5,6 +5,7 @@
 #ifndef FRAME_RELATION_H
 #define FRAME_RELATION_H
 
+#include "../../../../../../includes/transpiler_frame_relation/transpiler_frame_relation_calls.h"
 #include "../../../../../../includes/file_defs/kernel_blob/kernel_blob.h"
 #include "../teacher/run_channel.h"
 
@@ -37,9 +38,6 @@ extern "C"
     static const char *const s_frame_text[] = {FRAME_RELATIONS(FRAME_TEXT)};
 
 #undef FRAME_TEXT
-
-// the name that a frame relation has in the answers and the working set, beside those of the ladder
-#define FRAME_READS "frame."
 
 // the thread that the program reads the fields of a frame form at, whose lane and block differ from each other and from
 // 0. Then the cases that a frame question carries: two blocks and the lanes past them, with the second block reached.

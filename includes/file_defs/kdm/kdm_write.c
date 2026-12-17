@@ -15,7 +15,10 @@
 // This writes the section of the .kdm (kdm.h). Its tail stays as the file stored it, because the relations give none
 // of it. The tail is the registers, widths, loads and stores of the part, in their block of the language of the
 // ruleset, and its pipes.
-#include "../../../src/cu/transpiler/lstar/protocol/gate/chain_build.h"
+#include "../../transpiler_chain_build/transpiler_chain_build_calls.h"
+#include "../../engine_precept_value/engine_precept_value_calls.h"
+#include "../../engine_precepts/engine_precepts_calls.h"
+#include "../../transpiler_ladder/transpiler_ladder_calls.h"
 #include "../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"

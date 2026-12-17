@@ -16,7 +16,8 @@
 // it. The memory belongs to the caller, sized from the file (ruleset_core_capacities), and no read goes past it. Where
 // the host had an error, the read ends with the reason, and the caller writes the reason of the host from it
 
-#include "../../../src/cu/engine/rmc/machine_ir_types.h"
+#include "../../engine_machine_ir_types/engine_machine_ir_types_calls.h"
+#include "../../engine_schema_forms/engine_schema_forms_calls.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
