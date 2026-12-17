@@ -3,6 +3,7 @@
 #ifndef TESSERA_MEASURE_H
 #define TESSERA_MEASURE_H
 
+#include "../../../../../includes/engine_tessera_measure/engine_tessera_measure_calls.h"
 #include "tessera.h"
 
 #ifdef __cplusplus
@@ -11,8 +12,6 @@ extern "C"
 #endif
 
     typedef struct TesseraMeasure TesseraMeasure;
-
-    typedef struct TesseraProcess TesseraProcess;
 
     // Every GPU that NVML lists on the system, each its UUID's sixteen bytes into `devices`, `capacity` of them at max.
     // The answer is their count, 0 where NVML lists none or does not load
@@ -35,12 +34,6 @@ extern "C"
     int tessera_measure_device(TesseraMeasure *measure, unsigned long long *capacity, unsigned long long *in_use);
 
     int tessera_measure_process(TesseraMeasure *measure, unsigned long long pid, unsigned long long *used);
-
-    TesseraProcess *tessera_process_open(unsigned long long pid);
-
-    int tessera_process_lives(const TesseraProcess *process);
-
-    void tessera_process_release(TesseraProcess *process);
 
 #ifdef __cplusplus
 }

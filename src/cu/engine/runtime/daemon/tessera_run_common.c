@@ -79,15 +79,9 @@ int run_arguments(int count, char **arguments, RunRequest *request)
 // the own path of this program and its length, or 0 where the call cannot read it whole
 size_t run_own_path(char *path, size_t capacity)
 {
-#if defined(_WIN32)
-    // The image that holds the platform's code is this program, which links the platform in. The platform reads its
-    // path as UTF-16 and gives it as UTF-8, as each path of the engine is
+    // The image that holds the platform's code is this program, which links the platform in. The platform gives its
+    // path as UTF-8, as each path of the engine is
     const size_t length = platform_module_path(path, capacity);
-#else
-    const kernel_ssize read = kernel_readlink("/proc/self/exe", path, capacity - 1u);
-    // a failed read is -1, which the call records as no length at all
-    const size_t length = (read > 0) ? (size_t)read : 0u;
-#endif
     if ((length == 0u) || (length >= capacity))
     {
         return 0u;

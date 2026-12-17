@@ -91,17 +91,7 @@ static void tessera_client_end(TesseraClient *client)
         return;
     }
     tessera_self_end(client);
-#if defined(_WIN32)
-    if (client->pipe != INVALID_HANDLE_VALUE)
-    {
-        CloseHandle(client->pipe);
-    }
-#else
-    if (client->socket_descriptor >= 0)
-    {
-        kernel_close(client->socket_descriptor);
-    }
-#endif
+    tessera_link_closed(client->link);
     platform_cell_released(client, platform_place_g_program_owner);
 }
 
@@ -182,11 +172,7 @@ long tessera_job_submit(const TesseraJobSubmit *submit, TesseraClient **client, 
     {
         return TESSERA_ERROR;
     }
-#if defined(_WIN32)
-    made->pipe = INVALID_HANDLE_VALUE;
-#else
-    made->socket_descriptor = -1;
-#endif
+    made->link = TESSERA_LINK_NONE;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = made->device, .src = submit->device, .bytes = TESSERA_DEVICE_BYTES);
     made->luid = submit->luid;
     made->signum = submit->signum;
@@ -294,16 +280,7 @@ long tessera_job_precalc_saved(TesseraClient *client, EngineError *error)
 // 1 when a whole frame from the daemon waits for a read, read with no block
 static int tessera_waiting(const TesseraClient *client)
 {
-#if defined(_WIN32)
-    DWORD available = 0u;
-    return PeekNamedPipe(client->pipe, NULL, 0u, NULL, &available, NULL) && (available >= TESSERA_FRAME_BYTES);
-#else
-    KernelWait watch;
-    watch.fd = client->socket_descriptor;
-    watch.events = KERNEL_POLLIN;
-    watch.revents = 0;
-    return kernel_poll(&watch, 1u, 0) > 0;
-#endif
+    return tessera_link_waiting(client->link, TESSERA_FRAME_BYTES);
 }
 
 long tessera_job_report(const TesseraClient *client, TesseraTicket *ticket, unsigned long long measured,

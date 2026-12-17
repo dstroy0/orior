@@ -4,6 +4,8 @@
 #ifndef PRECEPTS_H
 #define PRECEPTS_H
 
+#include "../../../../includes/engine_precepts/engine_precepts_calls.h"
+
 // The alphabet. A store of operations as a binary tree of primitives makes a language as light as it can be. The
 // section The precepts of src/engine_plan.md quotes the floor of universal operations whole, and what every math
 // function comes from. This file is that floor, written down.

@@ -11,13 +11,14 @@ the part, and never writes it.
 
 ## Pieces
 
-- `mmio.h`: the device name, the control codes, and the shape of a read and of the mapped extent, shared by the
-  driver and the reader.
+- `includes/transpiler_mmio/transpiler_mmio_calls.h`: the device name, the control codes, and the shape of a read and
+  of the mapped extent, shared by the driver and the reader.
 - `bar0_driver.c`: a software kernel driver. It reads the physical base and size of the aperture from its own service
   key (`Bar0Base`, `Bar0Size` under Parameters), and maps them read-only. It answers two controls: the extent that it
   mapped, and a bounded read of 32-bit registers. It binds to no PCI device; it does not contend with the vendor's driver for the
   part.
-- `mmio_read.c` / `mmio_read.h`, the userspace reader: open the device, ask the extent, read registers.
+- `includes/platform/windows/windows_mmio_read.c`, the userspace reader: open the device, ask the extent, read
+  registers.
 - `mmio_read_check.c`: reads `PMC_BOOT_0` at offset 0, the register that names the chip. A value that is neither 0 nor
   all ones proves that the aperture has its map and the reads reach the part.
 - `build_bar0.ps1`: compile and link the driver to `build/harness/mmio/bin/bar0_driver.sys` with `cl` and `link`

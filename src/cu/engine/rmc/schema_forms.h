@@ -6,6 +6,8 @@
 #ifndef SCHEMA_FORMS_H
 #define SCHEMA_FORMS_H
 
+#include "../../../../includes/engine_schema_forms/engine_schema_forms_calls.h"
+
 // clang-format on
 
 #endif

@@ -16,6 +16,7 @@
 #include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <mach-o/dyld.h>
 #include <netinet/in.h>
 #include <poll.h>
 #include <pthread.h>
@@ -794,6 +795,17 @@ void kernel_yield(void)
 }
 
 // ---- the module ----
+
+size_t kernel_program_path(char *path, size_t capacity)
+{
+    // a capacity is far below what a uint32_t counts
+    uint32_t size = (uint32_t)capacity;
+    if (_NSGetExecutablePath(path, &size) != 0)
+    {
+        return 0u;
+    }
+    return cellul.len(&(CatenaFinitaCfg){.src = path, .cap = capacity});
+}
 
 size_t kernel_module_path(const void *address, char *path, size_t capacity, embed_u64 *base)
 {

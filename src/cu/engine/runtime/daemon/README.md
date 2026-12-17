@@ -57,9 +57,10 @@ build reads (`TESSERA_TEST_ENDPOINT`). It then starts the daemon that it built t
 user's own folder of tessera is a folder of the run too (`XDG_STATE_HOME`). The job test, the host test and the check of
 the daemon reach that daemon alone, and the run stops it as it ends.
 
-A client links `tessera_client_*.c`, `tessera_paths.c`, `tessera_frame.c`, `tessera_self.c` and MMgr's line (`verba_scribo/verba_linea.h`). The
-daemon also links `tessera_ledger.c`, `tessera_measure.c` and obsignatio (`engine/runtime/obsignatio/obsignatio_*.cu`),
-and `pdh` on Windows. On Linux both link `-ldl -lpthread`. It uses obsignatio's host seal (`obsignatio_seal`, `obsignatio_seal_verify`), and it never makes a CUDA
+A client links `tessera_client_*.c`, `tessera_paths.c`, `tessera_frame.c`, `tessera_self.c`, the platform's
+`*_tessera_link.c` and MMgr's line (`verba_scribo/verba_linea.h`). The daemon also links `tessera_ledger.c`,
+`tessera_measure.c`, the platform's `*_tessera_measure.c` and `*_tessera_serve.c`, and obsignatio
+(`engine/runtime/obsignatio/obsignatio_*.cu`), and `pdh` on Windows. On Linux both link `-ldl -lpthread`. It uses obsignatio's host seal (`obsignatio_seal`, `obsignatio_seal_verify`), and it never makes a CUDA
 context of its own.
 
 Tessera builds on a part with no CUDA toolchain too, the Raspberry Pi first: a run there is a tessera job as it is
@@ -438,7 +439,7 @@ job in WSL shares the Windows budget only through the Windows `tessera_run`.
 Run on WSL 2: kernel 6.18, gcc 13.3, CUDA 13.3, on the RTX 3070. Carry the sources to ext4 by git: a tree object
 from a scratch index, then `git archive`. The Linux build holds to these:
 
-- `tessera_measure.c` needs `_GNU_SOURCE` for `syscall` and `pid_t`.
+- `posix_tessera_measure.c` needs `_GNU_SOURCE` for `syscall` and `pid_t`.
 - The timer thread runs while the daemon lives.
 - gcc warns on `noinline` together with `inline`, and the error helpers use `ENGINE_NOINLINE_HELPER`.
 - Platform-only strings sit behind their `#if`.

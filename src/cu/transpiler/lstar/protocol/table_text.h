@@ -4,6 +4,8 @@
 #ifndef TABLE_TEXT_H
 #define TABLE_TEXT_H
 
+#include "../../../../../includes/transpiler_table_text/transpiler_table_text_calls.h"
+
 #ifdef __cplusplus
 extern "C"
 {

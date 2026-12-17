@@ -202,9 +202,16 @@ if [ "${TESSERA_DEVICE:-1}" = "1" ]; then
         rm -f "$MEASURE_OBJECT" "$SELF_OBJECT" "$PATHS_OBJECT"
         build_host -c "$MODULE/tessera_measure.c" -o "$MEASURE_OBJECT"
         build_host -c "$MODULE/tessera_self.c" -o "$SELF_OBJECT"
-        # measure and self write and read their hex through tessera_paths
+        # measure writes and reads its hex through tessera_paths
         build_host -c "$MODULE/tessera_paths.c" -o "$PATHS_OBJECT"
-        build_device "${FILE_DEFS_LTO_NVCC_LINK[@]}" "$TEST/tessera_measure_test.cu" "$MEASURE_OBJECT" "$SELF_OBJECT" "$PATHS_OBJECT" "${DEVICE_LINK[@]}" \
+        # the measure's calls into the system, from the platform
+        MEASURE_PLATFORM=()
+        for source in "${PLATFORM_TESSERA_MEASURE[@]}"; do
+            MEASURE_PLATFORM+=("$OUT/$(basename "$source" .c)_host.$OBJECT")
+            rm -f "${MEASURE_PLATFORM[-1]}"
+            build_host -c "$source" -o "${MEASURE_PLATFORM[-1]}"
+        done
+        build_device "${FILE_DEFS_LTO_NVCC_LINK[@]}" "$TEST/tessera_measure_test.cu" "$MEASURE_OBJECT" "$SELF_OBJECT" "$PATHS_OBJECT" "${MEASURE_PLATFORM[@]}" "${DEVICE_LINK[@]}" \
             "${LONG_PATHS[@]}" \
             -o "$OUT/tessera_measure_test$SUFFIX"
         run_one tessera_measure_test
@@ -218,7 +225,8 @@ if [ "${TESSERA_DEVICE:-1}" = "1" ]; then
     OBJECTS=()
     for source in "$MODULE"/tessera_ledger.c "$MODULE"/tessera_measure.c "$MODULE"/tessera_paths.c \
                   "$MODULE"/tessera_frame.c "$MODULE"/tessera_self.c "$MODULE"/tessera_client_{socket,jobs}.c \
-                  "$MODULE"/tessera_daemon_{state,admission,peers,main}.c "${PLATFORM_PROGRAMS[@]}"; do
+                  "$MODULE"/tessera_daemon_{state,admission,peers,main}.c "${PLATFORM_PROGRAMS[@]}" \
+                  "${PLATFORM_TESSERA_MEASURE[@]}" "${PLATFORM_TESSERA_LINK[@]}" "${PLATFORM_TESSERA_SERVE[@]}"; do
         object="$OUT/$(basename "$source" .c)_tessera.$OBJECT"
         rm -f "$object"
         build_host -c "$source" -o "$object"
@@ -232,18 +240,22 @@ if [ "${TESSERA_DEVICE:-1}" = "1" ]; then
         build_seal "$OBSIGNATIO_CU/$name.cu" -o "$object"
         SEAL_OBJECTS+=("${SEAL_OBJECT:-$object}")
     done
-    # the client starts the system's daemon through the programs of the platform, which the daemon does not link. The
-    # history test links the daemon's state, its ledger and its paths
+    # the client starts the system's daemon through the programs of the platform, and joins it through its link. The
+    # daemon links neither. The history test links the daemon's state, its ledger and its paths
     DAEMON_OBJECTS=()
     CLIENT_OBJECTS=()
     HISTORY_OBJECTS=()
     for object in "${OBJECTS[@]}"; do
         case "$object" in
-            *tessera_client_*_tessera.$OBJECT|*platform_*_programs_tessera.$OBJECT) CLIENT_OBJECTS+=("$object") ;;
+            *tessera_client_*_tessera.$OBJECT|*platform_*_programs_tessera.$OBJECT|*_tessera_link_tessera.$OBJECT)
+                CLIENT_OBJECTS+=("$object") ;;
             *tessera_daemon_state_tessera.$OBJECT) DAEMON_OBJECTS+=("$object"); HISTORY_OBJECTS+=("$object") ;;
             *tessera_daemon_*_tessera.$OBJECT) DAEMON_OBJECTS+=("$object") ;;
             *tessera_ledger_tessera.$OBJECT) DAEMON_OBJECTS+=("$object"); HISTORY_OBJECTS+=("$object") ;;
+            # the daemon's measure, and its calls into the system from the platform
             *tessera_measure_tessera.$OBJECT) DAEMON_OBJECTS+=("$object") ;;
+            # the calls of the daemon's endpoint into the system, from the platform
+            *_tessera_serve_tessera.$OBJECT) DAEMON_OBJECTS+=("$object") ;;
             *tessera_paths_tessera.$OBJECT) DAEMON_OBJECTS+=("$object"); CLIENT_OBJECTS+=("$object")
                 HISTORY_OBJECTS+=("$object") ;;
             *) DAEMON_OBJECTS+=("$object"); CLIENT_OBJECTS+=("$object") ;;

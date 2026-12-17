@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // bar0_driver.c: a read-only kernel driver that maps the BAR0 register aperture of the GPU. It passes its 32-bit
-// registers back to the userspace reader by IOCTL (mmio.h, mmio_read.c). It is the kernel half of the most direct
-// listen that the run channel has on the part. The Xid stamp of NVML and the System log report a fault second-hand and
-// late. BAR0 records the own state of the part first, with the PGRAPH exception registers of an out-of-range register
-// warp exception among them.
+// registers back to the userspace reader by IOCTL (transpiler_mmio_calls.h, windows_mmio_read.c). It is the kernel
+// half of the most direct listen that the run channel has on the part. The Xid stamp of NVML and the System log report
+// a fault second-hand and late. BAR0 records the own state of the part first, with the PGRAPH exception registers of an
+// out-of-range register warp exception among them.
 //
 // The driver reads the physical base and size of the aperture at load from its own service key: Bar0Base and Bar0Size
 // under its Parameters. The script install_bar0.ps1 writes them from the range that Windows gave the card. The driver
@@ -20,7 +20,7 @@
 #if defined(_WIN32)
 #include <ntddk.h>
 
-#include "mmio.h"
+#include "../../../../../../includes/transpiler_mmio/transpiler_mmio_calls.h"
 
 // the aperture mapped at load: its physical base and size as the service key gave them. Then the virtual address that
 // MmMapIoSpaceEx returned, NULL before the map

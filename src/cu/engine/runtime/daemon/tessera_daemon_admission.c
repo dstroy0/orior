@@ -261,17 +261,8 @@ void daemon_handle(TesseraPeer *peer, const TesseraFrame *frame)
 void daemon_ended(void)
 {
     (void)daemon_history_save();
-#if !defined(_WIN32)
-    KernelFacts endpoint;
-    const int ours = !g_daemon.socket_activated && (kernel_stat(g_daemon.endpoint, &endpoint) == 0) &&
-                     (endpoint.st_dev == g_daemon.endpoint_device) && (endpoint.st_ino == g_daemon.endpoint_inode);
-    if (ours)
-    {
-        kernel_unlink(g_daemon.endpoint);
-    }
-#else
-    daemon_service_status_set(SERVICE_STOPPED);
-#endif
+    tessera_serve_closed(&g_daemon.serve);
+    tessera_service_told(TESSERA_SERVICE_STOPPED, 0ULL);
     platform_process_ended(0);
 }
 

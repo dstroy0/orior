@@ -4,6 +4,7 @@
 // by name through the platform. It drains them before a launch, and reads them after it for a fault.
 #include "../../../../../../includes/error_frame/error_note.h"
 #include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/transpiler_driver_events/transpiler_driver_events_calls.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "cubin_run_internal.h"
 #include "memoria_operor/memoria_operor.h"
@@ -35,34 +36,19 @@ typedef struct
 } CubinRunXidEvent;
 
 // The fault telemetry of the part as the own log of the system records it, beside the management layer. It is every
-// error that the display driver, the provider nvlddmkm, writes to the System log. The program reads it through the
-// event log reader of the system. It reaches that reader by name and by its own entry points, as it reaches the driver.
+// error that the display driver, the provider nvlddmkm, writes to the System log (transpiler_driver_events_calls.h).
 //
 // The driver writes each Xid there, whether the program reaches its management layer. The ID of the event is
 // its Xid, and its text is what the part did, as
 // `Graphics SM Warp Exception on (GPC 1, TPC 0, SM 0): Out Of Range Register`.
 //
 // The program subscribes to the log once, as the carrier opens. Each launch pulls from the subscription what the
-// driver wrote since. A pull with nothing written costs nothing, where a query of the log would cost most of the time
-// of a launch
-typedef struct
-{
-    void *(WINAPI *subscribe)(void *, void *, const wchar_t *, const wchar_t *, void *, void *, void *, unsigned long);
-    int(WINAPI *next)(void *, unsigned long, void **, unsigned long, unsigned long, unsigned long *);
-    int(WINAPI *render)(void *, void *, unsigned long, unsigned long, void *, unsigned long *, unsigned long *);
-    int(WINAPI *close)(void *);
-} CubinRunEvents;
-
+// driver wrote since. Only an error written past the last pull counts against the next launch
 static CubinRunTelemetry s_telemetry;
 static void *s_telemetry_device = NULL;
 static void *s_telemetry_set = NULL;
 int s_telemetry_ready = 0;
-static CubinRunEvents s_events;
 int s_events_ready = 0;
-
-// the subscription to the errors of the driver, pulled one launch at a time. Only an error written past the last pull
-// counts against the next launch
-static void *s_events_subscription = NULL;
 
 unsigned long long s_xid_data[CUBIN_RUN_XID_MAX];
 char s_xid_text[CUBIN_RUN_XID_MAX][CUBIN_RUN_XID_TEXT];
@@ -80,29 +66,17 @@ static void cubin_run_xid_stored(unsigned long long xid, const char *text)
             mmgr_line_put(&buffer_line, text);
             (void)mmgr_line_finish(&buffer_line);
         }
-        for (char *semicolon = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = s_xid_text[s_xid_count],
-                                          .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ';');
+        char *const stored = s_xid_text[s_xid_count];
+        for (const char *semicolon = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = stored,
+                                                .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ';');
              semicolon != NULL; semicolon = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = semicolon,
                                                        .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ';'))
         {
-            *semicolon = ',';
+            // the search gives a place in the stored text, which the call writes at the same offset
+            stored[semicolon - stored] = ',';
         }
     }
     s_xid_count += 1u;
-}
-
-// `event` rendered as its XML into `xml`, which has room for `room`: 1, or 0 where it could not be
-static int cubin_run_event_xml(void *event, char *xml, size_t room)
-{
-    static wchar_t s_wide[16384];
-    unsigned long used = 0UL;
-    unsigned long properties = 0UL;
-    if (!s_events.render(NULL, event, CUBIN_RUN_EVENTS_XML, (unsigned long)sizeof(s_wide), s_wide, &used, &properties))
-    {
-        return 0;
-    }
-    // the room is far below what an int counts
-    return WideCharToMultiByte(CP_UTF8, 0u, s_wide, -1, xml, (int)room, NULL, NULL) > 0;
 }
 
 // the number `xml` contains in the tag `tag`, past its attributes, or 0 where it contains no such tag
@@ -141,70 +115,14 @@ static void cubin_run_event_text(const char *xml, char *text, size_t room)
     }
 }
 
-// The errors that the driver wrote since the last pull, read from the subscription in the order written. Where `store`
-// is not zero, the call records each against the launch (cubin_run_xid_stored). The return is the count read
-static unsigned int cubin_run_events_read(int store)
+// An error of the driver that the log of the system gave as its XML, recorded against the launch
+// (cubin_run_xid_stored). Its ID is its Xid, and its text is the datum of the error
+static void cubin_run_event_heard(const char *xml, void *context)
 {
-    static char s_xml[32768];
+    (void)context;
     char text[CUBIN_RUN_XID_TEXT];
-    void *event[16];
-    unsigned long returned = 0UL;
-    unsigned int read = 0u;
-    while (s_events.next(s_events_subscription, 16UL, event, 0UL, 0UL, &returned) && (returned != 0UL))
-    {
-        for (unsigned long at = 0UL; at < returned; at += 1UL)
-        {
-            if (store && cubin_run_event_xml(event[at], s_xml, sizeof(s_xml)))
-            {
-                cubin_run_event_text(s_xml, text, sizeof(text));
-                cubin_run_xid_stored(cubin_run_event_number(s_xml, "<EventID"), text);
-            }
-            s_events.close(event[at]);
-            read += 1u;
-        }
-    }
-    return read;
-}
-
-// a subscription to the log of the system for the errors of the driver, the errors written from now on. The return is
-// 1 where it is ready to pull. It is 0 where its reader or an entry point of it is not there, or the system records no
-// such log
-static int cubin_run_events_open(void)
-{
-#if defined(_WIN32)
-    void *const library = platform_library_opened("wevtapi.dll");
-    if (library == NULL)
-    {
-        return 0;
-    }
-    *(void **)&s_events.subscribe = platform_library_symbol(library, "EvtSubscribe");
-    *(void **)&s_events.next = platform_library_symbol(library, "EvtNext");
-    *(void **)&s_events.render = platform_library_symbol(library, "EvtRender");
-    *(void **)&s_events.close = platform_library_symbol(library, "EvtClose");
-    if ((s_events.subscribe == NULL) || (s_events.next == NULL) || (s_events.render == NULL) ||
-        (s_events.close == NULL))
-    {
-        return 0;
-    }
-    // the subscription, pulled and never waited on. The reader sets a signal when the driver writes an error. A pull
-    // with no callback needs only that signal
-    void *const signal = CreateEventW(NULL, FALSE, FALSE, NULL);
-    if (signal == NULL)
-    {
-        return 0;
-    }
-    s_events_subscription =
-        s_events.subscribe(NULL, signal, L"System", L"*[System[Provider[@Name='nvlddmkm'] and (Level=1 or Level=2)]]",
-                           NULL, NULL, NULL, CUBIN_RUN_EVENTS_FUTURE);
-    if (s_events_subscription == NULL)
-    {
-        return 0;
-    }
-    s_events_ready = 1;
-    return 1;
-#else
-    return 0;
-#endif
+    cubin_run_event_text(xml, text, sizeof(text));
+    cubin_run_xid_stored(cubin_run_event_number(xml, "<EventID"), text);
 }
 
 // The management layer of the part, opened, with its Xid critical errors registered on device 0, the device that the
@@ -248,7 +166,8 @@ static int cubin_run_management_open(void)
 int cubin_run_telemetry_open(void)
 {
     const int management = cubin_run_management_open();
-    const int events = cubin_run_events_open();
+    s_events_ready = driver_events_subscribed();
+    const int events = s_events_ready;
     if (!management && !events)
     {
         {
@@ -278,12 +197,10 @@ void cubin_run_telemetry_drain(void)
             break;
         }
     }
-#if defined(_WIN32)
     if (s_events_ready)
     {
-        cubin_run_events_read(0);
+        (void)driver_events_read(NULL, NULL);
     }
-#endif
 }
 
 // 1 where the part stamped an Xid critical error, or the driver wrote an error of it to the log of the system. The call
@@ -307,19 +224,15 @@ int cubin_run_telemetry_faulted(CubinRunStatus status)
             cubin_run_xid_stored(event.event_data, "");
         }
     }
-#if defined(_WIN32)
     const unsigned int stamped = s_xid_count;
     for (unsigned int waited = 0u; s_events_ready; waited += 25u)
     {
-        cubin_run_events_read(1);
+        (void)driver_events_read(cubin_run_event_heard, NULL);
         if ((s_xid_count != stamped) || (status == 0) || (waited >= CUBIN_RUN_EVENTS_WAIT_MILLISECONDS))
         {
             break;
         }
         platform_paused(25ULL);
     }
-#else
-    (void)status;
-#endif
     return s_xid_count != before;
 }

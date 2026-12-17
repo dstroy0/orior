@@ -4,21 +4,11 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "tessera.h"
-#include "tessera_text.h"
-
-#if defined(_WIN32)
-#define NOMINMAX
-#include <windows.h>
-#endif
 
 #define TESSERA_SELF_ADAPTERS 16u
 #define TESSERA_SELF_LOCAL_SEGMENTS 0
 #define TESSERA_SELF_CORES 64u
 #define TESSERA_SELF_RESERVED_CORES 2ULL
-
-#if !defined(_WIN32)
-_Alignas(8) static const char s_self_hex_digits[] = "0123456789abcdef";
-#endif
 
 // dxcore's kernel-mode thunks, arranged as d3dkmthk.h positions them out
 typedef struct
@@ -134,94 +124,10 @@ int tessera_device_names_host(const unsigned char device[TESSERA_DEVICE_BYTES])
            TESSERA_DEVICE_BYTES;
 }
 
-// the logical processors of each core as one mask, the first sixty-four processors only. The return is how many cores
-// the call read
-static unsigned int tessera_self_cores(unsigned long long cores[TESSERA_SELF_CORES])
-{
-    unsigned int count = 0u;
-#if defined(_WIN32)
-    DWORD length = 0u;
-    GetLogicalProcessorInformationEx(RelationProcessorCore, NULL, &length);
-    unsigned char *const bytes =
-        (length != 0u) ? (unsigned char *)platform_cell_taken(length, platform_place_g_program_owner, 0) : NULL;
-    // the call walks the buffer as the records that filled it, each its own Size long
-    if ((bytes == NULL) || !GetLogicalProcessorInformationEx(RelationProcessorCore,
-                                                             (SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX *)bytes, &length))
-    {
-        platform_cell_released(bytes, platform_place_g_program_owner);
-        return 0u;
-    }
-    for (DWORD at = 0u; (at < length) && (count < TESSERA_SELF_CORES);)
-    {
-        // each record starts where the last one's Size ends
-        const SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX *const core =
-            (const SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX *)(bytes + at);
-        if (core->Size == 0u)
-        {
-            break;
-        }
-        if ((core->Relationship == RelationProcessorCore) && (core->Processor.GroupMask[0].Group == 0u))
-        {
-            // a group's affinity is the machine word, which an unsigned long long represents whole
-            cores[count] = (unsigned long long)core->Processor.GroupMask[0].Mask;
-            count += 1u;
-        }
-        at += core->Size;
-    }
-    platform_cell_released(bytes, platform_place_g_program_owner);
-#else
-    for (unsigned int processor = 0u; (processor < TESSERA_SELF_CORES) && (count < TESSERA_SELF_CORES); processor += 1u)
-    {
-        char path[128];
-        {
-            VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
-            mmgr_line_put(&buffer_line, "/sys/devices/system/cpu/cpu");
-            mmgr_line_decimal(&buffer_line, processor, 1u);
-            mmgr_line_put(&buffer_line, "/topology/thread_siblings");
-            (void)mmgr_line_finish(&buffer_line);
-        }
-        PlatformFile *const siblings = platform_file_open(path, "r");
-        if (siblings == NULL)
-        {
-            continue;
-        }
-        char line[256];
-        const int read = platform_file_text_read(line, sizeof(line), siblings) != NULL;
-        platform_file_close(siblings);
-        // the mask is hex words split by commas, the highest processors first. A shift drops those past sixty-four
-        unsigned long long affinity = 0ULL;
-        const char *walk = read ? line : "";
-        while (walk[0] != '\0')
-        {
-            // a comma or the newline carries no part of the mask
-            walk += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = walk, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                               .other = s_self_hex_digits);
-            const size_t digits = tessera_hex_span(walk, PLATFORM_TEXT_TO_TERMINATOR);
-            // the last sixteen digits of a word are all that the mask keeps
-            const unsigned int kept = (digits < 16u) ? (unsigned int)digits : 16u;
-            const unsigned long long word = (kept != 0u) ? tessera_hex_value(walk + (digits - kept), kept) : 0ULL;
-            affinity = ((4u * digits) >= 64u) ? word : ((affinity << (4u * digits)) | word);
-            walk += digits;
-        }
-        int known = affinity == 0ULL;
-        for (unsigned int at = 0u; !known && (at < count); at += 1u)
-        {
-            known = cores[at] == affinity;
-        }
-        if (!known)
-        {
-            cores[count] = affinity;
-            count += 1u;
-        }
-    }
-#endif
-    return count;
-}
-
 unsigned long long tessera_self_host_mask(void)
 {
     unsigned long long cores[TESSERA_SELF_CORES];
-    const unsigned int count = tessera_self_cores(cores);
+    const unsigned int count = platform_processor_cores(cores, TESSERA_SELF_CORES);
     if (count == 0u)
     {
         return 0ULL;

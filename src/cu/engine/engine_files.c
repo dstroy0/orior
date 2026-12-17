@@ -87,31 +87,24 @@ int engine_program_directory(char *out, size_t capacity)
     {
         return 0;
     }
-#ifdef _WIN32
-    // the platform reads the program's path as UTF-16 and gives it as UTF-8, or gives 0 where it does not fit
-    const size_t length = platform_module_path(out, capacity);
-#else
-    const kernel_ssize written = kernel_readlink("/proc/self/exe", out, capacity - 1u);
-    // a failed read is -1, which the record takes as no length at all
-    const size_t length = (written > 0) ? (size_t)written : 0u;
-#endif
-    const size_t whole = (length < capacity) ? length : 0u;
-    out[whole] = '\0';
-    // the folder ends before the last separator of either kind
-    const char *const slash =
-        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = out, .cap = whole, .byte = (uint8_t)'/');
-    const char *const backslash =
-        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = out, .cap = whole, .byte = (uint8_t)'\\');
-    // Explicit cast widens each place, which is in `out` and not before it, to a count
-    const size_t slash_end = (slash != NULL) ? ((size_t)(slash - out) + 1u) : 0u;
-    const size_t backslash_end = (backslash != NULL) ? ((size_t)(backslash - out) + 1u) : 0u;
-    const size_t directory_length = (slash_end > backslash_end) ? slash_end : backslash_end;
-    if (directory_length == 0u)
+    if (platform_program_path(out, capacity) == 0u)
     {
         out[0] = '\0';
         return 0;
     }
-    out[directory_length - 1u] = '\0';
+    // the folder ends at the last separator, of either form
+    const char *const forward =
+        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = out, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/');
+    const char *const back =
+        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = out, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\\');
+    const char *const slash = ((forward != NULL) && ((back == NULL) || (forward > back))) ? forward : back;
+    if ((slash == NULL) || (slash == out))
+    {
+        out[0] = '\0';
+        return 0;
+    }
+    // the separator lies in `out`, and the call writes the terminator at its offset
+    out[slash - out] = '\0';
     return 1;
 }
 
@@ -471,24 +464,14 @@ const EngineIngestTools *entry_ingest_tools(void)
 // the file
 int entry_exists(const char *path)
 {
-#ifdef _WIN32
     unsigned long long bytes = 0ULL;
     return platform_folder_is(path) || platform_file_size(path, &bytes);
-#else
-    KernelFacts status;
-    return kernel_stat(path, &status) == 0;
-#endif
 }
 
 int entry_is_file(const char *path)
 {
-#ifdef _WIN32
     unsigned long long bytes = 0ULL;
     return !platform_folder_is(path) && platform_file_size(path, &bytes);
-#else
-    KernelFacts status;
-    return (kernel_stat(path, &status) == 0) && KERNEL_S_ISREG(status.st_mode);
-#endif
 }
 
 int entry_joined(char *out, size_t capacity, const char *root, const char *leaf)

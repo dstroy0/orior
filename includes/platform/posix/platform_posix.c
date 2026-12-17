@@ -152,6 +152,72 @@ unsigned int platform_processors(void)
     return kernel_processors();
 }
 
+// the processors past which a core's siblings are not read: the masks hold sixty-four processors
+#define PLATFORM_CORE_PROCESSORS 64u
+
+// the most hex digits of one word of a mask that the mask keeps
+#define PLATFORM_CORE_WORD_DIGITS 16u
+
+_Alignas(8) static const char s_platform_hex_digits[] = "0123456789abcdef";
+
+unsigned int platform_processor_cores(unsigned long long *cores, unsigned int capacity)
+{
+    unsigned int count = 0u;
+    for (unsigned int processor = 0u; (processor < PLATFORM_CORE_PROCESSORS) && (count < capacity); processor += 1u)
+    {
+        char path[128];
+        {
+            VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+            mmgr_line_put(&buffer_line, "/sys/devices/system/cpu/cpu");
+            mmgr_line_decimal(&buffer_line, processor, 1u);
+            mmgr_line_put(&buffer_line, "/topology/thread_siblings");
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        PlatformFile *const siblings = platform_file_open(path, "r");
+        if (siblings == NULL)
+        {
+            continue;
+        }
+        char line[256];
+        const int read = platform_file_text_read(line, sizeof(line), siblings) != NULL;
+        platform_file_close(siblings);
+        // the mask is hex words split by commas, the highest processors first. A shift drops those past sixty-four
+        unsigned long long affinity = 0ULL;
+        const char *walk = read ? line : "";
+        while (walk[0] != '\0')
+        {
+            // a comma or the newline carries no part of the mask
+            walk += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = walk, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                               .other = s_platform_hex_digits);
+            const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = walk,
+                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = s_platform_hex_digits);
+            // the last sixteen digits of a word are all that the mask keeps
+            const unsigned int kept =
+                (digits < PLATFORM_CORE_WORD_DIGITS) ? (unsigned int)digits : PLATFORM_CORE_WORD_DIGITS;
+            // the copy ends the digits, so that the conversion reads no byte after them
+            char piece[PLATFORM_CORE_WORD_DIGITS + 1u];
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = piece, .src = walk + (digits - kept), .bytes = kept);
+            piece[kept] = '\0';
+            const unsigned long long word =
+                (kept != 0u) ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = piece, .end = NULL, .base = 16u)
+                             : 0ULL;
+            affinity = ((4u * digits) >= 64u) ? word : ((affinity << (4u * digits)) | word);
+            walk += digits;
+        }
+        int known = affinity == 0ULL;
+        for (unsigned int at = 0u; !known && (at < count); at += 1u)
+        {
+            known = cores[at] == affinity;
+        }
+        if (!known)
+        {
+            cores[count] = affinity;
+            count += 1u;
+        }
+    }
+    return count;
+}
+
 int embed_word_wait(const EmbedWordWaitCfg *args)
 {
     embed_atomic_word *const word = args->word;
@@ -668,6 +734,11 @@ size_t platform_module_path(char *path, size_t room)
 {
     // the address of this function names the image that holds it. Explicit cast reads the function as its address
     return (room == 0u) ? 0u : kernel_module_path((const void *)(uintptr_t)&platform_module_path, path, room, NULL);
+}
+
+size_t platform_program_path(char *path, size_t room)
+{
+    return (room == 0u) ? 0u : kernel_program_path(path, room);
 }
 
 long platform_program_run(const char *const *arguments, const char *log)

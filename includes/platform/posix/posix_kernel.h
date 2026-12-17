@@ -756,6 +756,10 @@ void kernel_yield(void);
 // path, or 1 for a call with no path, or 0 where no image holds the address
 size_t kernel_module_path(const void *address, char *path, size_t capacity, embed_u64 *base);
 
+// The path of the program that this process runs, into `path` of `capacity` bytes, terminated. Its length, or 0 where
+// the system gives none or the path does not fit
+size_t kernel_program_path(char *path, size_t capacity);
+
 // the bytes of a page of the memory of the process
 size_t kernel_page_bytes(void);
 

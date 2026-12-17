@@ -4,20 +4,9 @@
 #ifndef TESSERA_RUN_INTERNAL_H
 #define TESSERA_RUN_INTERNAL_H
 
-#if !defined(_WIN32)
-// fork, exec, the affinity mask, the pid descriptor, waitid, flock, gmtime_r and the clock are outside strict C11
-#endif
-#include "../../../../../includes/codecs/obsignatio/obsignatio.h"
 #include "../../../../../includes/engine_tessera_run/engine_tessera_run_calls.h"
 #include "../../../../../includes/platform/platform.h"
 #include "tessera.h"
-
-#if defined(_WIN32)
-#define NOMINMAX
-#include <windows.h>
-#else
-#include "../../../../../includes/platform/posix/posix_kernel.h"
-#endif
 
 #if defined(_WIN32)
 #define RUN_SEPARATOR '\\'

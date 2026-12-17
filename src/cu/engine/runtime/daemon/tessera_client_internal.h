@@ -4,17 +4,9 @@
 #ifndef TESSERA_CLIENT_INTERNAL_H
 #define TESSERA_CLIENT_INTERNAL_H
 
-#if !defined(_WIN32)
-// threads, their timed waits and the clock are outside strict C11
-#endif
 #include "tessera_text.h"
 
-#if defined(_WIN32)
-#define NOMINMAX
-#include <windows.h>
-#else
-#include "../../../../../includes/platform/posix/posix_kernel.h"
-#endif
+#include "../../../../../includes/engine_tessera_link/engine_tessera_link_calls.h"
 #include "../../../../../includes/platform/platform.h"
 #include "embed_turnstile.h"
 
@@ -25,16 +17,10 @@
 #define TESSERA_IO(condition_, evacaddr_, error_)                                                                      \
     engine_io_check((condition_), ENGINE_MODULE_TESSERA, (unsigned int)__LINE__, (const void *)(evacaddr_), (error_))
 
-// how often a wait with a bound on Windows looks for an answer that waits in the pipe
-#define TESSERA_CLIENT_LOOK_MILLISECONDS 20u
-
 struct TesseraClient
 {
-#if defined(_WIN32)
-    HANDLE pipe;
-#else
-    int socket_descriptor;
-#endif
+    // the link to the daemon (engine_tessera_link_calls.h), TESSERA_LINK_NONE before it joins
+    unsigned long long link;
     unsigned char device[TESSERA_DEVICE_BYTES];
     unsigned long long luid;
     EngineSignum signum;
@@ -49,13 +35,6 @@ struct TesseraClient
     embed_atomic_word stopping;
 #endif
 };
-
-typedef enum
-{
-    TESSERA_CONNECT_MADE = 0,
-    TESSERA_CONNECT_ABSENT = 1,
-    TESSERA_CONNECT_FAILED = 2
-} TesseraConnect;
 
 TesseraConnect tessera_connect(TesseraClient *client, const char *endpoint);
 

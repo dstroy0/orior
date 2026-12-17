@@ -37,7 +37,7 @@
     <ClCompile Include="bar0_driver.c" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="mmio.h" />
+    <ClInclude Include="..\..\..\..\..\..\includes\transpiler_mmio\transpiler_mmio_calls.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

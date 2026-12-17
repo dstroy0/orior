@@ -546,6 +546,10 @@ int platform_calendar_read(PlatformCalendar *calendar);
 // the processors that the system runs threads on, 1 at the fewest
 unsigned int platform_processors(void);
 
+// The logical processors of each core as one mask each, into `cores`, `capacity` of them at most. Only the first
+// sixty-four processors count. The answer is the count of cores that the call read, 0 where the system gives none
+unsigned int platform_processor_cores(unsigned long long *cores, unsigned int capacity);
+
 // The thread that calls asleep for `milliseconds`, at the least. A pause of 0 gives the processor up to any thread
 // that waits for it, and the thread runs again at once where none waits
 void platform_paused(unsigned long long milliseconds);
@@ -596,6 +600,10 @@ void platform_library_closed(void *library);
 // The path of the module that holds the platform into `path`, which holds `room` bytes. That is the program, or the
 // library that the build links the platform into. Its length, or 0 where the system gives none or the room is short
 size_t platform_module_path(char *path, size_t room);
+
+// The path of the program that this process runs into `path`, which holds `room` bytes, as UTF-8. Its length, or 0
+// where the system gives none or the room is short
+size_t platform_program_path(char *path, size_t room);
 
 // The program `arguments[0]` run with the arguments after it, up to the NULL that ends them. Its output and its errors
 // go to the file at `log`, which the call makes or replaces. The answer is its exit code, or -1 where it did not start

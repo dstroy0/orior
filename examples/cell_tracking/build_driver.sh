@@ -167,8 +167,14 @@ shared_objects_built DAEMON_WORDS "$ENGINE/runtime/daemon"/tessera_client_{socke
     "$ENGINE/runtime/daemon"/tessera_daemon_{state,admission,peers,main}.c || exit 1
 PORTABLE_OBJECTS+=("${SHARED_OBJECTS[@]:0:5}")
 TESSERA_DAEMON_OBJECTS=("${SHARED_OBJECTS[@]:2}")
-# the engine's record compiler starts the C compiler through the programs of the platform (cycle_compile.cu)
-shared_objects_built DAEMON_WORDS "${PLATFORM_PROGRAMS[@]}" || exit 1
+# the daemon takes its calls into the system from the platform: those of its measure, then those of its endpoint
+shared_objects_built DAEMON_WORDS "${PLATFORM_TESSERA_MEASURE[@]}" || exit 1
+TESSERA_DAEMON_OBJECTS+=("${SHARED_OBJECTS[@]}")
+shared_objects_built DAEMON_WORDS "${PLATFORM_TESSERA_SERVE[@]}" || exit 1
+TESSERA_DAEMON_OBJECTS+=("${SHARED_OBJECTS[@]}")
+# the engine's record compiler starts the C compiler through the programs of the platform (cycle_compile.cu). The
+# client joins the daemon through its link
+shared_objects_built DAEMON_WORDS "${PLATFORM_PROGRAMS[@]}" "${PLATFORM_TESSERA_LINK[@]}" || exit 1
 PORTABLE_OBJECTS+=("${SHARED_OBJECTS[@]}")
 DAEMON="$OUT/tessera_daemon$SUFFIX"
 rm -f "$DAEMON"

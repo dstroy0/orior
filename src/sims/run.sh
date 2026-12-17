@@ -162,7 +162,7 @@ OBJECTS=("${LINEA_OBJECTS[@]}" "${PLATFORM_OBJECTS[@]}" "${SHARED_OBJECTS[@]}")
 
 # A sim that uses the device is a job on the system's tessera daemon, which its service starts. The client goes into
 # the sim: its two sources, then the three that it shares with the daemon
-shared_objects_built SIM_WORDS "$DAEMON_DIRECTORY"/tessera_client_{socket,jobs}.c \
+shared_objects_built SIM_WORDS "$DAEMON_DIRECTORY"/tessera_client_{socket,jobs}.c "${PLATFORM_TESSERA_LINK[@]}" \
     "$DAEMON_DIRECTORY"/tessera_{paths,frame,self}.c || exit 1
 OBJECTS+=("${SHARED_OBJECTS[@]}")
 # The record machine of chaitin_omega and pi_tower compiles its programs with the toolchain, which it starts through

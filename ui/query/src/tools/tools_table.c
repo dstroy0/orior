@@ -129,7 +129,7 @@ static const char *const s_engine[] = {"src/cu/engine", NULL};
 static const char *const s_static[] = {"-static", NULL};
 
 static const char *const s_bus_clock[] = {"src/cu/transpiler/vendor_bin_layouts/nvidia/bus_clock.c",
-                                          "src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/mmio_read.c",
+                                          "includes/platform/windows/windows_mmio_read.c",
                                           "src/cu/transpiler/lstar/protocol/query/query_put.c", NULL};
 
 static const char *const s_bus_clock_headers[] = {"src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding",
@@ -148,12 +148,15 @@ static const char *const s_qry_writer[] = {"includes/file_defs/qry/qry_writer.c"
 static const char *const s_protocol[] = {"src/cu/transpiler/lstar/protocol", NULL};
 
 // The client of the tessera daemon that a program of the part links, and its seal that hashes the signum of a job.
-// Then the programs of the platform that start the daemon where none runs
+// Then the link of the platform that joins the daemon, and the programs of the platform that start the daemon where
+// none runs
 static const char *const s_tessera_client[] = {"src/cu/engine/runtime/daemon/tessera_client_socket.c",
                                                "src/cu/engine/runtime/daemon/tessera_client_jobs.c",
                                                "src/cu/engine/runtime/daemon/tessera_paths.c",
                                                "src/cu/engine/runtime/daemon/tessera_frame.c",
                                                "src/cu/engine/runtime/daemon/tessera_self.c",
+                                               "includes/platform/windows/windows_tessera_link.c",
+                                               "includes/platform/posix/posix_tessera_link.c",
                                                "includes/platform/windows/platform_windows_programs.c",
                                                "includes/platform/posix/platform_posix_programs.c",
                                                "includes/platform/posix/linux/platform_linux_programs.c",
@@ -172,7 +175,9 @@ static const char *const s_device_defaults[] = {"includes/platform/platform_devi
 
 static const char *const s_cubin_run[] = {"src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_run.c",
                                           "src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_run/*.c",
-                                          "src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/mmio_read.c",
+                                          "includes/platform/windows/windows_mmio_read.c",
+                                          "includes/platform/windows/windows_driver_events.c",
+                                          "includes/platform/posix/posix_driver_events.c",
                                           "src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe/*.c",
                                           "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_read.c",
                                           "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/choices.c",

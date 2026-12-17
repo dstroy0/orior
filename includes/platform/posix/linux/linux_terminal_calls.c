@@ -115,6 +115,19 @@ unsigned long kernel_hardware_caps(void)
     return g_linux_start.hardware_caps;
 }
 
+size_t kernel_program_path(char *path, size_t capacity)
+{
+    // readlink writes no terminator, and a link that fills the room may have lost its end
+    const kernel_ssize read = kernel_readlink("/proc/self/exe", path, capacity - 1u);
+    // a count that readlink gives is the bytes that it wrote, below the room that it got
+    if ((read <= 0) || ((size_t)read >= (capacity - 1u)))
+    {
+        return 0u;
+    }
+    path[(size_t)read] = '\0';
+    return (size_t)read;
+}
+
 size_t kernel_module_path(const void *address, char *path, size_t capacity, embed_u64 *base)
 {
     const int descriptor = kernel_open("/proc/self/maps", KERNEL_O_RDONLY | KERNEL_O_CLOEXEC, 0u);

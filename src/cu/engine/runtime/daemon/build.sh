@@ -60,11 +60,12 @@ else
         SHARED+=("$(compiled "$source")") || exit 1
     done
     DAEMON_OBJECTS=()
-    for source in "$DAEMON_DIRECTORY"/tessera_{ledger,measure}.c "$DAEMON_DIRECTORY"/tessera_daemon_{state,admission,peers,main}.c; do
+    for source in "$DAEMON_DIRECTORY"/tessera_{ledger,measure}.c "$DAEMON_DIRECTORY"/tessera_daemon_{state,admission,peers,main}.c \
+                  "${PLATFORM_TESSERA_MEASURE[@]}" "${PLATFORM_TESSERA_SERVE[@]}"; do
         DAEMON_OBJECTS+=("$(compiled "$source")") || exit 1
     done
     RUN_OBJECTS=()
-    for source in "$DAEMON_DIRECTORY"/tessera_client_{socket,jobs}.c "${PLATFORM_PROGRAMS[@]}" \
+    for source in "$DAEMON_DIRECTORY"/tessera_client_{socket,jobs}.c "${PLATFORM_TESSERA_LINK[@]}" "${PLATFORM_PROGRAMS[@]}" \
                   "$DAEMON_DIRECTORY"/tessera_run_{common,child,main}.c "${PLATFORM_TESSERA_RUN_OWN[@]}"; do
         RUN_OBJECTS+=("$(compiled "$source")") || exit 1
     done

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cubin_run_clock.c: the timer register, read through the BAR0 driver around a launch. The .ksc of the part beside the
 // machine file records the word of its BAR0 registers that advances, `run answers <offset> clock address`
-// (bus_clock.c). The carrier reads that word through the BAR0 driver (scaffolding/mmio_read.h) before and after each
+// (bus_clock.c). The carrier reads that word through the BAR0 driver (transpiler_mmio_calls.h) before and after each
 // launch that it times. The cost of the launch is the advance of the word, in the count of the clock itself
 // (query_put.h, Q1). Where the .ksc names no clock or the carrier cannot reach the BAR0 driver, the event timer of the
 // driver times the launches. That is as before, and the answer tells which clock timed them
@@ -12,9 +12,9 @@
 #include "cubin_run_internal.h"
 
 #if defined(_WIN32)
-#include "../scaffolding/mmio_read.h"
+#include "../../../../../../includes/transpiler_mmio/transpiler_mmio_calls.h"
 
-static HANDLE s_bus = INVALID_HANDLE_VALUE;
+static unsigned long long s_bus = MMIO_DEVICE_NONE;
 static unsigned int s_clock_offset = 0u;
 static int s_clock_read = 0;
 
@@ -62,7 +62,7 @@ int cubin_run_clock_open(const char *machine_path)
         return 0;
     }
     s_bus = mmio_open();
-    s_clock_read = (s_bus != INVALID_HANDLE_VALUE);
+    s_clock_read = (s_bus != MMIO_DEVICE_NONE);
     if (!s_clock_read)
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -75,7 +75,7 @@ int cubin_run_clock_open(const char *machine_path)
     return s_clock_read;
 }
 
-int cubin_run_clock_read(unsigned const int *word)
+int cubin_run_clock_read(unsigned int *word)
 {
     return s_clock_read && mmio_read(s_bus, s_clock_offset, 1u, word);
 }
@@ -90,7 +90,7 @@ void cubin_run_clock_close(void)
     if (s_clock_read)
     {
         mmio_close(s_bus);
-        s_bus = INVALID_HANDLE_VALUE;
+        s_bus = MMIO_DEVICE_NONE;
         s_clock_read = 0;
     }
 }
@@ -103,7 +103,7 @@ int cubin_run_clock_open(const char *machine_path)
     return 0;
 }
 
-int cubin_run_clock_read(unsigned const int *word)
+int cubin_run_clock_read(unsigned int *word)
 {
     (void)word;
     return 0;

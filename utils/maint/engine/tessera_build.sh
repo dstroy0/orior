@@ -10,7 +10,7 @@
 #
 # It takes the objects of exact_types_device_line, the line, the cellblock and the device hooks, which the daemon links.
 # Each object compiles through shared_objects_built, one time for its words. It sets the arrays TESSERA_OBJECTS and
-# TESSERA_SEAL, and the objects TESSERA_LEDGER and TESSERA_MEASURE. After it, `tessera_run_build` builds tessera_run
+# TESSERA_SEAL, the object TESSERA_LEDGER and the array TESSERA_MEASURE. After it, `tessera_run_build` builds tessera_run
 # beside the daemon.
 #
 # The seal reaches the tables of MMgr in each pass of nvcc. It compiles with -rdc=true, and the daemon and tessera_run
@@ -64,11 +64,18 @@ tessera_build()
         "$daemon_directory"/tessera_daemon_{state,admission,peers,main}.c || return 1
     TESSERA_OBJECTS=("${SHARED_OBJECTS[@]:0:5}")
     daemon_objects=("${SHARED_OBJECTS[@]:2}")
-    # the ledger and the measure of the daemon, which a test of either links by itself
+    # the ledger and the measure of the daemon, which a test of either links by itself. The measure takes its calls
+    # into the system from the platform, which the daemon links too, with the calls of its endpoint
     TESSERA_LEDGER="${SHARED_OBJECTS[5]}"
-    TESSERA_MEASURE="${SHARED_OBJECTS[6]}"
-    # the client starts the system's daemon through the programs of the platform, which it links
-    shared_objects_built words "${PLATFORM_PROGRAMS[@]}" || return 1
+    local measure="${SHARED_OBJECTS[6]}"
+    shared_objects_built words "${PLATFORM_TESSERA_MEASURE[@]}" || return 1
+    TESSERA_MEASURE=("$measure" "${SHARED_OBJECTS[@]}")
+    daemon_objects+=("${SHARED_OBJECTS[@]}")
+    shared_objects_built words "${PLATFORM_TESSERA_SERVE[@]}" || return 1
+    daemon_objects+=("${SHARED_OBJECTS[@]}")
+    # the client starts the system's daemon through the programs of the platform, and joins it through its link, which
+    # it links
+    shared_objects_built words "${PLATFORM_PROGRAMS[@]}" "${PLATFORM_TESSERA_LINK[@]}" || return 1
     TESSERA_OBJECTS+=("${SHARED_OBJECTS[@]}")
     # the seal's device objects link with the line's, and so they take the caller's EXACT_TYPES_DEVICE_EXTRA too
     local seal_words=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${HOST_FLAGS[@]}" -std=c++20 -O2 -rdc=true "${EXACT_TYPES_DEVICE_EXTRA[@]+"${EXACT_TYPES_DEVICE_EXTRA[@]}"}" "${GENCODE[@]}" "${includes[@]}")

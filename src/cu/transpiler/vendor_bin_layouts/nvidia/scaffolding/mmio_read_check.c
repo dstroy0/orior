@@ -18,7 +18,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
-#include "mmio_read.h"
+#include "../../../../../../includes/transpiler_mmio/transpiler_mmio_calls.h"
 
 // the register at offset 0 of BAR0: the part's chip name, read to prove the aperture is live
 #define MMIO_CHECK_BOOT_0 0x0u
@@ -31,8 +31,8 @@ int program_main(int count, char **words)
     const unsigned int wanted = (count >= 3) ? (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
                                                                         .src = words[2], .end = NULL, .base = 10)
                                              : 1u;
-    HANDLE device = mmio_open();
-    if (device == INVALID_HANDLE_VALUE)
+    const unsigned long long device = mmio_open();
+    if (device == MMIO_DEVICE_NONE)
     {
         {
             EngineNote engine_note;

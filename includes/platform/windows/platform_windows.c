@@ -216,6 +216,41 @@ unsigned int platform_processors(void)
     return (count != 0u) ? (unsigned int)count : 1u;
 }
 
+unsigned int platform_processor_cores(unsigned long long *cores, unsigned int capacity)
+{
+    unsigned int count = 0u;
+    DWORD length = 0u;
+    GetLogicalProcessorInformationEx(RelationProcessorCore, NULL, &length);
+    unsigned char *const bytes =
+        (length != 0u) ? (unsigned char *)platform_cell_taken(length, platform_place_g_program_owner, 0) : NULL;
+    // the call walks the buffer as the records that filled it, each its own Size long
+    if ((bytes == NULL) || !GetLogicalProcessorInformationEx(RelationProcessorCore,
+                                                             (SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX *)bytes, &length))
+    {
+        platform_cell_released(bytes, platform_place_g_program_owner);
+        return 0u;
+    }
+    for (DWORD at = 0u; (at < length) && (count < capacity);)
+    {
+        // each record starts where the last one's Size ends
+        const SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX *const core =
+            (const SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX *)(bytes + at);
+        if (core->Size == 0u)
+        {
+            break;
+        }
+        if ((core->Relationship == RelationProcessorCore) && (core->Processor.GroupMask[0].Group == 0u))
+        {
+            // a group's affinity is the machine word, which an unsigned long long represents whole
+            cores[count] = (unsigned long long)core->Processor.GroupMask[0].Mask;
+            count += 1u;
+        }
+        at += core->Size;
+    }
+    platform_cell_released(bytes, platform_place_g_program_owner);
+    return count;
+}
+
 int embed_word_wait(const EmbedWordWaitCfg *args)
 {
     embed_atomic_word *const word = args->word;
@@ -879,6 +914,19 @@ size_t platform_module_path(char *path, size_t room)
     // the path comes as UTF-16 and goes to the caller as UTF-8
     wchar_t wide[PLATFORM_WIDE_PATH];
     const DWORD length = GetModuleFileNameW(module, wide, PLATFORM_WIDE_PATH);
+    // Explicit cast takes the room, below 2^31, as the count of the conversion
+    if ((length == 0u) || (length >= PLATFORM_WIDE_PATH) || !platform_narrow(wide, path, (unsigned int)room))
+    {
+        return 0u;
+    }
+    return cellul.len(&(CatenaFinitaCfg){.src = path, .cap = room});
+}
+
+size_t platform_program_path(char *path, size_t room)
+{
+    // the path comes as UTF-16 and goes to the caller as UTF-8
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    const DWORD length = (room == 0u) ? 0u : GetModuleFileNameW(NULL, wide, PLATFORM_WIDE_PATH);
     // Explicit cast takes the room, below 2^31, as the count of the conversion
     if ((length == 0u) || (length >= PLATFORM_WIDE_PATH) || !platform_narrow(wide, path, (unsigned int)room))
     {

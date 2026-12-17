@@ -165,7 +165,7 @@ done < <(find "$TOP/ui/cli/src" "$TOP/ui/query/src" "$TOP/includes/arith" "$TOP/
 while IFS= read -r source; do
     SOURCES+=("$source")
 done < <(find "$TOP/includes/platform/windows" "$TOP/includes/platform/posix" -name '*.c' -not -name '*_probe.c' \
-              -not -name '*_tessera_run.c' -not -name '*_window.c' -not -name 'x11_*.c' -not -name '*_pad.c' \
+              -not -name '*_tessera_run.c' -not -name '*_tessera_measure.c' -not -name '*_tessera_link.c' -not -name '*_tessera_serve.c' -not -name '*_mmio_read.c' -not -name '*_driver_events.c' -not -name '*_window.c' -not -name 'x11_*.c' -not -name '*_pad.c' \
               -not -name '*_audio.c' -not -name '*_gcov.c' | sort)
 SOURCES+=("$TOP/includes/platform/folder_watch.c" "$TOP/includes/platform/platform_shared.c"
           "$TOP/includes/platform/platform_pool.c" "$TOP/includes/platform/platform_file.c"

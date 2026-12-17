@@ -93,52 +93,13 @@ static int daemon_write(const TesseraPeer *peer, const TesseraFrame *frame)
     {
         return 0;
     }
-#if defined(_WIN32)
-    OVERLAPPED writing;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &writing, .bytes = sizeof(writing), .val = 0);
-    writing.hEvent = CreateEventA(NULL, TRUE, FALSE, NULL);
-    if (writing.hEvent == NULL)
-    {
-        return 0;
-    }
-    DWORD moved = 0u;
-    const int started =
-        WriteFile(peer->pipe, bytes, TESSERA_FRAME_BYTES, NULL, &writing) || (GetLastError() == ERROR_IO_PENDING);
-    const int done =
-        started && GetOverlappedResult(peer->pipe, &writing, &moved, TRUE) && (moved == TESSERA_FRAME_BYTES);
-    CloseHandle(writing.hEvent);
-    return done;
-#else
-    unsigned int sent = 0u;
-    while (sent < TESSERA_FRAME_BYTES)
-    {
-        const kernel_ssize moved =
-            kernel_send(peer->socket_descriptor, bytes + sent, TESSERA_FRAME_BYTES - sent, KERNEL_MSG_NOSIGNAL);
-        if ((moved < 0) && (kernel_error_last() == KERNEL_EINTR))
-        {
-            continue;
-        }
-        if (moved <= 0)
-        {
-            return 0;
-        }
-        // a count of bytes moved is positive and at max one frame
-        sent += (unsigned int)moved;
-    }
-    return 1;
-#endif
+    return tessera_peer_written(&peer->link, bytes, TESSERA_FRAME_BYTES);
 }
 
 // the thread of `peer` woken, which then writes the frames on its ring
 static void daemon_peer_wake(const TesseraPeer *peer)
 {
-#if defined(_WIN32)
-    SetEvent(peer->wake);
-#else
-    const char byte = 1;
-    const kernel_ssize woken = kernel_write(peer->wake[1], &byte, 1u);
-    (void)woken;
-#endif
+    tessera_peer_woken(&peer->link);
 }
 
 // The frame pushed on the ring of `peer` by the daemon's thread: 1, or 0 where the ring has no room. The frame goes
@@ -254,15 +215,7 @@ static void daemon_peer_gone(TesseraPeer *peer)
     }
     platform_worker_joined(&peer->worker);
     tessera_process_release(peer->process);
-#if defined(_WIN32)
-    DisconnectNamedPipe(peer->pipe);
-    CloseHandle(peer->pipe);
-    CloseHandle(peer->wake);
-#else
-    kernel_close(peer->socket_descriptor);
-    kernel_close(peer->wake[0]);
-    kernel_close(peer->wake[1]);
-#endif
+    tessera_peer_closed(&peer->link);
     platform_cell_released(peer, platform_place_g_program_owner);
 }
 
@@ -342,9 +295,7 @@ static void daemon_stop_stepped(int *heard)
         mmgr_line_ch(&engine_note.line, '\n');
         engine_note_written(&engine_note);
     }
-#if defined(_WIN32)
-    daemon_service_status_set(SERVICE_STOP_PENDING);
-#endif
+    tessera_service_told(TESSERA_SERVICE_STOPPING, TESSERA_DAEMON_STOP_BEAT);
     int settled = (g_daemon.ledger.job_count == 0ULL);
     for (const TesseraPeer *peer = g_daemon.peers; settled && (peer != NULL); peer = peer->next)
     {
@@ -420,51 +371,35 @@ static void daemon_frame_arrived(TesseraPeer *peer, const unsigned char bytes[TE
     *sent = 1;
 }
 
-#if defined(_WIN32)
 static void daemon_peer(void *argument)
 {
     // Explicit cast reads the context that the start gave as the peer of this thread
     TesseraPeer *const peer = (TesseraPeer *)argument;
-    OVERLAPPED measurement;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &measurement, .bytes = sizeof(measurement), .val = 0);
-    measurement.hEvent = CreateEventA(NULL, TRUE, FALSE, NULL);
     unsigned char bytes[TESSERA_FRAME_BYTES];
     unsigned int got = 0u;
-    int pending = 0;
-    int open = measurement.hEvent != NULL;
+    int open = tessera_peer_reading_begun(&peer->link);
     embed_u32 last = 0u;
     int sent = 0;
-    int owned = 0;
+    // The start read the user of the peer, except where the system names it only after a read. Windows lets the
+    // daemon act as the pipe's client only after a read. The daemon's thread reads the user only for a frame, which
+    // comes after
+    int owned = !TESSERA_PEER_USER_AFTER_READ;
     while (open)
     {
-        if (!pending)
-        {
-            ResetEvent(measurement.hEvent);
-            const int started = ReadFile(peer->pipe, bytes + got, TESSERA_FRAME_BYTES - got, NULL, &measurement) ||
-                                (GetLastError() == ERROR_IO_PENDING);
-            if (!started)
-            {
-                break;
-            }
-            pending = 1;
-        }
-        const HANDLE waits[2] = {measurement.hEvent, peer->wake};
-        const DWORD which = WaitForMultipleObjects(2u, waits, FALSE, INFINITE);
-        if (which == (WAIT_OBJECT_0 + 1u))
+        unsigned int moved = 0u;
+        const TesseraPeerWait waited =
+            tessera_peer_waited(&peer->link, bytes + got, TESSERA_FRAME_BYTES - got, &moved);
+        if (waited == TESSERA_PEER_WOKEN)
         {
             open = daemon_peer_written(peer);
             continue;
         }
-        DWORD moved = 0u;
-        if ((which != WAIT_OBJECT_0) || !GetOverlappedResult(peer->pipe, &measurement, &moved, FALSE) || (moved == 0u))
+        if (waited != TESSERA_PEER_READ)
         {
             break;
         }
-        pending = 0;
         got += moved;
-        // The thread reads the user of the peer after its first read. Windows lets the daemon act as the pipe's client
-        // only after a read. The daemon's thread reads the user only for a frame, which comes after
-        if (!owned && !daemon_pipe_owner(peer->pipe, &peer->owner))
+        if (!owned && !daemon_peer_owned(peer))
         {
             break;
         }
@@ -475,71 +410,9 @@ static void daemon_peer(void *argument)
             daemon_frame_arrived(peer, bytes, &open, &last, &sent);
         }
     }
-    if (pending)
-    {
-        CancelIoEx(peer->pipe, &measurement);
-        DWORD moved = 0u;
-        GetOverlappedResult(peer->pipe, &measurement, &moved, TRUE);
-    }
-    if (measurement.hEvent != NULL)
-    {
-        CloseHandle(measurement.hEvent);
-    }
+    tessera_peer_reading_ended(&peer->link);
     (void)daemon_message_sent(&peer->gone);
 }
-#else
-static void daemon_peer(void *argument)
-{
-    // Explicit cast reads the context that the start gave as the peer of this thread
-    TesseraPeer *const peer = (TesseraPeer *)argument;
-    unsigned char bytes[TESSERA_FRAME_BYTES];
-    unsigned int got = 0u;
-    int open = 1;
-    embed_u32 last = 0u;
-    int sent = 0;
-    while (open)
-    {
-        KernelWait watch[2];
-        watch[0].fd = peer->socket_descriptor;
-        watch[0].events = KERNEL_POLLIN;
-        watch[0].revents = 0;
-        watch[1].fd = peer->wake[0];
-        watch[1].events = KERNEL_POLLIN;
-        watch[1].revents = 0;
-        if (kernel_poll(watch, 2u, -1) < 0)
-        {
-            open = kernel_error_last() == KERNEL_EINTR;
-            continue;
-        }
-        if (watch[1].revents != 0)
-        {
-            char drained[TESSERA_FRAME_BYTES];
-            while (kernel_read(peer->wake[0], drained, sizeof(drained)) > 0)
-            {
-                // each read drops the wakes that wait, and the loop ends at the first read that finds none
-            }
-            open = daemon_peer_written(peer);
-        }
-        if (open && (watch[0].revents != 0))
-        {
-            const kernel_ssize moved = kernel_read(peer->socket_descriptor, bytes + got, TESSERA_FRAME_BYTES - got);
-            if (moved <= 0)
-            {
-                open = (moved < 0) && (kernel_error_last() == KERNEL_EINTR);
-                continue;
-            }
-            // a count of bytes moved is positive and at max one frame
-            got += (unsigned int)moved;
-            if (got == TESSERA_FRAME_BYTES)
-            {
-                got = 0u;
-                daemon_frame_arrived(peer, bytes, &open, &last, &sent);
-            }
-        }
-    }
-    (void)daemon_message_sent(&peer->gone);
-}
-#endif
 
 int daemon_peer_start(TesseraPeer *peer, unsigned long long pid)
 {
@@ -591,19 +464,8 @@ int daemon_arguments(int count, char **arguments, unsigned long long *idle, char
 
 int daemon_error(void)
 {
-#if !defined(_WIN32)
     // The connections that made the service manager start this daemon wait on its socket. The call closes each with no
     // answer. Its client gives an error, and the manager has none left to start the daemon again for
-    if (g_daemon.socket_activated)
-    {
-        const int flags = kernel_fcntl(g_daemon.listening, KERNEL_F_GETFL, 0L);
-        kernel_fcntl(g_daemon.listening, KERNEL_F_SETFL, flags | KERNEL_O_NONBLOCK);
-        for (int waiting = kernel_accept(g_daemon.listening, NULL, NULL); waiting >= 0;
-             waiting = kernel_accept(g_daemon.listening, NULL, NULL))
-        {
-            kernel_close(waiting);
-        }
-    }
-#endif
+    tessera_serve_refused(&g_daemon.serve);
     return 1;
 }

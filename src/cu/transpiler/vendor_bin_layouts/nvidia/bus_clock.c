@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // bus_clock.c: the timer register, found by a query. The program puts the ADVANCES qualifier at each word of a span of
-// the register aperture of the part. It reads them through the BAR0 driver (scaffolding/mmio_read.h, the BAR0 driver).
+// the register aperture of the part. It reads them through the BAR0 driver (transpiler_mmio_calls.h, the BAR0 driver).
 // It stores the first register that advances in the .ksc of the part, as the clock that the query reads its cost from
 // (query_put.h, Q1).
 //
@@ -29,7 +29,7 @@
 #include "memoria_operor/memoria_operor.h"
 
 #if defined(_WIN32)
-#include "scaffolding/mmio_read.h"
+#include "../../../../../includes/transpiler_mmio/transpiler_mmio_calls.h"
 
 // the max words that one span queries, the lines of clock.txt stored in memory before the program passes them
 #define BUS_CLOCK_WORDS_MAX 65536u
@@ -107,8 +107,8 @@ int program_main(int count, char **words)
         }
         return 2;
     }
-    HANDLE device = mmio_open();
-    if (device == INVALID_HANDLE_VALUE)
+    const unsigned long long device = mmio_open();
+    if (device == MMIO_DEVICE_NONE)
     {
         {
             VerbaLinea *const output_line = platform_line_out();

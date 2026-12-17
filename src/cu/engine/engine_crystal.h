@@ -32,13 +32,6 @@
 #include "crc.h"
 #include "verba_scribo/verba_linea.h"
 
-#ifdef _WIN32
-#define NOMINMAX
-#include <windows.h>
-#else
-#include "../../../includes/platform/posix/posix_kernel.h"
-#endif
-
 #ifdef __cplusplus
 extern "C"
 {

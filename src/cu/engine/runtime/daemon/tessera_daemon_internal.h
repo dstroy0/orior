@@ -4,20 +4,12 @@
 #ifndef TESSERA_DAEMON_INTERNAL_H
 #define TESSERA_DAEMON_INTERNAL_H
 
-#if !defined(_WIN32)
-#endif
-
 #include "../../../../../includes/codecs/obsignatio/obsignatio.h"
 #include "tessera_ledger.h"
 #include "tessera_measure.h"
 #include "tessera_text.h"
 
-#if defined(_WIN32)
-#define NOMINMAX
-#include <windows.h>
-#else
-#include "../../../../../includes/platform/posix/posix_kernel.h"
-#endif
+#include "../../../../../includes/engine_tessera_serve/engine_tessera_serve_calls.h"
 #include "../../../../../includes/platform/platform.h"
 #include "embed_ticket_ring.h"
 
@@ -79,15 +71,10 @@ typedef struct
 typedef struct TesseraPeer
 {
     struct TesseraPeer *next;
-#if defined(_WIN32)
-    HANDLE pipe;
-    HANDLE wake;
-#else
-    int socket_descriptor;
-    int wake[2];
-#endif
+    // the peer's pipe instance or socket, and the wake of its thread
+    TesseraPeerLink link;
     unsigned long long pid;
-    // the user of the peer's process, as the system names it as the peer connects (daemon_peer_owner)
+    // the user of the peer's process, as the system names it (daemon_peer_owned)
     EngineSignum owner;
     TesseraProcess *process;
     // the device that the peer's submit named, NULL until then
@@ -126,15 +113,8 @@ typedef struct
     char endpoint[ENGINE_PATH_CAPACITY];
     TesseraPeer *peers;
     unsigned long long peer_count;
-    // 1 where the system's service manager handed the daemon its socket (platform_socket_handed)
-    int socket_activated;
-#if !defined(_WIN32)
-    // the socket that the daemon listens on, its own or the one handed to it
-    int listening;
-    // the socket file this daemon bound: it removes that file and never one bound after it at the same path
-    embed_u64 endpoint_device;
-    embed_u64 endpoint_inode;
-#endif
+    // the endpoint that the daemon listens at, its own or the socket that the service manager handed to it
+    TesseraServe serve;
     int living;
 } TesseraDaemon;
 
@@ -196,14 +176,8 @@ int daemon_stopping(void);
 // process exits 0
 void daemon_ended(void);
 
-#if defined(_WIN32)
-// Where the daemon runs as a service, the service manager told that it runs, or that it stops. Each beat tells the
-// stop again while jobs hold it, with its count of beats moved on
-void daemon_service_status_set(DWORD state);
-
-// The user of the client of `pipe`, sealed into `owner`. The daemon reads data from the pipe before the call, since
-// Windows lets a server act as a pipe's client only after that. 1, or 0 where the user does not read
-int daemon_pipe_owner(HANDLE pipe, EngineSignum *owner);
-#endif
+// The owner of `peer` sealed from the user that the system names for its process. The daemon reads the user from the
+// system, never from a frame. 1, or 0 where the user does not read or the seal fails
+int daemon_peer_owned(TesseraPeer *peer);
 
 #endif

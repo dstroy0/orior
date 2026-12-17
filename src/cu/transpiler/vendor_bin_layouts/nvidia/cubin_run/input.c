@@ -251,9 +251,9 @@ int cubin_run_cases_read(const QryRecord *cases)
 static char s_answer_bytes[QRY_WRITER_RING_BYTES / 2ULL];
 static char s_dry_bytes[QRY_WRITER_RING_BYTES / 2ULL];
 static char s_call_bytes[QRY_WRITER_RING_BYTES / 2ULL];
-VerbaLinea s_answers_line = {s_answer_bytes, sizeof(s_answer_bytes), 0ULL};
-VerbaLinea s_dry_line = {s_dry_bytes, sizeof(s_dry_bytes), 0ULL};
-VerbaLinea s_call_line = {s_call_bytes, sizeof(s_call_bytes), 0ULL};
+VerbaLinea s_answers_line = {.out = s_answer_bytes, .capacity = sizeof(s_answer_bytes)};
+VerbaLinea s_dry_line = {.out = s_dry_bytes, .capacity = sizeof(s_dry_bytes)};
+VerbaLinea s_call_line = {.out = s_call_bytes, .capacity = sizeof(s_call_bytes)};
 
 // What `line` holds, given whole as `name`: passed to the run at `priority`, a blob of its own after any of the name
 // before it. The return is `carried` where the call gave it, and 2 where it did not. Either way, the call lets go what

@@ -3,6 +3,8 @@
 #ifndef LADDER_H
 #define LADDER_H
 
+#include "../../../../../../includes/transpiler_ladder/transpiler_ladder_calls.h"
+
 // What the compiler knows before it meets a system: relations.
 //
 // A relation is a tuple of words and the word that goes with them, as 1,1 -> 2. That relation is not an addition,

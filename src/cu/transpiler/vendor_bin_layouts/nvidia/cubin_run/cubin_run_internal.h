@@ -6,9 +6,6 @@
 #ifndef CUBIN_RUN_INTERNAL_H
 #define CUBIN_RUN_INTERNAL_H
 
-#if !defined(_WIN32)
-// clock_gettime and the monotonic clock are POSIX, outside strict C11
-#endif
 #include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/platform/platform_device.h"
 #include "../cubin_safe.h"
@@ -16,12 +13,6 @@
 #include "../sass_assemble.h"
 #include "../sass_machine.h"
 #include "verba_scribo/verba_linea.h"
-
-#if defined(_WIN32)
-#include <windows.h>
-#else
-#include "../../../../../../includes/platform/posix/posix_kernel.h"
-#endif
 
 // the max bytes a container and its code take, and the longest line of the cases
 #define CUBIN_RUN_BYTES 262144u
@@ -129,15 +120,6 @@ typedef struct
 // the event type that the program registers and reads the Xid critical errors under
 #define CUBIN_RUN_XID 0x0000000000000008ULL
 
-#if defined(_WIN32)
-
-// a subscription to the events that the system writes to a channel from now on, and an event rendered as its XML
-#define CUBIN_RUN_EVENTS_FUTURE 1UL
-
-#define CUBIN_RUN_EVENTS_XML 1UL
-
-#endif
-
 #define CUBIN_RUN_EVENTS_WAIT_MILLISECONDS 1000u
 
 // the Xid critical errors that the part stamped against the last launch: the datum of each, and its Xid. Each has the
@@ -146,10 +128,6 @@ typedef struct
 #define CUBIN_RUN_XID_MAX 16u
 
 #define CUBIN_RUN_XID_TEXT 192u
-
-#if defined(_WIN32)
-
-#endif
 
 // the facets that a dry run pops out, each the object that a stage of the carry passes on. A person can examine any
 // one of them with no part. The flags that set them come after --dry, and --full sets them all
@@ -221,7 +199,7 @@ unsigned long long cubin_run_host_now(void);
 // (cubin_run_clock.c)
 int cubin_run_clock_open(const char *machine_path);
 // the clock's word read into `word`: 1, or 0 where no clock is open
-int cubin_run_clock_read(unsigned const int *word);
+int cubin_run_clock_read(unsigned int *word);
 // the clock's offset into the aperture, 0 where none is open
 unsigned int cubin_run_clock_offset(void);
 void cubin_run_clock_close(void);
