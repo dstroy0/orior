@@ -41,7 +41,8 @@ case "$(uname -s)" in
     *) HOST="$(uname -m)-unknown-linux-gnu"; SUFFIX=""; BODY="$TOP/includes/platform/posix/linux/x11_window.c"
        BODY_CLIENT="$TOP/includes/platform/posix/linux/x11_wire.c"
        BODY_REQUESTS="$TOP/includes/platform/posix/linux/x11_wire_requests.c"
-       BODY_PADS="$TOP/includes/platform/posix/linux/linux_pad.c"; LIBRARIES=(-nostdlib -static) ;;
+       BODY_PADS="$TOP/includes/platform/posix/linux/linux_pad.c"
+       BODY_AUDIO="$TOP/includes/platform/posix/linux/linux_audio.c"; LIBRARIES=(-nostdlib -static) ;;
 esac
 if [ "$(uname -s)" = "Linux" ] && ldd --version 2>&1 | grep -qi musl; then
     HOST="$(uname -m)-alpine-linux-musl"

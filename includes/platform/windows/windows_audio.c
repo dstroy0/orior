@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// windows_audio.c: the device of Windows (audio_device.h), on WASAPI. The thread of the device opens the default output
-// in shared mode, with an event that the output sets each time it has room. The output takes PCM of 16 bits in two
-// channels at AUDIO_RATE, and the system converts it to the format of the output. At each event, the thread mixes the
-// frames that fill the room and gives them to the output.
+// windows_audio.c: the device of Windows (audio_device.h). It plays through WASAPI. The thread of the device opens the
+// default output in shared mode, with an event that the output sets each time it has room. The output takes PCM of 16
+// bits in two channels at AUDIO_RATE, and the system converts it to the format of the output. At each event, the
+// thread mixes the frames that fill the room and gives them to the output
 //
 // The handles of COM live on the stack of the thread, from its start to its end. A wait of the event ends after
 // WINDOWS_AUDIO_WAIT_MS, and then the thread reads the word that stops it. An output that the system takes away ends
