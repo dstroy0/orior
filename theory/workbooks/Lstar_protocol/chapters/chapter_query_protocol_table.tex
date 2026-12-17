@@ -3783,7 +3783,6 @@ The question names R0 to R11 under 12 registers, the shape that \texttt{pairs pa
 
 \begin{itemize}
 \item The gate's walk ends at the unguarded \texttt{EXIT}, and no rule of it reads the register that a code names against the count that it declares.
-\item \texttt{cubin\_\allowbreak{}safe\_\allowbreak{}check} fails one case: the machine file holds no \texttt{EXIT}, \texttt{BRA} or \texttt{IADD3} to make the cases from.
 \end{itemize}
 \end{itemize}
 
@@ -3840,4 +3839,38 @@ The line now carries on past a fault where the carrier ended clean. Each cause t
 \item \texttt{-\allowbreak{}-\allowbreak{}leave all} writes 56 rows to \texttt{sm\_\allowbreak{}86.\allowbreak{}ksc}.
 \end{itemize}
 \item \textbf{Read.} The other block's store reaches a load after more than 2 links and not more than 3. \texttt{LD.\allowbreak{}E} and \texttt{LD.\allowbreak{}E.\allowbreak{}CONSTANT} have the same bound. After a first read, the second read gets the old word at each delay to 2048 links, through either load. Thus a load that reads a line again in the same block gets the copy of the first read.
+\end{itemize}
+
+\section{\texorpdfstring{The part answers a branch}{The part answers a branch}}
+
+\textbf{The airlock passes one shape of branch.} The branch has no guard and sets no barrier. It goes forward, by a multiple of 16, to a place inside the code. Such a branch cannot loop and cannot leave the code. Every other branch stays blocked as \texttt{CUBIN\_\allowbreak{}SAFE\_\allowbreak{}CONTROL}.
+
+The distance of \texttt{BRA} is a signed count of 4-byte steps from the place after the branch, at bits 34 to 81. Bits 32 and 33 belong to the operation.
+
+\textbf{The teacher asks the part} (Doug: “We should really ask the part whenever we can”). \texttt{learn branch} composes a whole code of its own (\texttt{branch.\allowbreak{}c}). R0 takes 2, then the branch comes. The place after the branch sets R0 to 3. Each thread stores R0.
+
+The branch word is the self branch of the \texttt{measuring\_\allowbreak{}stick} with the distance set. The pass asks the distance 0 and the distance over the place after the branch, 16 bytes. The row is \texttt{run answers <taken> branch <distance> <reads>}, where \texttt{<taken>} counts the reads of 2.
+
+\textbf{The machine reads the part's answer.} Where both answers are as the \texttt{measuring\_\allowbreak{}stick} says, the pass puts the form \texttt{BRA} with relation \texttt{frame.\allowbreak{}branch} in the working set. The final mode writes it to \texttt{sm\_\allowbreak{}86.\allowbreak{}khw}. The form is the branch word at distance 0, at the safe schedule. Its one run is the distance, bits 34 to 81, the first operand.
+
+\texttt{cubin\_\allowbreak{}branch\_\allowbreak{}reference} and \texttt{check\_\allowbreak{}branch} read a branch against that form. Where the machine has none, they read it against the self branch of the \texttt{measuring\_\allowbreak{}stick}. The frame round does not ask the branch (\texttt{FRAME\_\allowbreak{}ROUND\_\allowbreak{}RELATIONS}).
+
+\begin{itemize}
+\item \textbf{Built.} \texttt{frame\_\allowbreak{}relation\_\allowbreak{}check} holds nine relations, the eight of the frame round before the branch, and the place of the distance, 17 checks. \texttt{naming\_\allowbreak{}check} holds the text \texttt{BRA 0x0}, the stored relation and the run, 52 checks. \texttt{chain\_\allowbreak{}check.\allowbreak{}sh} passes, 2488 checks.
+\item \textbf{Measured} dry, \texttt{learn dry 1 -\allowbreak{}-\allowbreak{}leave none}. The run exits 0, and the tree keeps its files.
+\item \textbf{Measured} live, \texttt{learn branch -\allowbreak{}-\allowbreak{}leave none}, then \texttt{-\allowbreak{}-\allowbreak{}leave all}. In each run the part answers 2 questions of 2, with no fault.
+
+\begin{itemize}
+\item At distance 0, 0 of 256 reads go over the place after the branch.
+\item At distance 16, 256 of 256 reads go over it.
+\item \texttt{-\allowbreak{}-\allowbreak{}leave all} writes \texttt{form BRA immediate 0x0000000000007947 0x03ffde0003800000 0:34-\allowbreak{}81:0 frame.\allowbreak{}branch 0 BRA 0x0} to \texttt{sm\_\allowbreak{}86.\allowbreak{}khw}, and 2 rows to \texttt{sm\_\allowbreak{}86.\allowbreak{}ksc}.
+\end{itemize}
+\item \textbf{Measured} \texttt{cubin\_\allowbreak{}safe} on that machine file, 42 checks, 0 failed.
+
+\begin{itemize}
+\item The branch to the next place and the branch over one place are safe.
+\item The self branch, the guarded branch, the branch back, the branch past the \texttt{EXIT} and the branch past the code are control transfers.
+\item The gate refuses the branch with write barrier 0 at its barrier.
+\end{itemize}
+\item \textbf{Open.} \texttt{khw\_\allowbreak{}text\_\allowbreak{}composed} prints the distance of a branch as raw steps, and the assembler reads it in bytes. The two agree at 0 only, and the machine file holds the form at 0 only.
 \end{itemize}

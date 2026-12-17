@@ -2585,7 +2585,6 @@ The question names R0 to R11 under 12 registers, the shape that `pairs past` ran
 - **Measured** live, `pairs past --leave all`. Chains 0272, 0273 and 0411 name R10 and answer alike at 12 registers: a code reaches 2 past the highest register that it names, over 6 queries, with no fault. `sm_86.ksc` gains `run answers 00000002 register past`.
 - **Open.**
   - The gate's walk ends at the unguarded `EXIT`, and no rule of it reads the register that a code names against the count that it declares.
-  - `cubin_safe_check` fails one case: the machine file holds no `EXIT`, `BRA` or `IADD3` to make the cases from.
 
 ## The reach of each count
 
@@ -2628,3 +2627,29 @@ The line now carries on past a fault where the carrier ended clean. Each cause t
   - Two reads, both loads: 32 of 64 stale at each count in both runs.
   - `--leave all` writes 56 rows to `sm_86.ksc`.
 - **Read.** The other block's store reaches a load after more than 2 links and not more than 3. `LD.E` and `LD.E.CONSTANT` have the same bound. After a first read, the second read gets the old word at each delay to 2048 links, through either load. Thus a load that reads a line again in the same block gets the copy of the first read.
+
+## The part answers a branch
+
+**The airlock passes one shape of branch.** The branch has no guard and sets no barrier. It goes forward, by a multiple of 16, to a place inside the code. Such a branch cannot loop and cannot leave the code. Every other branch stays blocked as `CUBIN_SAFE_CONTROL`.
+
+The distance of `BRA` is a signed count of 4-byte steps from the place after the branch, at bits 34 to 81. Bits 32 and 33 belong to the operation.
+
+**The teacher asks the part** (Doug: "We should really ask the part whenever we can"). `learn branch` composes a whole code of its own (`branch.c`). R0 takes 2, then the branch comes. The place after the branch sets R0 to 3. Each thread stores R0.
+
+The branch word is the self branch of the `measuring_stick` with the distance set. The pass asks the distance 0 and the distance over the place after the branch, 16 bytes. The row is `run answers <taken> branch <distance> <reads>`, where `<taken>` counts the reads of 2.
+
+**The machine reads the part's answer.** Where both answers are as the `measuring_stick` says, the pass puts the form `BRA` with relation `frame.branch` in the working set. The final mode writes it to `sm_86.khw`. The form is the branch word at distance 0, at the safe schedule. Its one run is the distance, bits 34 to 81, the first operand.
+
+`cubin_branch_reference` and `check_branch` read a branch against that form. Where the machine has none, they read it against the self branch of the `measuring_stick`. The frame round does not ask the branch (`FRAME_ROUND_RELATIONS`).
+
+- **Built.** `frame_relation_check` holds nine relations, the eight of the frame round before the branch, and the place of the distance, 17 checks. `naming_check` holds the text `BRA 0x0`, the stored relation and the run, 52 checks. `chain_check.sh` passes, 2488 checks.
+- **Measured** dry, `learn dry 1 --leave none`. The run exits 0, and the tree keeps its files.
+- **Measured** live, `learn branch --leave none`, then `--leave all`. In each run the part answers 2 questions of 2, with no fault.
+  - At distance 0, 0 of 256 reads go over the place after the branch.
+  - At distance 16, 256 of 256 reads go over it.
+  - `--leave all` writes `form BRA immediate 0x0000000000007947 0x03ffde0003800000 0:34-81:0 frame.branch 0 BRA 0x0` to `sm_86.khw`, and 2 rows to `sm_86.ksc`.
+- **Measured** `cubin_safe` on that machine file, 42 checks, 0 failed.
+  - The branch to the next place and the branch over one place are safe.
+  - The self branch, the guarded branch, the branch back, the branch past the `EXIT` and the branch past the code are control transfers.
+  - The gate refuses the branch with write barrier 0 at its barrier.
+- **Open.** `khw_text_composed` prints the distance of a branch as raw steps, and the assembler reads it in bytes. The two agree at 0 only, and the machine file holds the form at 0 only.
