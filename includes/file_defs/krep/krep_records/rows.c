@@ -47,11 +47,12 @@ int krep_number_read(const unsigned char *bytes, unsigned long long size, unsign
     return 0;
 }
 
-// the bytes that `value` takes, seven bits a byte
+// the bytes that `value` takes, seven bits a byte. The loop tests the count before the shift. A value of 2^63 or more
+// reaches 10 bytes, and a shift of 70 bits is past the 64 of the word
 unsigned int krep_number_bytes(unsigned long long value)
 {
     unsigned int taken = 1u;
-    while ((value >> (7u * taken)) != 0ULL && (taken < KREP_NUMBER_MAX))
+    while ((taken < KREP_NUMBER_MAX) && ((value >> (7u * taken)) != 0ULL))
     {
         taken += 1u;
     }
