@@ -1772,3 +1772,47 @@ The device session put each of the engine's reads of a file through one call of 
 Each crystal, construction set and seal of the two builds is the same byte for byte. Each parent comes back byte for byte through `-t` and `-d`. Both builds refuse two TIFFs of GDAL's tests at the same site: one cut short, one of complex samples. Each check script of the format readers passes.
 
 Status: measured.
+
+## Frames apart and a common factor, run in arto itself (R3)
+
+The two entries above measured frames apart and a common factor in the harness. Here both run in arto, and `-t` checks every crystal against its seal.
+
+Frames apart is a switch of the build, `ENTRY_FRAMES_APART`, in a worktree of the bench. The listing then hands the tower an extent of `{t z, 1, y, x}`, and the crystal's head holds that extent. One build of each side took the 14 sets of the entry on frames apart:
+
+| set | samples | the whole tower | frames apart | the smaller |
+|---|---|---|---|---|
+| hst_acs | 137,116,672 | 57,355,541 | 50,036,801 | apart, 7,318,740 under |
+| organoid level 0, channel 0 | 180,340,400 | 32,681,944 | 32,064,956 | apart, 616,988 under |
+| ccd_light | 67,321,856 | 25,870,660 | 25,566,968 | apart, 303,692 under |
+| sdss_cube | 12,800,000 | 3,875,944 | 3,801,764 | apart, 74,180 under |
+| OBXXXX1A_2frame | 1,920,000 | 102,899 | 67,443 | apart, 35,456 under |
+| eCT_Supplemental | 1,048,576 | 114,647 | 96,523 | apart, 18,124 under |
+| jwst_nircam | 100,663,296 | 49,404,669 | 70,524,069 | whole |
+| ct_torso | 56,098,816 | 13,963,632 | 15,800,752 | whole |
+| keck_lris | 36,831,232 | 22,451,528 | 23,120,564 | whole |
+| GE_DLX-8-MONO2-Multiframe | 29,360,128 | 4,214,468 | 4,371,536 | whole |
+| MR-MONO2-8-16x-heart | 2,097,152 | 380,868 | 404,380 | whole |
+| US-MONO2-8-8x-execho | 245,760 | 71,702 | 71,938 | whole |
+| emri_small | 81,920 | 33,517 | 35,485 | whole |
+| NM-MONO2-16-13x-heart | 106,496 | 12,121 | 12,785 | whole |
+
+The whole tower takes 210,534,140 bytes, and frames apart takes 225,975,964. The smaller of each pair takes 202,166,960, a gain of 8,367,180 bytes. The harness gave 8,778,997 on the same sets. Apart wins on the same 6 sets in both. Every crystal of both builds passes `-t`.
+
+Two checks hold the run to account:
+
+- A second run of the whole build gave all 14 crystals again, byte for byte. A rebuild replaced the first run's binary while that run went on. The second run used a saved copy.
+- The whole build refuses a crystal of frames apart at `-t`, at site 363. A crystal thus cannot pass through a reader of the other layout.
+
+The common factor ran through arto's main build, with no change to the engine. `common_factor.py`, on the bench, finds each stack's least sample m and the greatest common divisor g of (v - m) over its samples. It writes the stack of q = (v - m) / g, and it holds m + g q to each sample. arto then takes that stack. Three sets have a factor g over 1:
+
+| set | m | g | crystal | crystal of q |
+|---|---|---|---|---|
+| gen_checker | 0 | 65,535 | 1,836,644 | 870 |
+| gen_shifted | 0 | 16 | 2,044,920 | 560,912 |
+| MR-MONO2-8-16x-heart | 0 | 4 | 380,868 | 201,203 |
+
+On 16 other sets m is over 0 and g is 1. Their crystals of q change by 0 to 8 bytes. The offset alone thus gains nothing worth a change. The crystals of q do not hold m and g, and a crystal of the change would add two words to its head. Every crystal of q passes `-t`.
+
+The MR heart set now takes 201,203 bytes, under the 322,525 of the construction set's byte coder on its frames. Its 4 is the step of its samples, which the tower did not see.
+
+Status: measured. Neither choice is in arto's main build. The count of floors and a stored crystal are still to run.
