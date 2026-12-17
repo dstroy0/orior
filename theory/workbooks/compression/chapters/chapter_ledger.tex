@@ -2587,3 +2587,41 @@ JWST NIRCam & 26.57, 27.55 & 29.57, 30.90 \\
 Each crossing waits for its done word, and each round copies its bytes two times. JWST has 64 tiles of 12 planes, and each plane crosses about 10 spans each way.
 
 Status: measured.
+
+\section{\texorpdfstring{On 16-bit photos the crystal wins 11 of 15, and the seal loses all 15 (R6)}{On 16-bit photos the crystal wins 11 of 15, and the seal loses all 15 (R6)}}
+
+The 16-bit gray set of imagecompression.info (\texttt{gray16bit.\allowbreak{}zip}) holds 15 photos. Among them are high-ISO noise, HDR, a Foveon sensor, a zone plate and a synthetic image. The set and its SHA-256 sums are on the NAS. \texttt{gray16\_\allowbreak{}bench.\allowbreak{}py} puts each through arto as an uncompressed TIFF, and the other codecs take the samples, as for the generated set above. In bytes:
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1260\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1254\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1250\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1151\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1253\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1252\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1253\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1326\linewidth-2\tabcolsep\relax}}
+\toprule
+image & TIFF & arto & its seal & JPEG XL e9 & JPEG-LS & JPEG 2000 & the smallest other \\
+\midrule
+\endhead
+artificial & 12,583,168 & 3,004,422 & 383,056 & 1,788,717 & 3,089,654 & 3,140,008 & JPEG XL e9 1,788,717 \\
+big building & 78,106,240 & 55,517,077 & 7,077,264 & 56,615,330 & 56,944,618 & 57,856,235 & JPEG XL e7 56,182,714 \\
+big tree & 55,401,056 & 40,121,409 & 5,112,112 & 41,079,098 & 40,883,094 & 41,822,351 & JPEG XL e7 40,650,343 \\
+bridge & 22,261,658 & 16,722,506 & 2,131,728 & 17,100,365 & 17,006,386 & 17,412,843 & JPEG XL e7 16,885,312 \\
+cathedral & 12,032,256 & 8,629,619 & 1,109,552 & 8,756,088 & 8,764,998 & 8,997,357 & JPEG XL e7 8,681,500 \\
+deer & 21,355,382 & 16,532,572 & 2,110,288 & 17,187,310 & 17,061,392 & 17,210,334 & JPEG XL e7 16,995,105 \\
+fireworks & 14,752,000 & 7,816,454 & 998,032 & 7,287,500 & 7,581,315 & 8,155,119 & JPEG XL e7 7,220,853 \\
+flower foveon & 6,858,688 & 4,137,589 & 523,280 & 4,304,921 & 4,258,621 & 4,311,742 & JPEG XL e7 4,246,610 \\
+hdr & 12,583,168 & 7,726,394 & 980,752 & 8,035,889 & 7,888,111 & 8,048,764 & JPEG-LS 7,888,111 \\
+leaves iso 1600 & 12,032,256 & 9,349,045 & 1,197,680 & 9,472,866 & 9,490,971 & 9,745,695 & JPEG XL e7 9,367,987 \\
+leaves iso 200 & 12,032,256 & 8,836,557 & 1,134,128 & 8,869,667 & 9,011,753 & 9,219,698 & JPEG XL e7 8,800,956 \\
+nightshot iso 100 & 14,752,000 & 8,950,769 & 1,139,408 & 9,282,696 & 9,127,107 & 9,317,982 & JPEG-LS 9,127,107 \\
+nightshot iso 1600 & 14,752,000 & 10,906,566 & 1,394,928 & 11,210,057 & 11,089,723 & 11,366,805 & JPEG-LS 11,089,723 \\
+spider web & 24,242,432 & 13,246,115 & 1,682,256 & 13,877,593 & 13,967,908 & 13,685,815 & JPEG XL e7 13,656,244 \\
+zone plate & 12,000,256 & 10,145,454 & 1,293,616 & 8,360,296 & 11,992,412 & 10,192,795 & xz 4,413,036 \\
+\bottomrule
+\end{longtable}
+}
+
+All 15 TIFFs come back from arto byte for byte. The crystal and its construction set are smaller than every other codec on 11 photos. They lose on the synthetic image, the zone plate, fireworks and leaves iso 200. JPEG XL at effort 7 is smaller than at effort 9 on 11 of the 15. The table thus names e7 where it wins. In all, arto takes 221,642,548 bytes, JPEG XL e9 223,228,393, and the smallest other codec of each photo 216,994,318.
+
+The seal adds 28,268,080 bytes, about an eighth of the crystals. With its seal, arto is smaller on no photo. The seal holds a leaf for each line feed or each 1,024 bytes of a file, and a crystal's bytes look random to it.
+
+On the Pi, with the fuzzer on other cores, arto encodes the 15 in 346,242 ms and decodes them in 157,364 ms. JPEG XL takes 62,861 ms at effort 7 and 687,312 ms at effort 9, and JPEG-LS 6,181 ms.
+
+Status: measured. The loss to the seal and the speed against JPEG XL e7 are open.
