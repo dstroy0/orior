@@ -3,9 +3,9 @@
 // test_compression_context.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // src/cu/engine/analysis/compression/compression_context.c
-#include "src/cu/engine/analysis/compression/compression.h"
-#include "src/cu/engine/analysis/compression/kcr_codec.h"
-#include "src/cu/engine/analysis/compression/kcr_strip.h"
+#include "includes/codecs/kcr/compression.h"
+#include "includes/codecs/kcr/kcr_codec.h"
+#include "includes/codecs/kcr/kcr_strip.h"
 #include "src/cu/engine/analysis/tower/tower.h"
 #include "unity.h"
 

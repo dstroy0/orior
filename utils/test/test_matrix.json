@@ -940,6 +940,7 @@
       "script": "utils/test/src/cu/engine/analysis/cycle/record_tower_test.sh",
       "src": [
         "+<cu/engine/analysis/tower/*>",
+        "+<../includes/codecs/tower/*>",
         "+<../includes/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
         "+<../includes/parsers/*>",
@@ -963,6 +964,7 @@
       "script": "utils/test/src/cu/engine/analysis/cycle/record_tower_test.sh",
       "src": [
         "+<cu/engine/analysis/tower/*>",
+        "+<../includes/codecs/tower/*>",
         "+<../includes/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
         "+<../includes/parsers/*>",
@@ -1197,7 +1199,9 @@
         "+<cu/engine/engine_device.cu>",
         "+<cu/engine/engine_report.cu>",
         "+<cu/engine/analysis/tower/*>",
+        "+<../includes/codecs/tower/*>",
         "+<cu/engine/analysis/compression/*>",
+        "+<../includes/codecs/kcr/*>",
         "+<cu/engine/runtime/obsignatio/*>",
         "+<cu/engine/runtime/daemon/tessera_job.*>",
         "+<../includes/platform/platform_device.*>"
@@ -1223,6 +1227,7 @@
       "script": "utils/test/src/cu/engine/analysis/tower/tower_job_test.sh",
       "src": [
         "+<cu/engine/analysis/tower/*>",
+        "+<../includes/codecs/tower/*>",
         "+<cu/engine/runtime/daemon/tessera_job.*>",
         "+<../includes/platform/platform_device.*>"
       ],
@@ -1234,7 +1239,8 @@
       "desc": "The tower's lookup edges.",
       "script": "utils/test/src/cu/engine/analysis/tower/tower_edge_test.sh",
       "src": [
-        "+<cu/engine/analysis/tower/*>"
+        "+<cu/engine/analysis/tower/*>",
+        "+<../includes/codecs/tower/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/tower"

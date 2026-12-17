@@ -3,8 +3,8 @@
 // test_kcr_strip.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // src/cu/engine/analysis/compression/kcr_strip.c
-#include "src/cu/engine/analysis/compression/kcr_internal.h"
-#include "src/cu/engine/analysis/compression/kcr_strip.h"
+#include "includes/codecs/kcr/kcr_internal.h"
+#include "includes/codecs/kcr/kcr_strip.h"
 #include "src/cu/engine/analysis/tower/tower.h"
 #include "unity.h"
 

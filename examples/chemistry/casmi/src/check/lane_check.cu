@@ -12,7 +12,7 @@
 #include "../../../../../includes/exact_types/integers/exact_integer.h"
 #include "../../../../../includes/exact_types/integers/exact_record/exact_record.h"
 #include "../../../../../includes/platform/platform.h"
-#include "../../../../../src/cu/engine/analysis/compression/compression.h"
+#include "../../../../../includes/codecs/kcr/compression.h"
 #include "../../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../../../src/cu/engine/analysis/keymath/keymath.h"

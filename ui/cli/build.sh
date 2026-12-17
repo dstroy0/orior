@@ -189,8 +189,8 @@ for source in "$TOP/includes/codecs/zstd"/*.c; do
 done
 # the engine's context coder and its tower on the host: the suites of the engine's compression and tower link them
 # from here
-for source in "$TOP/src/cu/engine/analysis/compression"/kcr_*.c \
-    "$TOP/src/cu/engine/analysis/compression/compression_context.c" \
+for source in "$TOP/includes/codecs/kcr"/kcr_*.c \
+    "$TOP/includes/codecs/kcr/compression_context.c" \
     "$TOP/includes/codecs/tower/tower_host.c"; do
     SOURCES+=("$source")
 done

@@ -5,7 +5,9 @@
 #ifndef COMPRESSION_H
 #define COMPRESSION_H
 
-#include "../../engine_config.h"
+#include "../../error_frame/error_frame.h"
+// the chunk of a crystal's stream that the seal hashes as one leaf
+#include "../../file_defs/kcr/kcr.h"
 
 #ifdef __cplusplus
 extern "C"
@@ -21,9 +23,6 @@ extern "C"
     // lacks the room and the host must code them, or COMPRESSION_ERROR with the error set
     struct KcrFloorsJobRequest;
     typedef long (*CompressionFloorsJob)(const struct KcrFloorsJobRequest *request);
-
-    // the job of the device in compression_floors.cu, which a program with a device links
-    long compression_floors_job(const struct KcrFloorsJobRequest *request);
 
     // The large floors of many planes on a device in one launch, in three steps, one slot to each plane. The fill
     // crosses one plane's floors into the pool of the device. One launch runs the jobs of many filled slots. The empty
@@ -45,9 +44,6 @@ extern "C"
         void (*given)(void *slot);
         unsigned long long slot_bytes;
     } CompressionFloorsSlots;
-
-    // the slots of the device in compression_floors.cu, which a program with a device links
-    extern const CompressionFloorsSlots g_compression_floors_slots;
 
     // The host cells of an encode's answer, which the caller owns. The offsets and the stream stay readable until the
     // next encode into the same cells. The cells grow and never shrink until compression_cells_release. Two threads

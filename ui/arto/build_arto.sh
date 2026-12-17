@@ -16,7 +16,7 @@ OUT="$TOP/build/arto"
 mkdir -p "$OUT"
 
 # the folders whose C arto links: the coder and the tower, krep, and the readers of the sources and their codecs
-PORTABLE=(../includes/codecs/tower cu/engine/analysis/compression ../includes/file_defs/krep ../includes/formats/stack
+PORTABLE=(../includes/codecs/tower ../includes/codecs/kcr ../includes/file_defs/krep ../includes/formats/stack
           ../includes/formats/cfg_json ../includes/formats/zarr ../includes/codecs/zstd ../includes/codecs/inflate
           ../includes/codecs/deflate ../includes/codecs/lz4 ../includes/codecs/snappy ../includes/codecs/blosc
           ../includes/formats/tiff ../includes/formats/hdf5 ../includes/codecs/zip ../includes/formats/dicom ../includes/codecs/ljpeg

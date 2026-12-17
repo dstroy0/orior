@@ -4,11 +4,12 @@
 // A warp codes each strip, and the blocks of the grid spread the strips over the processors. The host codes the heads
 // and carries the model in. The job carries the bytes or the values out. It reaches the device through the platform
 // alone, and thus an engine and arto both link it
-#include "compression_internal.h"
+#include "../../../../../includes/codecs/kcr/compression_internal.h"
+#include "compression_floors.h"
 
 #include "../../../../../includes/platform/platform_device.h"
 #include "../../../../../includes/codecs/tower/tower_lifting.h"
-#include "kcr_strip.h"
+#include "../../../../../includes/codecs/kcr/kcr_strip.h"
 #include "memoria_operor/memoria_operor.h"
 
 // An empty cell of `bytes` in the pool of the device, every byte 0, on the temporary tier where `ephemeral` is 1, else

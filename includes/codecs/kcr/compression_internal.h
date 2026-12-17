@@ -6,7 +6,7 @@
 
 #include "compression.h"
 
-#include "../../../../../includes/platform/platform.h"
+#include "../../platform/platform.h"
 
 #define COMPRESSION_CHECK(condition_, evacaddr_, error_, type_)                                                        \
     engine_error_check((condition_), (type_), ENGINE_MODULE_COMPRESSION, (unsigned int)__LINE__,                       \

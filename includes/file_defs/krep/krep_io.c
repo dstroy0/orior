@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // krep_io.c: words, limbs, the head, the seal and the parent's construction set
+#include "../../codecs/kcr/kcr_codec.h"
 #include "../../platform/platform.h"
 #include "krep_internal.h"
 #include "memoria_operor/memoria_operor.h"
-#include "../../../src/cu/engine/analysis/compression/kcr_codec.h"
 
 int krep_bytes_write(VerbaLinea *line, const void *bytes, size_t count)
 {

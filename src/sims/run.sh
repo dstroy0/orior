@@ -29,8 +29,7 @@ PERIOD="$TOP/cu/engine/analysis/period"
 PERIOD_CU="$TOP/cu/engine/analysis/period"
 TOWER="$TOP/cu/engine/analysis/tower"
 TOWER_CU="$TOP/cu/engine/analysis/tower"
-COMPRESSION="$TOP/cu/engine/analysis/compression"
-COMPRESSION_CU="$TOP/cu/engine/analysis/compression"
+COMPRESSION="$TOP/../includes/codecs/kcr"
 CYCLE="$TOP/cu/engine/analysis/cycle"
 CYCLE_CU="$TOP/cu/engine/analysis/cycle"
 CODEGEN="$TOP/cu/engine/rmc"
@@ -93,7 +92,7 @@ if [ "$SIM" = "root_universal" ] || [ "$SIM" = "noise_root" ] || [ "$SIM" = "flo
     HOST_SOURCES+=("$TOWER_CU/tower_host.c")
 fi
 if [ "$SIM" = "root_universal" ] || [ "$SIM" = "noise_root" ]; then
-    HOST_SOURCES+=("$COMPRESSION_CU/compression_context.c" "$COMPRESSION_CU"/kcr_*.c)
+    HOST_SOURCES+=("$COMPRESSION/compression_context.c" "$COMPRESSION"/kcr_*.c)
 fi
 # the noise detector's static voxels are C, which the host compiles beside the sim
 if [ "$SIM" = "noise_terms" ] || [ "$SIM" = "noise_floor" ] || [ "$SIM" = "noise_root" ]; then

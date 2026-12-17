@@ -58,7 +58,8 @@ EXACT_DIGITS=$(( (EXACT_LIMBS * 32 * 1000 - 1) / 3322 ))
 [ "$EXACT_DIGITS" -gt 1024 ] && EXACT_DIGITS=1024
 EXACT_FLAGS=(-I "$EXACT_ROOT" "-DORIOR_EXACT_LIMBS=${EXACT_LIMBS}u" "-DORIOR_EXACT_DIGITS=${EXACT_DIGITS}u")
 
-MODULES=(../includes/formats/stack ../includes/file_defs/krep cu/engine/analysis/compression cu/engine/analysis/tower
+MODULES=(../includes/formats/stack ../includes/file_defs/krep cu/engine/analysis/compression ../includes/codecs/kcr
+         cu/engine/analysis/tower
          cu/engine/analysis/entropy_history cu/engine/analysis/noise_detector
          cu/engine/runtime/schedule cu/engine/analysis/keymath cu/engine/analysis/key_schedule
          cu/engine/analysis/cycle cu/engine/rmc ../includes/parsers ../includes/file_defs/krs/ruleset_flat ../includes/file_defs/klq
@@ -102,7 +103,7 @@ PORTABLE_SOURCES=()
 for portable in cu/engine/nbody/body_overlap cu/engine/analysis/shift_agreement cu/engine/nbody/max_tree \
                 cu/engine/analysis/cycle cu/engine/nbody/heaviest_matching cu/engine/nbody/marginal \
                 cu/engine/analysis/noise_detector ../includes/codecs/tower \
-                cu/engine/analysis/compression ../includes/file_defs/krep ../includes/formats/stack \
+                ../includes/codecs/kcr ../includes/file_defs/krep ../includes/formats/stack \
                 ../includes/exact_types/integerfloats/double_fields ../includes/exact_types/integerfloats/decimal_double \
                 ../includes/exact_types/integers/exact_record "${INGEST[@]}"; do
     PORTABLE_SOURCES+=("$(build_path "$portable")"/*.c)

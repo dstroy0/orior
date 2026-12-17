@@ -29,7 +29,7 @@ OUT="$TOP/build/exact_counts"
 mkdir -p "$OUT"
 BINARY="$OUT/exact_counts"
 # the engine's context coder and its tower on the host
-KCR="$TOP/src/cu/engine/analysis/compression"
+KCR="$TOP/includes/codecs/kcr"
 TOWER="$TOP/src/cu/engine/analysis/tower"
 # the DICOM series of a zip go through the tree's own zip, inflate and DICOM modules
 INGEST=("$TOP/includes/formats/dicom"/dicom_*.c "$TOP/includes/codecs/ljpeg/ljpeg.c" "$TOP/includes/codecs/zip"/zip_*.c

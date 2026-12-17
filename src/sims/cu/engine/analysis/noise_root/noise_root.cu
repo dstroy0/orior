@@ -12,7 +12,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "sim_camera.h"
 
-#include "../../../../../cu/engine/analysis/compression/compression.h"
+#include "../../../../../../includes/codecs/kcr/compression.h"
 #include "../../../../../cu/engine/analysis/noise_detector/noise_detector.h"
 #include "../../../../../cu/engine/analysis/tower/tower.h"
 

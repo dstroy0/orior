@@ -10,6 +10,7 @@
 
 #include "../../../includes/codecs/blosc/blosc.h"
 #include "../../../includes/codecs/inflate/inflate.h"
+#include "../../../includes/codecs/kcr/compression.h"
 #include "../../../includes/codecs/lz4/lz4.h"
 #include "../../../includes/codecs/obsignatio/obsignatio.h"
 #include "../../../includes/codecs/snappy/snappy.h"
@@ -27,7 +28,6 @@
 #include "../../../includes/formats/stack/stack.h"
 #include "../../../includes/formats/tiff/tiff.h"
 #include "../../../includes/formats/zarr/zarr.h"
-#include "analysis/compression/compression.h"
 #include "analysis/tower/tower.h"
 #include "crc.h"
 #include "verba_scribo/verba_linea.h"

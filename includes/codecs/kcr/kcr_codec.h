@@ -10,7 +10,7 @@
 #ifndef KCR_CODEC_H
 #define KCR_CODEC_H
 
-#include "../tower/tower.h"
+#include "../tower/tower_format.h"
 
 #ifdef __cplusplus
 extern "C"

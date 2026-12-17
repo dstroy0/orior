@@ -8,8 +8,8 @@
 // eight bits down a tree, in the context of the byte before it. A match first tells whether it reaches back as far as
 // the match before it. A length or a new distance codes its bit length in unary. Two bits below its top bit then go in
 // adaptive contexts, and its other bits go at even odds
-#include "../../../../../includes/platform/platform.h"
-#include "../../../../../includes/codecs/deflate/deflate_internal.h"
+#include "../../platform/platform.h"
+#include "../deflate/deflate_internal.h"
 #include "kcr_codec.h"
 #include "memoria_operor/memoria_operor.h"
 

@@ -5,6 +5,7 @@
 // jobs only where the program holds them
 #include "../../../includes/platform/platform.h"
 #include "../../../includes/platform/platform_device.h"
+#include "analysis/compression/compression_floors.h"
 #include "engine_crystal.h"
 
 // The start of the device: 0 before it, 1 while a worker runs it, 2 when the program has the answer
