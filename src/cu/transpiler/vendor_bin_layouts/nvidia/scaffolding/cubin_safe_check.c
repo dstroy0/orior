@@ -107,6 +107,20 @@ static const SassForm *check_form(const char *operation)
     return NULL;
 }
 
+// the first form of the machine whose relation, as the part answered it, is `relation`, or NULL
+static const SassForm *check_form_related(const char *relation)
+{
+    for (unsigned int at = 0u; at < s_machine.forms; at += 1u)
+    {
+        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_machine.form[at].relation,
+                       .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = relation, .ci = EMBED_FALSE))
+        {
+            return &s_machine.form[at];
+        }
+    }
+    return NULL;
+}
+
 // the form of the machine seen as the instruction `text`, or NULL
 static const SassForm *check_form_seen(const char *text)
 {
@@ -161,7 +175,8 @@ static void check_cases(void)
 {
     const SassForm *const exit = check_form("EXIT");
     const SassForm *const branch = check_form("BRA");
-    const SassForm *const straight = check_form("IADD3");
+    // the add that the part answered, a result of fixed time
+    const SassForm *const straight = check_form_related("ladder.add");
     if ((exit == NULL) || (branch == NULL) || (straight == NULL))
     {
         s_checks += 1u;
