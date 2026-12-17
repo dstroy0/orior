@@ -9,6 +9,7 @@
 // One line for each case and cubin, and a last line with the checks. Exit 0 where every case gives the verdict of its
 // rule, 1 where one does not, and 2 where the machine file did not read. The program reports the verdict of a cubin,
 // and it is no check. A cubin blocked from the part is the gate at its work.
+#include "cubin_safe_check.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../engine/engine_note.h"
 #include "../cubin_safe.h"
@@ -171,32 +172,89 @@ static int check_ungated(const SassForm *form, unsigned long long *low)
     return 0;
 }
 
+// The branch that the gate reads against, with its distance set to `distance` bytes, through `low` and `high`. It is
+// the branch form that the part answered where the machine file has one, else the self branch of the `measuring_stick`
+static void check_branch(long long distance, unsigned long long *low, unsigned long long *high)
+{
+    const SassForm *const learned = check_form_related(CUBIN_BRANCH_RELATION);
+    const unsigned long long form_low = (learned != NULL) ? learned->low : CUBIN_BRANCH_STICK_LOW;
+    const unsigned long long form_high = (learned != NULL) ? learned->high : CUBIN_BRANCH_STICK_HIGH;
+    // Explicit cast takes the signed count of steps as its bits, two's complement, kept to the width of the field
+    const unsigned long long steps =
+        (unsigned long long)(distance / CUBIN_BRANCH_STEP) & ((1ULL << CUBIN_BRANCH_BITS) - 1ULL);
+    const unsigned long long low_bits = ~0ULL << CUBIN_BRANCH_FIRST;
+    const unsigned long long high_bits = (1ULL << (CUBIN_BRANCH_FIRST + CUBIN_BRANCH_BITS - 64u)) - 1ULL;
+    *low = (form_low & ~low_bits) | (steps << CUBIN_BRANCH_FIRST);
+    *high = check_safe_high((form_high & ~high_bits) | (steps >> (64u - CUBIN_BRANCH_FIRST)));
+}
+
+// the cases of rule 2 for a branch, each with an EXIT that ends the code at `exit_low` and `exit_high`. `straight` is
+// an instruction of fixed time that the branch can go over
+static void check_branch_cases(unsigned long long exit_low, unsigned long long exit_high, const SassForm *straight)
+{
+    unsigned long long low = 0ULL;
+    unsigned long long high = 0ULL;
+    const unsigned long long straight_high = check_safe_high(straight->high);
+    check_branch(-16LL, &low, &high);
+    check_instruction(0u, low, high);
+    check_instruction(1u, exit_low, exit_high);
+    check_verdict("a self branch before the EXIT", 2u, CUBIN_SAFE_CONTROL);
+    check_branch(0LL, &low, &high);
+    check_instruction(0u, low, high);
+    check_instruction(1u, exit_low, exit_high);
+    check_verdict("a branch to the next place, the EXIT", 2u, CUBIN_SAFE);
+    check_branch(16LL, &low, &high);
+    check_instruction(0u, low, high);
+    check_instruction(1u, straight->low, straight_high);
+    check_instruction(2u, exit_low, exit_high);
+    check_verdict("a branch over one place to the EXIT", 3u, CUBIN_SAFE);
+    check_instruction(0u, low & ~0xf000ULL, high);
+    check_verdict("the same branch under @P0", 3u, CUBIN_SAFE_CONTROL);
+    check_instruction(0u, low, high & ~(7ULL << (SASS_WRITE_BARRIER_FIRST - 64u)));
+    check_verdict("the same branch setting write barrier 0", 3u, CUBIN_SAFE_BARRIER);
+    check_branch(-32LL, &low, &high);
+    check_instruction(0u, straight->low, straight_high);
+    check_instruction(1u, low, high);
+    check_instruction(2u, exit_low, exit_high);
+    check_verdict("a branch back to the place before it", 3u, CUBIN_SAFE_CONTROL);
+    check_branch(32LL, &low, &high);
+    check_instruction(0u, low, high);
+    check_instruction(1u, straight->low, straight_high);
+    check_instruction(2u, exit_low, exit_high);
+    check_instruction(3u, straight->low, straight_high);
+    check_verdict("a branch past the EXIT", 4u, CUBIN_SAFE_CONTROL);
+    check_branch(64LL, &low, &high);
+    check_instruction(0u, low, high);
+    check_instruction(1u, exit_low, exit_high);
+    check_verdict("a branch past the code", 2u, CUBIN_SAFE_CONTROL);
+}
+
 static void check_cases(void)
 {
     const SassForm *const exit = check_form("EXIT");
-    const SassForm *const branch = check_form("BRA");
     // the add that the part answered, a result of fixed time
     const SassForm *const straight = check_form_related("ladder.add");
-    if ((exit == NULL) || (branch == NULL) || (straight == NULL))
+    if ((exit == NULL) || (straight == NULL))
     {
         s_checks += 1u;
         s_failed += 1u;
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line,
-                          "  FAILED: the machine file contains no EXIT, BRA or IADD3 to make the cases from");
+                          "  FAILED: the machine file contains no EXIT or ladder.add to make the cases from");
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
         return;
     }
-    // the machine file saw EXIT under a guard. The EXIT of every case gets PT, which every thread takes
+    // The EXIT of every case gets PT, which every thread takes. The guarded case gets P0, the guard number 0 with no
+    // negation
     const unsigned long long exit_low = check_unguarded(exit->low);
     const unsigned long long exit_high = check_safe_high(exit->high);
     check_instruction(0u, exit_low, exit_high);
     check_verdict("an EXIT alone", 1u, CUBIN_SAFE);
     check_verdict("no instruction", 0u, CUBIN_SAFE_SIZE);
-    check_instruction(0u, exit->low, exit_high);
+    check_instruction(0u, exit_low & ~0xf000ULL, exit_high);
     check_verdict("an EXIT under @P0 and nothing after it", 1u, CUBIN_SAFE_EXIT);
     const SassForm *const never = check_form_seen("@P0 EXIT !PT");
     if (never != NULL)
@@ -208,9 +266,7 @@ static void check_cases(void)
     check_verdict("an EXIT with no stall", 1u, CUBIN_SAFE);
     check_instruction(0u, exit_low, exit_high & ~(0x3fULL << (SASS_WAIT_FIRST - 64u)));
     check_verdict("an EXIT waiting on nothing", 1u, CUBIN_SAFE_WAIT);
-    check_instruction(0u, branch->low, check_safe_high(branch->high));
-    check_instruction(1u, exit_low, exit_high);
-    check_verdict("a branch before the EXIT", 2u, CUBIN_SAFE_CONTROL);
+    check_branch_cases(exit_low, exit_high, straight);
     check_instruction(0u, straight->low, check_safe_high(straight->high));
     check_verdict("an IADD3 with no EXIT after it", 1u, CUBIN_SAFE_EXIT);
     check_instruction(1u, exit_low, exit_high);
@@ -223,8 +279,11 @@ static void check_cases(void)
     check_instruction(0u, straight->low, check_safe_high(straight->high) & ~(7ULL << (SASS_WRITE_BARRIER_FIRST - 64u)));
     check_verdict("an IADD3 setting write barrier 0", 2u, CUBIN_SAFE_BARRIER);
     // no thread reaches the self branch past the last exit, and the gate does not read it
+    unsigned long long branch_low = 0ULL;
+    unsigned long long branch_high = 0ULL;
+    check_branch(-16LL, &branch_low, &branch_high);
     check_instruction(0u, exit_low, exit_high);
-    check_instruction(1u, branch->low, branch->high);
+    check_instruction(1u, branch_low, branch_high);
     check_verdict("an EXIT then the self branch", 2u, CUBIN_SAFE);
     unsigned long long ungated = 0ULL;
     if (check_ungated(straight, &ungated))
@@ -246,92 +305,6 @@ static void check_cases(void)
             break;
         }
     }
-}
-
-// rule 7 checked against what it reports of one launch: the driver's status on the stop event and the nanoseconds the
-// host read it
-static void check_launch(const char *name, int status, unsigned long long waited, unsigned int wanted)
-{
-    const unsigned int verdict = cubin_safe_launch(status, waited);
-    s_checks += 1u;
-    if (verdict != wanted)
-    {
-        s_failed += 1u;
-        {
-            VerbaLinea *const output_line = platform_line_out();
-            mmgr_line_put(output_line, "  FAILED: ");
-            mmgr_line_put(output_line, name);
-            mmgr_line_put(output_line, ": ");
-            mmgr_line_put(output_line, cubin_safe_name(verdict));
-            mmgr_line_put(output_line, ", where ");
-            mmgr_line_put(output_line, cubin_safe_name(wanted));
-            mmgr_line_ch(output_line, '\n');
-            platform_line_out_ended();
-        }
-        return;
-    }
-    {
-        VerbaLinea *const output_line = platform_line_out();
-        mmgr_line_put(output_line, "  ");
-        mmgr_line_put(output_line, name);
-        mmgr_line_put(output_line, ": ");
-        mmgr_line_put(output_line, cubin_safe_name(verdict));
-        mmgr_line_ch(output_line, '\n');
-        platform_line_out_ended();
-    }
-}
-
-// rule 8 checked against what it reports of one launch: the part's fault stamp and the driver's status on the stop
-// event
-static void check_fault(const char *name, int part_faulted, int status, unsigned int wanted)
-{
-    const unsigned int verdict = cubin_safe_fault(part_faulted, status);
-    s_checks += 1u;
-    if (verdict != wanted)
-    {
-        s_failed += 1u;
-        {
-            VerbaLinea *const output_line = platform_line_out();
-            mmgr_line_put(output_line, "  FAILED: ");
-            mmgr_line_put(output_line, name);
-            mmgr_line_put(output_line, ": ");
-            mmgr_line_put(output_line, cubin_safe_name(verdict));
-            mmgr_line_put(output_line, ", where ");
-            mmgr_line_put(output_line, cubin_safe_name(wanted));
-            mmgr_line_ch(output_line, '\n');
-            platform_line_out_ended();
-        }
-        return;
-    }
-    {
-        VerbaLinea *const output_line = platform_line_out();
-        mmgr_line_put(output_line, "  ");
-        mmgr_line_put(output_line, name);
-        mmgr_line_put(output_line, ": ");
-        mmgr_line_put(output_line, cubin_safe_name(verdict));
-        mmgr_line_ch(output_line, '\n');
-        platform_line_out_ended();
-    }
-}
-
-// the launch cases, which need no machine file
-static void check_launches(void)
-{
-    check_launch("a launch reached inside the bound", 0, 1000ULL, CUBIN_SAFE);
-    check_launch("a launch the driver timed out", CUBIN_SAFE_STATUS_LAUNCH_TIMEOUT, 0ULL, CUBIN_SAFE_LAUNCH_TIMEOUT);
-    check_launch("a launch not reached yet, inside the bound", CUBIN_SAFE_STATUS_NOT_READY, CUBIN_SAFE_LAUNCH_BOUND,
-                 CUBIN_SAFE);
-    check_launch("a launch not reached past the bound", CUBIN_SAFE_STATUS_NOT_READY, CUBIN_SAFE_LAUNCH_BOUND + 1ULL,
-                 CUBIN_SAFE_LAUNCH_TIMEOUT);
-    check_launch("a launch the part refused", 700, 0ULL, CUBIN_SAFE);
-    check_fault("a launch the part did not fault", 0, 0, CUBIN_SAFE);
-    check_fault("a launch the part stamped a critical error", 1, 0, CUBIN_SAFE_LAUNCH_FAULT);
-    check_fault("a launch the driver named an illegal address", 0, CUBIN_SAFE_STATUS_ILLEGAL_ADDRESS,
-                CUBIN_SAFE_LAUNCH_FAULT);
-    check_fault("a launch the driver named an illegal instruction", 0, CUBIN_SAFE_STATUS_ILLEGAL_INSTRUCTION,
-                CUBIN_SAFE_LAUNCH_FAULT);
-    check_fault("a launch the driver failed outright", 0, CUBIN_SAFE_STATUS_LAUNCH_FAILED, CUBIN_SAFE_LAUNCH_FAULT);
-    check_fault("a launch timed out is no fault", 0, CUBIN_SAFE_STATUS_LAUNCH_TIMEOUT, CUBIN_SAFE);
 }
 
 // rule 6 against a real form of the machine. The gate blocks from the part a register operand set past what a small
@@ -389,46 +362,6 @@ static void check_registers(void)
     check_verdict_allot("a form naming a register an 8-register kernel lacks", 1u, 8u, CUBIN_SAFE_REGISTER);
 }
 
-// `text` assembled against the machine's own forms: where `wanted`, assembled with `words` in the constant's offset
-// field, the vendor's 14 bits from bit 40; else refused
-static void check_constant(const char *text, int wanted, unsigned long long words)
-{
-    unsigned long long low = 0ULL;
-    unsigned long long high = 0ULL;
-    const int assembled = sass_assemble(&s_machine, text, 0ULL, 0ULL, SASS_CONTROL_SAFE, &low, &high);
-    const unsigned long long written = (low >> 40u) & 0x3fffULL;
-    const int right = wanted ? (assembled && (written == words)) : !assembled;
-    s_checks += 1u;
-    s_failed += right ? 0u : 1u;
-    {
-        VerbaLinea *const output_line = platform_line_out();
-        mmgr_line_put(output_line, "  ");
-        mmgr_line_put(output_line, right ? "passed" : "FAILED");
-        mmgr_line_put(output_line, " ");
-        mmgr_line_put(output_line, text);
-        mmgr_line_put(output_line, ": ");
-        mmgr_line_put(output_line, assembled ? "assembled" : "refused");
-        mmgr_line_put(output_line, ", offset field 0x");
-        mmgr_line_hex(output_line, written, 1u);
-        mmgr_line_ch(output_line, '\n');
-        platform_line_out_ended();
-    }
-}
-
-// The assembler writes the offset of a constant whole, base plus place, in its field. It does so whatever bits of it
-// the run of the form saw change. The run of the parameter form is the bits that the place of the parameter moved, 42
-// to 44. The assembler refuses an offset that the field cannot hold, part of a word or past the bank, and does not cut
-// it
-static void check_constants(void)
-{
-    check_constant("MOV R1, c[0x0][0x160+0x10]", 1, 0x5cULL);
-    check_constant("MOV R1, c[0x0][0x160+0x18]", 1, 0x5eULL);
-    check_constant("MOV R1, c[0x0][0x28]", 1, 0xaULL);
-    check_constant("MOV R1, c[0x0][0x200]", 1, 0x80ULL);
-    check_constant("MOV R1, c[0x0][0x162]", 0, 0ULL);
-    check_constant("MOV R1, c[0x0][0x10000]", 0, 0ULL);
-}
-
 // rule 5 on a late result: the LD.64 of the machine file, before the part answers it late and after. The machine then
 // holds it among its late operations, and the call takes it out again at its end
 static void check_lates(void)
@@ -475,9 +408,13 @@ int program_main(int count, char **words)
         }
         return 2;
     }
-    check_launches();
+    // the cases of the modules beside this one, which share no state with it
+    CubinSafeCheckCounts beside = {0u, 0u};
+    cubin_safe_check_launches(&beside);
+    cubin_safe_check_constants(&s_machine, &beside);
+    s_checks += beside.checks;
+    s_failed += beside.failed;
     check_registers();
-    check_constants();
     check_lates();
     check_cases();
     unsigned int safe = 0u;

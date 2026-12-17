@@ -135,6 +135,77 @@ static int cubin_exit_ends(const SassInstructionParts *parts)
     return 1;
 }
 
+long long cubin_branch_distance(unsigned long long low, unsigned long long high)
+{
+    // the distance starts in the low word and goes on into the high word
+    const unsigned long long field =
+        ((low >> CUBIN_BRANCH_FIRST) | (high << (64u - CUBIN_BRANCH_FIRST))) & ((1ULL << CUBIN_BRANCH_BITS) - 1ULL);
+    const unsigned long long sign = 1ULL << (CUBIN_BRANCH_BITS - 1u);
+    // Explicit cast takes the field as a signed count. The subtraction carries its sign bit up through the word
+    return (long long)((field ^ sign) - sign) * CUBIN_BRANCH_STEP;
+}
+
+// The branch that the gate reads a branch against, through `low` and `high`. It is the branch form of `machine` where
+// the machine has one, else the self branch of the `measuring_stick`
+static void cubin_branch_reference(const SassMachine *machine, unsigned long long *low, unsigned long long *high)
+{
+    *low = CUBIN_BRANCH_STICK_LOW;
+    *high = CUBIN_BRANCH_STICK_HIGH;
+    for (unsigned int at = 0u; at < machine->forms; at += 1u)
+    {
+        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = machine->form[at].relation,
+                       .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = CUBIN_BRANCH_RELATION, .ci = EMBED_FALSE))
+        {
+            *low = machine->form[at].low;
+            *high = machine->form[at].high;
+            return;
+        }
+    }
+}
+
+// 1 where `low` sits under the operation key of the branch. Every word under that key transfers control
+static int cubin_branch_keyed(const SassMachine *machine, unsigned long long low)
+{
+    unsigned long long form_low = 0ULL;
+    unsigned long long form_high = 0ULL;
+    cubin_branch_reference(machine, &form_low, &form_high);
+    return (low & SASS_OPERATION_MASK) == (form_low & SASS_OPERATION_MASK);
+}
+
+int cubin_branch_plain(const SassMachine *machine, unsigned long long low, unsigned long long high)
+{
+    unsigned long long form_low = 0ULL;
+    unsigned long long form_high = 0ULL;
+    cubin_branch_reference(machine, &form_low, &form_high);
+    // the bits of the distance in each word, and the bits of the high word under the schedule
+    const unsigned long long distance_low = ~0ULL << CUBIN_BRANCH_FIRST;
+    const unsigned long long distance_high = (1ULL << (CUBIN_BRANCH_FIRST + CUBIN_BRANCH_BITS - 64u)) - 1ULL;
+    const int same_low = ((low ^ form_low) & ~distance_low) == 0ULL;
+    const int same_high = ((high ^ form_high) & CUBIN_SAFE_SCHED_MASK_HIGH & ~distance_high) == 0ULL;
+    return same_low && same_high;
+}
+
+// The place that the branch `low` and `high` at `place` goes to, through `target`. 1 where the branch passes the gate
+// and goes forward to a whole instruction inside the `code_size` bytes of the code. A distance of 0 goes to the next
+// place. A self branch, a branch back, and a branch past the code break rule 2
+static int cubin_branch_forward(const SassMachine *machine, unsigned long long low, unsigned long long high,
+                                unsigned long long place, unsigned long long code_size, unsigned long long *target)
+{
+    *target = 0ULL;
+    if (!cubin_branch_plain(machine, low, high))
+    {
+        return 0;
+    }
+    const long long distance = cubin_branch_distance(low, high);
+    if ((distance < 0LL) || ((distance % 16LL) != 0LL))
+    {
+        return 0;
+    }
+    // Explicit cast takes a distance of 0 or more as a count of bytes
+    *target = place + 16ULL + (unsigned long long)distance;
+    return *target < code_size;
+}
+
 // the size of the section of the constant bank beside the code section under the gate, or 0 where the gate does not
 // know it. The call cubin_safe_image sets it for each code section from the constant sections of the container, in
 // their order
@@ -149,6 +220,9 @@ unsigned int cubin_safe(const SassMachine *machine, const unsigned char *code, u
         return CUBIN_SAFE_SIZE;
     }
     unsigned int ungated = 0u;
+    // the furthest place that a branch before goes to. The EXIT that ends the code must be at it or past it, because
+    // the walk reads nothing past that EXIT
+    unsigned long long reach = 0ULL;
     for (unsigned long long place = 0ULL; place < code_size; place += 16ULL)
     {
         *at = place;
@@ -172,6 +246,23 @@ unsigned int cubin_safe(const SassMachine *machine, const unsigned char *code, u
         if (cubin_safe_tables_ready() && cubin_constant_unsafe(cubin_safe_tables(), low, high, s_bank_size))
         {
             return CUBIN_SAFE_CONSTANT;
+        }
+        // A branch that every thread takes, forward to a whole instruction inside the code, cannot loop and cannot
+        // leave the code. The gate passes it where it sets no barrier, and reads each place after it as before. Every
+        // other word under the key of the branch breaks rule 2
+        unsigned long long target = 0ULL;
+        if (cubin_branch_keyed(machine, low))
+        {
+            if (!cubin_branch_forward(machine, low, high, place, code_size, &target))
+            {
+                return CUBIN_SAFE_CONTROL;
+            }
+            if (sass_barrier_set(high, SASS_WRITE_BARRIER_FIRST) || sass_barrier_set(high, SASS_READ_BARRIER_FIRST))
+            {
+                return CUBIN_SAFE_BARRIER;
+            }
+            reach = (target > reach) ? target : reach;
+            continue;
         }
         // the gate blocks an operation that the vendor instruction set names as a control transfer or a wait. It does
         // so whatever name the form of the machine file gives its encoding (rules 2 and 3)
@@ -245,10 +336,10 @@ unsigned int cubin_safe(const SassMachine *machine, const unsigned char *code, u
         if (cubin_exit(&parts))
         {
             // an EXIT with no guard and no predicate of its own but PT ends every thread that reaches it, and nothing
-            // past it runs
+            // past it runs. A branch before it that goes past it leaves the code that the walk read (rule 2)
             if (cubin_exit_ends(&parts))
             {
-                return CUBIN_SAFE;
+                return (reach > place) ? CUBIN_SAFE_CONTROL : CUBIN_SAFE;
             }
             continue;
         }

@@ -173,6 +173,30 @@ const char *cubin_safe_mnemonic(unsigned long long low, unsigned long long high)
 // then comes back as CUDA_ERROR_LAUNCH_TIMEOUT inside the bound
 #define CUBIN_SAFE_LAUNCH_BOUND 4000000000ULL
 
+// The self branch of the `measuring_stick`, `BRA 0x210` at 0x210 of build/measuring_stick/measuring_stick_nvcc.sass.
+// Its guard is PT, and its distance is -16 bytes. A branch that the gate passes is this word with only its distance and
+// its schedule changed. The relation frame.branch names it in the machine file once the part answers it (khw_learn)
+#define CUBIN_BRANCH_STICK_LOW 0xfffffff000007947ULL
+#define CUBIN_BRANCH_STICK_HIGH 0x000fc0000383ffffULL
+
+// The distance of a branch: its first bit and its count of bits. It is a signed count of steps of 4 bytes from the
+// place after the branch. The three branches of the `measuring_stick` agree with it. `@!P0 BRA 0x210` at 0x1c0 holds
+// 0x10 at bit 34, a distance of 0x40
+#define CUBIN_BRANCH_FIRST 34u
+#define CUBIN_BRANCH_BITS 48u
+#define CUBIN_BRANCH_STEP 4LL
+
+// The relation of the branch form that the part answered
+#define CUBIN_BRANCH_RELATION "frame.branch"
+
+// The signed distance in bytes of the branch `low` and `high` from the place after it
+long long cubin_branch_distance(unsigned long long low, unsigned long long high);
+
+// 1 where `low` and `high` is a branch that the gate passes, read against `machine`. The reference is the branch form
+// of the machine, else the self branch of the `measuring_stick`. Only the distance and the schedule of the branch can
+// differ from the reference. The guard is then PT, and every thread takes the branch. The call reads no target
+int cubin_branch_plain(const SassMachine *machine, unsigned long long low, unsigned long long high);
+
 // The verdict on one launch carried under rule 7. `status` is the driver's last word on its stop event, 0 where the
 // part reached it. `waited` is the nanoseconds that the host read it for. CUBIN_SAFE_LAUNCH_TIMEOUT where the driver
 // gave CUDA_ERROR_LAUNCH_TIMEOUT, or where the part did not reach the event and the bound passed. CUBIN_SAFE otherwise,

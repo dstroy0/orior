@@ -3233,3 +3233,5 @@ number	source
 0x0ca3	src/cu/transpiler/lstar/protocol/khw_learn/late.c
 0x0ca4	src/cu/transpiler/vendor_bin_layouts/nvidia/tables/choices.c
 0x0ca5	src/cu/transpiler/lstar/protocol/table/identity/past.cu
+0x0ca6	src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/cubin_safe_check_launch.c
+0x0ca7	src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/cubin_safe_check_constant.c
