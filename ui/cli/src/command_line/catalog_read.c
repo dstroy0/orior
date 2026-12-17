@@ -19,16 +19,14 @@ static int cli_is_build(const CliNameCfg *args)
            (!cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "build_stamp.sh", .cap = CLI_POOL_BYTES}));
 }
 
-// whether a file is a skeleton of reddo2d: a name before `.skeleton`
-static int cli_is_skeleton(const CliNameCfg *args)
+int cli_catalog_is_skeleton(const CliNameCfg *args)
 {
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES});
     return (length > 9u) && (cellul.eq(&(CatenaFinitaCfg){
                                 .src = args->name + length - 9u, .other = ".skeleton", .cap = CLI_POOL_BYTES}));
 }
 
-// whether a file is a game of reddo2d: a name before `.game`
-static int cli_is_game(const CliNameCfg *args)
+int cli_catalog_is_game(const CliNameCfg *args)
 {
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES});
     return (length > 5u) &&
@@ -247,7 +245,7 @@ void cli_catalog_builds(const CliCatalogPathCtx *args)
                        .root = args->root, .group = "build", .path = path);
         }
         EMBED_CALL(cli_catalog_folder_internal.entries, CliCatalogFolderCtx, .folder = list_entries.path[at],
-                   .folders = 0, .filter = cli_is_skeleton, .entries = &builds);
+                   .folders = 0, .filter = cli_catalog_is_skeleton, .entries = &builds);
         for (unsigned int each = 0u; each < builds.count; each += 1u)
         {
             EMBED_CALL(cli_catalog_folder_name_internal.join, CliCatalogFolderNameCtx, .folder = list_entries.path[at],
@@ -255,7 +253,7 @@ void cli_catalog_builds(const CliCatalogPathCtx *args)
             EMBED_CALL(cli_skeleton_job, CliCatalogPathCtx, .catalog = args->catalog, .root = args->root, .path = path);
         }
         EMBED_CALL(cli_catalog_folder_internal.entries, CliCatalogFolderCtx, .folder = list_entries.path[at],
-                   .folders = 0, .filter = cli_is_game, .entries = &builds);
+                   .folders = 0, .filter = cli_catalog_is_game, .entries = &builds);
         for (unsigned int each = 0u; each < builds.count; each += 1u)
         {
             EMBED_CALL(cli_catalog_folder_name_internal.join, CliCatalogFolderNameCtx, .folder = list_entries.path[at],
