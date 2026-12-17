@@ -142,14 +142,14 @@ static VectorTransform svg_function_transform(unsigned int function, const float
         break;
     case SVG_ROTATE: {
         // a turn about cx, cy is a move there, the turn, and the move back
-        const float centre_x = (count == 3u) ? numbers[1] : 0.0f;
-        const float centre_y = (count == 3u) ? numbers[2] : 0.0f;
+        const float center_x = (count == 3u) ? numbers[1] : 0.0f;
+        const float center_y = (count == 3u) ? numbers[2] : 0.0f;
         transform = (VectorTransform){.scale_x = cosine,
                                       .skew_y = sine,
                                       .skew_x = -sine,
                                       .scale_y = cosine,
-                                      .move_x = centre_x - (cosine * centre_x) + (sine * centre_y),
-                                      .move_y = centre_y - (sine * centre_x) - (cosine * centre_y)};
+                                      .move_x = center_x - (cosine * center_x) + (sine * center_y),
+                                      .move_y = center_y - (sine * center_x) - (cosine * center_y)};
         break;
     }
     case SVG_SKEW_X:
