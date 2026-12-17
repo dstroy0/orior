@@ -1,0 +1,132 @@
+; The effects of Stick Fighter. Each attack has a smear and the box that it hits with, and a hit or a block has a spark.
+skeleton fx
+x -24
+y -24
+size 48 48
+fps 30
+bone fx
+bone fx.burst
+slot fx.box
+slot fx.smear
+slot fx.burst.art
+skin default
+attachment fx.box.jab boundingbox
+vertices -7 -4 7 -4 7 4 -7 4
+end
+attachment fx.box.cross boundingbox
+vertices -9 -5 9 -5 9 5 -9 5
+end
+attachment fx.box.kick boundingbox
+vertices -9 -5 9 -5 9 5 -9 5
+end
+attachment fx.box.upper boundingbox
+vertices -6 -12 6 -12 6 12 -6 12
+end
+attachment fx.box.dive boundingbox
+vertices -7 -7 7 -7 7 7 -7 7
+end
+attachment fx.box.dash boundingbox
+vertices -10 -11 10 -11 10 11 -10 11
+end
+attachment fx.box.grab boundingbox
+vertices -6 -8 6 -8 6 8 -6 8
+end
+attachment fx.smear.jab region
+line -9 0 5 0 color ffffffb0 stroke 2
+line -6 -3 2 -3 color ffffff70 stroke 1.2
+end
+attachment fx.smear.cross region
+line -13 0 7 0 color ffffffc0 stroke 3
+line -10 -4 3 -4 color ffffff70 stroke 1.4
+line -10 4 3 4 color ffffff70 stroke 1.4
+end
+attachment fx.smear.kick region
+quad -9 6 -1 -7 9 -1 color ffffffc0 stroke 2.6
+quad -6 7 0 -2 6 1 color ffffff70 stroke 1.4
+end
+attachment fx.smear.upper region
+quad 3 12 -6 1 2 -12 color ffffffc0 stroke 2.6
+quad 6 10 -1 2 5 -9 color ffffff70 stroke 1.4
+end
+attachment fx.smear.dive region
+line -7 -7 6 6 color ffffffc0 stroke 3
+line -9 -3 2 8 color ffffff70 stroke 1.4
+end
+attachment fx.smear.dash region
+quad -12 -10 10 0 -12 10 color ffffffc0 stroke 3
+line -16 -4 -4 -4 color ffffff70 stroke 1.4
+line -16 4 -4 4 color ffffff70 stroke 1.4
+end
+attachment fx.smear.grab region
+line -4 -6 4 -6 color ffffffb0 stroke 2
+line -4 6 4 6 color ffffffb0 stroke 2
+end
+attachment fx.burst.art.star region
+line 4 0 11 0 color fff2b0ff stroke 2.2
+line -4 0 -11 0 color fff2b0ff stroke 2.2
+line 0 4 0 11 color fff2b0ff stroke 2.2
+line 0 -4 0 -11 color fff2b0ff stroke 2.2
+line 3 3 7 7 color ffffffff stroke 1.6
+line -3 3 -7 7 color ffffffff stroke 1.6
+line 3 -3 7 -7 color ffffffff stroke 1.6
+line -3 -3 -7 -7 color ffffffff stroke 1.6
+circle 0 0 2.5 color ffffffff
+end
+attachment fx.burst.art.ring region
+circle 0 0 8 color a8d8ffff stroke 2
+circle 0 0 4 color ffffffa0 stroke 1.2
+end
+end
+animation jab
+time 0
+fx.box.attachment(jab)
+fx.smear.attachment(jab)
+end
+animation cross
+time 0
+fx.box.attachment(cross)
+fx.smear.attachment(cross)
+end
+animation kick
+time 0
+fx.box.attachment(kick)
+fx.smear.attachment(kick)
+end
+animation upper
+time 0
+fx.box.attachment(upper)
+fx.smear.attachment(upper)
+end
+animation dive
+time 0
+fx.box.attachment(dive)
+fx.smear.attachment(dive)
+end
+animation dash
+time 0
+fx.box.attachment(dash)
+fx.smear.attachment(dash)
+end
+animation grab
+time 0
+fx.box.attachment(grab)
+fx.smear.attachment(grab)
+end
+animation spark
+time 0
+fx.burst.art.attachment(star)
+fx.burst.scale(0.4 0.4)
+fx.burst.art.alpha(1)
+time 0.2
+fx.burst.scale(1.5 1.5)
+fx.burst.art.alpha(0)
+end
+animation block
+time 0
+fx.burst.art.attachment(ring)
+fx.burst.scale(0.6 0.6)
+fx.burst.art.alpha(1)
+time 0.2
+fx.burst.scale(1.4 1.4)
+fx.burst.art.alpha(0)
+end

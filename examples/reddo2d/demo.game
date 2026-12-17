@@ -1,58 +1,440 @@
-; The demo of reddo2d. The hero runs and jumps over the tiles of a map, stamps on slimes and takes coins.
-; Left and Right run, Up or Space jumps, and Escape ends the game. A pad runs with its dpad and jumps with a.
-game demo
+; Stick Fighter, the demo of reddo2d: Raze against Raze, the best of three rounds. Its design is
+; stick_fighter_design.md.
+;
+; Player 1 has A and D to walk, W to jump and S to crouch. F is a jab, G is heavy, H is a kick, R is the dash, T is a
+; grab, Q guards and E dodges. Player 2 has the arrows, and J, K, L, I, O, U and P in the same order. The first pad
+; plays player 1 and the second pad plays player 2: the dpad moves, a jabs, x is heavy, b kicks, y dashes, the right
+; shoulder grabs, the left shoulder guards and the right trigger dodges. Heavy while crouched is the uppercut, and
+; heavy or a kick in the air is the dive kick. A grab beats a guard. Enter or start plays again, and Escape ends the
+; game.
+game stick_fighter
 view 320 180
 speed 60
-atlas hero hero.skeleton
-atlas slime slime.skeleton
-atlas coin coin.skeleton
-map level1 level1.tmx
+atlas raze raze.skeleton
+atlas fx fx.skeleton
+map stage stage.tmx
 font ../../ui/plugins/latin/font.pen 12
-object actor solid true gravity 0.25
-object actor.player sprite_index hero.hero.idle mask_index hero.hero.idle depth -1
-variable actor.player score 0
-object actor.slime sprite_index slime.slime.squish hspeed 0.5
-object pickup
-object pickup.coin sprite_index coin.coin.spin
-create view.follow(actor.player)
-key.Left.pressed actor.player.hspeed.set(-1.5)
-key.Left.pressed actor.player.image_xscale.set(-1)
-key.Left.pressed actor.player.sprite_index.set(hero.hero.walk)
-key.Left.released actor.player.hspeed.set(0)
-key.Left.released actor.player.sprite_index.set(hero.hero.idle)
-key.Right.pressed actor.player.hspeed.set(1.5)
-key.Right.pressed actor.player.image_xscale.set(1)
-key.Right.pressed actor.player.sprite_index.set(hero.hero.walk)
-key.Right.released actor.player.hspeed.set(0)
-key.Right.released actor.player.sprite_index.set(hero.hero.idle)
-key.Up.pressed self.vspeed.equal(0) actor.player.vspeed.set(-4.6)
-key.Space.pressed self.vspeed.equal(0) actor.player.vspeed.set(-4.6)
+object fighter solid true gravity 0.4 sprite_index raze.raze.idle mask_index raze.raze.idle depth -2 pushbox 14 root_motion true ragdoll true strength 0.9 damping 0.6 falloff 0.85
+object fighter.p1 image_blend 4aa8ff
+object fighter.p2 image_blend ff5a4a depth -1
+variable fighter health 100
+variable fighter state 0
+variable fighter move 0
+variable fighter power 0
+variable fighter knock 0
+variable fighter lift 0
+variable fighter stun 0
+variable fighter side 0
+variable fighter.p1 side 1
+variable fighter.p2 side 2
+object hit depth -5 image_alpha 0.9
+variable hit throw 0
+variable hit active 4
+variable hit rush 0
+variable hit drop 0
+object hit.p1 image_blend 8cc8ff
+object hit.p2 image_blend ff9a8a
+object hit.p1.jab sprite_index fx.fx.jab
+object hit.p1.cross sprite_index fx.fx.cross
+object hit.p1.kick sprite_index fx.fx.kick
+object hit.p1.dash sprite_index fx.fx.dash
+object hit.p1.grab sprite_index fx.fx.grab
+object hit.p1.upper sprite_index fx.fx.upper
+object hit.p1.dive sprite_index fx.fx.dive gravity 0.4
+variable hit.p1.dive active 12
+variable hit.p1.dive rush 2.5
+variable hit.p1.dive drop 4.5
+variable hit.p1.dash active 14
+variable hit.p1.dash rush 5
+variable hit.p1.grab throw 1
+variable hit.p1.grab active 3
+object hit.p2.jab sprite_index fx.fx.jab
+object hit.p2.cross sprite_index fx.fx.cross
+object hit.p2.kick sprite_index fx.fx.kick
+object hit.p2.dash sprite_index fx.fx.dash
+object hit.p2.grab sprite_index fx.fx.grab
+object hit.p2.upper sprite_index fx.fx.upper
+object hit.p2.dive sprite_index fx.fx.dive gravity 0.4
+variable hit.p2.dive active 12
+variable hit.p2.dive rush 2.5
+variable hit.p2.dive drop 4.5
+variable hit.p2.dash active 14
+variable hit.p2.dash rush 5
+variable hit.p2.grab throw 1
+variable hit.p2.grab active 3
+object spark sprite_index fx.fx.spark depth -6
+object spark.block sprite_index fx.fx.block
+object ghost sprite_index raze.raze.dash image_speed 0 image_alpha 0.45 image_blend c8c8c8 depth 2
+object referee visible false
+variable referee wins1 0
+variable referee wins2 0
+variable referee winner 0
+variable referee ko 0
+variable referee round 1
+instance referee 0 0
+instance fighter.p1 96 158
+instance fighter.p2 224 158
+create.hit self.alarm.0.set(self.active)
+create.hit self.hspeed.set(self.image_xscale)
+create.hit self.hspeed.multiply(self.rush)
+create.hit self.vspeed.set(self.drop)
+alarm.0.hit self.destroy
+animation_end.spark self.destroy
+create.ghost self.image_index.set(6)
+step.ghost self.image_alpha.add(-0.04)
+step.ghost self.image_alpha.below(0.05) self.destroy
+step self.state.below(3) self.x.below(fighter.p2.x) fighter.p1.image_xscale.set(1)
+step self.state.below(3) self.x.above(fighter.p2.x) fighter.p1.image_xscale.set(-1)
+step self.state.below(3) self.x.below(fighter.p1.x) fighter.p2.image_xscale.set(1)
+step self.state.below(3) self.x.above(fighter.p1.x) fighter.p2.image_xscale.set(-1)
+step.fighter self.move.equal(10) self.state.below(2) self.vspeed.set(-6.6)
+step.fighter self.move.equal(10) self.state.below(2) self.sprite_index.set(raze.raze.jump)
+step.fighter self.move.equal(10) self.state.below(2) self.image_index.set(0)
+step.fighter self.move.equal(10) self.state.below(2) self.state.set(2)
+step.fighter self.move.equal(10) self.state.equal(2) self.move.set(0)
+step.fighter self.move.equal(11) self.state.equal(0) self.hspeed.set(0)
+step.fighter self.move.equal(11) self.state.equal(0) self.sprite_index.set(raze.raze.crouch)
+step.fighter self.move.equal(11) self.state.equal(0) self.image_index.set(0)
+step.fighter self.move.equal(11) self.state.equal(0) self.state.set(1)
+step.fighter self.move.equal(11) self.state.equal(1) self.move.set(0)
+step.fighter self.move.equal(12) self.state.equal(1) self.sprite_index.set(raze.raze.idle)
+step.fighter self.move.equal(12) self.state.equal(1) self.state.set(0)
+step.fighter self.move.equal(12) self.state.equal(0) self.move.set(0)
+step.fighter self.move.equal(6) self.state.below(2) self.hspeed.set(0)
+step.fighter self.move.equal(6) self.state.below(2) self.sprite_index.set(raze.raze.guard)
+step.fighter self.move.equal(6) self.state.below(2) self.image_index.set(0)
+step.fighter self.move.equal(6) self.state.below(2) self.state.set(5)
+step.fighter self.move.equal(6) self.state.equal(5) self.move.set(0)
+step.fighter self.move.equal(7) self.state.equal(5) self.sprite_index.set(raze.raze.idle)
+step.fighter self.move.equal(7) self.state.equal(5) self.state.set(0)
+step.fighter self.move.equal(7) self.state.equal(0) self.move.set(0)
+step.fighter self.move.equal(8) self.state.below(2) self.sprite_index.set(raze.raze.dodge)
+step.fighter self.move.equal(8) self.state.below(2) self.image_index.set(0)
+step.fighter self.move.equal(8) self.state.below(2) self.hspeed.set(self.image_xscale)
+step.fighter self.move.equal(8) self.state.below(2) self.hspeed.multiply(-2.2)
+step.fighter self.move.equal(8) self.state.below(2) self.image_alpha.set(0.5)
+step.fighter self.move.equal(8) self.state.below(2) self.state.set(7)
+step.fighter self.move.equal(8) self.state.equal(7) self.move.set(0)
+step.fighter self.move.equal(1) self.state.below(3) self.sprite_index.set(raze.raze.jab)
+step.fighter self.move.equal(1) self.state.below(3) self.image_index.set(0)
+step.fighter self.move.equal(1) self.state.below(3) self.hspeed.set(0)
+step.fighter self.move.equal(1) self.state.below(3) self.alarm.0.set(4)
+step.fighter self.move.equal(1) self.state.below(3) self.power.set(-5)
+step.fighter self.move.equal(1) self.state.below(3) self.knock.set(1.5)
+step.fighter self.move.equal(1) self.state.below(3) self.lift.set(0)
+step.fighter self.move.equal(1) self.state.below(3) self.stun.set(14)
+step.fighter self.move.equal(1) self.state.below(3) self.state.set(3)
+step.fighter self.move.equal(2) self.state.below(3) self.sprite_index.set(raze.raze.cross)
+step.fighter self.move.equal(2) self.state.below(3) self.image_index.set(0)
+step.fighter self.move.equal(2) self.state.below(3) self.hspeed.set(self.image_xscale)
+step.fighter self.move.equal(2) self.state.below(3) self.hspeed.multiply(1.2)
+step.fighter self.move.equal(2) self.state.below(3) self.alarm.0.set(8)
+step.fighter self.move.equal(2) self.state.below(3) self.power.set(-10)
+step.fighter self.move.equal(2) self.state.below(3) self.knock.set(3.5)
+step.fighter self.move.equal(2) self.state.below(3) self.lift.set(-1)
+step.fighter self.move.equal(2) self.state.below(3) self.stun.set(20)
+step.fighter self.move.equal(2) self.state.below(3) self.state.set(3)
+step.fighter self.move.equal(3) self.state.below(3) self.sprite_index.set(raze.raze.kick)
+step.fighter self.move.equal(3) self.state.below(3) self.image_index.set(0)
+step.fighter self.move.equal(3) self.state.below(3) self.hspeed.set(0)
+step.fighter self.move.equal(3) self.state.below(3) self.alarm.0.set(8)
+step.fighter self.move.equal(3) self.state.below(3) self.power.set(-8)
+step.fighter self.move.equal(3) self.state.below(3) self.knock.set(2.5)
+step.fighter self.move.equal(3) self.state.below(3) self.lift.set(0)
+step.fighter self.move.equal(3) self.state.below(3) self.stun.set(18)
+step.fighter self.move.equal(3) self.state.below(3) self.state.set(3)
+step.fighter self.move.equal(4) self.state.below(3) self.sprite_index.set(raze.raze.dash)
+step.fighter self.move.equal(4) self.state.below(3) self.image_index.set(0)
+step.fighter self.move.equal(4) self.state.below(3) self.hspeed.set(0)
+step.fighter self.move.equal(4) self.state.below(3) self.alarm.0.set(6)
+step.fighter self.move.equal(4) self.state.below(3) self.power.set(-11)
+step.fighter self.move.equal(4) self.state.below(3) self.knock.set(4)
+step.fighter self.move.equal(4) self.state.below(3) self.lift.set(-2.5)
+step.fighter self.move.equal(4) self.state.below(3) self.stun.set(24)
+step.fighter self.move.equal(4) self.state.below(3) self.alarm.1.set(20)
+step.fighter self.move.equal(4) self.state.below(3) self.alarm.4.set(6)
+step.fighter self.move.equal(4) self.state.below(3) self.state.set(3)
+step.fighter self.move.equal(5) self.state.below(3) self.sprite_index.set(raze.raze.grab)
+step.fighter self.move.equal(5) self.state.below(3) self.image_index.set(0)
+step.fighter self.move.equal(5) self.state.below(3) self.hspeed.set(0)
+step.fighter self.move.equal(5) self.state.below(3) self.alarm.0.set(5)
+step.fighter self.move.equal(5) self.state.below(3) self.power.set(-12)
+step.fighter self.move.equal(5) self.state.below(3) self.knock.set(3)
+step.fighter self.move.equal(5) self.state.below(3) self.lift.set(-3.5)
+step.fighter self.move.equal(5) self.state.below(3) self.stun.set(40)
+step.fighter self.move.equal(5) self.state.below(3) self.state.set(3)
+step.fighter self.move.equal(21) self.state.below(3) self.sprite_index.set(raze.raze.upper)
+step.fighter self.move.equal(21) self.state.below(3) self.image_index.set(0)
+step.fighter self.move.equal(21) self.state.below(3) self.hspeed.set(0)
+step.fighter self.move.equal(21) self.state.below(3) self.alarm.0.set(6)
+step.fighter self.move.equal(21) self.state.below(3) self.power.set(-9)
+step.fighter self.move.equal(21) self.state.below(3) self.knock.set(1)
+step.fighter self.move.equal(21) self.state.below(3) self.lift.set(-6.5)
+step.fighter self.move.equal(21) self.state.below(3) self.stun.set(34)
+step.fighter self.move.equal(21) self.state.below(3) self.state.set(3)
+step.fighter self.move.equal(22) self.state.below(3) self.sprite_index.set(raze.raze.dive)
+step.fighter self.move.equal(22) self.state.below(3) self.image_index.set(0)
+step.fighter self.move.equal(22) self.state.below(3) self.vspeed.set(4.5)
+step.fighter self.move.equal(22) self.state.below(3) self.hspeed.set(self.image_xscale)
+step.fighter self.move.equal(22) self.state.below(3) self.hspeed.multiply(2.5)
+step.fighter self.move.equal(22) self.state.below(3) self.alarm.0.set(4)
+step.fighter self.move.equal(22) self.state.below(3) self.power.set(-8)
+step.fighter self.move.equal(22) self.state.below(3) self.knock.set(2)
+step.fighter self.move.equal(22) self.state.below(3) self.lift.set(-1)
+step.fighter self.move.equal(22) self.state.below(3) self.stun.set(18)
+step.fighter self.move.equal(22) self.state.below(3) self.state.set(3)
+alarm.0.fighter self.state.equal(3) self.side.equal(1) self.move.equal(1) instance.create(hit.p1.jab relative px 22 -40)
+alarm.0.fighter self.state.equal(3) self.side.equal(2) self.move.equal(1) instance.create(hit.p2.jab relative px 22 -40)
+alarm.0.fighter self.state.equal(3) self.side.equal(1) self.move.equal(2) instance.create(hit.p1.cross relative px 28 -38)
+alarm.0.fighter self.state.equal(3) self.side.equal(2) self.move.equal(2) instance.create(hit.p2.cross relative px 28 -38)
+alarm.0.fighter self.state.equal(3) self.side.equal(1) self.move.equal(3) instance.create(hit.p1.kick relative px 22 -31)
+alarm.0.fighter self.state.equal(3) self.side.equal(2) self.move.equal(3) instance.create(hit.p2.kick relative px 22 -31)
+alarm.0.fighter self.state.equal(3) self.side.equal(1) self.move.equal(4) instance.create(hit.p1.dash relative px 26 -28)
+alarm.0.fighter self.state.equal(3) self.side.equal(2) self.move.equal(4) instance.create(hit.p2.dash relative px 26 -28)
+alarm.0.fighter self.state.equal(3) self.side.equal(1) self.move.equal(5) instance.create(hit.p1.grab relative px 16 -38)
+alarm.0.fighter self.state.equal(3) self.side.equal(2) self.move.equal(5) instance.create(hit.p2.grab relative px 16 -38)
+alarm.0.fighter self.state.equal(3) self.side.equal(1) self.move.equal(21) instance.create(hit.p1.upper relative px 12 -56)
+alarm.0.fighter self.state.equal(3) self.side.equal(2) self.move.equal(21) instance.create(hit.p2.upper relative px 12 -56)
+alarm.0.fighter self.state.equal(3) self.side.equal(1) self.move.equal(22) instance.create(hit.p1.dive relative px 17 -8)
+alarm.0.fighter self.state.equal(3) self.side.equal(2) self.move.equal(22) instance.create(hit.p2.dive relative px 17 -8)
+alarm.0.fighter self.state.equal(3) self.move.equal(2) self.hspeed.set(0)
+alarm.0.fighter self.state.equal(3) self.move.equal(4) self.hspeed.set(self.image_xscale)
+alarm.0.fighter self.state.equal(3) self.move.equal(4) self.hspeed.multiply(5)
+alarm.1.fighter self.move.equal(4) self.hspeed.set(0)
+alarm.4.fighter self.state.equal(3) self.move.equal(4) instance.create(ghost relative px 0 0)
+alarm.4.fighter self.state.equal(3) self.move.equal(4) self.alarm.4.set(3)
+animation_end.fighter self.state.equal(3) self.move.equal(22) self.sprite_index.set(raze.raze.jump)
+animation_end.fighter self.state.equal(3) self.move.equal(22) self.state.set(2)
+animation_end.fighter self.state.equal(2) self.move.equal(22) self.move.set(0)
+animation_end.fighter self.state.equal(3) self.sprite_index.set(raze.raze.idle)
+animation_end.fighter self.state.equal(3) self.image_index.set(0)
+animation_end.fighter self.state.equal(3) self.hspeed.set(0)
+animation_end.fighter self.state.equal(3) self.move.set(0)
+animation_end.fighter self.state.equal(3) self.state.set(0)
+animation_end.fighter self.state.equal(7) self.sprite_index.set(raze.raze.idle)
+animation_end.fighter self.state.equal(7) self.hspeed.set(0)
+animation_end.fighter self.state.equal(7) self.image_alpha.set(1)
+animation_end.fighter self.state.equal(7) self.state.set(0)
+animation_end.fighter self.state.equal(6) self.sprite_index.set(raze.raze.down)
+step.fighter self.state.equal(2) self.vspeed.equal(0) self.y.above(150) self.sprite_index.set(raze.raze.idle)
+step.fighter self.state.equal(2) self.vspeed.equal(0) self.y.above(150) self.hspeed.set(0)
+step.fighter self.state.equal(2) self.vspeed.equal(0) self.y.above(150) self.state.set(0)
+step.fighter self.state.equal(3) self.move.equal(22) self.vspeed.equal(0) self.y.above(150) self.sprite_index.set(raze.raze.idle)
+step.fighter self.state.equal(3) self.move.equal(22) self.vspeed.equal(0) self.y.above(150) self.hspeed.set(0)
+step.fighter self.state.equal(3) self.move.equal(22) self.vspeed.equal(0) self.y.above(150) self.state.set(0)
+step.fighter self.state.equal(0) self.move.equal(22) self.move.set(0)
+step.fighter self.state.equal(4) self.y.above(150) self.hspeed.multiply(0.85)
+step.fighter self.state.equal(5) self.hspeed.multiply(0.8)
+step.fighter self.state.equal(6) self.y.above(150) self.hspeed.multiply(0.85)
+alarm.2.fighter self.state.equal(4) self.y.below(150) self.alarm.2.set(2)
+alarm.2.fighter self.state.equal(4) self.y.above(150) self.sprite_index.set(raze.raze.idle)
+alarm.2.fighter self.state.equal(4) self.y.above(150) self.hspeed.set(0)
+alarm.2.fighter self.state.equal(4) self.y.above(150) self.strength.set(0.9)
+alarm.2.fighter self.state.equal(4) self.y.above(150) self.state.set(0)
+alarm.3.fighter self.image_speed.set(1)
+step.fighter self.state.above(0) self.image_speed.below(0) self.image_speed.set(1)
+step.fighter self.health.below(1) self.state.below(6) self.sprite_index.set(raze.raze.fall)
+step.fighter self.health.below(1) self.state.below(6) self.image_index.set(0)
+step.fighter self.health.below(1) self.state.below(6) self.image_speed.set(1)
+step.fighter self.health.below(1) self.state.below(6) self.side.equal(1) referee.wins2.add(1)
+step.fighter self.health.below(1) self.state.below(6) self.side.equal(1) fighter.p2.sprite_index.set(raze.raze.win)
+step.fighter self.health.below(1) self.state.below(6) self.side.equal(1) fighter.p2.hspeed.set(0)
+step.fighter self.health.below(1) self.state.below(6) self.side.equal(1) fighter.p2.state.set(8)
+step.fighter self.health.below(1) self.state.below(6) self.side.equal(2) referee.wins1.add(1)
+step.fighter self.health.below(1) self.state.below(6) self.side.equal(2) fighter.p1.sprite_index.set(raze.raze.win)
+step.fighter self.health.below(1) self.state.below(6) self.side.equal(2) fighter.p1.hspeed.set(0)
+step.fighter self.health.below(1) self.state.below(6) self.side.equal(2) fighter.p1.state.set(8)
+step.fighter self.health.below(1) self.state.below(6) referee.ko.set(1)
+step.fighter self.health.below(1) self.state.below(6) referee.alarm.1.set(s 3)
+step.fighter self.health.below(1) self.state.below(6) self.strength.set(0)
+step.fighter self.health.below(1) self.state.below(6) self.state.set(6)
+collision.fighter.p2.hit.p1 self.state.equal(5) other.throw.equal(1) self.state.set(0)
+collision.fighter.p2.hit.p1 self.state.equal(5) self.hspeed.set(other.image_xscale)
+collision.fighter.p2.hit.p1 self.state.equal(5) self.hspeed.multiply(2)
+collision.fighter.p2.hit.p1 self.state.equal(5) instance.create(spark.block relative px 10 -38)
+collision.fighter.p2.hit.p1 self.state.below(5) self.health.add(fighter.p1.power)
+collision.fighter.p2.hit.p1 self.state.below(5) self.hspeed.set(other.image_xscale)
+collision.fighter.p2.hit.p1 self.state.below(5) self.hspeed.multiply(fighter.p1.knock)
+collision.fighter.p2.hit.p1 self.state.below(5) self.vspeed.set(fighter.p1.lift)
+collision.fighter.p2.hit.p1 self.state.below(5) self.alarm.2.set(fighter.p1.stun)
+collision.fighter.p2.hit.p1 self.state.below(5) self.sprite_index.set(raze.raze.hurt)
+collision.fighter.p2.hit.p1 self.state.below(5) self.image_index.set(0)
+collision.fighter.p2.hit.p1 self.state.below(5) self.image_speed.set(0)
+collision.fighter.p2.hit.p1 self.state.below(5) self.alarm.3.set(5)
+collision.fighter.p2.hit.p1 self.state.below(5) self.move.set(0)
+collision.fighter.p2.hit.p1 self.state.below(5) self.image_alpha.set(1)
+collision.fighter.p2.hit.p1 self.state.below(5) instance.create(spark relative px 8 -36)
+collision.fighter.p2.hit.p1 self.state.below(5) fighter.p1.image_speed.set(0)
+collision.fighter.p2.hit.p1 self.state.below(5) fighter.p1.alarm.3.set(5)
+collision.fighter.p2.hit.p1 self.state.below(5) self.vspeed.below(-2) self.sprite_index.set(raze.raze.fall)
+collision.fighter.p2.hit.p1 self.state.below(5) physics_apply_impulse(px 8 -5)
+collision.fighter.p2.hit.p1 self.state.below(5) self.strength.set(0)
+collision.fighter.p2.hit.p1 self.state.below(5) self.state.set(4)
+collision.fighter.p2.hit.p1 self.state.below(6) other.destroy
+collision.fighter.p1.hit.p2 self.state.equal(5) other.throw.equal(1) self.state.set(0)
+collision.fighter.p1.hit.p2 self.state.equal(5) self.hspeed.set(other.image_xscale)
+collision.fighter.p1.hit.p2 self.state.equal(5) self.hspeed.multiply(2)
+collision.fighter.p1.hit.p2 self.state.equal(5) instance.create(spark.block relative px 10 -38)
+collision.fighter.p1.hit.p2 self.state.below(5) self.health.add(fighter.p2.power)
+collision.fighter.p1.hit.p2 self.state.below(5) self.hspeed.set(other.image_xscale)
+collision.fighter.p1.hit.p2 self.state.below(5) self.hspeed.multiply(fighter.p2.knock)
+collision.fighter.p1.hit.p2 self.state.below(5) self.vspeed.set(fighter.p2.lift)
+collision.fighter.p1.hit.p2 self.state.below(5) self.alarm.2.set(fighter.p2.stun)
+collision.fighter.p1.hit.p2 self.state.below(5) self.sprite_index.set(raze.raze.hurt)
+collision.fighter.p1.hit.p2 self.state.below(5) self.image_index.set(0)
+collision.fighter.p1.hit.p2 self.state.below(5) self.image_speed.set(0)
+collision.fighter.p1.hit.p2 self.state.below(5) self.alarm.3.set(5)
+collision.fighter.p1.hit.p2 self.state.below(5) self.move.set(0)
+collision.fighter.p1.hit.p2 self.state.below(5) self.image_alpha.set(1)
+collision.fighter.p1.hit.p2 self.state.below(5) instance.create(spark relative px 8 -36)
+collision.fighter.p1.hit.p2 self.state.below(5) fighter.p2.image_speed.set(0)
+collision.fighter.p1.hit.p2 self.state.below(5) fighter.p2.alarm.3.set(5)
+collision.fighter.p1.hit.p2 self.state.below(5) self.vspeed.below(-2) self.sprite_index.set(raze.raze.fall)
+collision.fighter.p1.hit.p2 self.state.below(5) physics_apply_impulse(px 8 -5)
+collision.fighter.p1.hit.p2 self.state.below(5) self.strength.set(0)
+collision.fighter.p1.hit.p2 self.state.below(5) self.state.set(4)
+collision.fighter.p1.hit.p2 self.state.below(6) other.destroy
+alarm.1.referee self.wins1.below(2) self.wins2.below(2) self.round.add(1)
+alarm.1.referee self.wins1.below(2) self.wins2.below(2) self.ko.set(0)
+alarm.1.referee self.wins1.below(2) self.wins2.below(2) fighter.p1.x.set(px 96)
+alarm.1.referee self.wins1.below(2) self.wins2.below(2) fighter.p1.y.set(px 158)
+alarm.1.referee self.wins1.below(2) self.wins2.below(2) fighter.p1.hspeed.set(0)
+alarm.1.referee self.wins1.below(2) self.wins2.below(2) fighter.p1.vspeed.set(0)
+alarm.1.referee self.wins1.below(2) self.wins2.below(2) fighter.p1.health.set(100)
+alarm.1.referee self.wins1.below(2) self.wins2.below(2) fighter.p1.move.set(0)
+alarm.1.referee self.wins1.below(2) self.wins2.below(2) fighter.p1.sprite_index.set(raze.raze.idle)
+alarm.1.referee self.wins1.below(2) self.wins2.below(2) fighter.p1.image_index.set(0)
+alarm.1.referee self.wins1.below(2) self.wins2.below(2) fighter.p1.image_speed.set(1)
+alarm.1.referee self.wins1.below(2) self.wins2.below(2) fighter.p1.image_alpha.set(1)
+alarm.1.referee self.wins1.below(2) self.wins2.below(2) fighter.p1.state.set(0)
+alarm.1.referee self.wins1.below(2) self.wins2.below(2) fighter.p1.strength.set(0.9)
+alarm.1.referee self.wins1.below(2) self.wins2.below(2) fighter.p2.x.set(px 224)
+alarm.1.referee self.wins1.below(2) self.wins2.below(2) fighter.p2.y.set(px 158)
+alarm.1.referee self.wins1.below(2) self.wins2.below(2) fighter.p2.hspeed.set(0)
+alarm.1.referee self.wins1.below(2) self.wins2.below(2) fighter.p2.vspeed.set(0)
+alarm.1.referee self.wins1.below(2) self.wins2.below(2) fighter.p2.health.set(100)
+alarm.1.referee self.wins1.below(2) self.wins2.below(2) fighter.p2.move.set(0)
+alarm.1.referee self.wins1.below(2) self.wins2.below(2) fighter.p2.sprite_index.set(raze.raze.idle)
+alarm.1.referee self.wins1.below(2) self.wins2.below(2) fighter.p2.image_index.set(0)
+alarm.1.referee self.wins1.below(2) self.wins2.below(2) fighter.p2.image_speed.set(1)
+alarm.1.referee self.wins1.below(2) self.wins2.below(2) fighter.p2.image_alpha.set(1)
+alarm.1.referee self.wins1.below(2) self.wins2.below(2) fighter.p2.state.set(0)
+alarm.1.referee self.wins1.below(2) self.wins2.below(2) fighter.p2.strength.set(0.9)
+alarm.1.referee self.wins1.equal(2) self.winner.set(1)
+alarm.1.referee self.wins2.equal(2) self.winner.set(2)
+key.Enter.pressed self.winner.above(0) referee.round.set(0)
+key.Enter.pressed self.winner.above(0) referee.wins1.set(0)
+key.Enter.pressed self.winner.above(0) referee.wins2.set(0)
+key.Enter.pressed self.winner.above(0) referee.alarm.1.set(1)
+key.Enter.pressed self.winner.above(0) referee.winner.set(0)
+pad.start.pressed self.winner.above(0) referee.round.set(0)
+pad.start.pressed self.winner.above(0) referee.wins1.set(0)
+pad.start.pressed self.winner.above(0) referee.wins2.set(0)
+pad.start.pressed self.winner.above(0) referee.alarm.1.set(1)
+pad.start.pressed self.winner.above(0) referee.winner.set(0)
 key.Escape.pressed game.end
-pad.dpleft.pressed actor.player.hspeed.set(-1.5)
-pad.dpleft.pressed actor.player.image_xscale.set(-1)
-pad.dpleft.pressed actor.player.sprite_index.set(hero.hero.walk)
-pad.dpleft.released actor.player.hspeed.set(0)
-pad.dpleft.released actor.player.sprite_index.set(hero.hero.idle)
-pad.dpright.pressed actor.player.hspeed.set(1.5)
-pad.dpright.pressed actor.player.image_xscale.set(1)
-pad.dpright.pressed actor.player.sprite_index.set(hero.hero.walk)
-pad.dpright.released actor.player.hspeed.set(0)
-pad.dpright.released actor.player.sprite_index.set(hero.hero.idle)
-pad.a.pressed self.vspeed.equal(0) actor.player.vspeed.set(-4.6)
-collision.actor.player.pickup.coin other.destroy
-collision.actor.player.pickup.coin self.score.add(1)
-collision.actor.player.actor.slime self.vspeed.below(0.01) room.goto(level1)
-collision.actor.player.actor.slime self.vspeed.above(0) other.destroy
-collision.actor.player.actor.slime self.vspeed.above(0) self.vspeed.set(-3)
-outside_room.actor.player room.goto(level1)
-outside_room.actor.slime self.destroy
-create.actor.slime self.alarm.0.set(s 2)
-alarm.0.actor.slime self.hspeed.set(-0.5)
-alarm.0.actor.slime self.image_xscale.set(-1)
-alarm.0.actor.slime self.alarm.1.set(s 2)
-alarm.1.actor.slime self.hspeed.set(0.5)
-alarm.1.actor.slime self.image_xscale.set(1)
-alarm.1.actor.slime self.alarm.0.set(s 2)
-draw_gui draw_text(coins px 8 6)
-draw_gui.actor.player draw_text(self.score px 48 6)
-draw_gui pickup.coin.number.below(1) draw_text(clear px 146 70)
+key.A.down self.state.equal(0) fighter.p1.image_speed.set(fighter.p1.image_xscale)
+key.A.down self.state.equal(0) fighter.p1.image_speed.multiply(-1)
+key.A.down self.state.equal(0) fighter.p1.sprite_index.set(raze.raze.walk)
+key.A.released self.state.equal(0) fighter.p1.image_speed.set(1)
+key.A.released self.state.equal(0) fighter.p1.sprite_index.set(raze.raze.idle)
+key.D.down self.state.equal(0) fighter.p1.image_speed.set(fighter.p1.image_xscale)
+key.D.down self.state.equal(0) fighter.p1.sprite_index.set(raze.raze.walk)
+key.D.released self.state.equal(0) fighter.p1.image_speed.set(1)
+key.D.released self.state.equal(0) fighter.p1.sprite_index.set(raze.raze.idle)
+key.W.pressed self.state.below(2) fighter.p1.move.set(10)
+key.W.released self.state.equal(2) self.vspeed.below(0) fighter.p1.vspeed.multiply(0.5)
+key.S.pressed self.state.equal(0) fighter.p1.move.set(11)
+key.S.released self.state.equal(1) fighter.p1.move.set(12)
+key.F.pressed self.state.below(2) fighter.p1.move.set(1)
+key.G.pressed self.state.equal(0) fighter.p1.move.set(2)
+key.G.pressed self.state.equal(1) fighter.p1.move.set(21)
+key.G.pressed self.state.equal(2) fighter.p1.move.set(22)
+key.H.pressed self.state.below(2) fighter.p1.move.set(3)
+key.H.pressed self.state.equal(2) fighter.p1.move.set(22)
+key.R.pressed self.state.below(2) fighter.p1.move.set(4)
+key.T.pressed self.state.below(2) fighter.p1.move.set(5)
+key.Q.pressed self.state.below(2) fighter.p1.move.set(6)
+key.Q.released self.state.equal(5) fighter.p1.move.set(7)
+key.E.pressed self.state.below(2) fighter.p1.move.set(8)
+pad.0.dpleft.down self.state.equal(0) fighter.p1.image_speed.set(fighter.p1.image_xscale)
+pad.0.dpleft.down self.state.equal(0) fighter.p1.image_speed.multiply(-1)
+pad.0.dpleft.down self.state.equal(0) fighter.p1.sprite_index.set(raze.raze.walk)
+pad.0.dpleft.released self.state.equal(0) fighter.p1.image_speed.set(1)
+pad.0.dpleft.released self.state.equal(0) fighter.p1.sprite_index.set(raze.raze.idle)
+pad.0.dpright.down self.state.equal(0) fighter.p1.image_speed.set(fighter.p1.image_xscale)
+pad.0.dpright.down self.state.equal(0) fighter.p1.sprite_index.set(raze.raze.walk)
+pad.0.dpright.released self.state.equal(0) fighter.p1.image_speed.set(1)
+pad.0.dpright.released self.state.equal(0) fighter.p1.sprite_index.set(raze.raze.idle)
+pad.0.dpup.pressed self.state.below(2) fighter.p1.move.set(10)
+pad.0.dpup.released self.state.equal(2) self.vspeed.below(0) fighter.p1.vspeed.multiply(0.5)
+pad.0.dpdown.pressed self.state.equal(0) fighter.p1.move.set(11)
+pad.0.dpdown.released self.state.equal(1) fighter.p1.move.set(12)
+pad.0.a.pressed self.state.below(2) fighter.p1.move.set(1)
+pad.0.x.pressed self.state.equal(0) fighter.p1.move.set(2)
+pad.0.x.pressed self.state.equal(1) fighter.p1.move.set(21)
+pad.0.x.pressed self.state.equal(2) fighter.p1.move.set(22)
+pad.0.b.pressed self.state.below(2) fighter.p1.move.set(3)
+pad.0.b.pressed self.state.equal(2) fighter.p1.move.set(22)
+pad.0.y.pressed self.state.below(2) fighter.p1.move.set(4)
+pad.0.rightshoulder.pressed self.state.below(2) fighter.p1.move.set(5)
+pad.0.leftshoulder.pressed self.state.below(2) fighter.p1.move.set(6)
+pad.0.leftshoulder.released self.state.equal(5) fighter.p1.move.set(7)
+pad.0.righttrigger.pressed self.state.below(2) fighter.p1.move.set(8)
+key.Left.down self.state.equal(0) fighter.p2.image_speed.set(fighter.p2.image_xscale)
+key.Left.down self.state.equal(0) fighter.p2.image_speed.multiply(-1)
+key.Left.down self.state.equal(0) fighter.p2.sprite_index.set(raze.raze.walk)
+key.Left.released self.state.equal(0) fighter.p2.image_speed.set(1)
+key.Left.released self.state.equal(0) fighter.p2.sprite_index.set(raze.raze.idle)
+key.Right.down self.state.equal(0) fighter.p2.image_speed.set(fighter.p2.image_xscale)
+key.Right.down self.state.equal(0) fighter.p2.sprite_index.set(raze.raze.walk)
+key.Right.released self.state.equal(0) fighter.p2.image_speed.set(1)
+key.Right.released self.state.equal(0) fighter.p2.sprite_index.set(raze.raze.idle)
+key.Up.pressed self.state.below(2) fighter.p2.move.set(10)
+key.Up.released self.state.equal(2) self.vspeed.below(0) fighter.p2.vspeed.multiply(0.5)
+key.Down.pressed self.state.equal(0) fighter.p2.move.set(11)
+key.Down.released self.state.equal(1) fighter.p2.move.set(12)
+key.J.pressed self.state.below(2) fighter.p2.move.set(1)
+key.K.pressed self.state.equal(0) fighter.p2.move.set(2)
+key.K.pressed self.state.equal(1) fighter.p2.move.set(21)
+key.K.pressed self.state.equal(2) fighter.p2.move.set(22)
+key.L.pressed self.state.below(2) fighter.p2.move.set(3)
+key.L.pressed self.state.equal(2) fighter.p2.move.set(22)
+key.I.pressed self.state.below(2) fighter.p2.move.set(4)
+key.O.pressed self.state.below(2) fighter.p2.move.set(5)
+key.U.pressed self.state.below(2) fighter.p2.move.set(6)
+key.U.released self.state.equal(5) fighter.p2.move.set(7)
+key.P.pressed self.state.below(2) fighter.p2.move.set(8)
+pad.1.dpleft.down self.state.equal(0) fighter.p2.image_speed.set(fighter.p2.image_xscale)
+pad.1.dpleft.down self.state.equal(0) fighter.p2.image_speed.multiply(-1)
+pad.1.dpleft.down self.state.equal(0) fighter.p2.sprite_index.set(raze.raze.walk)
+pad.1.dpleft.released self.state.equal(0) fighter.p2.image_speed.set(1)
+pad.1.dpleft.released self.state.equal(0) fighter.p2.sprite_index.set(raze.raze.idle)
+pad.1.dpright.down self.state.equal(0) fighter.p2.image_speed.set(fighter.p2.image_xscale)
+pad.1.dpright.down self.state.equal(0) fighter.p2.sprite_index.set(raze.raze.walk)
+pad.1.dpright.released self.state.equal(0) fighter.p2.image_speed.set(1)
+pad.1.dpright.released self.state.equal(0) fighter.p2.sprite_index.set(raze.raze.idle)
+pad.1.dpup.pressed self.state.below(2) fighter.p2.move.set(10)
+pad.1.dpup.released self.state.equal(2) self.vspeed.below(0) fighter.p2.vspeed.multiply(0.5)
+pad.1.dpdown.pressed self.state.equal(0) fighter.p2.move.set(11)
+pad.1.dpdown.released self.state.equal(1) fighter.p2.move.set(12)
+pad.1.a.pressed self.state.below(2) fighter.p2.move.set(1)
+pad.1.x.pressed self.state.equal(0) fighter.p2.move.set(2)
+pad.1.x.pressed self.state.equal(1) fighter.p2.move.set(21)
+pad.1.x.pressed self.state.equal(2) fighter.p2.move.set(22)
+pad.1.b.pressed self.state.below(2) fighter.p2.move.set(3)
+pad.1.b.pressed self.state.equal(2) fighter.p2.move.set(22)
+pad.1.y.pressed self.state.below(2) fighter.p2.move.set(4)
+pad.1.rightshoulder.pressed self.state.below(2) fighter.p2.move.set(5)
+pad.1.leftshoulder.pressed self.state.below(2) fighter.p2.move.set(6)
+pad.1.leftshoulder.released self.state.equal(5) fighter.p2.move.set(7)
+pad.1.righttrigger.pressed self.state.below(2) fighter.p2.move.set(8)
+draw_gui draw_healthbar(fighter.p1.health px 10 8 140 14)
+draw_gui draw_healthbar(fighter.p2.health px 310 8 180 14)
+draw_gui draw_text(P1 px 10 17)
+draw_gui draw_text(P2 px 294 17)
+draw_gui draw_text(referee.wins1 px 146 5)
+draw_gui draw_text(referee.wins2 px 168 5)
+draw_gui.referee self.ko.equal(1) self.winner.equal(0) draw_text(KO px 151 60)
+draw_gui.referee self.winner.above(0) draw_text(P px 151 60)
+draw_gui.referee self.winner.above(0) draw_text(self.winner px 160 60)

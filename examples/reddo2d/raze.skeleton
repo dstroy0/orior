@@ -1,0 +1,579 @@
+; Raze, the stick fighter of the demo, drawn with shapes in the file. The setup pose is the stance, and the white
+; scarf takes the image_blend of each player.
+skeleton raze
+x -60
+y -74
+size 104 82
+fps 30
+bone raze
+bone raze.hip y -26
+bone raze.hip.body rotation 8
+bone raze.hip.body.neck y -17
+bone raze.hip.body.neck.head y -1
+bone raze.hip.body.neck.scarf
+bone raze.hip.body.neck.arm.back rotation -15
+bone raze.hip.body.neck.arm.back.fore y 10 rotation -115
+bone raze.hip.body.neck.arm.front rotation -40
+bone raze.hip.body.neck.arm.front.fore y 10 rotation -100
+bone raze.hip.leg.back rotation 24
+bone raze.hip.leg.back.shin y 13 rotation -6
+bone raze.hip.leg.front rotation -22
+bone raze.hip.leg.front.shin y 13 rotation 26
+slot raze.box attachment body
+slot raze.hip.body.neck.arm.back.art attachment limb
+slot raze.hip.body.neck.arm.back.fore.art attachment fist
+slot raze.hip.leg.back.art attachment thigh
+slot raze.hip.leg.back.shin.art attachment shin
+slot raze.hip.body.neck.scarf.art attachment scarf
+slot raze.hip.body.art attachment torso
+slot raze.hip.body.neck.head.art attachment head
+slot raze.hip.leg.front.art attachment thigh
+slot raze.hip.leg.front.shin.art attachment shin
+slot raze.hip.body.neck.arm.front.art attachment limb
+slot raze.hip.body.neck.arm.front.fore.art attachment fist
+slot raze.hip.leg.back.shin.toe
+slot raze.hip.leg.front.shin.toe
+skin default
+attachment raze.box.body boundingbox
+vertices -7 -52 7 -52 7 0 -7 0
+end
+attachment raze.hip.body.neck.arm.back.art.limb region
+line 0 0 0 10 color 3a3a46ff stroke 3.4
+end
+attachment raze.hip.body.neck.arm.back.fore.art.fist region
+line 0 0 0 9 color 3a3a46ff stroke 3.2
+dot 0 9.6 color 3a3a46ff stroke 5
+end
+attachment raze.hip.leg.back.art.thigh region
+line 0 0 0 13 color 3a3a46ff stroke 3.8
+end
+attachment raze.hip.leg.back.shin.art.shin region
+line 0 0 0 14 color 3a3a46ff stroke 3.4
+line 0 14 3.6 14 color 3a3a46ff stroke 3
+end
+attachment raze.hip.body.neck.arm.front.art.limb region
+line 0 0 0 10 color 0b0b10ff stroke 3.4
+end
+attachment raze.hip.body.neck.arm.front.fore.art.fist region
+line 0 0 0 9 color 0b0b10ff stroke 3.2
+dot 0 9.6 color 0b0b10ff stroke 5
+end
+attachment raze.hip.leg.front.art.thigh region
+line 0 0 0 13 color 0b0b10ff stroke 3.8
+end
+attachment raze.hip.leg.front.shin.art.shin region
+line 0 0 0 14 color 0b0b10ff stroke 3.4
+line 0 14 3.6 14 color 0b0b10ff stroke 3
+end
+attachment raze.hip.body.art.torso region
+line 0 0 0 -17 color 0b0b10ff stroke 4.2
+end
+attachment raze.hip.body.neck.head.art.head region
+circle 0.6 -5.4 5.6 color 0b0b10ff
+end
+attachment raze.hip.body.neck.scarf.art.scarf region
+line -2.6 0.4 2.6 0.4 color ffffffff stroke 2.8
+quad -1 0 -7 -1.5 -13 2.5 color ffffffff stroke 2.4
+quad -1 1 -6 2.5 -11 6.5 color ffffffff stroke 1.8
+end
+attachment raze.hip.leg.back.shin.toe.foot point y 14
+attachment raze.hip.leg.front.shin.toe.foot point y 14
+end
+animation idle
+time 0
+raze.hip.body.rotate(deg 0)
+raze.hip.body.neck.scarf.rotate(deg 0)
+raze.hip.body.neck.arm.front.rotate(deg 0)
+raze.hip.body.neck.arm.back.rotate(deg 0)
+raze.hip.leg.front.rotate(deg 0)
+raze.hip.leg.front.shin.rotate(deg 0)
+raze.hip.leg.back.shin.rotate(deg 0)
+raze.hip.translate(px 0 0)
+time 0.4
+raze.hip.body.rotate(deg 2)
+raze.hip.body.neck.scarf.rotate(deg 8)
+raze.hip.body.neck.arm.front.rotate(deg 4)
+raze.hip.body.neck.arm.back.rotate(deg 4)
+raze.hip.leg.front.rotate(deg -2)
+raze.hip.leg.front.shin.rotate(deg 4)
+raze.hip.leg.back.shin.rotate(deg 3)
+raze.hip.translate(px 0 1)
+time 0.8
+raze.hip.body.rotate(deg 0)
+raze.hip.body.neck.scarf.rotate(deg 0)
+raze.hip.body.neck.arm.front.rotate(deg 0)
+raze.hip.body.neck.arm.back.rotate(deg 0)
+raze.hip.leg.front.rotate(deg 0)
+raze.hip.leg.front.shin.rotate(deg 0)
+raze.hip.leg.back.shin.rotate(deg 0)
+raze.hip.translate(px 0 0)
+end
+animation walk
+time 0
+raze.hip.leg.back.shin.toe.attachment(foot)
+raze.hip.leg.front.shin.toe.attachment(foot)
+raze.hip.body.neck.scarf.rotate(deg 6)
+raze.hip.leg.front.rotate(deg -10)
+raze.hip.leg.front.shin.rotate(deg -26)
+raze.hip.leg.back.rotate(deg 8)
+raze.hip.leg.back.shin.rotate(deg 14)
+raze.hip.translate(px 0 0)
+time 0.15
+raze.hip.leg.back.shin.rotate(deg 61)
+raze.hip.translate(px 0 -1)
+time 0.3
+raze.hip.body.neck.scarf.rotate(deg 12)
+raze.hip.leg.front.rotate(deg 54)
+raze.hip.leg.front.shin.rotate(deg -18)
+raze.hip.leg.back.rotate(deg -56)
+raze.hip.leg.back.shin.rotate(deg 6)
+raze.hip.translate(px 0 0)
+time 0.45
+raze.hip.leg.front.shin.rotate(deg 29)
+raze.hip.translate(px 0 -1)
+time 0.6
+raze.hip.body.neck.scarf.rotate(deg 6)
+raze.hip.leg.front.rotate(deg -10)
+raze.hip.leg.front.shin.rotate(deg -26)
+raze.hip.leg.back.rotate(deg 8)
+raze.hip.leg.back.shin.rotate(deg 14)
+raze.hip.translate(px 0 0)
+end
+animation crouch
+time 0
+raze.hip.body.rotate(deg 16)
+raze.hip.body.neck.scarf.rotate(deg 4)
+raze.hip.leg.front.rotate(deg -48)
+raze.hip.leg.front.shin.rotate(deg 84)
+raze.hip.leg.back.rotate(deg 16)
+raze.hip.leg.back.shin.rotate(deg 47)
+raze.hip.translate(px 0 10)
+end
+animation jump
+time 0
+raze.hip.body.rotate(deg 6)
+raze.hip.body.neck.scarf.rotate(deg -12)
+raze.hip.body.neck.arm.front.rotate(deg 10)
+raze.hip.body.neck.arm.back.rotate(deg 10)
+raze.hip.leg.front.rotate(deg -58)
+raze.hip.leg.front.shin.rotate(deg 94)
+raze.hip.leg.back.rotate(deg -44)
+raze.hip.leg.back.shin.rotate(deg 106)
+raze.hip.translate(px 0 -2)
+end
+animation jab
+time 0
+raze.hip.body.rotate(deg 0)
+raze.hip.body.neck.arm.front.rotate(deg 0)
+raze.hip.body.neck.arm.front.fore.rotate(deg 0)
+raze.hip.body.neck.arm.back.rotate(deg 0)
+raze.hip.translate(px 0 0)
+time 0.0667
+raze.hip.body.rotate(deg 6)
+raze.hip.body.neck.arm.front.rotate(deg -58)
+raze.hip.body.neck.arm.front.fore.rotate(deg 100)
+raze.hip.body.neck.arm.back.rotate(deg 8)
+raze.hip.translate(px 2 0)
+time 0.1333
+raze.hip.body.rotate(deg 6)
+raze.hip.body.neck.arm.front.rotate(deg -58)
+raze.hip.body.neck.arm.front.fore.rotate(deg 100)
+raze.hip.body.neck.arm.back.rotate(deg 8)
+raze.hip.translate(px 2 0)
+time 0.2667
+raze.hip.body.rotate(deg 0)
+raze.hip.body.neck.arm.front.rotate(deg 0)
+raze.hip.body.neck.arm.front.fore.rotate(deg 0)
+raze.hip.body.neck.arm.back.rotate(deg 0)
+raze.hip.translate(px 0 0)
+end
+animation cross
+time 0
+raze.hip.body.rotate(deg 0)
+raze.hip.body.neck.arm.front.rotate(deg 0)
+raze.hip.body.neck.arm.front.fore.rotate(deg 0)
+raze.hip.body.neck.arm.back.rotate(deg 0)
+raze.hip.body.neck.arm.back.fore.rotate(deg 0)
+raze.hip.leg.front.rotate(deg 0)
+raze.hip.leg.back.rotate(deg 0)
+raze.hip.leg.back.shin.rotate(deg 0)
+raze.hip.translate(px 0 0)
+time 0.1
+raze.hip.body.rotate(deg -12)
+raze.hip.body.neck.arm.back.rotate(deg 40)
+raze.hip.body.neck.arm.back.fore.rotate(deg -10)
+raze.hip.translate(px -2 0)
+time 0.1333
+raze.hip.body.rotate(deg 18)
+raze.hip.body.neck.arm.front.rotate(deg 50)
+raze.hip.body.neck.arm.front.fore.rotate(deg -20)
+raze.hip.body.neck.arm.back.rotate(deg -95)
+raze.hip.body.neck.arm.back.fore.rotate(deg 115)
+raze.hip.leg.front.rotate(deg -10)
+raze.hip.leg.back.rotate(deg 14)
+raze.hip.leg.back.shin.rotate(deg 6)
+raze.hip.translate(px 6 1)
+time 0.2333
+raze.hip.body.rotate(deg 18)
+raze.hip.body.neck.arm.front.rotate(deg 50)
+raze.hip.body.neck.arm.front.fore.rotate(deg -20)
+raze.hip.body.neck.arm.back.rotate(deg -95)
+raze.hip.body.neck.arm.back.fore.rotate(deg 115)
+raze.hip.leg.front.rotate(deg -10)
+raze.hip.leg.back.rotate(deg 14)
+raze.hip.leg.back.shin.rotate(deg 6)
+raze.hip.translate(px 6 1)
+time 0.4667
+raze.hip.body.rotate(deg 0)
+raze.hip.body.neck.arm.front.rotate(deg 0)
+raze.hip.body.neck.arm.front.fore.rotate(deg 0)
+raze.hip.body.neck.arm.back.rotate(deg 0)
+raze.hip.body.neck.arm.back.fore.rotate(deg 0)
+raze.hip.leg.front.rotate(deg 0)
+raze.hip.leg.back.rotate(deg 0)
+raze.hip.leg.back.shin.rotate(deg 0)
+raze.hip.translate(px 0 0)
+end
+animation kick
+time 0
+raze.hip.body.rotate(deg 0)
+raze.hip.leg.front.rotate(deg 0)
+raze.hip.leg.front.shin.rotate(deg 0)
+raze.hip.leg.back.rotate(deg 0)
+raze.hip.leg.back.shin.rotate(deg 0)
+raze.hip.translate(px 0 0)
+time 0.1
+raze.hip.body.rotate(deg -14)
+raze.hip.leg.front.rotate(deg -63)
+raze.hip.leg.front.shin.rotate(deg 79)
+raze.hip.leg.back.rotate(deg -24)
+raze.hip.leg.back.shin.rotate(deg 6)
+raze.hip.translate(px 0 -1)
+time 0.1333
+raze.hip.body.rotate(deg -22)
+raze.hip.leg.front.rotate(deg -78)
+raze.hip.leg.front.shin.rotate(deg -26)
+raze.hip.leg.back.rotate(deg -24)
+raze.hip.leg.back.shin.rotate(deg 6)
+raze.hip.translate(px -2 -2)
+time 0.2333
+raze.hip.body.rotate(deg -22)
+raze.hip.leg.front.rotate(deg -78)
+raze.hip.leg.front.shin.rotate(deg -26)
+raze.hip.leg.back.rotate(deg -24)
+raze.hip.leg.back.shin.rotate(deg 6)
+raze.hip.translate(px -2 -2)
+time 0.4333
+raze.hip.body.rotate(deg 0)
+raze.hip.leg.front.rotate(deg 0)
+raze.hip.leg.front.shin.rotate(deg 0)
+raze.hip.leg.back.rotate(deg 0)
+raze.hip.leg.back.shin.rotate(deg 0)
+raze.hip.translate(px 0 0)
+end
+animation upper
+time 0
+raze.hip.body.rotate(deg 12)
+raze.hip.body.neck.arm.front.rotate(deg 0)
+raze.hip.body.neck.arm.front.fore.rotate(deg 0)
+raze.hip.leg.front.rotate(deg -40)
+raze.hip.leg.front.shin.rotate(deg 70)
+raze.hip.leg.back.rotate(deg 14)
+raze.hip.leg.back.shin.rotate(deg 40)
+raze.hip.translate(px 0 8)
+time 0.1
+raze.hip.body.rotate(deg 4)
+raze.hip.body.neck.arm.front.rotate(deg -125)
+raze.hip.body.neck.arm.front.fore.rotate(deg 85)
+raze.hip.leg.front.rotate(deg -6)
+raze.hip.leg.front.shin.rotate(deg 4)
+raze.hip.leg.back.rotate(deg 10)
+raze.hip.leg.back.shin.rotate(deg 0)
+raze.hip.translate(px 2 -4)
+time 0.2
+raze.hip.body.rotate(deg 4)
+raze.hip.body.neck.arm.front.rotate(deg -125)
+raze.hip.body.neck.arm.front.fore.rotate(deg 85)
+raze.hip.leg.front.rotate(deg -6)
+raze.hip.leg.front.shin.rotate(deg 4)
+raze.hip.leg.back.rotate(deg 10)
+raze.hip.leg.back.shin.rotate(deg 0)
+raze.hip.translate(px 2 -4)
+time 0.5333
+raze.hip.body.rotate(deg 0)
+raze.hip.body.neck.arm.front.rotate(deg 0)
+raze.hip.body.neck.arm.front.fore.rotate(deg 0)
+raze.hip.leg.front.rotate(deg 0)
+raze.hip.leg.front.shin.rotate(deg 0)
+raze.hip.leg.back.rotate(deg 0)
+raze.hip.leg.back.shin.rotate(deg 0)
+raze.hip.translate(px 0 0)
+end
+animation dive
+time 0
+raze.hip.body.rotate(deg 6)
+raze.hip.body.neck.scarf.rotate(deg -12)
+raze.hip.body.neck.arm.front.rotate(deg 10)
+raze.hip.body.neck.arm.front.fore.rotate(deg 0)
+raze.hip.body.neck.arm.back.rotate(deg 10)
+raze.hip.leg.front.rotate(deg -58)
+raze.hip.leg.front.shin.rotate(deg 94)
+raze.hip.leg.back.rotate(deg -44)
+raze.hip.leg.back.shin.rotate(deg 106)
+raze.hip.translate(px 0 -2)
+time 0.0667
+raze.hip.body.rotate(deg -20)
+raze.hip.body.neck.scarf.rotate(deg 20)
+raze.hip.body.neck.arm.front.rotate(deg 70)
+raze.hip.body.neck.arm.front.fore.rotate(deg 60)
+raze.hip.body.neck.arm.back.rotate(deg 60)
+raze.hip.leg.front.rotate(deg -23)
+raze.hip.leg.front.shin.rotate(deg -26)
+raze.hip.leg.back.rotate(deg -84)
+raze.hip.leg.back.shin.rotate(deg 126)
+raze.hip.translate(px 0 -2)
+time 0.4
+raze.hip.body.rotate(deg -20)
+raze.hip.body.neck.scarf.rotate(deg 45)
+raze.hip.body.neck.arm.front.rotate(deg 70)
+raze.hip.body.neck.arm.front.fore.rotate(deg 60)
+raze.hip.body.neck.arm.back.rotate(deg 60)
+raze.hip.leg.front.rotate(deg -23)
+raze.hip.leg.front.shin.rotate(deg -26)
+raze.hip.leg.back.rotate(deg -84)
+raze.hip.leg.back.shin.rotate(deg 126)
+raze.hip.translate(px 0 -2)
+end
+animation dash
+time 0
+raze.hip.body.rotate(deg 0)
+raze.hip.body.neck.scarf.rotate(deg 0)
+raze.hip.body.neck.arm.front.rotate(deg 0)
+raze.hip.body.neck.arm.front.fore.rotate(deg 0)
+raze.hip.body.neck.arm.back.rotate(deg 0)
+raze.hip.body.neck.arm.back.fore.rotate(deg 0)
+raze.hip.leg.front.rotate(deg 0)
+raze.hip.leg.front.shin.rotate(deg 0)
+raze.hip.leg.back.rotate(deg 0)
+raze.hip.leg.back.shin.rotate(deg 0)
+raze.hip.translate(px 0 0)
+time 0.1
+raze.hip.body.rotate(deg 40)
+raze.hip.body.neck.scarf.rotate(deg 30)
+raze.hip.body.neck.arm.front.rotate(deg -80)
+raze.hip.body.neck.arm.front.fore.rotate(deg 100)
+raze.hip.body.neck.arm.back.rotate(deg 95)
+raze.hip.body.neck.arm.back.fore.rotate(deg 115)
+raze.hip.leg.front.rotate(deg -33)
+raze.hip.leg.front.shin.rotate(deg 24)
+raze.hip.leg.back.rotate(deg 31)
+raze.hip.leg.back.shin.rotate(deg 6)
+raze.hip.translate(px 4 6)
+time 0.4667
+raze.hip.body.rotate(deg 40)
+raze.hip.body.neck.scarf.rotate(deg 55)
+raze.hip.body.neck.arm.front.rotate(deg -80)
+raze.hip.body.neck.arm.front.fore.rotate(deg 100)
+raze.hip.body.neck.arm.back.rotate(deg 95)
+raze.hip.body.neck.arm.back.fore.rotate(deg 115)
+raze.hip.leg.front.rotate(deg -33)
+raze.hip.leg.front.shin.rotate(deg 24)
+raze.hip.leg.back.rotate(deg 31)
+raze.hip.leg.back.shin.rotate(deg 6)
+raze.hip.translate(px 4 6)
+time 0.5667
+raze.hip.body.rotate(deg 0)
+raze.hip.body.neck.scarf.rotate(deg 0)
+raze.hip.body.neck.arm.front.rotate(deg 0)
+raze.hip.body.neck.arm.front.fore.rotate(deg 0)
+raze.hip.body.neck.arm.back.rotate(deg 0)
+raze.hip.body.neck.arm.back.fore.rotate(deg 0)
+raze.hip.leg.front.rotate(deg 0)
+raze.hip.leg.front.shin.rotate(deg 0)
+raze.hip.leg.back.rotate(deg 0)
+raze.hip.leg.back.shin.rotate(deg 0)
+raze.hip.translate(px 0 0)
+end
+animation grab
+time 0
+raze.hip.body.rotate(deg 0)
+raze.hip.body.neck.arm.front.rotate(deg 0)
+raze.hip.body.neck.arm.front.fore.rotate(deg 0)
+raze.hip.body.neck.arm.back.rotate(deg 0)
+raze.hip.body.neck.arm.back.fore.rotate(deg 0)
+raze.hip.leg.back.rotate(deg 0)
+raze.hip.translate(px 0 0)
+time 0.0833
+raze.hip.body.rotate(deg 16)
+raze.hip.body.neck.arm.front.rotate(deg -55)
+raze.hip.body.neck.arm.front.fore.rotate(deg 90)
+raze.hip.body.neck.arm.back.rotate(deg -70)
+raze.hip.body.neck.arm.back.fore.rotate(deg 100)
+raze.hip.translate(px 4 0)
+time 0.1667
+raze.hip.body.rotate(deg 16)
+raze.hip.body.neck.arm.front.rotate(deg -55)
+raze.hip.body.neck.arm.front.fore.rotate(deg 50)
+raze.hip.body.neck.arm.back.rotate(deg -70)
+raze.hip.body.neck.arm.back.fore.rotate(deg 60)
+raze.hip.translate(px 4 0)
+time 0.3333
+raze.hip.body.rotate(deg -16)
+raze.hip.body.neck.arm.front.rotate(deg 10)
+raze.hip.body.neck.arm.front.fore.rotate(deg 0)
+raze.hip.body.neck.arm.back.rotate(deg -5)
+raze.hip.body.neck.arm.back.fore.rotate(deg 15)
+raze.hip.leg.back.rotate(deg 16)
+raze.hip.translate(px -3 0)
+time 0.5667
+raze.hip.body.rotate(deg 0)
+raze.hip.body.neck.arm.front.rotate(deg 0)
+raze.hip.body.neck.arm.front.fore.rotate(deg 0)
+raze.hip.body.neck.arm.back.rotate(deg 0)
+raze.hip.body.neck.arm.back.fore.rotate(deg 0)
+raze.hip.leg.back.rotate(deg 0)
+raze.hip.translate(px 0 0)
+end
+animation guard
+time 0
+raze.hip.body.rotate(deg -10)
+raze.hip.body.neck.arm.front.rotate(deg 20)
+raze.hip.body.neck.arm.front.fore.rotate(deg -50)
+raze.hip.body.neck.arm.back.rotate(deg 5)
+raze.hip.body.neck.arm.back.fore.rotate(deg -35)
+raze.hip.translate(px -1 2)
+end
+animation dodge
+time 0
+raze.hip.body.rotate(deg 0)
+raze.hip.body.neck.arm.front.fore.rotate(deg 0)
+raze.hip.body.neck.arm.back.fore.rotate(deg 0)
+raze.hip.leg.front.rotate(deg 0)
+raze.hip.leg.front.shin.rotate(deg 0)
+raze.hip.leg.back.rotate(deg 0)
+raze.hip.leg.back.shin.rotate(deg 0)
+raze.hip.translate(px 0 0)
+time 0.1
+raze.hip.body.rotate(deg -40)
+raze.hip.body.neck.scarf.rotate(deg 4)
+raze.hip.body.neck.arm.front.fore.rotate(deg -30)
+raze.hip.body.neck.arm.back.fore.rotate(deg -30)
+raze.hip.leg.front.rotate(deg -48)
+raze.hip.leg.front.shin.rotate(deg 84)
+raze.hip.leg.back.rotate(deg 16)
+raze.hip.leg.back.shin.rotate(deg 47)
+raze.hip.translate(px -4 10)
+time 0.3
+raze.hip.body.rotate(deg -40)
+raze.hip.body.neck.scarf.rotate(deg 4)
+raze.hip.body.neck.arm.front.fore.rotate(deg -30)
+raze.hip.body.neck.arm.back.fore.rotate(deg -30)
+raze.hip.leg.front.rotate(deg -48)
+raze.hip.leg.front.shin.rotate(deg 84)
+raze.hip.leg.back.rotate(deg 16)
+raze.hip.leg.back.shin.rotate(deg 47)
+raze.hip.translate(px -4 10)
+time 0.4
+raze.hip.body.rotate(deg 0)
+raze.hip.body.neck.scarf.rotate(deg 0)
+raze.hip.body.neck.arm.front.fore.rotate(deg 0)
+raze.hip.body.neck.arm.back.fore.rotate(deg 0)
+raze.hip.leg.front.rotate(deg 0)
+raze.hip.leg.front.shin.rotate(deg 0)
+raze.hip.leg.back.rotate(deg 0)
+raze.hip.leg.back.shin.rotate(deg 0)
+raze.hip.translate(px 0 0)
+end
+animation hurt
+time 0
+raze.hip.body.rotate(deg -30)
+raze.hip.body.neck.scarf.rotate(deg 20)
+raze.hip.body.neck.arm.front.rotate(deg 70)
+raze.hip.body.neck.arm.front.fore.rotate(deg 80)
+raze.hip.body.neck.arm.back.rotate(deg 65)
+raze.hip.body.neck.arm.back.fore.rotate(deg 85)
+raze.hip.leg.front.rotate(deg 10)
+raze.hip.translate(px -3 1)
+end
+animation fall
+time 0
+raze.hip.body.rotate(deg -30)
+raze.hip.body.neck.scarf.rotate(deg 20)
+raze.hip.body.neck.arm.front.rotate(deg 70)
+raze.hip.body.neck.arm.front.fore.rotate(deg 80)
+raze.hip.body.neck.arm.back.rotate(deg 65)
+raze.hip.body.neck.arm.back.fore.rotate(deg 85)
+raze.hip.leg.front.rotate(deg 10)
+raze.rotate(deg 0)
+raze.hip.translate(px -3 1)
+raze.translate(px 0 0)
+time 0.25
+raze.hip.body.rotate(deg -10)
+raze.rotate(deg -45)
+time 0.5
+raze.hip.body.rotate(deg 0)
+raze.hip.body.neck.arm.front.rotate(deg 100)
+raze.hip.body.neck.arm.front.fore.rotate(deg 100)
+raze.hip.body.neck.arm.back.rotate(deg 80)
+raze.hip.body.neck.arm.back.fore.rotate(deg 40)
+raze.hip.leg.front.rotate(deg 22)
+raze.hip.leg.front.shin.rotate(deg -26)
+raze.hip.leg.back.rotate(deg -24)
+raze.hip.leg.back.shin.rotate(deg 6)
+raze.rotate(deg -88)
+raze.hip.translate(px 0 0)
+raze.translate(px 0 -3)
+end
+animation down
+time 0
+raze.hip.body.rotate(deg 0)
+raze.hip.body.neck.arm.front.rotate(deg 100)
+raze.hip.body.neck.arm.front.fore.rotate(deg 100)
+raze.hip.body.neck.arm.back.rotate(deg 80)
+raze.hip.body.neck.arm.back.fore.rotate(deg 40)
+raze.hip.leg.front.rotate(deg 22)
+raze.hip.leg.front.shin.rotate(deg -26)
+raze.hip.leg.back.rotate(deg -24)
+raze.hip.leg.back.shin.rotate(deg 6)
+raze.rotate(deg -88)
+raze.hip.translate(px 0 0)
+raze.translate(px 0 -3)
+end
+animation win
+time 0
+raze.hip.body.rotate(deg -8)
+raze.hip.body.neck.scarf.rotate(deg 10)
+raze.hip.body.neck.arm.front.rotate(deg -130)
+raze.hip.body.neck.arm.front.fore.rotate(deg 100)
+raze.hip.body.neck.arm.back.rotate(deg 45)
+raze.hip.body.neck.arm.back.fore.rotate(deg 15)
+raze.hip.leg.front.rotate(deg 12)
+raze.hip.leg.front.shin.rotate(deg -26)
+raze.hip.leg.back.rotate(deg -14)
+raze.hip.leg.back.shin.rotate(deg 6)
+raze.hip.translate(px 0 -1)
+time 0.5
+raze.hip.body.rotate(deg -8)
+raze.hip.body.neck.scarf.rotate(deg 20)
+raze.hip.body.neck.arm.front.rotate(deg -130)
+raze.hip.body.neck.arm.front.fore.rotate(deg 90)
+raze.hip.body.neck.arm.back.rotate(deg 45)
+raze.hip.body.neck.arm.back.fore.rotate(deg 15)
+raze.hip.leg.front.rotate(deg 12)
+raze.hip.leg.front.shin.rotate(deg -26)
+raze.hip.leg.back.rotate(deg -14)
+raze.hip.leg.back.shin.rotate(deg 6)
+raze.hip.translate(px 0 0)
+time 1
+raze.hip.body.rotate(deg -8)
+raze.hip.body.neck.scarf.rotate(deg 10)
+raze.hip.body.neck.arm.front.rotate(deg -130)
+raze.hip.body.neck.arm.front.fore.rotate(deg 100)
+raze.hip.body.neck.arm.back.rotate(deg 45)
+raze.hip.body.neck.arm.back.fore.rotate(deg 15)
+raze.hip.leg.front.rotate(deg 12)
+raze.hip.leg.front.shin.rotate(deg -26)
+raze.hip.leg.back.rotate(deg -14)
+raze.hip.leg.back.shin.rotate(deg 6)
+raze.hip.translate(px 0 -1)
+end
