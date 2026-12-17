@@ -5,6 +5,7 @@
 // run these. One body thus writes, checks and reads a crystal
 #include "engine_crystal.h"
 #include "../../../includes/platform/platform.h"
+#include "engine_names.h"
 #include "engine_note.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -244,15 +245,16 @@ typedef struct
 } EntryParentFolder;
 
 // 1 where a member's name stays under the folder. No name from a crystal may write outside it. The call thus refuses a
-// name that starts at a root or a drive, or that has a part ".."
+// name that starts at a root, or that has a part "..". A colon stays. Linux takes it in a name. The Windows bridge
+// writes it as another character (engine_names.h), and there it names no drive or stream
 static int entry_member_name_kept(const char *name, unsigned long long length)
 {
-    int kept = (length != 0ULL) && (name[0] != '/') && (name[0] != '\\');
+    int kept = (length != 0ULL) && !engine_name_parts(name[0]);
     unsigned long long part = 0ULL;
     for (unsigned long long at = 0ULL; kept && (at <= length); at += 1ULL)
     {
-        const int end = (at == length) || (name[at] == '/') || (name[at] == '\\');
-        kept = (at == length) || ((name[at] != ':') && (name[at] != '\0'));
+        const int end = (at == length) || engine_name_parts(name[at]);
+        kept = (at == length) || (name[at] != '\0');
         kept = kept && !(end && ((at - part) == 2ULL) && (name[part] == '.') && (name[part + 1ULL] == '.'));
         part = end ? (at + 1ULL) : part;
     }
@@ -268,7 +270,12 @@ static int entry_member_placed(const EntryParentFolder *folder, const char *name
     mmgr_line_ch(&line, '/');
     for (unsigned long long at = 0ULL; at < name_length; at += 1ULL)
     {
-        mmgr_line_ch(&line, name[at]);
+        unsigned char placed[3];
+        const unsigned int bytes = engine_name_placed(name, name_length, at, placed);
+        for (unsigned int one = 0u; one < bytes; one += 1u)
+        {
+            mmgr_line_ch(&line, (char)placed[one]);
+        }
     }
     const int formed = mmgr_line_ok(&line);
     (void)mmgr_line_finish(&line);

@@ -1616,3 +1616,20 @@ The 11 runs that write no parent are one DNG seed and 10 of its mutants. The fil
 The same bytes under the name `bm.dng` come back byte for byte, and under `x:y.dng` they fail. `entry_member_name_kept` (`engine_crystal.c`) refuses a member name with a colon in it, which keeps a name from a crystal under its folder on Windows. On Linux a colon is a plain character of a name. The ingest keeps the name, and the bridge refuses to write it. arto thus makes a crystal whose parent `-d` does not give back.
 
 Status: measured. The colon is open: the ingest and the bridge do not agree on which names a parent may have.
+
+## A name with a colon comes back, and Windows takes it as Cygwin does (R8)
+
+The fuzzer above found a DNG whose name holds a colon. arto took it, and `-d` refused to write it back. `entry_member_name_kept` refused every colon, because on Windows a colon names a drive or a stream. On Linux a colon is a plain character of a name.
+
+The crystal now holds each name as its source had it, and the file system of the bridge decides the rest. `engine_names.h` maps a name onto Windows as Cygwin and WSL do: each character that Windows refuses becomes U+F000 plus its value. Windows refuses a control byte, one of `<>:"|?*`, and a dot or a space that ends a part. A part of one dot stays. Cygwin, WSL and Git for Windows read each such name back as the crystal holds it. The Linux bridge and the mount write each name as it is.
+
+`engine_names_check.sh` builds its check with the Windows map and without it:
+
+- 11 named cases, among them the DNG's name, `C:file` and each of `<>"|?*`;
+- each byte 1 to 127 in four places of a name.
+
+With the map, each written name must hold no byte that Windows refuses. Cygwin's reverse must read it back to the crystal's bytes. Without the map, each name must stay as it is. Both builds pass 12 of 12. Two broken copies of the map each fail 3 checks: one leaves the colon alone, and one leaves a trailing dot alone.
+
+On the Pi the DNG goes in under its own name and as `x:y.dng`. `-t` passes on both, and `-d` writes each back byte for byte under its name. The organoid store's 56 files come back byte for byte through the new code.
+
+Status: measured on Linux. The check holds the Windows bridge's names to the map alone. A Windows host has not written one yet. On Windows, two names can name one file. They can differ in case alone, or by a character against its U+F000 form. arto does not check for either yet.
