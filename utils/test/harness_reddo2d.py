@@ -1,0 +1,226 @@
+# orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+"""harness.py reddo2d: the checks of the sprite engine and its demo. The source group gains the checks of a change.
+
+    `harness.py reddo2d check [name...]`  each *_test.c under utils/test/src/includes/reddo2d, or those named.
+    `harness.py reddo2d demo`             the demo game played from its replay, its digests compared.
+    `harness.py reddo2d full`             the window's checks, the checks of reddo2d, the window, the game compositor
+                                          and the demo, with one summary.
+    `harness.py source cross FILE...`     each file compiled for Linux on x86_64 and aarch64 and for macOS on arm64.
+    `harness.py source prose`             the comment check of utils/maint/prose, its findings in the changed files.
+    `harness.py source names`             the lines that the change adds, searched for the names that the tree bans.
+
+A child's output streams through the harness's own. The log of the call under build/harness/log thus holds it."""
+
+import hashlib
+import os
+import re
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
+from utils.tools import findroot  # noqa: E402
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import harness_cli  # noqa: E402
+import harness_unity  # noqa: E402
+
+ROOT = findroot.root()
+GUI_CHECKS = os.path.join(ROOT, "utils", "test", "src", "ui", "gui", "gui_test.sh")
+REDDO2D_CHECKS = os.path.join(ROOT, "utils", "test", "src", "includes", "reddo2d", "reddo2d_test.sh")
+GAME_BUILD = os.path.join(ROOT, "includes", "reddo2d", "game_compositor", "build.sh")
+DEMO_GAME = os.path.join(ROOT, "examples", "reddo2d", "demo.game")
+DEMO_FOLDER = os.path.join(ROOT, "build", "demo_try")
+DEMO_SAME = "each digest is the same"
+DOCS_CHECK = os.path.join(ROOT, "utils", "maint", "prose", "docs_check")
+MACOS_SDK = os.path.join(ROOT, "build", "sdk", "MacOSX14.5.sdk")
+CROSS_TARGETS = ("x86_64-linux-gnu", "aarch64-linux-gnu", "arm64-apple-macos14")
+# The words of the house that a cross compile turns on, and the defines and folders of MMgr that a source reads
+CROSS_WORDS = ["-std=c11", "-fsyntax-only", "-Wall", "-Wextra", "-Wconversion", "-Wsign-conversion", "-Wshorten-64-to-32",
+               "-Wdouble-promotion", "-Wfloat-conversion", "-I", "includes/mmgr/include", "-I", "includes/mmgr/src",
+               "-I", "includes/embedded_types/include", "-DMMGR_ENABLE_DMA=0", "-DMMGR_ENABLE_EXTRAM=0",
+               "-DMMGR_ALIGN_BYTES=32", "-DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1",
+               "-DGUI_BLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)part_(THEME_IMAGE,1u)"]
+# A warning that the house style gives and keeps: a compound literal names the fields that it sets, and no others
+CROSS_HOUSE = "missing field"
+# The names that the tree bans, each as its length and the SHA-256 of its lower case. The file holds no name
+BANNED_NAMES = ((6, "c857d09db23e6822e3600bc06ad8d58f92ed62bc8efd81c753f77048662cb97d"),
+                (9, "c70eca6b0f88f44d81a41311647e50fda1ac454ec04ffd442b0eb4743a993131"))
+# The play of the demo: player 1 walks in and jabs, and player 2 guards. Then come a kick, a dash, a jump with a dive
+# kick, and a grab. Each line is a tick, a key and its change
+DEMO_REPLAY = ("replay stick_fighter", "10 key D pressed", "60 key D released", "70 key F pressed", "71 key F released",
+               "90 key U pressed", "100 key H pressed", "101 key H released", "130 key U released", "140 key G pressed",
+               "141 key G released", "180 key R pressed", "181 key R released", "230 key W pressed", "238 key H pressed",
+               "239 key H released", "246 key W released", "300 key T pressed", "301 key T released",
+               "330 key Left pressed", "360 key Left released", "362 key K pressed", "363 key K released",
+               "420 key S pressed", "425 key G pressed", "426 key G released", "460 key S released",
+               "520 key E pressed", "521 key E released", "600 key J pressed", "601 key J released")
+
+
+def checks_ran(script, names, label):
+    """The checks of `script` run, each one that `names` gives or every one, and their count printed. The exit code"""
+    seen = []
+    code = harness_cli.streamed([harness_cli.bash(), script, *names], seen=seen, env=harness_unity.suite_env())
+    checks, failed, exits = harness_cli.output_read("".join(seen))
+    failing = sum(1 for one in exits if one != 0) + (1 if code == 124 else 0)
+    print("%s: %d checks, %d failed, %d of %d files failing" % (label, checks, failed, failing, len(exits)), flush=True)
+    return code or (1 if (failed or failing) else 0)
+
+
+def cmd_check(a):
+    """The checks of reddo2d, each *_test.c under utils/test/src/includes/reddo2d, or those named"""
+    return checks_ran(REDDO2D_CHECKS, a.names, "reddo2d check")
+
+
+def cmd_demo(a):
+    """The demo game played in its window from its replay. The game compositor compares the digest of each tick with
+    the record, and the run passes where each digest is the same"""
+    target, suffix, _ = harness_unity.host_target()
+    program = os.path.join(ROOT, "build", "cli", target, harness_unity.program_name(ROOT, "game_compositor") + suffix)
+    if not os.path.isfile(program):
+        print("demo: %s is not there. Run `harness.py reddo2d full` or the game compositor's build.sh" %
+              os.path.relpath(program, ROOT), flush=True)
+        return 1
+    os.makedirs(DEMO_FOLDER, exist_ok=True)
+    replay = os.path.join(DEMO_FOLDER, "demo.replay")
+    with open(replay, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write("\n".join(DEMO_REPLAY) + "\n")
+    seen = []
+    code = harness_cli.streamed([program, DEMO_GAME, "--replay", replay], seen=seen)
+    same = any(DEMO_SAME in line for line in seen)
+    print("demo: exit %d, %s" % (code, "the digests are the same" if same else "a digest differs"), flush=True)
+    return code or (0 if same else 1)
+
+
+def cmd_full(a):
+    """The window's checks, the checks of reddo2d, the window and the game compositor built, and the demo played. Each
+    step runs where the steps before it pass, and one summary follows"""
+    steps = (("window check", lambda: checks_ran(GUI_CHECKS, [], "window check")),
+             ("reddo2d check", lambda: checks_ran(REDDO2D_CHECKS, [], "reddo2d check")),
+             ("window build", lambda: harness_cli.streamed([harness_cli.bash(), harness_cli.CLI_BUILD, "window"])),
+             ("game compositor build", lambda: harness_cli.streamed([harness_cli.bash(), GAME_BUILD])),
+             ("demo", lambda: cmd_demo(a)))
+    results = []
+    for name, step in steps:
+        code = step()
+        results.append((name, code))
+        if code:
+            break
+    print("\n== reddo2d full", flush=True)
+    for name, code in results:
+        print("%-24s %s" % (name, "pass" if code == 0 else "exit %d" % code), flush=True)
+    return max((code for _, code in results), default=0)
+
+
+def cmd_cross(a):
+    """Each file compiled for syntax alone on each cross target, with every warning of the house. The macOS target
+    reads the SDK under build/sdk. Where the SDK is not there, the run leaves that target out and says so"""
+    resources = subprocess.run(["clang", "-print-resource-dir"], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout.strip()
+    found = 0
+    for target in CROSS_TARGETS:
+        if "apple" in target:
+            if not os.path.isdir(MACOS_SDK):
+                print("cross: %s left out, %s is not there" % (target, os.path.relpath(MACOS_SDK, ROOT)), flush=True)
+                continue
+            extra = ["-isysroot", MACOS_SDK]
+        else:
+            extra = ["-nostdinc", "-isystem", os.path.join(resources, "include")]
+        for path in a.files:
+            done = subprocess.run(["clang", "--target=" + target, *extra, *CROSS_WORDS, path], cwd=ROOT,
+                                  capture_output=True, text=True, encoding="utf-8", errors="replace")
+            for line in done.stderr.splitlines():
+                if re.search(r"\b(error|warning):", line) and CROSS_HOUSE not in line:
+                    print("%s %s" % (target, line), flush=True)
+                    found += 1
+    print("cross: %d files, %d findings" % (len(a.files), found), flush=True)
+    return 1 if found else 0
+
+
+def changed_files():
+    """The files that the change touches, by their paths from the top. They are each file that differs from HEAD, and
+    each new file that git does not ignore"""
+    listed = subprocess.run(["git", "diff", "--name-only", "HEAD"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
+    new = subprocess.run(["git", "ls-files", "--others", "--exclude-standard"], cwd=ROOT, capture_output=True,
+                         text=True, encoding="utf-8", errors="replace").stdout
+    return sorted(set(line for line in (listed + new).splitlines() if line))
+
+
+def cmd_prose(a):
+    """The comment check of utils/maint/prose run over the tree. The run prints each finding in a changed file, or in
+    a file that `files` names"""
+    files = a.files or changed_files()
+    done = subprocess.run([sys.executable, DOCS_CHECK], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    ends = tuple("/" + name.replace("\\", "/") + ":" for name in files)
+    found = [line for line in (done.stdout + done.stderr).splitlines()
+             if any(end in line.replace("\\", "/") for end in ends)]
+    for line in found:
+        print(line, flush=True)
+    print("prose: %d files, %d findings" % (len(files), len(found)), flush=True)
+    return 1 if found else 0
+
+
+def banned_in(text):
+    """Whether `text` holds a name that the tree bans, in any case"""
+    lowered = text.lower()
+    for length, digest in BANNED_NAMES:
+        for start in range(0, len(lowered) - length + 1):
+            if hashlib.sha256(lowered[start:start + length].encode("utf-8")).hexdigest() == digest:
+                return True
+    return False
+
+
+def cmd_names(a):
+    """The lines that the change adds, and the paths of its files, searched for the names that the tree bans. A new
+    file counts whole"""
+    found = 0
+    added = subprocess.run(["git", "diff", "HEAD", "--unified=0"], cwd=ROOT, capture_output=True, text=True,
+                           encoding="utf-8", errors="replace").stdout
+    for line in added.splitlines():
+        if line.startswith("+") and not line.startswith("+++") and banned_in(line):
+            print("names: %s" % line, flush=True)
+            found += 1
+    new = subprocess.run(["git", "ls-files", "--others", "--exclude-standard"], cwd=ROOT, capture_output=True,
+                         text=True, encoding="utf-8", errors="replace").stdout.splitlines()
+    for name in changed_files():
+        if banned_in(name):
+            print("names: the path %s" % name, flush=True)
+            found += 1
+    for name in new:
+        path = os.path.join(ROOT, name)
+        if not os.path.isfile(path):
+            continue
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            for number, line in enumerate(handle, 1):
+                if banned_in(line):
+                    print("names: %s:%d" % (name, number), flush=True)
+                    found += 1
+    print("names: %d findings" % found, flush=True)
+    return 1 if found else 0
+
+
+def register(sub):
+    """The reddo2d group's commands added to harness.py's subparsers"""
+    group = sub.add_parser("reddo2d", help="the checks of the sprite engine, its demo, and the full run of both")
+    reddo2d = group.add_subparsers(dest="command", required=True)
+    p = reddo2d.add_parser("check", help="each *_test.c under utils/test/src/includes/reddo2d, or those named")
+    p.add_argument("names", nargs="*", help="checks by name, pose or edit")
+    p.set_defaults(fn=cmd_check)
+    p = reddo2d.add_parser("demo", help="the demo game played from its replay, each digest compared with the record")
+    p.set_defaults(fn=cmd_demo)
+    p = reddo2d.add_parser("full", help="the window's checks, the checks of reddo2d, the window and the game "
+                           "compositor built, and the demo, with one summary")
+    p.set_defaults(fn=cmd_full)
+
+
+def register_source(source):
+    """The checks of a change added to the source group's subparsers"""
+    p = source.add_parser("cross", help="each file compiled for syntax alone for Linux on x86_64 and aarch64 and for "
+                          "macOS on arm64, every warning of the house on")
+    p.add_argument("files", nargs="+", help="C files, from the top of the tree")
+    p.set_defaults(fn=cmd_cross)
+    p = source.add_parser("prose", help="the comment check of utils/maint/prose, its findings in the changed files")
+    p.add_argument("files", nargs="*", help="files from the top of the tree; the changed files where none is named")
+    p.set_defaults(fn=cmd_prose)
+    p = source.add_parser("names", help="the lines that the change adds, searched for the names that the tree bans")
+    p.set_defaults(fn=cmd_names)

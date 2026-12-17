@@ -16,6 +16,10 @@ the C sources by the compiler and the tools of the linker.
     findings go to build/harness/out/analyze.txt.
     Run `harness.py source syntax <source>...` to check each C source with the compiler alone. It builds nothing.
 
+    Run `harness.py source cross <file>...` to compile each file for Linux and macOS, every warning of the house on.
+    Run `harness.py source prose` to see the findings of the comment check in the changed files.
+    Run `harness.py source names` to search the lines that the change adds for the names that the tree bans.
+
     Run `harness.py source tests-syntax` to check the C file of each ui test. The errors go to build/harness/out.
     Run `harness.py source frames` to list each CLI function with a stack frame of 64 KB or more.
     Run `harness.py source static-sizes <list>` to list the .bss and .data bytes of each object, the largest last.
@@ -51,6 +55,7 @@ from utils.tools import findroot  # noqa: E402
 from utils.tools import toolchain_where  # noqa: E402
 
 import harness_move  # noqa: E402
+import harness_reddo2d  # noqa: E402
 import harness_rename  # noqa: E402
 
 ROOT = findroot.root()
@@ -997,3 +1002,4 @@ def register(sub):
     p.set_defaults(fn=cmd_source_tidy)
     harness_rename.register(source)
     harness_move.register(source)
+    harness_reddo2d.register_source(source)

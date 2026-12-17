@@ -8,36 +8,44 @@ utils/test/test_matrix.json is the source of truth: one env per suite, each with
 builds and runs it. Every build and run is a tessera job. `run` passes each suite's script to
 tessera_run, which admits it on the device's daemon, and the daemon decides what runs beside what.
 
-    harness.py run                        every suite in the matrix
-    harness.py run codegen_device cell    those suites alone
-    harness.py run --report-out PATH      and write the run's summary as a Markdown table
-    harness.py run --coverage --host      each suite built with GCC's counters, its streams merged into the .gcda for
-                                          `cli coverage report`
-    harness.py run --at HASH              the suites of orior as it was at a commit
-    harness.py run --idle SECONDS         a suite silent this long once admitted is hung (1800; 0 never)
-    harness.py run --host | --device      each job on the host, with the suites that measure the device left out, or on
-                                          the device, which says to run with --host on a machine with none
-    harness.py build gui | cli | mmgr     the window's and the command line's programs, and MMgr's suites, built
-    harness.py build tessera              the system's tessera daemon and tessera_run, built and published to
+    `harness.py run`                      every suite in the matrix.
+    `harness.py run codegen_device cell`  those suites alone.
+    `harness.py run --report-out PATH`    and write the run's summary as a Markdown table.
+    `harness.py run --coverage --host`    each suite built with GCC's counters, its streams merged into the .gcda for
+                                          `cli coverage report`.
+
+    `harness.py run --at HASH`            the suites of orior as it was at a commit.
+    `harness.py run --idle SECONDS`       a suite silent this long once admitted is hung (1800; 0 never).
+    `harness.py run --host | --device`    each job on the host, with the suites that measure the device left out. Or
+                                          each job on the device, which says to run with --host on a machine with none.
+
+    `harness.py build gui | cli | mmgr`   the window's and the command line's programs, and MMgr's suites, built.
+    `harness.py build tessera`            the system's tessera daemon and tessera_run, built and published to
                                           build/tessera_host
-                                          (harness_build.py)
-    harness.py cli build | test | coverage  the CLI built, its Unity suites run, and their coverage merged (harness_cli.py)
-    harness.py cu wrappers | build        every .cu given a thin wrapper, and nvcc builds the wrappers (harness_cu.py)
-    harness.py container ...              the window's systems as containers that stay up, each with its own copy of the
-                                          tree: Linux, Ubuntu on arm64, Raspberry Pi's Debian, Windows, macOS (harness_container.py)
-    harness.py docs ste                   every technical document checked against ASD-STE100 (harness_docs.py)
-    harness.py doctor                     what the CLI's suites need on this machine, what is not there, and how to get it
-                                          (harness_doctor.py)
-    harness.py evidence r                 the R hypotheses' CSVs written from build/corpora and each script run (harness_evidence.py)
-    harness.py lng witness                every target table's probes run through its tool, each witness cell written (harness_lng.py)
-    harness.py lng prove                  the ladder cases and the matrix rows into theory/lng, and its Lean proofs built (harness_lng.py)
-    harness.py source ...               the C sources read by the compiler and the linker's tools (harness_build.py)
-    harness.py package [--check]          the install bundle: imp, tab and the license texts archived, installed and removed (harness_package.py)
-    harness.py services up | status | down  the servers that the CLI's suites sign in to, as containers of this
-                                          machine's Docker: PostgreSQL, MySQL, MariaDB and an ssh hop (harness_services.py)
-    harness.py sonarqube ...              the server's project, scan and duplications (harness_sonarqube.py)
-    harness.py window ...                 the released window started, ended, pictured, measured, its suite run (harness_window.py)
-    harness.py wsl ...                    the ext4 test volume under WSL, the tree copied onto it, commands run there (harness_wsl.py)
+                                          (harness_build.py).
+    `harness.py cli build | test | coverage`  the CLI built, its Unity suites run, and their coverage merged (harness_cli.py).
+    `harness.py cu wrappers | build`      every .cu given a thin wrapper, and nvcc builds the wrappers (harness_cu.py).
+    `harness.py container ...`            the window's systems as containers that stay up, each with its own copy of the
+                                          tree. They are Linux, Ubuntu on arm64, Raspberry Pi's Debian, Windows and
+                                          macOS (harness_container.py).
+
+    `harness.py docs ste`                 every technical document checked against ASD-STE100 (harness_docs.py).
+    `harness.py doctor`                   what the CLI's suites need on this machine, what is not there, and how to get it
+                                          (harness_doctor.py).
+    `harness.py evidence r`               the R hypotheses' CSVs written from build/corpora and each script run (harness_evidence.py).
+    `harness.py lng witness`              every target table's probes run through its tool, each witness cell written (harness_lng.py).
+    `harness.py lng prove`                the ladder cases and the matrix rows into theory/lng, and its Lean proofs built (harness_lng.py).
+
+    `harness.py source ...`               the C sources read by the compiler and the linker's tools (harness_build.py).
+    `harness.py package [--check]`        the install bundle: imp, tab and the license texts archived, installed and removed (harness_package.py).
+    `harness.py reddo2d check | demo | full`  the checks of the sprite engine, its demo, and both with the window's
+                                          checks and builds (harness_reddo2d.py).
+    `harness.py services up | status | down`  the servers that the CLI's suites sign in to, as containers of this
+                                          machine's Docker: PostgreSQL, MySQL, MariaDB and an ssh hop (harness_services.py).
+
+    `harness.py sonarqube ...`            the server's project, scan and duplications (harness_sonarqube.py).
+    `harness.py window ...`               the released window started, ended, pictured, measured, its suite run (harness_window.py).
+    `harness.py wsl ...`                  the ext4 test volume under WSL, the tree copied onto it, commands run there (harness_wsl.py).
 
 Every invocation is a line of build/harness/harness.log: when it began, the command line, its exit code, its
 seconds and its output's file. The harness keeps its output whole under build/harness/log/.
@@ -58,13 +66,14 @@ check line and no exit line has the status NO CHECKS. The harness reports it, an
 
 An env holds:
 
-    desc      what the suite proves
-    script    the script, relative to the repository, that bash runs
-    src       the sources it builds, as +<path> under src/
-    tests     the test folders it runs, under utils/test/
-    env       settings the script runs under, NAME: VALUE
-    wsl       true where the script runs under WSL, which takes its settings on the command line. It runs on the
-              ext4 test volume where the host has one (harness.py wsl)
+    `desc`    what the suite proves.
+    `script`  the script, relative to the repository, that bash runs.
+    `src`     the sources it builds, as +<path> under src/.
+    `tests`   the test folders it runs, under utils/test/.
+    `env`     settings the script runs under, NAME: VALUE.
+
+    `wsl`     true where the script runs under WSL, which takes its settings on the command line. It runs on the
+              ext4 test volume where the host has one (harness.py wsl).
 
 Every change to the matrix goes through `harness.py env`, which splices the one env it changes
 into the file as text: a change is a minimal diff. Nothing else in the file moves. A script
@@ -104,6 +113,7 @@ import harness_lng  # noqa: E402
 import harness_mirror  # noqa: E402
 import harness_wsl  # noqa: E402
 import harness_package  # noqa: E402
+import harness_reddo2d  # noqa: E402
 import harness_services  # noqa: E402
 import harness_unity  # noqa: E402
 import harness_sonarqube  # noqa: E402
@@ -851,7 +861,7 @@ def build_parser():
     place.add_argument("--host", action="store_true", help="run each job on the host; a suite that measures the device is left out")
     place.add_argument("--device", action="store_true", help="run each job on the device, which the machine must have")
     p.set_defaults(fn=cmd_run)
-    for module in (harness_build, harness_cli, harness_container, harness_cu, harness_docs, harness_doctor, harness_evidence, harness_lng, harness_mirror, harness_package, harness_services, harness_sonarqube, harness_window, harness_wsl):
+    for module in (harness_build, harness_cli, harness_container, harness_cu, harness_docs, harness_doctor, harness_evidence, harness_lng, harness_mirror, harness_package, harness_reddo2d, harness_services, harness_sonarqube, harness_window, harness_wsl):
         module.register(sub)
     return ap
 
