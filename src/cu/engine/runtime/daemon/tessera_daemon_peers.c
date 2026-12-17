@@ -18,8 +18,8 @@
 // the internal header comes first, since it sets the macros of the system before any header
 #include "tessera_daemon_internal.h"
 
+#include "../../../../../includes/error_frame/error_note.h"
 #include "../../../../../includes/ticket_order/ticket_order.h"
-#include "../../engine_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

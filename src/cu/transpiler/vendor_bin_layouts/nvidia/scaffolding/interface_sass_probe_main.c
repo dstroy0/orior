@@ -9,8 +9,8 @@
 // the loop query alone. Exit 0 where a form came back on every count, 1 where none did, and 2 where the probe could not
 // read the machine file. Given `queries` and a machine file, the probe compiles the questions and puts the queries
 // alone (sass_queries_main)
+#include "../../../../../../includes/error_frame/error_note.h"
 #include "../../../../../../includes/platform/platform.h"
-#include "../../../../engine/engine_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "interface_sass_probe_main/probe_main_internal.h"
 #include "memoria_operor/memoria_operor.h"

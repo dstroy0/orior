@@ -25,7 +25,7 @@
 #include "../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../includes/platform/platform.h"
 #include "../../../utils/test/src/cu/engine/analysis/cycle/record_image.h"
-#include "../engine/engine_note.h"
+#include "../../../includes/error_frame/error_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "vhdl_target.h"

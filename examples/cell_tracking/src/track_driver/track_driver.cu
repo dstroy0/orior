@@ -8,7 +8,7 @@
 #include "../../../../src/cu/engine/analysis/shift_agreement/shift_agreement.h"
 #include "../../../../src/cu/engine/analysis/tower/tower.h"
 #include "../../../../src/cu/engine/engine.h"
-#include "../../../../src/cu/engine/engine_note.h"
+#include "../../../../includes/error_frame/error_note.h"
 #include "../../../../src/cu/engine/nbody/contact_side/contact_side.h"
 #include "../../../../src/cu/engine/nbody/division/division.h"
 #include "../../../../src/cu/engine/nbody/fingerprint/fingerprint.h"

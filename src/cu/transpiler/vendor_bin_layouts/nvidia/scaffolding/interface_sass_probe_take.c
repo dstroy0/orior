@@ -17,8 +17,8 @@
 //
 // The listing is what `cuobjdump -sass` or nvdisasm prints. The architecture has the name that the disassembler uses,
 // SM86. The folder holds the encodings that the disassembler gets.
+#include "../../../../../../includes/error_frame/error_note.h"
 #include "../../../../../../includes/platform/platform.h"
-#include "../../../../engine/engine_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "interface_sass_probe.h"
 #include "memoria_operor/memoria_operor.h"

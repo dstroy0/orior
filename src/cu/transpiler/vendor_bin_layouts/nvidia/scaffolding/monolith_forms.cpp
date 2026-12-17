@@ -29,7 +29,7 @@
 // the tool writes into the ruleset in place each form whose questions all read whole and alike (read_adopted defines
 // what whole is).
 #include "../../../../../../utils/test/src/cu/engine/analysis/cycle/record_programs.h"
-#include "../../../../engine/engine_note.h"
+#include "../../../../../../includes/error_frame/error_note.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"

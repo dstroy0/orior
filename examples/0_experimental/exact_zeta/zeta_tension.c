@@ -6,8 +6,8 @@
  */
 #include "zeta_tension.h"
 #include "../../../includes/arith/arith.h"
+#include "../../../includes/error_frame/error_note.h"
 #include "../../../includes/platform/platform.h"
-#include "../../../src/cu/engine/engine_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
 

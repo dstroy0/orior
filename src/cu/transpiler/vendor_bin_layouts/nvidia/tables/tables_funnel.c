@@ -7,9 +7,9 @@
 //
 // Exit 0 where the program wrote both tables, and 1 where it could not read the capture or write a table. Exit 2 where
 // the capture holds no instruction archive that unpacks whole, and 3 where it holds no copies of the latencies.
+#include "../../../../../../includes/error_frame/error_note.h"
 #include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/platform/platform.h"
-#include "../../../../engine/engine_note.h"
 #include "funnel.h"
 
 // The pool of the program. The capture goes whole into one cell, and a capture of one architecture passes 130 MB. The

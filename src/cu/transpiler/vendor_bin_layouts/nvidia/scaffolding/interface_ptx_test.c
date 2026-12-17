@@ -5,8 +5,8 @@
 // host's integers. Then come the illegal operations, each queried from a fresh process, since a fault on the device
 // leaves its context unusable. After each, a fresh process whose device answers. The first argument is
 // interface_ptx_probe's path, the second a folder for the probes' output.
+#include "../../../../../../includes/error_frame/error_note.h"
 #include "../../../../../../includes/platform/platform.h"
-#include "../../../../engine/engine_note.h"
 #include "../../../lstar/interface/interface.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"

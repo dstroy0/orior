@@ -5,8 +5,8 @@
 // wrote, a fault and the rule it names, a probe past its limit, and a program that never started. After every death the
 // interface retries from a fresh process. The first argument is interface_probe's path, the second a folder for the
 // probes' output
+#include "../../../../../../../includes/error_frame/error_note.h"
 #include "../../../../../../../includes/platform/platform.h"
-#include "../../../../../../../src/cu/engine/engine_note.h"
 #include "../../../../../../../src/cu/transpiler/lstar/interface/interface.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"

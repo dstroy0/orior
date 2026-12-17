@@ -17,8 +17,8 @@
  * any other form leaves both -1. A value written past those places is refused and the table is not
  * written: nothing is rounded.
  */
+#include "../../../../../includes/error_frame/error_note.h"
 #include "../../../../../includes/platform/platform.h"
-#include "../../../../../src/cu/engine/engine_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

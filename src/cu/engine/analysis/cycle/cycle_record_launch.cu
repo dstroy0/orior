@@ -5,7 +5,7 @@
 #include "cycle_record_internal.h"
 #include "embed_types.h"
 
-#include "../../engine_note.h"
+#include "../../../../../includes/error_frame/error_note.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the kernels of a record program, one for each width and for a program with a division and one without

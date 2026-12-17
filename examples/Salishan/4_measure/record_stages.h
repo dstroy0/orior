@@ -25,11 +25,11 @@
 #ifndef RECORD_STAGES_H
 #define RECORD_STAGES_H
 
+#include "../../../includes/error_frame/error_note.h"
 #include "../../../includes/platform/platform.h"
 #include "../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../src/cu/engine/analysis/keymath/keymath.h"
-#include "../../../src/cu/engine/engine_note.h"
 #include "sim.h"
 
 #include "../../../includes/platform/platform_device.h"

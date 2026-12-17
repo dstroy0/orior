@@ -13,7 +13,7 @@
 // to the host compiler alone, with -ccbin $CYCLE_HOST_CCBIN where it is set. Elsewhere it is $CXX, else c++
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/platform/platform_device.h"
-#include "../../engine_note.h"
+#include "../../../../../includes/error_frame/error_note.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "cycle_compile_internal.h"

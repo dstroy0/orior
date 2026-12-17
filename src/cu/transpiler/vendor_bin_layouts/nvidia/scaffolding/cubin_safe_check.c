@@ -10,8 +10,8 @@
 // rule, 1 where one does not, and 2 where the machine file did not read. The program reports the verdict of a cubin,
 // and it is no check. A cubin blocked from the part is the gate at its work.
 #include "cubin_safe_check.h"
+#include "../../../../../../includes/error_frame/error_note.h"
 #include "../../../../../../includes/platform/platform.h"
-#include "../../../../engine/engine_note.h"
 #include "../cubin_safe.h"
 #include "../sass_assemble.h"
 #include "cellularum_laboro/cellularum_laboro.h"

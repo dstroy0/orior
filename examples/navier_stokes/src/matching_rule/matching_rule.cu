@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // matching_rule.cu: the exterior, its tails and the parts of the six matching functions of Duraiswami's matched core
 // as identities among stored functions (jet_rule.h)
-#include "../../../../src/cu/engine/engine_note.h"
+#include "../../../../includes/error_frame/error_note.h"
 #include "run_cfg.h"
 
 #include "../../../../includes/platform/platform.h"

@@ -18,12 +18,12 @@
 //
 // Exit 0 where the program found a clock, and 1 where none was in the span. Exit 2 where it did not reach the BAR0
 // driver, or the words are not these.
+#include "../../../../../includes/error_frame/error_note.h"
 #include "../../../../../includes/file_defs/krf/krf.h"
 #include "../../../../../includes/file_defs/ksc/ksc.h"
 #include "../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../includes/parsers/who.h"
 #include "../../../../../includes/platform/platform.h"
-#include "../../../engine/engine_note.h"
 #include "../../lstar/protocol/query/query_put.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"

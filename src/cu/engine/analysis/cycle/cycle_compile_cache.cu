@@ -4,7 +4,7 @@
 // the device (platform_device.h)
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/platform/platform_device.h"
-#include "../../engine_note.h"
+#include "../../../../../includes/error_frame/error_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "cycle_compile_internal.h"
 #include "memoria_operor/memoria_operor.h"

@@ -4,7 +4,7 @@
 #include "../../../../../includes/platform/platform_device.h"
 #include "cycle_record_internal.h"
 
-#include "../../engine_note.h"
+#include "../../../../../includes/error_frame/error_note.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the owner that the cells of a loaded record count to

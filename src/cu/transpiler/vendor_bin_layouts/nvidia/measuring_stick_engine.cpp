@@ -49,7 +49,7 @@
 // for the trace of each path (qry_member.h). With no writer of a run to take it, nothing reads it.
 extern "C"
 {
-#include "../../../engine/engine_note.h"
+#include "../../../../../includes/error_frame/error_note.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "clz/clz.h"

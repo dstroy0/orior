@@ -6,7 +6,7 @@
 #include "codegen_device_internal.h"
 
 #include "../../../../includes/file_defs/krs/ruleset_reader.h"
-#include "../engine_note.h"
+#include "../../../../includes/error_frame/error_note.h"
 #include "memoria_operor/memoria_operor.h"
 
 int layout_same(const EngineRecordLayout *left, const EngineRecordLayout *right)

@@ -16,7 +16,7 @@
 // It reads every file as the run stores it (qry_member_file_blob), and gives the record to the run's writer.
 //
 //     orior_measuring_stick_read <nvcc listing> <manifest> <sass.krs> <record> [<engine.tsv> <engine directory>]
-#include "../../../engine/engine_note.h"
+#include "../../../../../includes/error_frame/error_note.h"
 #include "measuring_stick_read/stick_internal.h"
 
 // the record, a movable text that the run's writer gets whole as the read ends

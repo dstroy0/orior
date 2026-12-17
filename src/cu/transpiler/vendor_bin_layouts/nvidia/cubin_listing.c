@@ -21,8 +21,8 @@
 // prints the code read alone (cubin_listing.h). Exit 0 where the program read every code. Exit 2 where it did not
 // reach the run, the pattern, a code or the disassembler
 #include "cubin_listing.h"
+#include "../../../../../includes/error_frame/error_note.h"
 #include "../../../../../includes/platform/platform.h"
-#include "../../../engine/engine_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "cubin_write.h"
 #include "memoria_operor/memoria_operor.h"

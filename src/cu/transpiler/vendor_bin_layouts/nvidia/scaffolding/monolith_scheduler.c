@@ -24,9 +24,9 @@
 //   the fewest cycles that NVIDIA leaves between that wait and the read.
 //
 // and whether the form of the machine file for the operation records the barrier that NVIDIA writes.
-#include "monolith_scheduler/scheduler_internal.h"
+#include "../../../../../../includes/error_frame/error_note.h"
 #include "../../../../../../includes/platform/platform.h"
-#include "../../../../engine/engine_note.h"
+#include "monolith_scheduler/scheduler_internal.h"
 
 int program_main(int count, char **words)
 {

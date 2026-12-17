@@ -26,7 +26,7 @@
 #include "../../includes/arith/arith.h"
 #include "../../includes/platform/platform.h"
 #include "../../includes/platform/platform_device.h"
-#include "../../src/cu/engine/engine_note.h"
+#include "../../includes/error_frame/error_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"

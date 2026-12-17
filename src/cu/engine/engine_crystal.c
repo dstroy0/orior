@@ -4,9 +4,9 @@
 // again. The engine's set calls name a crystal by its set and its sample; arto names it by a path of its own. Both
 // run these. One body thus writes, checks and reads a crystal
 #include "engine_crystal.h"
+#include "../../../includes/error_frame/error_note.h"
 #include "../../../includes/platform/platform.h"
 #include "engine_names.h"
-#include "engine_note.h"
 #include "memoria_operor/memoria_operor.h"
 
 int entry_crystal_ingest(const EntryCrystalIngest *ingest)

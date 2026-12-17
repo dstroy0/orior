@@ -3,7 +3,7 @@
 // engine_history.cu: the history and the public entry points
 #include "../../../includes/platform/platform.h"
 #include "engine_internal.h"
-#include "engine_note.h"
+#include "../../../includes/error_frame/error_note.h"
 #include "memoria_operor/memoria_operor.h"
 
 static int entry_history_same(const EngineHistory *one, const EngineHistory *other)

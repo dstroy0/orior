@@ -31,8 +31,8 @@
  *       nothing. It reads whether w holds to a carrier set on the own clock of theta.
  */
 #include "../../../includes/arith/arith.h"
+#include "../../../includes/error_frame/error_note.h"
 #include "../../../includes/platform/platform.h"
-#include "../../../src/cu/engine/engine_note.h"
 #include "embed_types.h"
 #include "zeta_machine.h"
 #include "zeta_shuffle.h"

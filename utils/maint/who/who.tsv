@@ -3418,3 +3418,7 @@ number	source
 0x0d5c	includes/file_defs/qry/qry_writer_files.c
 0x0d5d	utils/test/includes/file_defs/qry/test_qry_writer_files/test_qry_writer_files.c
 0x0d5e	utils/test/includes/file_defs/qry/test_qry_writer_files/unity_runner.c
+0x0d5f	includes/error_frame/error_frame.h
+0x0d60	includes/error_frame/error_note.h
+0x0d61	utils/test/includes/codecs/blosc/blosc_replay_check.c
+0x0d62	utils/test/includes/codecs/lz4/lz4_fast_check.c

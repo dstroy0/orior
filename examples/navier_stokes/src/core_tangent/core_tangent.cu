@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // core_tangent.cu: the axis core's tangent along the pressure datum in the direction e^(mu eta), every order exactly
 // e^(mu eta) times a polynomial in mu whose coefficients are exact Chebyshev weights in xi = eta / a
-#include "../../../../src/cu/engine/engine_note.h"
+#include "../../../../includes/error_frame/error_note.h"
 #include "run_cfg.h"
 
 #include "record.h"

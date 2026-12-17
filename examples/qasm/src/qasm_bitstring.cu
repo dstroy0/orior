@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #include "../../../includes/platform/platform.h"
 #include "../../../includes/platform/platform_device.h"
-#include "../../../src/cu/engine/engine_note.h"
+#include "../../../includes/error_frame/error_note.h"
 #include "qasm.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"

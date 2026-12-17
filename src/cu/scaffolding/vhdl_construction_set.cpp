@@ -13,7 +13,7 @@
 // It removes the file where the two differ.
 #include "../../../includes/file_defs/krep/krep.h"
 #include "../../../includes/platform/platform.h"
-#include "../engine/engine_note.h"
+#include "../../../includes/error_frame/error_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "crc.h"
 #include "memoria_operor/memoria_operor.h"

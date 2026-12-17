@@ -3,7 +3,7 @@
 #include "../../../../includes/exact_types/integers/exact_integer.h"
 #include "../../../../includes/platform/platform.h"
 #include "../../../../src/cu/engine/analysis/shift_agreement/shift_agreement.h"
-#include "../../../../src/cu/engine/engine_note.h"
+#include "../../../../includes/error_frame/error_note.h"
 #include "drift.h"
 #include "embed_types.h"
 #include "hessian.h"

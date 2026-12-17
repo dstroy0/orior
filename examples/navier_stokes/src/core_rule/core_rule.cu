@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // core_rule.cu: the axis core of Duraiswami's matched core at every order, the system against the paper's rule at a
 // general k (series_rule.h)
-#include "../../../../src/cu/engine/engine_note.h"
+#include "../../../../includes/error_frame/error_note.h"
 #include "run_cfg.h"
 
 #include "../../../../includes/platform/platform.h"

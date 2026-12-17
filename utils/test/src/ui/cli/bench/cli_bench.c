@@ -6,8 +6,8 @@
 // JSON read and written again; and the tree searched. Each is run `repeat` times and the best time recorded; a row is
 // written for each as `name<tab>bytes<tab>microseconds<tab>megabytes a second`, the corpus and the repeats first.
 // The corpus is a file of paths, one a line; the tree's top is the second argument
+#include "../../../../../../includes/error_frame/error_note.h"
 #include "../../../../../../includes/regexp/regexp.h"
-#include "../../../../../../src/cu/engine/engine_note.h"
 #include "../../../../../../ui/cli/src/code/symbols.h"
 #include "../../../../../../ui/cli/src/command_line/callback_cfg.h"
 #include "../../../../../../ui/cli/src/editor/files.h"

@@ -3,7 +3,7 @@
 // cycle_compile_route.cu: caching programs, the route and the device's code generator
 #include "../../../../../includes/file_defs/krs/ruleset_reader.h"
 #include "../../../../../includes/platform/platform_device.h"
-#include "../../engine_note.h"
+#include "../../../../../includes/error_frame/error_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "cycle_compile_internal.h"
 #include "memoria_operor/memoria_operor.h"

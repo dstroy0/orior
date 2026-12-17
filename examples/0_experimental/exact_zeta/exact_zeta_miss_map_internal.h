@@ -8,8 +8,8 @@
 #ifndef EXACT_ZETA_MISS_MAP_INTERNAL_H
 #define EXACT_ZETA_MISS_MAP_INTERNAL_H
 #include "../../../includes/arith/arith.h"
+#include "../../../includes/error_frame/error_note.h"
 #include "../../../includes/platform/platform.h"
-#include "../../../src/cu/engine/engine_note.h"
 #include "embed_types.h"
 #include "zeta_machine.h"
 #include "zeta_shuffle.h"

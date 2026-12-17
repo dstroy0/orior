@@ -17,7 +17,7 @@
 //   `knee_period ladder --readings <periods.tsv> --spacing <spacing.tsv> --set <dir>`
 //                      `--out <ladder.tsv> [--bodies <dir>] [--list <file>]`
 #include "../../../includes/platform/platform.h"
-#include "../../../src/cu/engine/engine_note.h"
+#include "../../../includes/error_frame/error_note.h"
 #include "body_overlap.h"
 #include "compression.h"
 #include "cycle.h"

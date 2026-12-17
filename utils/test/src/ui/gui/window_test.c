@@ -11,10 +11,10 @@
 // A save that cannot write posts its failure, and the tab keeps its change. Reduce Motion shows on while the saved
 // setting or the system asks for less motion. The menu key opens the terminal's menu at its key field while the panel
 // takes the keys. A right press away closes that menu.
+#include "../../../../../includes/error_frame/error_note.h"
 #include "../../../../../includes/window/controls.h"
 #include "../../../../../includes/window/top_menu.h"
 #include "../../../../../includes/window/work.h"
-#include "../../../../../src/cu/engine/engine_note.h"
 #include "../../../../../ui/cli/src/builds/builds.h"
 #include "../../../../../ui/cli/src/code/git.h"
 #include "../../../../../ui/cli/src/code/references.h"
@@ -3149,11 +3149,13 @@ static void cursor_shown_at(unsigned long long line, unsigned long long col)
     key_pressed("Right");
 }
 
-// Add Cursor Below puts a cursor on each next line at the same column, and text typed goes in at each of them as one
-// step. Undo takes the text out and puts the cursors back. Escape leaves the view's own cursor alone. A press with Alt
-// adds a cursor, and takes it out again. A copy and a paste at as many cursors as lines put a line at each. Add Next
-// Occurrence selects the word, then adds its next place. Select All Occurrences selects every place of it, and typing
-// writes over each of them
+// Add Cursor Below puts a cursor on each next line at the same column. Text that the user types goes in at each
+// cursor as one step. Undo takes the text out and puts the cursors back. Escape leaves the view's own cursor alone.
+// A press with Alt adds a cursor, and takes it out again. A copy and a paste at as many cursors as lines put a line
+// at each.
+//
+// Add Next Occurrence selects the word, then adds its next place. Select All Occurrences selects every place of it,
+// and the text that the user types then writes over each of them
 static void cursors_checked(void)
 {
     tabs_closed("cursors.txt", "abc\nabd\nabe\n", NULL, NULL);
@@ -3178,7 +3180,7 @@ static void cursors_checked(void)
     typed("Y");
     (void)asked("save", NULL);
     cli_check(file_reads("cursors.txt", "aXbYc\naXbYd\naXbYe\n"), "a move and more text go at each cursor");
-    // the typing joins one step, as typing within CLI_VIEW_JOINED milliseconds does at one cursor
+    // the keys join one step, as keys within CLI_VIEW_JOINED milliseconds do at one cursor
     key_pressed("Mod+Z");
     (void)asked("save", NULL);
     cli_check(file_reads("cursors.txt", "abc\nabd\nabe\n") && (editor_frame() != NULL) &&
@@ -3334,7 +3336,7 @@ static void cursors_checked(void)
     key_pressed("Mod+K");
     key_pressed("Mod+V");
     cli_check(s_window.chord[0] == '\0', "Ctrl+K Ctrl+V waits no longer");
-    // Ctrl+K held down comes again as the system repeats it, and the chord waits on through each repeat
+    // Ctrl+K kept down comes again as the system repeats it, and the chord waits on through each repeat
     key_pressed("Mod+K");
     for (unsigned int again = 0u; again < 3u; again += 1u)
     {

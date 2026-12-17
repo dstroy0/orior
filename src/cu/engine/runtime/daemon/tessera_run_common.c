@@ -5,8 +5,8 @@
 #include "embed_types.h"
 #include "tessera_run_internal.h"
 
+#include "../../../../../includes/error_frame/error_note.h"
 #include "../../../../../includes/platform/platform.h"
-#include "../../engine_note.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"

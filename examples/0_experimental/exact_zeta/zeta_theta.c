@@ -5,8 +5,8 @@
  * @brief The theta function of Riemann and Siegel, by the series of Stirling. zeta_theta.h states the rules.
  */
 #include "zeta_theta.h"
+#include "../../../includes/error_frame/error_note.h"
 #include "../../../includes/platform/platform.h"
-#include "../../../src/cu/engine/engine_note.h"
 #include "embed_types.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"

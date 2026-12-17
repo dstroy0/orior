@@ -5,8 +5,8 @@
 // the internal header comes first, since it sets the macros of the system before any header
 #include "tessera_daemon_internal.h"
 
+#include "../../../../../includes/error_frame/error_note.h"
 #include "../../../../../includes/platform/platform.h"
-#include "../../engine_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"

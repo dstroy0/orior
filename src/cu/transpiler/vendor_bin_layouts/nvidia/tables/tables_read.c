@@ -19,10 +19,10 @@
 // `spans` prints each distinct pair of the span of a bank field and the span of an offset field. With it goes the count
 // of classes that put their constant operand so: `bank <first>..<last> offset <first>..<last> <count>`. Exit 0, 2 where
 // the words are not as above, and 1 where the program could not read the instruction set
+#include "../../../../../../includes/error_frame/error_note.h"
 #include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/parsers/line_read.h"
 #include "../../../../../../includes/platform/platform.h"
-#include "../../../../engine/engine_note.h"
 #include "../cubin_safe.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"

@@ -6,8 +6,8 @@
 // A probe for the interface test: one question a process, named by its first word, posed to the host part and its
 // system. Built with no optimization: each question reaches the part as written. The operands are volatile: no compiler
 // folds a division it can see is undefined, and the part itself answers
+#include "../../../../../../../includes/error_frame/error_note.h"
 #include "../../../../../../../includes/platform/platform.h"
-#include "../../../../../../../src/cu/engine/engine_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"

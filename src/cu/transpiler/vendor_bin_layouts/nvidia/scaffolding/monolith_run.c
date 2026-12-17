@@ -10,9 +10,9 @@
 // on the host, which confirms that every step ran.
 //
 //     monolith_run <cubin> [runs] [turns] [cost runs]
+#include "../../../../../../includes/error_frame/error_note.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/platform/platform_device.h"
-#include "../../../../engine/engine_note.h"
 #include "../../../../engine/rmc/precept_value.h"
 #include "../monolith.h"
 #include "cellularum_laboro/cellularum_laboro.h"

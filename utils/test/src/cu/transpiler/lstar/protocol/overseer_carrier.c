@@ -76,9 +76,9 @@
 #define _POSIX_C_SOURCE 200809L
 #endif
 #include "overseer_carrier.h"
+#include "../../../../../../../includes/error_frame/error_note.h"
 #include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../../includes/platform/platform.h"
-#include "../../../../../../../src/cu/engine/engine_note.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/khw_learn/frame_relation.h"
 #include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
