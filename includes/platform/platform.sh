@@ -113,13 +113,14 @@ unset platform_word
 # the run of the qry writer: its shared memory, its file and its clock
 PLATFORM_QRY_RUN=("$PLATFORM_TOP/windows/windows_qry_run.c" "$PLATFORM_TOP/posix/posix_qry_run.c")
 
-# the mount of a tree as a folder, read only (platform_mount.h). Linux serves it through FUSE, and the others refuse
-PLATFORM_MOUNT=("$PLATFORM_TOP/windows/windows_mount.c" "$PLATFORM_TOP/posix/linux/linux_mount.c"
-    "$PLATFORM_TOP/posix/macos/macos_mount.c")
-
 # the programs that a program starts and holds: their pipes, their jobs or groups, their ends and their processor time
 PLATFORM_PROGRAMS=("$PLATFORM_TOP/windows/platform_windows_programs.c" "$PLATFORM_TOP/posix/platform_posix_programs.c"
     "$PLATFORM_TOP/posix/linux/platform_linux_programs.c" "$PLATFORM_TOP/posix/macos/platform_macos_programs.c")
+
+# The mount of a tree as a folder, read only (platform_mount.h). Linux serves it through FUSE, and the others refuse
+# it. It holds the programs, since Linux starts fusermount3 to mount the folder
+PLATFORM_MOUNT=("$PLATFORM_TOP/windows/windows_mount.c" "$PLATFORM_TOP/posix/linux/linux_mount.c"
+    "$PLATFORM_TOP/posix/macos/macos_mount.c" "${PLATFORM_PROGRAMS[@]}")
 
 # the probe of the lstar interface: its fault rule, over the programs of the platform
 PLATFORM_PROBE=("$PLATFORM_TOP/windows/windows_probe.c" "$PLATFORM_TOP/posix/posix_probe.c" "${PLATFORM_PROGRAMS[@]}")

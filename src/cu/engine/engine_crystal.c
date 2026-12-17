@@ -233,10 +233,14 @@ int entry_view_opened(const char *crystal, EngineView *view, EngineSampleRecord 
     return ok;
 }
 
+// The folder that a bridge writes its parent's files into. `filed` counts the members written, and so names the next
+// one in the word to `heard`
 typedef struct
 {
     const char *folder;
     EngineError *error;
+    const EntryFileHeard *heard;
+    unsigned long long filed;
 } EntryParentFolder;
 
 // 1 where a member's name stays under the folder. No name from a crystal may write outside it. The call thus refuses a
@@ -277,17 +281,94 @@ static int entry_member_placed(const EntryParentFolder *folder, const char *name
 static int entry_member_filed(void *context, const char *name, unsigned long long name_length,
                               const unsigned char *bytes, unsigned long long count)
 {
-    const EntryParentFolder *const folder = (const EntryParentFolder *)context;
+    EntryParentFolder *const folder = (EntryParentFolder *)context;
     char path[ENTRY_PATH_CAPACITY];
+    const unsigned long long member = folder->filed;
+    folder->filed += 1ULL;
     return entry_member_placed(folder, name, name_length, path, sizeof(path)) &&
-           ENGINE_IO(platform_file_written(path, bytes, count) != 0, path, folder->error);
+           ENGINE_IO(platform_file_written(path, bytes, count) != 0, path, folder->error) &&
+           ((folder->heard == NULL) || folder->heard->placed(folder->heard->context, member, 0ULL, count));
 }
 
-int entry_parent_filed(const EngineView *view, const char *folder, EngineError *error)
+int entry_parent_filed(const EngineView *view, const char *folder, const EntryFileHeard *heard, EngineError *error)
 {
-    EntryParentFolder filed = {folder, error};
+    EntryParentFolder filed = {folder, error, heard, 0ULL};
     return entry_parent_members(&view->parent, &view->side, view->elements, view->count, entry_member_filed, &filed,
                                 error);
+}
+
+// The files of a construction set: each leaf's member by its name and bytes. A shard writes its parent as one file,
+// the first member, and so `files` is 1 there
+static int entry_side_listed(const EngineSideBytes *side, unsigned long long files, EntryParentFile each, void *context,
+                             EngineError *error)
+{
+    int ok = ENGINE_CHECK((files != 0ULL) && (files <= side->leaves), side, error, ENGINE_ERROR_REQUEST);
+    for (unsigned long long leaf = 0ULL; ok && (leaf < files); leaf += 1ULL)
+    {
+        const char *const name = side->names + side->name_start[leaf];
+        const unsigned long long length = side->name_start[leaf + 1ULL] - side->name_start[leaf];
+        // the bridge refuses a name that leaves its folder, and so the list names no file that the bridge never writes
+        ok = ENGINE_CHECK(entry_member_name_kept(name, length), name, error, ENGINE_ERROR_REQUEST) &&
+             each(context, name, length, side->member_bytes[leaf]);
+    }
+    return ok;
+}
+
+// A shard's files: its construction set, the last part, read as entry_shard_filed reads it
+static int entry_shard_listed(const char *shard, EntryParentFile each, void *context, EngineError *error)
+{
+    unsigned long long count = 0ULL;
+    int ok = (krep_shard_indexed(shard, NULL, NULL, 0ULL, &count, error) != 0) &&
+             ENGINE_CHECK(count >= 1ULL, &count, error, ENGINE_ERROR_LOGIC);
+    KrepShardPart *const parts = ok ? (KrepShardPart *)platform_cell_cleared((size_t)count, sizeof(KrepShardPart),
+                                                                             platform_place_g_program_owner, 0)
+                                    : NULL;
+    unsigned long long indexed = 0ULL;
+    ok = ok && ENGINE_CHECK(parts != NULL, &parts, error, ENGINE_ERROR_RESOURCE) &&
+         (krep_shard_indexed(shard, NULL, parts, count, &indexed, error) != 0) &&
+         ENGINE_CHECK((indexed == count) && (parts[count - 1ULL].kind == KSH_PART_CONSTRUCTION), &indexed, error,
+                      ENGINE_ERROR_LOGIC);
+    const unsigned long long set_count = ok ? parts[count - 1ULL].count : 0ULL;
+    unsigned char *const set_bytes =
+        ok ? (unsigned char *)platform_cell_taken((size_t)set_count + 1u, platform_place_g_program_owner, 0) : NULL;
+    KrepFileRead set = {set_bytes, set_count, 0ULL, 0};
+    EngineSideBytes side;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
+    unsigned long long leaves = 0ULL;
+    ok = ok && ENGINE_CHECK(set_bytes != NULL, &set_bytes, error, ENGINE_ERROR_RESOURCE) &&
+         (krep_shard_part_read(shard, &parts[count - 1ULL], set_bytes, error) != 0) &&
+         (krep_construction_counted(&set, &leaves, error) != 0) &&
+         (krep_construction_parse(&set, leaves, &side, error) != 0) &&
+         entry_side_listed(&side, 1ULL, each, context, error);
+    platform_cell_released(set_bytes, platform_place_g_program_owner);
+    platform_cell_released(parts, platform_place_g_program_owner);
+    krep_side_release(&side);
+    return ok;
+}
+
+int entry_parent_listed(const char *crystal, EntryParentFile each, void *context, EngineError *error)
+{
+    if (entry_is_shard(crystal))
+    {
+        return entry_shard_listed(crystal, each, context, error);
+    }
+    EngineStream head;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &head, .bytes = sizeof(head), .val = 0);
+    EngineSignum root;
+    EngineSideBytes side;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
+    char construction[ENTRY_PATH_CAPACITY];
+    // a crystal with no leaves has no construction set and no member, and so no bridge writes a file of it
+    int ok = (krep_crystal_head(crystal, &head, &root, error) != 0) &&
+             ENGINE_CHECK(head.leaves != 0ULL, crystal, error, ENGINE_ERROR_REQUEST) &&
+             ENGINE_CHECK(krep_construction_path(construction, sizeof(construction), crystal) != 0, crystal, error,
+                          ENGINE_ERROR_REQUEST) &&
+             (krep_construction_read(construction, head.leaves, &side, error) != 0);
+    ok = ok && ENGINE_CHECK(entry_parent_bridged(&head.parent, &side), crystal, error, ENGINE_ERROR_REQUEST) &&
+         entry_side_listed(&side, side.leaves, each, context, error);
+    krep_crystal_release(&head);
+    krep_side_release(&side);
+    return ok;
 }
 
 // The tile side of an image of `extent` under `lanes_most`. The side is 0 where the image's lanes are within the
@@ -1007,13 +1088,15 @@ typedef struct
 {
     char path[ENTRY_PATH_CAPACITY];
     EngineError *error;
+    const EntryFileHeard *heard;
 } EntryShardFile;
 
 static int entry_shard_placed(void *context, unsigned long long at, const unsigned char *bytes,
                               unsigned long long count)
 {
     const EntryShardFile *const file = (const EntryShardFile *)context;
-    return ENGINE_IO(platform_file_written_at(file->path, at, bytes, count) != 0, file->path, file->error);
+    return ENGINE_IO(platform_file_written_at(file->path, at, bytes, count) != 0, file->path, file->error) &&
+           ((file->heard == NULL) || file->heard->placed(file->heard->context, 0ULL, at, count));
 }
 
 // The shard's crystals at `parts` loaded in the parent's order: an image's one crystal, or a grid's crystal for each
@@ -1042,7 +1125,8 @@ static int entry_shard_leaves(const char *shard, const KrepShardPart *parts, uns
     return ok && ENGINE_CHECK(part == crystals, &part, error, ENGINE_ERROR_LOGIC);
 }
 
-int entry_shard_filed(const char *shard, const char *folder, EngineSampleRecord *record, EngineError *error)
+int entry_shard_filed(const char *shard, const char *folder, const EntryFileHeard *heard, EngineSampleRecord *record,
+                      EngineError *error)
 {
     // the tags alone give the parts, and each part comes from the disk as the load reaches it
     unsigned long long count = 0ULL;
@@ -1085,7 +1169,8 @@ int entry_shard_filed(const char *shard, const char *folder, EngineSampleRecord 
     const unsigned long long whole = ok ? side.member_bytes[0] : 0ULL;
     EntryShardFile file;
     file.error = error;
-    const EntryParentFolder filed = {folder, error};
+    file.heard = heard;
+    const EntryParentFolder filed = {folder, error, NULL, 0ULL};
     const int to_file = ok && (folder != NULL);
     // only a file the load made goes on a failure, since a path that failed its checks may name another
     const int made = to_file &&

@@ -407,7 +407,7 @@ extern "C" long engine_parent_write(const char *set, const char *sample, const c
     {
         return ENGINE_ERROR;
     }
-    ok = entry_parent_filed(&view, folder, error);
+    ok = entry_parent_filed(&view, folder, NULL, error);
     engine_view_release(&view);
     if (ok == 0)
     {

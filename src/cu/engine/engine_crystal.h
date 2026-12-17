@@ -311,8 +311,30 @@ extern "C"
     int entry_view_opened(const char *crystal, EngineView *view, EngineSampleRecord *record, int *loaded,
                           EngineError *error);
 
-    // The parent's members of an open view written under `folder`, each name kept inside it
-    int entry_parent_filed(const EngineView *view, const char *folder, EngineError *error);
+    // The word of the bridge as it writes: `count` bytes of file `file` from `at` are on the disk. The files count in
+    // the order that entry_parent_listed gives them. 1 goes on, and 0 stops the bridge with the error that the callee
+    // set. A mount serves each byte from the disk once the bridge gave its word for it
+    typedef int (*EntryFilePlaced)(void *context, unsigned long long file, unsigned long long at,
+                                   unsigned long long count);
+
+    typedef struct
+    {
+        EntryFilePlaced placed;
+        void *context;
+    } EntryFileHeard;
+
+    // one file that the bridge writes: its path under the folder, not ended by a zero, and its bytes
+    typedef int (*EntryParentFile)(void *context, const char *name, unsigned long long name_length,
+                                   unsigned long long bytes);
+
+    // The files that the bridge writes from the crystal or shard at `crystal`, in their order, each handed to `each`.
+    // The call reads the crystal's head and the construction set alone, and decodes no crystal. The bridge checks the
+    // seal as it writes. 1, or 0 with the error set, also where the parent's format has no bridge
+    int entry_parent_listed(const char *crystal, EntryParentFile each, void *context, EngineError *error);
+
+    // The parent's members of an open view written under `folder`, each name kept inside it. `heard`, where not NULL,
+    // takes the word of each member once its file is whole
+    int entry_parent_filed(const EngineView *view, const char *folder, const EntryFileHeard *heard, EngineError *error);
 
 #define ENTRY_SHARD_SUFFIX ".ksh"
 
@@ -335,9 +357,11 @@ extern "C"
     int entry_shard_ingest(const EntryCrystalIngest *ingest);
 
     // The shard at `shard` read, each crystal checked against its seal and rebuilt, and the parent written again and
-    // checked against its CRC-32 and bytes. Where `folder` is not NULL the parent goes there by its name. The record's
-    // root is the root of the crystals' roots. 1, or 0 with the error set
-    int entry_shard_filed(const char *shard, const char *folder, EngineSampleRecord *record, EngineError *error);
+    // checked against its CRC-32 and bytes. Where `folder` is not NULL the parent goes there by its name. `heard`,
+    // where not NULL, takes the word of each piece as it reaches the file. The record's root is the root of the
+    // crystals' roots. 1, or 0 with the error set
+    int entry_shard_filed(const char *shard, const char *folder, const EntryFileHeard *heard,
+                          EngineSampleRecord *record, EngineError *error);
 
 #ifdef __cplusplus
 }

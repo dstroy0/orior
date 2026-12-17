@@ -256,6 +256,21 @@ writes each row of a tile at its place in the file (`fits_shard_tile`, `platform
 CRC-32 for each row piece and folds them in file order (`zip_crc32_combined`). The whole file must then match the
 CRC-32 that the ingest recorded. Neither side holds more than one tile and its band of rows.
 
+`arto -F <folder> <crystals...>` mounts the crystals' parents at a folder, read only (`platform_mount.h`, FUSE on
+Linux). `entry_parent_listed` reads each crystal's files from its head and construction set, and decodes nothing. The
+folder thus shows every file at once. A reader's first open of a file starts the bridge, which writes into a cache
+folder. The bridge hands each piece to `EntryFileHeard` as the piece reaches the disk. A read answers once each block
+of 64 KiB that it covers is whole.
+
+A TIFF shard writes its full images' tiles in file order. The bridge rebuilds a COG's overviews from the image above
+them (`tiff_derived.c`), and they reach the disk after the full image. On B05.tif in tiles, the full image starts at
+27% of the file. A MiB at 30% came in 1.0 s, and a MiB at 99% in 7.0 s. The first MiB holds the overviews and came
+in 9.3 s, with the whole file.
+
+A FITS grid writes each tile's rows at their places, and each tile spans every frame of the image. A read of the
+file's start thus waits for the top row of tiles. On a JWST cube of 2 x 2 tiles, the first MiB came in 4.0 s, and the
+whole parent in 8.1 s.
+
 The construction set of a TIFF keeps the file less its strips and tiles, and a part for each chunk. The part holds
 the chunk's samples outside the image and the bytes that its samples do not give. A writer most often fills the
 samples outside the image with one value. The part then holds them as runs, where the runs take fewer bytes. For a

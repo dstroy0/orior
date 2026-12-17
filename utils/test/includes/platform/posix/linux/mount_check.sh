@@ -25,7 +25,7 @@ mkdir -p "$OUT/expect"
 source "$TOP/includes/exact_types/exact_types.sh"
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra \
     "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/mount_check" "$HERE/mount_check.c" "${PLATFORM_MOUNT[@]}" \
-    "${PLATFORM_PROGRAMS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" ||
+    "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" ||
     { echo "  build failed: mount_check did not compile"; exit 2; }
 
 checks=0
