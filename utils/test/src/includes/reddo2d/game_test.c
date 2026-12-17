@@ -24,7 +24,7 @@ static const char s_text[] = "; the demo of the check\n"
                              "speed 50\n"
                              "atlas hero hero.atlas\n"
                              "map level1 level1.tmx\n"
-                             "object actor depth 0 gravity 0.5\n"
+                             "object actor depth 0 gravity 0.5 image_blend ff4080\n"
                              "object hero.player sprite_index hero.idle\n"
                              "object actor.hero sprite_index hero.walk mask_index hero.box depth -2\n"
                              "variable hero.player health 3\n"
@@ -141,6 +141,10 @@ static void objects_checked(void)
                   (player->value[REDDO2D_OBJECT_IMAGE_ALPHA] == REDDO2D_FIXED(1)) &&
                   (player->value[REDDO2D_OBJECT_GRAVITY_DIRECTION] == REDDO2D_FIXED(270)),
               "an object with no parent takes the defaults");
+    cli_check((actor->value[REDDO2D_OBJECT_IMAGE_BLEND] == 0x00ff4080) &&
+                  (hero->value[REDDO2D_OBJECT_IMAGE_BLEND] == 0x00ff4080) &&
+                  (player->value[REDDO2D_OBJECT_IMAGE_BLEND] == 0x00ffffff),
+              "a tint keeps its color, a child takes the tint of its parent, and the default tint is white");
     cli_check(same(player->sprite, "hero.idle") && same(player->mask, "") && same(hero->mask, "hero.box"),
               "an object keeps its sprite and its mask");
     cli_check((player->variables == 1u) && same(variable_of("hero.player", 0u), "health"),
@@ -293,6 +297,9 @@ static void grown_checked(void)
             (bar && (action->source == REDDO2D_SOURCE_NUMBER) && (action->value[0] == REDDO2D_FIXED(50))) ? 1u : 0u;
     }
     cli_check((bars == 2u) && (sourced == 2u), "a bar keeps its corners, and its amount from a number or a variable");
+    cli_check(read_of("game g\n; a b c d e f g h i j k l m n o p q r s t u v w x y z a b c d e f g h i j\nobject a\n",
+                      &line) == REDDO2D_READ,
+              "a comment of more words than a statement holds reads");
 }
 
 // whether the text is a refusal of `answer` at the line `line`

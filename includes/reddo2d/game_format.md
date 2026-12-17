@@ -113,7 +113,8 @@ of that side. The game does this work once at its start, and again where the sca
 stay in the pixels of the view, and thus a replay gives the same steps at each size of the window.
 
 The instances draw in the order of their depth, the greatest depth first. A negative `image_xscale` or
-`image_yscale` mirrors the sprite about its origin, and `image_alpha` is its opacity. Each frame of the window
+`image_yscale` mirrors the sprite about its origin, and `image_alpha` is its opacity. `image_blend` multiplies each
+color of the sprite, as GameMaker tints a sprite, and white keeps the colors. Each frame of the window
 draws the instances and the view between their places before the step and after it, so that the motion is smooth
 at any speed of the monitor.
 
@@ -163,6 +164,7 @@ value of its parent, and of the default where it has no parent.
 | `image_speed` | the frames of the sprite that each step moves, times the speed of the sprite | 1 |
 | `image_xscale`, `image_yscale` | 1, or -1 to mirror the sprite | 1 |
 | `image_alpha` | the opacity, from 0 to 1 | 1 |
+| `image_blend` | the tint of the sprite, 6 hex digits of red, green and blue | `ffffff` |
 | `hspeed`, `vspeed` | the speed across and down | 0 |
 | `gravity` | the speed that each step adds | 0 |
 | `gravity_direction` | the turn of the gravity | 270 |

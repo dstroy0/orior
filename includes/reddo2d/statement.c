@@ -70,6 +70,13 @@ unsigned int statement_words_split(const char *text, unsigned int length, Statem
         {
             return REDDO2D_READ;
         }
+        // a comment is one word to the end of the line, and thus it has no bound of words
+        if ((*count == 0u) && (text[at] == ';'))
+        {
+            words[0] = (StatementWord){.text = text + at, .length = length - at};
+            *count = 1u;
+            return REDDO2D_READ;
+        }
         if (*count == REDDO2D_WORDS)
         {
             return REDDO2D_WORD_COUNT;

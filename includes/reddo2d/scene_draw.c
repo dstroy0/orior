@@ -61,6 +61,21 @@ static embed_u32 draw_light(embed_i32 opacity)
     return alpha * 0x01010101u;
 }
 
+// The light of the tint `blend`, 0x00rrggbb, at the opacity `opacity` in 16.16. Each channel is the color times the
+// opacity, as the compositor takes a premultiplied light
+static embed_u32 draw_tinted(embed_i32 opacity, embed_i32 blend)
+{
+    const embed_u32 light = draw_light(opacity);
+    const embed_u32 alpha = light & 0xffu;
+    // the bits of a color go as they are
+    const embed_u32 color = (embed_u32)blend;
+    // each channel times the alpha is below 65536, and the divide by 255 gives back a byte
+    const embed_u32 red = ((((color >> 16u) & 0xffu) * alpha) + 127u) / 255u;
+    const embed_u32 green = ((((color >> 8u) & 0xffu) * alpha) + 127u) / 255u;
+    const embed_u32 blue = (((color & 0xffu) * alpha) + 127u) / 255u;
+    return (alpha << 24u) | (red << 16u) | (green << 8u) | blue;
+}
+
 // The place `place` of the view in 16.16 as a place of the window: times the scale, then moved by `pixels` pixels of
 // the window. It stays inside DRAW_REACH pixels, as a place past it draws nothing that a window shows
 static embed_i32 draw_scaled(const SceneDraw *draw, embed_i32 place, embed_i32 pixels)
@@ -231,7 +246,9 @@ static void draw_instances(SceneDraw *draw)
         const embed_i32 x = draw_between(world->xprevious[row], world->x[row], draw->alpha) - draw->view_x;
         const embed_i32 y = draw_between(world->yprevious[row], world->y[row], draw->alpha) - draw->view_y;
         const embed_u32 flip = (across ? GUI_COMPOSITOR_FLIP_ACROSS : 0u) | (down ? GUI_COMPOSITOR_FLIP_DOWN : 0u);
-        draw_region(draw, REDDO2D_LAYER_INSTANCES, x, y, left, top, frame, draw_light(world->image_alpha[row]), flip);
+        const embed_i32 blend = world->game->objects[world->object[row]].value[REDDO2D_OBJECT_IMAGE_BLEND];
+        draw_region(draw, REDDO2D_LAYER_INSTANCES, x, y, left, top, frame, draw_tinted(world->image_alpha[row], blend),
+                    flip);
     }
 }
 

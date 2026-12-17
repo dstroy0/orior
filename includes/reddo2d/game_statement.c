@@ -34,13 +34,14 @@ static const StatementKey s_object_keys[] = {
     {"gravity", REDDO2D_OBJECT_GRAVITY, STATEMENT_NUMBER, 0u},
     {"gravity_direction", REDDO2D_OBJECT_GRAVITY_DIRECTION, STATEMENT_NUMBER, 0u},
     {"friction", REDDO2D_OBJECT_FRICTION, STATEMENT_NUMBER, 0u},
+    {"image_blend", REDDO2D_OBJECT_IMAGE_BLEND, STATEMENT_DARK, 0u},
 };
 
 // The values of an object with no parent, in 16.16: visible, an image speed of 1, a scale of 1, full opacity, and a
-// gravity that goes down
+// gravity that goes down. The tint is white
 static const embed_i32 s_object_defaults[REDDO2D_OBJECT_VALUES] = {
     0, REDDO2D_FIXED(1),   0, REDDO2D_FIXED(1), REDDO2D_FIXED(1), REDDO2D_FIXED(1), REDDO2D_FIXED(1), 0, 0,
-    0, REDDO2D_FIXED(270), 0};
+    0, REDDO2D_FIXED(270), 0, 0x00ffffff};
 
 // The word read as a whole number from `low` to `high` into `value`. The answer is REDDO2D_READ, REDDO2D_NUMBER, or
 // REDDO2D_RANGE
@@ -112,10 +113,14 @@ static unsigned int game_font_read(const GameRead *read, const StatementWord *wo
 static unsigned int game_object_values(Reddo2dObject *object, const double *number)
 {
     unsigned int answer = REDDO2D_READ;
-    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < REDDO2D_OBJECT_VALUES); at += 1u)
+    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < REDDO2D_OBJECT_IMAGE_BLEND); at += 1u)
     {
         answer = ((object->given & (1u << at)) != 0u) ? statement_fixed(number[at], &object->value[at]) : REDDO2D_READ;
     }
+    // a color of 6 hex digits is below 2 to the power 24, and it keeps its bits
+    object->value[REDDO2D_OBJECT_IMAGE_BLEND] = ((object->given & (1u << REDDO2D_OBJECT_IMAGE_BLEND)) != 0u)
+                                                    ? (embed_i32)number[REDDO2D_OBJECT_IMAGE_BLEND]
+                                                    : 0;
     const double xscale = number[REDDO2D_OBJECT_IMAGE_XSCALE];
     const double yscale = number[REDDO2D_OBJECT_IMAGE_YSCALE];
     const double alpha = number[REDDO2D_OBJECT_IMAGE_ALPHA];
@@ -148,7 +153,7 @@ static unsigned int game_object_read(const GameRead *read, const StatementWord *
     {
         return REDDO2D_UNKNOWN;
     }
-    double number[REDDO2D_OBJECT_VALUES] = {0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 270.0, 0.0};
+    double number[REDDO2D_OBJECT_VALUES] = {0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 270.0, 0.0, 16777215.0};
     unsigned int text[4] = {0u, 0u, 0u, 0u};
     StatementRecord record = statement_record(STATEMENT_KEYS(s_object_keys), number, &object->given);
     record.text = text;
