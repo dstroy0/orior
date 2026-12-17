@@ -14,6 +14,6 @@ head 11	krep_crystal_write	parent_axes	1 word	the letter of each of the parent's
 head 12	krep_crystal_write	parent_channels	1 word	the size of the parent's c axis, 1 where it has none
 head 13	krep_crystal_write	parent_channel	1 word	the channel that the lanes hold, below parent_channels
 seal 0	krep_seal_write	roots	ENGINE_SEAL_ROOTS signums	the seal's roots: the sample, the stream, the construction set's side bytes and its members
-seal 1	krep_seal_write	lane_nodes	lane_nodes signums	the seal's lane nodes
-seal 2	krep_seal_write	chunk_leaves	chunks signums	the seal's chunk leaves
+seal 1	krep_seal_write	lane_nodes	a length, then its bytes	the seal's lane nodes as the code of a run of signa (kcr_signa.c), behind its length, 7 bits a byte, low bits first
+seal 2	krep_seal_write	chunk_leaves	a length, then its bytes	the seal's chunk leaves as the code of a run of signa (kcr_signa.c), behind its length
 stream 0	krep_crystal_write	stream	(bits + 31) / 32 limbs	the stream: the context code of the tower's coefficients (compression_context.c), each limb its bytes least first. Chunk k starts at bit k times KREP_CRYSTAL_CHUNK_BITS

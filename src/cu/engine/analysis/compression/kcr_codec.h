@@ -60,6 +60,34 @@ extern "C"
     // range with the most low zero bits. The bytes stop before the zero bytes at its end, since a decode reads 0 there
     unsigned long long kcr_range_finish(KcrRange *range);
 
+    // each of `count` probabilities at its start, even odds
+    void kcr_probs_reset(KcrProb *probs, unsigned long long count);
+
+    // One binary decision by `prob`, which both roles adapt alike. An encode codes `bit`, and a decode ignores it. The
+    // answer is the bit
+    unsigned int kcr_range_bit(KcrRange *range, KcrProb *prob, unsigned int bit);
+
+    // one binary decision at even odds, which no model learns
+    unsigned int kcr_range_even(KcrRange *range, unsigned int bit);
+
+    // The coder of a run of signa, each ENGINE_SIGNUM_BYTES. Each signum codes as the one before it, as a new one at
+    // even odds, or as a signum that came before. The last takes its distance back among the distinct signa. A seal's
+    // nodes repeat where the samples repeat, and the code then holds each distinct signum once.
+    //
+    // The bytes of the code of `count` signa at `signa` into `bytes`, which hold `capacity`. The answer is the bytes
+    // that the code takes, or ~0 where the pool refuses the cells of the search. A code past `capacity` writes no byte
+    // past it, and the answer then passes `capacity`
+    unsigned long long kcr_signa_encode(const unsigned char *signa, unsigned long long count, unsigned char *bytes,
+                                        unsigned long long capacity);
+
+    // the most bytes that the code of `count` signa takes
+    unsigned long long kcr_signa_bound(unsigned long long count);
+
+    // `count` signa into `signa` from the `length` bytes of their code. 1, or 0 where the code names a signum that no
+    // signum before it gave, or the pool refuses a cell
+    int kcr_signa_decode(const unsigned char *bytes, unsigned long long length, unsigned char *signa,
+                         unsigned long long count);
+
 // The context coder's model. A class is a floor class and a subband orientation on the tower path, and an activity
 // class on the plane path. A bucket is the quantized magnitude of the values coded around the one coded
 #define KCR_LEVEL_CLASSES 5u

@@ -343,6 +343,23 @@ void kcr_model_reset(KcrModel *model, unsigned int mix)
     model->mix = mix;
 }
 
+void kcr_probs_reset(KcrProb *probs, unsigned long long count)
+{
+    kcr_prob_reset(probs, count);
+}
+
+unsigned int kcr_range_bit(KcrRange *range, KcrProb *prob, unsigned int bit)
+{
+    return (range->role == KCR_ROLE_ENCODE) ? kcr_bit(range, prob, bit, KCR_ROLE_ENCODE)
+                                            : kcr_bit(range, prob, bit, KCR_ROLE_DECODE);
+}
+
+unsigned int kcr_range_even(KcrRange *range, unsigned int bit)
+{
+    return (range->role == KCR_ROLE_ENCODE) ? kcr_bit_even(range, bit, KCR_ROLE_ENCODE)
+                                            : kcr_bit_even(range, bit, KCR_ROLE_DECODE);
+}
+
 void kcr_model_class_taken(KcrModel *into, const KcrModel *from, unsigned int class_at)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = into->token[class_at], .src = from->token[class_at],
