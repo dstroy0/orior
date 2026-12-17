@@ -15,6 +15,7 @@
 // zlib 1.3.1 writes its stream (deflate.h)
 #include "../../codecs/zip/zip.h"
 #include "../../platform/platform.h"
+#include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
 #include "tiff_internal.h"
 
@@ -300,7 +301,8 @@ static int tiff_packed_encode(TiffFile *file, const TiffPage *page, const TiffSc
         for (unsigned long long sample = 0ULL; sample < page->chunk_width; sample += 1ULL)
         {
             const unsigned int value =
-                (unsigned int)source[sample * 2ULL] | ((unsigned int)source[(sample * 2ULL) + 1ULL] << 8u);
+                (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &source[sample * 2ULL],
+                                         .width = MMGR_ENDIAN_16);
             held = (held << bits) | (value & ((1u << bits) - 1u));
             held_bits += bits;
             while (held_bits >= 8u)
@@ -474,6 +476,10 @@ static long long tiff_deflate_matched(TiffScratch *scratch, unsigned long long i
 static int tiff_deflate_found(TiffFile *file, const TiffPage *page, TiffScratch *scratch, unsigned long long bytes,
                               unsigned long long rows, unsigned long long data_bytes)
 {
+    if (scratch->recipe_known != 0u)
+    {
+        return 1;
+    }
     if (!tiff_reserve(file, &scratch->inflated, &scratch->inflated_capacity, data_bytes))
     {
         return 0;
@@ -485,6 +491,38 @@ static int tiff_deflate_found(TiffFile *file, const TiffPage *page, TiffScratch 
     {
         tiff_fail(file, "out of memory");
     }
+    return (written >= 0LL) && ((unsigned long long)written == bytes);
+}
+
+// The inflated stream is the chunk in its stored order, before the read undoes its Predictor and byte order. The
+// search thus writes again from it as it stands
+int tiff_deflate_searched(const TiffPage *page, EngineBytesDecode inflate, const unsigned char *packed,
+                          unsigned long long bytes, const DeflateZlibRecipe *hint, DeflateZlibRecipe *recipe)
+{
+    const unsigned long long element_bytes = page->element_bytes;
+    const unsigned long long capacity = page->chunk_width * page->chunk_height * element_bytes;
+    unsigned char *const inflated = (unsigned char *)platform_cell_taken((size_t)capacity + 1u,
+                                                                         platform_place_g_program_owner,
+                                                                         PLATFORM_TIER_TEMPORARY);
+    if ((inflated == NULL) || (inflate == NULL) || (element_bytes == 0u))
+    {
+        platform_cell_released(inflated, platform_place_g_program_owner);
+        return 0;
+    }
+    const EngineBytesRequest request = {packed, bytes, inflated, capacity};
+    const long long produced = inflate(&request);
+    TiffScratch scratch;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &scratch, .bytes = sizeof(scratch), .val = 0);
+    // Explicit cast lets the scratch name the stream, which the search reads and never writes
+    scratch.packed = (unsigned char *)packed;
+    scratch.inflated = inflated;
+    scratch.deflate_recipe = *hint;
+    const long long written =
+        (produced >= 0LL)
+            ? tiff_deflate_matched(&scratch, ((unsigned long long)produced / element_bytes) * element_bytes, bytes)
+            : DEFLATE_ZLIB_DIFFERS;
+    platform_cell_released(inflated, platform_place_g_program_owner);
+    *recipe = scratch.deflate_recipe;
     return (written >= 0LL) && ((unsigned long long)written == bytes);
 }
 

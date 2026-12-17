@@ -123,9 +123,10 @@ extern "C"
     } TiffShardWriter;
 
     // The writer begun over `side`, a grid leaf, with `sink` and its `context` or NULL. Its grid is in `writer->grid`.
+    // `each` runs the chunks of a batch on the workers, and where it is NULL the writer codes one chunk at a time.
     // 0, or -1 with the error set
     long tiff_shard_begun(TiffShardWriter *writer, const EngineSideBytes *side, TiffShardSink sink, void *context,
-                          EngineError *error);
+                          EngineEach each, EngineError *error);
 
     // The next tile written from its elements, the `elements_bytes` that tiff_grid_tile_extent gives, least byte first.
     // A constant tile takes NULL and comes from the record. 0, or -1 with the error set

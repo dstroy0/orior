@@ -190,6 +190,9 @@ typedef struct
     unsigned char *inflated;
     unsigned long long inflated_capacity;
     DeflateZlibRecipe deflate_recipe;
+    // Where `recipe_known` is 1, a search on the workers found `deflate_recipe` for the chunk (tiff_deflate_searched).
+    // The record then takes it and writes no stream to check it
+    unsigned int recipe_known;
     // Where `write` is 1, the walk goes the other way. It takes each chunk's samples from the array and its part
     // from `parts_in`, and writes the chunk into the file's image
     unsigned int write;
@@ -296,6 +299,12 @@ int tiff_compression_bridged(unsigned long long compression);
 // that zlib 1.3.1 did not write sets `record` to 0, and the file then keeps no side bytes
 int tiff_chunk_record(TiffFile *file, const TiffPage *page, TiffScratch *scratch, unsigned long long offset,
                       unsigned long long bytes, unsigned long long rows, unsigned long long columns);
+
+// The zlib settings that write a Deflate chunk's stream, `bytes` of them at `packed`. The search tries `hint` first.
+// The call inflates the stream into a temporary cell of its own, and gives it back before it returns. Many threads
+// can run it at once. 1 with the settings in `recipe`, or 0 where no setting writes the stream or the pool refuses
+int tiff_deflate_searched(const TiffPage *page, EngineBytesDecode inflate, const unsigned char *packed,
+                          unsigned long long bytes, const DeflateZlibRecipe *hint, DeflateZlibRecipe *recipe);
 
 // The chunk whose image samples the walk put in the scratch, with its part, written into `target`, its `bytes`
 int tiff_chunk_encode(TiffFile *file, const TiffPage *page, TiffScratch *scratch, unsigned char *target,

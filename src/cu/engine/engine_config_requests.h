@@ -323,9 +323,9 @@ extern "C"
     // one item of `items` independent ones: 1 where it is complete, 0 where it failed
     typedef int (*EngineEachWork)(void *context, unsigned long long item);
 
-    // runs `work` on every item, on as many workers as the process has processors. $TESSERA_RUN_PROCESSORS gives the
-    // count, or 1 where the environment does not set it. It returns 1 where every item is complete. After an item
-    // fails, the call starts no item after it
+    // runs `work` on every item, on as many workers as the process has processors. The count comes from
+    // $TESSERA_RUN_PROCESSORS, or from the machine's processors where the environment does not set it. It returns 1
+    // where every item is complete. After an item fails, the call starts no item after it
     typedef int (*EngineEach)(unsigned long long items, EngineEachWork work, void *context);
 
     // `each` can be NULL, and a module that gets none runs its items one at a time

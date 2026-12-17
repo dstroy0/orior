@@ -73,7 +73,16 @@ struct TiffShardState
     // first level, and the end writes the pages
     TiffDerived derived;
     unsigned long long derived_parts_at;
+    // The runner of items on the workers, NULL where the caller gives none. The zlib settings of the first Deflate
+    // chunk are the first that each later chunk's search tries, where `hinted` is 1. The settings that a chunk finds
+    // thus do not depend on the workers
+    EngineEach each;
+    DeflateZlibRecipe hint;
+    unsigned int hinted;
 };
+
+// the chunks of one batch on the workers at max
+#define TIFF_BATCH_CHUNKS 64u
 
 // 1 where `page` cuts its chunks as `first` does, under the same compression. A grid's tiles hold whole chunks, and so
 // every page must share their shape
@@ -325,8 +334,109 @@ static void tiff_grid_fitted(unsigned long long chunk_width, unsigned long long 
     *down = (chunk_rows < chunks_down) ? chunk_rows : chunks_down;
 }
 
+// A batch of a page's Deflate chunks, whose zlib settings the workers search at once. The main thread fetches each
+// chunk's stream into `packed` first, and `packed_at` gives where each starts. The search of the chunk `first` plus
+// an item writes its settings and its mark at the chunk's place in `recipes` and `known`
+typedef struct
+{
+    const TiffPage *page;
+    EngineBytesDecode inflate;
+    const unsigned char *packed;
+    unsigned long long packed_at[TIFF_BATCH_CHUNKS + 1u];
+    unsigned long long first;
+    DeflateZlibRecipe hint;
+    DeflateZlibRecipe *recipes;
+    unsigned char *known;
+} TiffRecipeBatch;
+
+// the search of one item of the batch, on a worker. A chunk whose search finds no settings keeps 0 in `known`
+static int tiff_recipe_searched(void *context, unsigned long long item)
+{
+    // Explicit cast takes the pointer that the batch gave as the batch
+    TiffRecipeBatch *const batch = (TiffRecipeBatch *)context;
+    const unsigned long long at = batch->packed_at[item];
+    const unsigned long long chunk = batch->first + item;
+    batch->known[chunk] =
+        (unsigned char)tiff_deflate_searched(batch->page, batch->inflate, &batch->packed[at],
+                                             batch->packed_at[item + 1u] - at, &batch->hint, &batch->recipes[chunk]);
+    return 1;
+}
+
+// The streams of `count` chunks from `first` fetched into one temporary cell, which the caller gives back. A count
+// the pool refuses goes down by half. The answer is the cell, or NULL where not one chunk fits
+static unsigned char *tiff_batch_fetched(TiffFile *file, const unsigned long long *offsets,
+                                         const unsigned long long *counts, TiffRecipeBatch *batch,
+                                         unsigned long long *count)
+{
+    unsigned char *packed = NULL;
+    while ((packed == NULL) && (*count != 0ULL))
+    {
+        batch->packed_at[0] = 0ULL;
+        for (unsigned long long item = 0ULL; item < *count; item += 1ULL)
+        {
+            batch->packed_at[item + 1u] = batch->packed_at[item] + counts[batch->first + item];
+        }
+        packed = (unsigned char *)platform_cell_taken((size_t)batch->packed_at[*count] + 1u,
+                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        *count = (packed != NULL) ? *count : (*count / 2ULL);
+    }
+    for (unsigned long long item = 0ULL; (packed != NULL) && (item < *count); item += 1ULL)
+    {
+        (void)tiff_fetch(file, offsets[batch->first + item], counts[batch->first + item],
+                         &packed[batch->packed_at[item]]);
+    }
+    return packed;
+}
+
+// The zlib settings of the page's Deflate chunks, searched on the workers a batch at a time. Each search tries the
+// first chunk's settings first, and so the first chunk of the scan goes alone. A chunk whose search finds none, or
+// that the pool leaves no room for, keeps 0 in `known`. The walk then searches it on its own
+static void tiff_plane_recipes(TiffFile *file, const TiffShardState *read, const TiffPage *page,
+                               const unsigned long long *offsets, const unsigned long long *counts,
+                               DeflateZlibRecipe *recipes, unsigned char *known)
+{
+    const unsigned long long per_page = page->chunks_across * page->chunks_down;
+    const unsigned int processors = platform_processors();
+    const unsigned long long most = (processors < TIFF_BATCH_CHUNKS) ? processors : TIFF_BATCH_CHUNKS;
+    TiffRecipeBatch batch;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &batch, .bytes = sizeof(batch), .val = 0);
+    batch.page = page;
+    batch.inflate = file->tools->decode[ENGINE_CODEC_ZLIB];
+    batch.hint = read->hint;
+    batch.recipes = recipes;
+    batch.known = known;
+    unsigned int hinted = read->hinted;
+    for (unsigned long long index = 0ULL; (file->reason == NULL) && (index < per_page);)
+    {
+        unsigned long long count = hinted ? (per_page - index) : 1ULL;
+        count = (count < most) ? count : most;
+        batch.first = index;
+        unsigned char *const packed = tiff_batch_fetched(file, offsets, counts, &batch, &count);
+        if ((packed == NULL) || (file->reason != NULL))
+        {
+            platform_cell_released(packed, platform_place_g_program_owner);
+            return;
+        }
+        batch.packed = packed;
+        (void)read->each(count, tiff_recipe_searched, &batch);
+        platform_cell_released(packed, platform_place_g_program_owner);
+        // the first chunk's settings lead each later search, and a first chunk with none ends the grid
+        if (!hinted)
+        {
+            if (known[index] == 0u)
+            {
+                return;
+            }
+            batch.hint = recipes[index];
+            hinted = 1u;
+        }
+        index += count;
+    }
+}
+
 // The chunks of the page of `plane` read and decoded one at a time, in the page's order. Each chunk's part goes to the
-// scratch, and its kind and first element to `kinds` and `values` at its place in the record's order
+// scratch, and its kind and first element to `kinds` and `values` at its place in the record's order. The workers
+// search the zlib settings of a Deflate page's chunks first, where the read has them
 static int tiff_plane_scanned(TiffFile *file, TiffShardState *read, unsigned long long plane, unsigned char *kinds,
                               unsigned char *values)
 {
@@ -336,6 +446,20 @@ static int tiff_plane_scanned(TiffFile *file, TiffShardState *read, unsigned lon
     tiff_plane_opened(file, read, plane, &page, &offsets, &counts);
     const unsigned long long per_page = page.chunks_across * page.chunks_down;
     const unsigned long long element_bytes = page.element_bytes;
+    const unsigned int deflated = (page.compression == 8ULL) || (page.compression == 32946ULL);
+    const unsigned int searched = (file->reason == NULL) && deflated && (read->each != NULL) && (per_page > 1ULL);
+    DeflateZlibRecipe *const recipes =
+        searched ? (DeflateZlibRecipe *)platform_cell_taken((size_t)per_page * sizeof(DeflateZlibRecipe),
+                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                 : NULL;
+    unsigned char *const known =
+        (recipes != NULL) ? (unsigned char *)platform_cell_cleared((size_t)per_page, 1u, platform_place_g_program_owner,
+                                                                   PLATFORM_TIER_TEMPORARY)
+                          : NULL;
+    if (known != NULL)
+    {
+        tiff_plane_recipes(file, read, &page, offsets, counts, recipes, known);
+    }
     for (unsigned long long index = 0ULL; (file->reason == NULL) && (index < per_page); index += 1ULL)
     {
         unsigned long long rows = 0ULL;
@@ -346,26 +470,48 @@ static int tiff_plane_scanned(TiffFile *file, TiffShardState *read, unsigned lon
             break;
         }
         tiff_derived_chunk(read->scratch.derived, &page, read->scratch.chunk, index, rows, columns);
+        // Each search after the first tries the first chunk's settings first. A chunk that the workers searched
+        // takes their settings
+        read->scratch.recipe_known = (known != NULL) && (known[index] != 0u);
+        if (read->scratch.recipe_known != 0u)
+        {
+            read->scratch.deflate_recipe = recipes[index];
+        }
+        else if (read->hinted != 0u)
+        {
+            read->scratch.deflate_recipe = read->hint;
+        }
         // a Deflate chunk that zlib did not write ends the record, and with it the grid
-        if (!tiff_chunk_record(file, &page, &read->scratch, offsets[index], counts[index], rows, columns) ||
-            (read->scratch.record == 0u))
+        const int recorded = tiff_chunk_record(file, &page, &read->scratch, offsets[index], counts[index], rows,
+                                               columns);
+        read->scratch.recipe_known = 0u;
+        if (!recorded || (read->scratch.record == 0u))
         {
             break;
+        }
+        if (deflated && (read->hinted == 0u))
+        {
+            read->hint = read->scratch.deflate_recipe;
+            read->hinted = 1u;
         }
         const unsigned long long chunk = (plane * per_page) + index;
         unsigned char *const value = &values[chunk * element_bytes];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value, .src = read->scratch.chunk, .bytes = (size_t)element_bytes);
+        // a row holds one value where its first element is the value and each element after it equals the one before
+        const size_t row_bytes = (size_t)(columns * element_bytes);
         unsigned int constant = 1u;
         for (unsigned long long line = 0ULL; constant && (line < rows); line += 1ULL)
         {
             const unsigned char *const source = &read->scratch.chunk[line * page.chunk_width * element_bytes];
-            for (unsigned long long at = 0ULL; constant && (at < (columns * element_bytes)); at += 1ULL)
-            {
-                constant = source[at] == value[at % element_bytes];
-            }
+            constant = (EMBED_CALL(memor.cmp, MemoriaCfg, .src = source, .other = value,
+                                   .bytes = (size_t)element_bytes) == 0) &&
+                       (EMBED_CALL(memor.cmp, MemoriaCfg, .src = source + element_bytes, .other = source,
+                                   .bytes = row_bytes - (size_t)element_bytes) == 0);
         }
         kinds[chunk] = (unsigned char)(constant ? TIFF_GRID_CONSTANT : TIFF_GRID_CRYSTAL);
     }
+    platform_cell_released(known, platform_place_g_program_owner);
+    platform_cell_released(recipes, platform_place_g_program_owner);
     platform_cell_released(offsets, platform_place_g_program_owner);
     platform_cell_released(counts, platform_place_g_program_owner);
     return file->reason == NULL;
@@ -408,6 +554,7 @@ long tiff_shard_side(const TiffShardRequest *request)
     TiffFile *const file = &read.file;
     unsigned int alike = 0u;
     tiff_open(file, request->path, NULL, request->tools);
+    read.each = request->tools->each;
     tiff_shard_pages(file, &read.first, &read.chain, &read.layout, &alike);
     // Only chunks the bridge writes again take a grid, and only where every page cuts them alike. One tile must also
     // hold less than the whole array
@@ -683,7 +830,7 @@ static int tiff_writer_grid(TiffShardWriter *writer, const TiffRecord *record)
 }
 
 long tiff_shard_begun(TiffShardWriter *writer, const EngineSideBytes *side, TiffShardSink sink, void *context,
-                      EngineError *error)
+                      EngineEach each, EngineError *error)
 {
     if ((writer == NULL) || (error == NULL))
     {
@@ -767,12 +914,209 @@ long tiff_shard_begun(TiffShardWriter *writer, const EngineSideBytes *side, Tiff
     }
     writer->side = side;
     writer->sink = sink;
+    state->each = each;
     writer->context = context;
     return 0L;
 }
 
+// A tile's walk of one page. It holds the page's table of chunks, the tile's elements or its one value, and the
+// tile's place
+typedef struct
+{
+    const TiffPage *page;
+    const unsigned long long *offsets;
+    const unsigned long long *counts;
+    const unsigned char *elements;
+    const unsigned char *value;
+    unsigned long long plane;
+    unsigned long long row;
+    unsigned long long column;
+    unsigned long long rows;
+    unsigned long long columns;
+} TiffTileWalk;
+
+// The chunk's image samples into `target`, row by row: the tile's elements, or its one value
+static void tiff_chunk_filled(const TiffTileWalk *walk, const TiffTileChunk *chunk, unsigned char *target)
+{
+    const unsigned long long element_bytes = walk->page->element_bytes;
+    for (unsigned long long line = 0ULL; line < chunk->rows; line += 1ULL)
+    {
+        unsigned char *const row = &target[line * walk->page->chunk_width * element_bytes];
+        if (walk->elements != NULL)
+        {
+            const unsigned long long place =
+                (((walk->plane * walk->rows) + chunk->tile_row + line) * walk->columns) + chunk->tile_column;
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = row, .src = &walk->elements[place * element_bytes],
+                       .bytes = (size_t)(chunk->columns * element_bytes));
+            continue;
+        }
+        for (unsigned long long sample = 0ULL; sample < chunk->columns; sample += 1ULL)
+        {
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &row[sample * element_bytes], .src = walk->value,
+                       .bytes = (size_t)element_bytes);
+        }
+    }
+}
+
+// The chunk that the bridge wrote, its `bytes` at `out` with their CRC-32, kept as a piece and given to the sink
+static int tiff_piece_put(TiffShardWriter *writer, unsigned long long offset, const unsigned char *out,
+                          unsigned long long bytes, unsigned long long crc)
+{
+    TiffShardState *const state = writer->state;
+    TiffFile *const file = &state->file;
+    if (state->piece_count >= state->piece_capacity)
+    {
+        return tiff_fail(file, "the tiles write more chunks than the file holds");
+    }
+    state->pieces[state->piece_count] = (TiffPiece){offset, bytes, crc};
+    state->piece_count += 1ULL;
+    if ((writer->sink != NULL) && !writer->sink(writer->context, offset, out, bytes))
+    {
+        return tiff_fail(file, "the sink refused a chunk");
+    }
+    return file->reason == NULL;
+}
+
+// One chunk written on the main thread through the state's scratch. Where `derive` is 1, the first derived level
+// takes the chunk's samples before the encode turns them to the file's order
+static int tiff_chunk_written(TiffShardWriter *writer, const TiffTileWalk *walk, const TiffTileChunk *chunk,
+                              unsigned int derive)
+{
+    TiffShardState *const state = writer->state;
+    TiffFile *const file = &state->file;
+    const TiffPage *const page = walk->page;
+    const unsigned long long bytes = walk->counts[chunk->index];
+    const unsigned long long per_page = page->chunks_across * page->chunks_down;
+    if (!tiff_reserve(file, &state->scratch.chunk, &state->scratch.chunk_capacity,
+                      page->chunk_width * page->chunk_height * page->element_bytes) ||
+        !tiff_reserve(file, &state->out, &state->out_capacity, bytes + 1ULL))
+    {
+        return 0;
+    }
+    tiff_chunk_filled(walk, chunk, state->scratch.chunk);
+    state->scratch.parts_in_at = state->part_at[(walk->plane * per_page) + chunk->index];
+    if (derive != 0u)
+    {
+        tiff_derived_chunk(state->scratch.derived, page, state->scratch.chunk, chunk->index, chunk->rows,
+                           chunk->columns);
+    }
+    return tiff_chunk_encode(file, page, &state->scratch, state->out, bytes, chunk->rows, chunk->columns) &&
+           tiff_piece_put(writer, walk->offsets[chunk->index], state->out, bytes, zip_crc32(state->out, bytes));
+}
+
+// One chunk of a batch on the workers: its samples, where its stream goes, its place and its part, and what the
+// encode gave
+typedef struct
+{
+    unsigned char *chunk;
+    unsigned char *out;
+    TiffTileChunk place;
+    unsigned long long part_at;
+    unsigned long long crc;
+    unsigned int done;
+} TiffChunkJob;
+
+// A batch of a tile's chunks, which the workers encode at once. Each encode reads the file and the parts, and writes
+// only its own job
+typedef struct
+{
+    const TiffFile *file;
+    const TiffPage *page;
+    const TiffScratch *scratch;
+    const unsigned long long *counts;
+    unsigned long long capacity;
+    TiffChunkJob jobs[TIFF_BATCH_CHUNKS];
+} TiffEncodeBatch;
+
+// The encode of one job, on a worker, through a scratch and a file of its own. A job that fails keeps 0 in `done`
+static int tiff_chunk_encoded(void *context, unsigned long long item)
+{
+    // Explicit cast takes the pointer that the batch gave as the batch
+    TiffEncodeBatch *const batch = (TiffEncodeBatch *)context;
+    TiffChunkJob *const job = &batch->jobs[item];
+    const unsigned long long bytes = batch->counts[job->place.index];
+    TiffFile file = *batch->file;
+    TiffScratch scratch;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &scratch, .bytes = sizeof(scratch), .val = 0);
+    scratch.chunk = job->chunk;
+    scratch.chunk_capacity = batch->capacity;
+    scratch.write = 1u;
+    scratch.parts_in = batch->scratch->parts_in;
+    scratch.parts_in_bytes = batch->scratch->parts_in_bytes;
+    scratch.parts_in_at = job->part_at;
+    job->done = (unsigned int)tiff_chunk_encode(&file, batch->page, &scratch, job->out, bytes, job->place.rows,
+                                                job->place.columns);
+    job->crc = (job->done != 0u) ? zip_crc32(job->out, bytes) : 0ULL;
+    // the job owns the samples, and the scratch gives back any cell of its own
+    scratch.chunk = NULL;
+    tiff_scratch_release(&scratch);
+    return 1;
+}
+
+// The tile's chunks from `at` on, `count` of them at max, written on the workers at once. The main thread fills each
+// chunk and adds it to the first derived level in turn. It then hands the streams to the sink in turn, and writes a
+// chunk that a worker failed again on its own. The answer is the chunks it wrote, 0 where the pool has no room
+static unsigned long long tiff_chunks_batched(TiffShardWriter *writer, const TiffTileWalk *walk, unsigned long long at,
+                                              unsigned long long count, TiffEncodeBatch *batch)
+{
+    TiffShardState *const state = writer->state;
+    TiffFile *const file = &state->file;
+    const TiffPage *const page = walk->page;
+    const unsigned long long per_page = page->chunks_across * page->chunks_down;
+    const unsigned long long capacity = page->chunk_width * page->chunk_height * page->element_bytes;
+    // each job's cells, its samples and then its stream, in one temporary cell. A count the pool refuses goes down
+    // by half
+    unsigned char *cell = NULL;
+    while ((cell == NULL) && (count != 0ULL))
+    {
+        unsigned long long total = 0ULL;
+        for (unsigned long long item = 0ULL; item < count; item += 1ULL)
+        {
+            tiff_tile_chunk(page, walk->row, walk->column, walk->columns, at + item, &batch->jobs[item].place);
+            total += capacity + walk->counts[batch->jobs[item].place.index] + 1ULL;
+        }
+        cell = (unsigned char *)platform_cell_taken((size_t)total + 1u, platform_place_g_program_owner,
+                                                    PLATFORM_TIER_TEMPORARY);
+        count = (cell != NULL) ? count : (count / 2ULL);
+    }
+    if (cell == NULL)
+    {
+        return 0ULL;
+    }
+    unsigned long long put = 0ULL;
+    for (unsigned long long item = 0ULL; item < count; item += 1ULL)
+    {
+        TiffChunkJob *const job = &batch->jobs[item];
+        job->chunk = &cell[put];
+        job->out = &cell[put + capacity];
+        put += capacity + walk->counts[job->place.index] + 1ULL;
+        job->done = 0u;
+        job->part_at = state->part_at[(walk->plane * per_page) + job->place.index];
+        tiff_chunk_filled(walk, &job->place, job->chunk);
+        tiff_derived_chunk(state->scratch.derived, page, job->chunk, job->place.index, job->place.rows,
+                           job->place.columns);
+    }
+    batch->file = file;
+    batch->page = page;
+    batch->scratch = &state->scratch;
+    batch->counts = walk->counts;
+    batch->capacity = capacity;
+    (void)state->each(count, tiff_chunk_encoded, batch);
+    for (unsigned long long item = 0ULL; (file->reason == NULL) && (item < count); item += 1ULL)
+    {
+        const TiffChunkJob *const job = &batch->jobs[item];
+        const unsigned long long index = job->place.index;
+        (void)((job->done != 0u)
+                   ? tiff_piece_put(writer, walk->offsets[index], job->out, walk->counts[index], job->crc)
+                   : tiff_chunk_written(writer, walk, &job->place, 0u));
+    }
+    platform_cell_released(cell, platform_place_g_program_owner);
+    return count;
+}
+
 // The chunks of the writer's tile on the page of `plane`, each coded again from the tile's elements or its one value.
-// Each goes to the sink and stays as a piece
+// Each goes to the sink and stays as a piece. The chunks of a Deflate page go on the workers a batch at a time, where
+// the writer has them
 static int tiff_tile_written(TiffShardWriter *writer, unsigned long long plane, const unsigned char *elements)
 {
     TiffShardState *const state = writer->state;
@@ -783,61 +1127,29 @@ static int tiff_tile_written(TiffShardWriter *writer, unsigned long long plane, 
     unsigned long long *offsets = NULL;
     unsigned long long *counts = NULL;
     tiff_plane_opened(file, state, plane, &page, &offsets, &counts);
-    unsigned long long row = 0ULL;
-    unsigned long long column = 0ULL;
-    unsigned long long rows = 0ULL;
-    unsigned long long columns = 0ULL;
-    tiff_tile_place(grid, tile, &row, &column, &rows, &columns);
-    const unsigned long long element_bytes = page.element_bytes;
-    const unsigned long long per_page = page.chunks_across * page.chunks_down;
-    const unsigned char *const value = &grid->values[tile * element_bytes];
-    const unsigned long long chunks = (file->reason == NULL) ? tiff_tile_chunks(&page, rows, columns) : 0ULL;
-    for (unsigned long long at = 0ULL; (file->reason == NULL) && (at < chunks); at += 1ULL)
+    TiffTileWalk walk = {&page, offsets, counts, elements, NULL, plane, 0ULL, 0ULL, 0ULL, 0ULL};
+    tiff_tile_place(grid, tile, &walk.row, &walk.column, &walk.rows, &walk.columns);
+    walk.value = &grid->values[tile * page.element_bytes];
+    const unsigned long long chunks =
+        (file->reason == NULL) ? tiff_tile_chunks(&page, walk.rows, walk.columns) : 0ULL;
+    const unsigned int deflated = (page.compression == 8ULL) || (page.compression == 32946ULL);
+    const unsigned int batched = deflated && (state->each != NULL) && (chunks > 1ULL);
+    const unsigned int processors = platform_processors();
+    const unsigned long long most = (processors < TIFF_BATCH_CHUNKS) ? processors : TIFF_BATCH_CHUNKS;
+    TiffEncodeBatch batch;
+    for (unsigned long long at = 0ULL; (file->reason == NULL) && (at < chunks);)
     {
-        TiffTileChunk chunk;
-        tiff_tile_chunk(&page, row, column, columns, at, &chunk);
-        const unsigned long long bytes = counts[chunk.index];
-        if (!tiff_reserve(file, &state->scratch.chunk, &state->scratch.chunk_capacity,
-                          page.chunk_width * page.chunk_height * element_bytes) ||
-            !tiff_reserve(file, &state->out, &state->out_capacity, bytes + 1ULL))
+        const unsigned long long left = chunks - at;
+        unsigned long long done =
+            batched ? tiff_chunks_batched(writer, &walk, at, (left < most) ? left : most, &batch) : 0ULL;
+        if (done == 0ULL)
         {
-            break;
+            TiffTileChunk chunk;
+            tiff_tile_chunk(&page, walk.row, walk.column, walk.columns, at, &chunk);
+            (void)tiff_chunk_written(writer, &walk, &chunk, 1u);
+            done = 1ULL;
         }
-        for (unsigned long long line = 0ULL; line < chunk.rows; line += 1ULL)
-        {
-            unsigned char *const target = &state->scratch.chunk[line * page.chunk_width * element_bytes];
-            if (elements != NULL)
-            {
-                const unsigned long long place =
-                    (((plane * rows) + chunk.tile_row + line) * columns) + chunk.tile_column;
-                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = target, .src = &elements[place * element_bytes],
-                           .bytes = (size_t)(chunk.columns * element_bytes));
-                continue;
-            }
-            for (unsigned long long sample = 0ULL; sample < chunk.columns; sample += 1ULL)
-            {
-                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &target[sample * element_bytes], .src = value,
-                           .bytes = (size_t)element_bytes);
-            }
-        }
-        state->scratch.parts_in_at = state->part_at[(plane * per_page) + chunk.index];
-        // the encode turns the samples to the file's order, and so the first derived level takes them first
-        tiff_derived_chunk(state->scratch.derived, &page, state->scratch.chunk, chunk.index, chunk.rows, chunk.columns);
-        if (!tiff_chunk_encode(file, &page, &state->scratch, state->out, bytes, chunk.rows, chunk.columns))
-        {
-            break;
-        }
-        if (state->piece_count >= state->piece_capacity)
-        {
-            tiff_fail(file, "the tiles write more chunks than the file holds");
-            break;
-        }
-        state->pieces[state->piece_count] = (TiffPiece){offsets[chunk.index], bytes, zip_crc32(state->out, bytes)};
-        state->piece_count += 1ULL;
-        if ((writer->sink != NULL) && !writer->sink(writer->context, offsets[chunk.index], state->out, bytes))
-        {
-            tiff_fail(file, "the sink refused a chunk");
-        }
+        at += done;
     }
     platform_cell_released(offsets, platform_place_g_program_owner);
     platform_cell_released(counts, platform_place_g_program_owner);

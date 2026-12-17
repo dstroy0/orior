@@ -168,8 +168,8 @@ const char *entry_phase_name(EntryPhase phase)
     return ((unsigned int)phase < (unsigned int)ENTRY_PHASE_COUNT) ? s_phase_names[phase] : "";
 }
 
-// the workers a run of items takes: the whole processors tessera_run passed on ($TESSERA_RUN_PROCESSORS), 1 where it
-// names none, and never more than the items
+// the workers a run of items takes: $TESSERA_RUN_PROCESSORS where tessera_run passed it on, else the machine's
+// processors, and never more than the items
 static unsigned long long entry_each_workers(unsigned long long items)
 {
     char named_text[PLATFORM_ENVIRONMENT_BYTES];
@@ -181,7 +181,8 @@ static unsigned long long entry_each_workers(unsigned long long items)
             ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = named, .end = &end, .base = 10)
             : 0ULL;
     const unsigned long long workers =
-        ((requested_workers != 0ULL) && (end != NULL) && (*end == '\0')) ? requested_workers : 1ULL;
+        ((requested_workers != 0ULL) && (end != NULL) && (*end == '\0')) ? requested_workers
+                                                                       : (unsigned long long)platform_processors();
     return (workers < items) ? workers : items;
 }
 
