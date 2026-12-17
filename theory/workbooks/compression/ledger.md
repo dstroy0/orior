@@ -1684,3 +1684,58 @@ The seal adds 28,268,080 bytes, about an eighth of the crystals. With its seal, 
 On the Pi, with the fuzzer on other cores, arto encodes the 15 in 346,242 ms and decodes them in 157,364 ms. JPEG XL takes 62,861 ms at effort 7 and 687,312 ms at effort 9, and JPEG-LS 6,181 ms.
 
 Status: measured. The loss to the seal and the speed against JPEG XL e7 are open.
+
+## Frames apart, or the whole tower: each crystal can keep the smaller (R3)
+
+The entry on the lift on t and z above found its gain and its cost both large. `coder_split.c` now codes each lattice two more ways:
+
+- D: each (y, x) frame lifted as a tower of its own, coded with a model and a range of its own. A crystal's planes code this way, and so D needs no change to the tower, the coder or the device. The listing would hand them an extent of `{t z, 1, y, x}` with `t z` planes.
+- E: the same lift, with one model and one range over all the frames.
+
+| set | A, the whole tower | C, y and x alone | D, frames apart | E, one model | the smaller of A and D |
+|---|---|---|---|---|---|
+| organoid level 0, channel 0 | 32,907,532 | 32,089,005 | 32,107,354 | 32,108,452 | D, 800,178 under A |
+| sdss_cube | 3,892,206 | 3,813,369 | 3,810,846 | 3,813,135 | D, 81,360 under A |
+| ct_torso | 14,089,211 | 15,771,140 | 15,844,177 | 15,806,971 | A |
+| keck_lris | 22,362,826 | 23,035,088 | 23,038,527 | 23,066,660 | A |
+| jwst_nircam | 49,971,186 | 70,477,304 | 70,951,418 | 71,224,127 | A |
+| ccd_light | 26,086,094 | 25,783,747 | 25,769,191 | 25,797,390 | D, 316,903 under A |
+| hst_acs | 57,815,614 | 50,479,387 | 50,289,517 | 50,404,526 | D, 7,526,097 under A |
+| emri_small.dcm | 33,440 | 34,725 | 35,362 | 34,394 | A |
+| eCT_Supplemental.dcm | 114,310 | 94,868 | 96,137 | 95,778 | D, 18,173 under A |
+| OBXXXX1A_2frame.dcm | 103,154 | 67,790 | 66,868 | 66,979 | D, 36,286 under A |
+| US-MONO2-8-8x-execho.dcm | 71,730 | 72,378 | 71,944 | 71,025 | A |
+| GE_DLX-8-MONO2-Multiframe.dcm | 4,246,233 | 4,374,956 | 4,380,637 | 4,371,481 | A |
+| MR-MONO2-8-16x-heart.dcm | 382,916 | 404,803 | 405,721 | 402,989 | A |
+| NM-MONO2-16-13x-heart.dcm | 12,025 | 12,206 | 12,647 | 12,012 | A |
+
+D comes within 474,114 bytes of C on every set, and under it on 5. A crystal that keeps the smaller of A and D gains 8,778,997 bytes on these 14 sets. E against D moves by at most 272,709 bytes, and it is larger on the 4 largest sets. One model over frames apart thus earns no change to the coder.
+
+The DICOM files here are the multi-frame files of the entry on bare DICOM files. A reader that puts every frame on z makes four of them larger. The first frame alone gave less, with the other frames in the construction set. With the smaller of A and D, two stay larger: MR-MONO2-8-16x-heart (382,916 against 322,525) and OBXXXX1A_2frame (66,868 against 57,935). The construction set's byte coder thus beats the tower on their frames.
+
+Status: measured. The choice is not in arto. The read of every frame waits on the coder, and so it is not in arto either.
+
+## Where uniform noise grows: the lift, then the coder (R6)
+
+`floors_probe.c` lifts a lattice through the host tower over 0 to 6 floors (`tower_host_lift_by`), and codes each in one walk with one model. In bytes:
+
+| image | samples | 0 floors | 1 floor | 6 floors |
+|---|---|---|---|---|
+| noise16 | 8,388,608 | 8,443,556 | 8,597,694 | 8,605,962 |
+| noise12 | 8,388,608 | 6,344,799 | 6,488,192 | 6,497,613 |
+| shifted | 8,388,608 | 7,150,137 | 3,342,271 | 2,068,738 |
+| ramp | 8,388,608 | 6,866,805 | 1,766,428 | 10,816 |
+| nightshot iso 1600 | 14,751,744 | 11,929,225 | 11,165,249 | 10,964,661 |
+| flower foveon | 6,858,432 | 5,468,943 | 4,498,398 | 4,170,314 |
+| big tree | 55,400,800 | 47,473,601 | 41,830,101 | 40,437,984 |
+
+On the photos each floor takes bytes away. On uniform noise each floor adds bytes: the lift of noise16 costs 162,406 over no lift. Without its lift, noise12 codes in 6,344,799 bytes, under brotli's 6,355,435, the smallest of the generated set's table. Without its lift, noise16 still codes 54,948 bytes over its samples.
+
+An adaptive model pays this on values that it cannot predict. A count of floors that each crystal chooses takes away the first cost. Only a crystal that stores its samples as they are takes away the second.
+
+Two other tests of the generated set:
+
+- Every sample of shifted is a multiple of 16. Divided by 16 first, it codes in 570,091 bytes at 6 floors, against 2,068,738. JPEG XL e9 takes 546,246.
+- Each value of palette and of labels mapped to its rank among the values gives 5,097,182 and 535,284 bytes, against 8,193,245 and 1,030,736. xz takes 811,428 and 63,256. The byte coders find runs of equal values, which the tower does not model. The ranks alone thus do not close the gap.
+
+Status: measured. A count of floors for each crystal, a stored crystal and a common factor are not in arto.
