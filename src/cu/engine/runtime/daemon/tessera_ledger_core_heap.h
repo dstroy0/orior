@@ -18,6 +18,7 @@
 #include "tessera_ledger.h"
 
 #include "embed_types.h"
+#include "memoria_operor/memoria_operor.h"
 
 #if defined(__CUDACC__)
 #define TESSERA_CORE __host__ __device__ static inline
@@ -50,12 +51,8 @@ TESSERA_CORE unsigned long long tessera_core_sum(unsigned long long left, unsign
 // 1 where two signums are the same byte for byte
 TESSERA_CORE int tessera_core_signum_same(const EngineSignum *left, const EngineSignum *right)
 {
-    int same = 1;
-    for (unsigned int at = 0u; at < ENGINE_SIGNUM_BYTES; at += 1u)
-    {
-        same = same && (left->bytes[at] == right->bytes[at]);
-    }
-    return same;
+    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = left->bytes, .other = right->bytes, .bytes = ENGINE_SIGNUM_BYTES) ==
+           0;
 }
 
 // the arrays that a call of `type` on a ledger can take:

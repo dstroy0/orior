@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #include "../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
 #include "tessera_text.h"
 
@@ -52,12 +53,52 @@ int tessera_text_staged(VerbaLinea *line, const char *text)
     return 1;
 }
 
+// The hex calls move a piece of up to eight bytes as one word, the first byte the most significant
+#define TESSERA_HEX_PIECE 8u
+_Alignas(8) static const char s_tessera_hex_digits[] = "0123456789abcdef";
+
 void tessera_bytes_hex(VerbaLinea *line, const unsigned char *bytes, unsigned int count)
 {
-    for (unsigned int byte = 0u; byte < count; byte += 1u)
+    for (unsigned int at = 0u; at < count; at += TESSERA_HEX_PIECE)
     {
-        mmgr_line_hex(line, bytes[byte], 2u);
+        const unsigned int piece = ((count - at) < TESSERA_HEX_PIECE) ? (count - at) : TESSERA_HEX_PIECE;
+        // a short piece sits at the low end of the word, and the bytes above it stay zero
+        unsigned char wide[TESSERA_HEX_PIECE] = {0u};
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &wide[TESSERA_HEX_PIECE - piece], .src = &bytes[at], .bytes = piece);
+        mmgr_line_hex(line, EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = wide, .width = MMGR_ENDIAN_64),
+                      2u * piece);
     }
+}
+
+size_t tessera_hex_span(const char *text, size_t cap)
+{
+    return EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = cap, .other = s_tessera_hex_digits);
+}
+
+unsigned long long tessera_hex_value(const char *text, unsigned int digits)
+{
+    // the copy ends the digits, so that the conversion reads no byte after them
+    char piece[(2u * TESSERA_HEX_PIECE) + 1u];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = piece, .src = text, .bytes = digits);
+    piece[digits] = '\0';
+    return EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = piece, .end = NULL, .base = 16u);
+}
+
+int tessera_hex_bytes(const char *text, unsigned char *bytes, unsigned int count)
+{
+    if (tessera_hex_span(text, 2u * (size_t)count) != (2u * (size_t)count))
+    {
+        return 0;
+    }
+    for (unsigned int at = 0u; at < count; at += TESSERA_HEX_PIECE)
+    {
+        const unsigned int piece = ((count - at) < TESSERA_HEX_PIECE) ? (count - at) : TESSERA_HEX_PIECE;
+        unsigned char wide[TESSERA_HEX_PIECE];
+        (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = wide,
+                         .val = tessera_hex_value(&text[2u * at], 2u * piece), .width = MMGR_ENDIAN_64);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bytes[at], .src = &wide[TESSERA_HEX_PIECE - piece], .bytes = piece);
+    }
+    return 1;
 }
 
 // the value of the variable `name` in `out` of PLATFORM_ENVIRONMENT_BYTES, or NULL where it holds none or an empty one

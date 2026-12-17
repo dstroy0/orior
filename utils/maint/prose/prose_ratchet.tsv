@@ -866,7 +866,6 @@ utils/test/src/cu/engine/runtime/daemon/tessera_burn.c	1
 utils/test/src/cu/engine/runtime/daemon/tessera_crossing_test.sh	1
 utils/test/src/cu/engine/runtime/daemon/tessera_run_test.sh	2
 utils/test/src/cu/engine/runtime/daemon/tessera_socket_probe.c	2
-utils/test/src/cu/engine/runtime/daemon/tessera_test.cu	5
 utils/test/src/cu/engine/runtime/daemon/tessera_test.sh	1
 utils/test/src/cu/engine/runtime/device_pool/device_pool_test.cu	11
 utils/test/src/cu/engine/runtime/obsignatio/obsignatio_job_test.sh	2

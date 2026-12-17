@@ -4,6 +4,7 @@
 #include "../../platform/platform.h"
 #include "krep_internal.h"
 #include "memoria_operor/memoria_operor.h"
+#include "../../../src/cu/engine/analysis/compression/kcr_codec.h"
 
 static int krep_host_little(void)
 {
@@ -194,15 +195,143 @@ static unsigned long long krep_member_words(unsigned long long leaves)
     return (leaves != 0ULL) ? ((6ULL * leaves) + 2ULL) : 0ULL;
 }
 
-static unsigned long long krep_seal_nodes(const EngineSeal *seal)
+
+// A coded part goes behind its length, 7 bits a byte, the low bits first. The seal's lane nodes and chunk leaves each
+// go as the code of a run of signa (kcr_signa.c). The nodes repeat where the samples repeat, and the code holds each
+// distinct node once. The construction set's members go as the code of a run of bytes (kcr_bytes.c)
+#define KREP_LENGTH_BYTES 10u
+
+// the bytes of `value` as a length
+static unsigned long long krep_length_bytes(unsigned long long value)
 {
-    return ENGINE_SEAL_ROOTS + seal->lane_count + seal->chunk_count;
+    unsigned long long bytes = 1ULL;
+    for (unsigned long long rest = value >> 7u; rest != 0ULL; rest >>= 7u)
+    {
+        bytes += 1ULL;
+    }
+    return bytes;
 }
 
-unsigned long long krep_crystal_bytes(const EngineStream *stream, const EngineSeal *seal)
+// `value` as a length on the line. 1, or 0 where the put fails
+static int krep_length_put(VerbaLinea *line, unsigned long long value)
 {
-    return KREP_HEAD_BYTES + (8ULL * KREP_CRYSTAL_HEAD_WORDS) + (ENGINE_SIGNUM_BYTES * krep_seal_nodes(seal)) +
-           (8ULL * stream->chunks) + (4ULL * ((stream->bits + 31ULL) / 32ULL));
+    unsigned char head[KREP_LENGTH_BYTES];
+    unsigned long long at = 0ULL;
+    for (unsigned long long rest = value; at < KREP_LENGTH_BYTES; rest >>= 7u)
+    {
+        head[at] = (unsigned char)((rest & 0x7FULL) | ((rest >= 0x80ULL) ? 0x80ULL : 0ULL));
+        at += 1ULL;
+        if (rest < 0x80ULL)
+        {
+            break;
+        }
+    }
+    return krep_bytes_write(line, head, (size_t)at) != 0;
+}
+
+// One number from the read's place into `value`, 7 bits a byte. 1, or 0 where it runs past the file or past
+// KREP_LENGTH_BYTES
+static int krep_number_read(KrepFileRead *read, unsigned long long *value)
+{
+    unsigned long long number = 0ULL;
+    int ended = 0;
+    for (unsigned int part = 0u; (part < KREP_LENGTH_BYTES) && !ended && (read->at < read->size); part += 1u)
+    {
+        const unsigned char byte = read->bytes[read->at];
+        read->at += 1ULL;
+        number |= (unsigned long long)(byte & 0x7Fu) << (7u * part);
+        ended = (byte & 0x80u) == 0u;
+    }
+    *value = number;
+    return ended;
+}
+
+// one length from the read's place into `value`: 1, or 0 where it does not read or the bytes it counts pass the file
+static int krep_length_read(KrepFileRead *read, unsigned long long *value)
+{
+    return krep_number_read(read, value) && (*value <= krep_remaining(read));
+}
+
+// The words of a head, each as a number of 7 bits a byte. A head's words are mostly small, and so its numbers take few
+// bytes. These calls put them, read them and count their bytes
+static int krep_numbers_put(VerbaLinea *line, const unsigned long long *numbers, size_t count)
+{
+    int ok = 1;
+    for (size_t at = 0u; ok && (at < count); at += 1u)
+    {
+        ok = krep_length_put(line, numbers[at]);
+    }
+    return ok;
+}
+
+static int krep_numbers_read(KrepFileRead *read, unsigned long long *numbers, size_t count)
+{
+    int ok = 1;
+    for (size_t at = 0u; ok && (at < count); at += 1u)
+    {
+        ok = krep_number_read(read, &numbers[at]);
+    }
+    return ok;
+}
+
+static unsigned long long krep_numbers_bytes(const unsigned long long *numbers, size_t count)
+{
+    unsigned long long bytes = 0ULL;
+    for (size_t at = 0u; at < count; at += 1u)
+    {
+        bytes += krep_length_bytes(numbers[at]);
+    }
+    return bytes;
+}
+
+// The code of `count` signa into a temporary cell, `*code`, which the caller gives back. The answer is its length, or
+// ~0 where the pool refuses a cell or the code passes its bound
+static unsigned long long krep_signa_coded(const EngineSignum *signa, unsigned long long count, unsigned char **code)
+{
+    const unsigned long long bound = kcr_signa_bound(count);
+    *code = (unsigned char *)platform_cell_taken((size_t)bound, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (*code == NULL)
+    {
+        return ~0ULL;
+    }
+    // Explicit cast reads the signa as their bytes
+    const unsigned long long length = kcr_signa_encode((const unsigned char *)signa, count, *code, bound);
+    return (length <= bound) ? length : ~0ULL;
+}
+
+// the bytes of the coded run of `count` signa behind its length, or 0 where the code fails
+static unsigned long long krep_signa_bytes(const EngineSignum *signa, unsigned long long count)
+{
+    unsigned char *code = NULL;
+    const unsigned long long length = krep_signa_coded(signa, count, &code);
+    platform_cell_released(code, platform_place_g_program_owner);
+    return (length != ~0ULL) ? (krep_length_bytes(length) + length) : 0ULL;
+}
+
+// The coded run of `count` signa behind its length, put on the line. 1, or 0 where the code or the put fails
+static int krep_signa_put(VerbaLinea *line, const EngineSignum *signa, unsigned long long count)
+{
+    unsigned char *code = NULL;
+    const unsigned long long length = krep_signa_coded(signa, count, &code);
+    const int ok = (length != ~0ULL) && krep_length_put(line, length) &&
+                   (krep_bytes_write(line, code, (size_t)length) != 0);
+    platform_cell_released(code, platform_place_g_program_owner);
+    return ok;
+}
+
+// `count` signa into `signa` from the coded run at the read's place, behind its length. 1, or 0 where the length or
+// the code runs past the file, or the code does not decode
+static int krep_signa_read(KrepFileRead *read, EngineSignum *signa, unsigned long long count)
+{
+    unsigned long long length = 0ULL;
+    if (!krep_length_read(read, &length))
+    {
+        return 0;
+    }
+    // Explicit cast writes the signa as their bytes
+    const int ok = kcr_signa_decode(&read->bytes[read->at], length, (unsigned char *)signa, count);
+    read->at += length;
+    return ok;
 }
 
 static void krep_crystal_head_words(const EngineStream *stream, const EngineSeal *seal,
@@ -222,23 +351,60 @@ static void krep_crystal_head_words(const EngineStream *stream, const EngineSeal
     head[KREP_HEAD_PARENT_CHANNEL] = stream->parent.channel;
 }
 
+unsigned long long krep_crystal_bytes(const EngineStream *stream, const EngineSeal *seal)
+{
+    const unsigned long long lanes = krep_signa_bytes(seal->lane_nodes, seal->lane_count);
+    const unsigned long long chunks = krep_signa_bytes(seal->chunk_leaves, seal->chunk_count);
+    if ((lanes == 0ULL) || (chunks == 0ULL))
+    {
+        return 0ULL;
+    }
+    unsigned long long head[KREP_CRYSTAL_HEAD_WORDS];
+    krep_crystal_head_words(stream, seal, head);
+    return KREP_HEAD_BYTES + krep_numbers_bytes(head, KREP_CRYSTAL_HEAD_WORDS) +
+           (ENGINE_SIGNUM_BYTES * ENGINE_SEAL_ROOTS) + lanes + chunks + (4ULL * ((stream->bits + 31ULL) / 32ULL));
+}
+
+
 static int krep_seal_write(VerbaLinea *crystal, const EngineSeal *seal, EngineError *error)
 {
     return KREP_IO(krep_bytes_write(crystal, seal->roots, sizeof(EngineSignum) * ENGINE_SEAL_ROOTS) != 0, seal->roots,
                    error) &&
-           KREP_IO(krep_bytes_write(crystal, seal->lane_nodes, sizeof(EngineSignum) * (size_t)seal->lane_count) != 0,
-                   seal->lane_nodes, error) &&
-           KREP_IO(krep_bytes_write(crystal, seal->chunk_leaves, sizeof(EngineSignum) * (size_t)seal->chunk_count) != 0,
-                   seal->chunk_leaves, error);
+           KREP_IO(krep_signa_put(crystal, seal->lane_nodes, seal->lane_count) != 0, seal->lane_nodes, error) &&
+           KREP_IO(krep_signa_put(crystal, seal->chunk_leaves, seal->chunk_count) != 0, seal->chunk_leaves, error);
+}
+
+// the lane nodes of `extent`: its rows, its planes, its volumes and one for the lanes, as the seal counts them. 0 for
+// an empty extent, or for one past 2^42 lanes
+static unsigned long long krep_lane_nodes(const unsigned long long head[KREP_CRYSTAL_HEAD_WORDS])
+{
+    const unsigned long long *const extent = &head[KREP_HEAD_EXTENT];
+    unsigned long long lanes = 1ULL;
+    for (unsigned int axis = 0u; axis < 4u; axis += 1u)
+    {
+        if ((extent[axis] == 0ULL) || (extent[axis] > (1ULL << 42u)) || (lanes > ((1ULL << 42u) / extent[axis])))
+        {
+            return 0ULL;
+        }
+        lanes *= extent[axis];
+    }
+    const unsigned long long volumes = extent[0];
+    const unsigned long long planes = volumes * extent[1];
+    const unsigned long long rows = planes * extent[2];
+    return rows + planes + volumes + 1ULL;
 }
 
 int krep_seal_read(KrepFileRead *crystal, const unsigned long long head[KREP_CRYSTAL_HEAD_WORDS], EngineSeal *seal,
                    EngineError *error)
 {
-    // the head bounds the lane nodes by 3 lanes + 1 and the chunks by the lanes, each below 2^42. Their signa fit the
-    // bytes left before the reader asks the pool for cells of their count
-    const unsigned long long nodes = ENGINE_SEAL_ROOTS + head[KREP_HEAD_LANE_NODES] + head[KREP_HEAD_CHUNKS];
-    if (!KREP_CHECK(nodes <= (krep_remaining(crystal) / ENGINE_SIGNUM_BYTES), head, error, ENGINE_ERROR_LOGIC))
+    // The extent gives the count of the lane nodes, and the bits give the chunks. The bits fit the bytes left, and the
+    // head's extent is below 2^42 lanes. Thus the reader asks the pool for cells of a count that the file bounds
+    const unsigned long long bits = head[KREP_HEAD_BITS];
+    const int counted =
+        (head[KREP_HEAD_LANE_NODES] == krep_lane_nodes(head)) && (head[KREP_HEAD_LANE_NODES] != 0ULL) &&
+        ((bits / 8ULL) <= krep_remaining(crystal)) &&
+        (head[KREP_HEAD_CHUNKS] == ((bits + KREP_CRYSTAL_CHUNK_BITS - 1ULL) / KREP_CRYSTAL_CHUNK_BITS));
+    if (!KREP_CHECK(counted, head, error, ENGINE_ERROR_LOGIC))
     {
         return 0;
     }
@@ -251,10 +417,10 @@ int krep_seal_read(KrepFileRead *crystal, const unsigned long long head[KREP_CRY
     return KREP_CHECK((seal->lane_nodes != NULL) && (seal->chunk_leaves != NULL), seal, error, ENGINE_ERROR_RESOURCE) &&
            KREP_IO(krep_bytes_read(crystal, seal->roots, sizeof(EngineSignum) * ENGINE_SEAL_ROOTS) != 0, seal->roots,
                    error) &&
-           KREP_IO(krep_bytes_read(crystal, seal->lane_nodes, sizeof(EngineSignum) * (size_t)seal->lane_count) != 0,
-                   seal->lane_nodes, error) &&
-           KREP_IO(krep_bytes_read(crystal, seal->chunk_leaves, sizeof(EngineSignum) * (size_t)seal->chunk_count) != 0,
-                   seal->chunk_leaves, error);
+           KREP_CHECK(krep_signa_read(crystal, seal->lane_nodes, seal->lane_count) != 0, seal->lane_nodes, error,
+                      ENGINE_ERROR_LOGIC) &&
+           KREP_CHECK(krep_signa_read(crystal, seal->chunk_leaves, seal->chunk_count) != 0, seal->chunk_leaves, error,
+                      ENGINE_ERROR_LOGIC);
 }
 
 int krep_crystal_put(VerbaLinea *crystal, const EngineStream *stream, const EngineSeal *seal, EngineError *error)
@@ -262,11 +428,14 @@ int krep_crystal_put(VerbaLinea *crystal, const EngineStream *stream, const Engi
     unsigned long long head[KREP_CRYSTAL_HEAD_WORDS];
     krep_crystal_head_words(stream, seal, head);
     const size_t limbs = (size_t)((stream->bits + 31ULL) / 32ULL);
-    return KREP_CHECK(seal->chunk_count == stream->chunks, seal, error, ENGINE_ERROR_REQUEST) &&
+    // the chunks of the stream start at the bits that KREP_CRYSTAL_CHUNK_BITS sets, and the file holds no offset
+    return KREP_CHECK((seal->chunk_count == stream->chunks) &&
+                          (stream->chunks ==
+                           ((stream->bits + KREP_CRYSTAL_CHUNK_BITS - 1ULL) / KREP_CRYSTAL_CHUNK_BITS)),
+                      seal, error, ENGINE_ERROR_REQUEST) &&
            KREP_IO(krep_head_write(crystal, KREP_TYPE_CRYSTAL) != 0, crystal, error) &&
-           KREP_IO(krep_words_write(crystal, head, KREP_CRYSTAL_HEAD_WORDS) != 0, head, error) &&
+           KREP_IO(krep_numbers_put(crystal, head, KREP_CRYSTAL_HEAD_WORDS) != 0, head, error) &&
            krep_seal_write(crystal, seal, error) &&
-           KREP_IO(krep_words_write(crystal, stream->offsets, (size_t)stream->chunks) != 0, stream->offsets, error) &&
            KREP_IO(krep_limbs_write(crystal, stream->stream, limbs) != 0, stream->stream, error);
 }
 
@@ -296,7 +465,7 @@ int krep_crystal_head_from(const void *subject, KrepFileRead *crystal, EngineStr
                .val = 0);
     const int ok = KREP_IO(crystal->bytes != NULL, subject, error) &&
                    KREP_IO(krep_head_read(crystal, KREP_TYPE_CRYSTAL) != 0, crystal, error) &&
-                   KREP_IO(krep_words_read(crystal, head, KREP_CRYSTAL_HEAD_WORDS) != 0, head, error);
+                   KREP_IO(krep_numbers_read(crystal, head, KREP_CRYSTAL_HEAD_WORDS) != 0, head, error);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = stream->extent, .src = &head[KREP_HEAD_EXTENT],
                .bytes = 4u * sizeof(unsigned long long));
     stream->chunks = head[KREP_HEAD_CHUNKS];
@@ -404,22 +573,18 @@ int krep_construction_path(char *out, size_t capacity, const char *crystal)
     return 1;
 }
 
-unsigned long long krep_construction_bytes(const EngineSideBytes *side)
+// the bytes of the set's members before their code: the tables, the names and the side bytes
+static unsigned long long krep_members_raw(const EngineSideBytes *side)
 {
     const unsigned long long leaves = side->leaves;
-    return (leaves != 0ULL) ? (KREP_HEAD_BYTES + (8ULL * KREP_CONSTRUCTION_HEAD_WORDS) +
-                               (8ULL * krep_member_words(leaves)) + side->name_start[leaves] + side->byte_start[leaves])
-                            : 0ULL;
+    return (8ULL * krep_member_words(leaves)) + side->name_start[leaves] + side->byte_start[leaves];
 }
 
-int krep_construction_put(VerbaLinea *out, const EngineSideBytes *side, EngineError *error)
+// The members as they go before their code, put on the line: the tables, the names and the side bytes
+static int krep_members_put(VerbaLinea *out, const EngineSideBytes *side, EngineError *error)
 {
     const size_t leaves = (size_t)side->leaves;
-    const unsigned long long head[KREP_CONSTRUCTION_HEAD_WORDS] = {KREP_CONSTRUCTION_PARENT, side->leaves,
-                                                                   side->byte_start[leaves], side->name_start[leaves]};
-    return KREP_IO(krep_head_write(out, KREP_TYPE_CONSTRUCTION_SET) != 0, out, error) &&
-           KREP_IO(krep_words_write(out, head, KREP_CONSTRUCTION_HEAD_WORDS) != 0, head, error) &&
-           KREP_IO(krep_words_write(out, side->pixel_at, leaves) != 0, side->pixel_at, error) &&
+    return KREP_IO(krep_words_write(out, side->pixel_at, leaves) != 0, side->pixel_at, error) &&
            KREP_IO(krep_words_write(out, side->pixel_stored, leaves) != 0, side->pixel_stored, error) &&
            KREP_IO(krep_words_write(out, side->byte_start, leaves + 1u) != 0, side->byte_start, error) &&
            KREP_IO(krep_words_write(out, side->name_start, leaves + 1u) != 0, side->name_start, error) &&
@@ -427,6 +592,77 @@ int krep_construction_put(VerbaLinea *out, const EngineSideBytes *side, EngineEr
            KREP_IO(krep_words_write(out, side->member_bytes, leaves) != 0, side->member_bytes, error) &&
            KREP_IO(krep_bytes_write(out, side->names, (size_t)side->name_start[leaves]) != 0, side->names, error) &&
            KREP_IO(krep_bytes_write(out, side->bytes, (size_t)side->byte_start[leaves]) != 0, side->bytes, error);
+}
+
+// The code of the members into a temporary cell, `*code`, which the caller gives back. The members lie in a cell
+// above it until the code ends. The answer is the code's length, or ~0 with the error set
+static unsigned long long krep_members_coded(const EngineSideBytes *side, unsigned char **code, EngineError *error)
+{
+    const unsigned long long raw = krep_members_raw(side);
+    const unsigned long long bound = kcr_bytes_bound(raw);
+    *code = (unsigned char *)platform_cell_taken((size_t)bound, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const laid =
+        (*code != NULL) ? (unsigned char *)platform_cell_taken((size_t)raw + 1u, platform_place_g_program_owner,
+                                                               PLATFORM_TIER_TEMPORARY)
+                        : NULL;
+    VerbaLinea line = mmgr_line_over((char *)laid, (size_t)raw + 1u);
+    int ok = KREP_CHECK(laid != NULL, &laid, error, ENGINE_ERROR_RESOURCE) && krep_members_put(&line, side, error) &&
+             KREP_CHECK(mmgr_line_ok(&line) && ((unsigned long long)line.at == raw), &line, error, ENGINE_ERROR_LOGIC);
+    const unsigned long long length = ok ? kcr_bytes_encode(laid, raw, *code, bound) : ~0ULL;
+    ok = ok && KREP_CHECK(length <= bound, code, error, ENGINE_ERROR_RESOURCE);
+    platform_cell_released(laid, platform_place_g_program_owner);
+    return ok ? length : ~0ULL;
+}
+
+// the head of the parent's construction set: its kind, its leaves, its side bytes and its names' bytes
+static void krep_construction_head(const EngineSideBytes *side, unsigned long long head[KREP_CONSTRUCTION_HEAD_WORDS])
+{
+    const size_t leaves = (size_t)side->leaves;
+    head[KREP_CONSTRUCTION_KIND] = KREP_CONSTRUCTION_PARENT;
+    head[KREP_CONSTRUCTION_LEAVES] = side->leaves;
+    head[KREP_CONSTRUCTION_SIDE_BYTES] = side->byte_start[leaves];
+    head[KREP_CONSTRUCTION_NAMES_BYTES] = side->name_start[leaves];
+}
+
+// the bytes of the set's k-file head and its own head's numbers
+static unsigned long long krep_construction_head_bytes(const EngineSideBytes *side)
+{
+    unsigned long long head[KREP_CONSTRUCTION_HEAD_WORDS];
+    krep_construction_head(side, head);
+    return KREP_HEAD_BYTES + krep_numbers_bytes(head, KREP_CONSTRUCTION_HEAD_WORDS);
+}
+
+unsigned long long krep_construction_held(const EngineSideBytes *side)
+{
+    return (side->leaves != 0ULL) ? (krep_construction_head_bytes(side) + krep_members_raw(side)) : 0ULL;
+}
+
+unsigned long long krep_construction_bytes(const EngineSideBytes *side)
+{
+    if (side->leaves == 0ULL)
+    {
+        return 0ULL;
+    }
+    EngineError error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    unsigned char *code = NULL;
+    const unsigned long long length = krep_members_coded(side, &code, &error);
+    platform_cell_released(code, platform_place_g_program_owner);
+    return (length != ~0ULL) ? (krep_construction_head_bytes(side) + krep_length_bytes(length) + length) : 0ULL;
+}
+
+int krep_construction_put(VerbaLinea *out, const EngineSideBytes *side, EngineError *error)
+{
+    unsigned long long head[KREP_CONSTRUCTION_HEAD_WORDS];
+    krep_construction_head(side, head);
+    unsigned char *code = NULL;
+    const unsigned long long length = krep_members_coded(side, &code, error);
+    const int ok = (length != ~0ULL) && KREP_IO(krep_head_write(out, KREP_TYPE_CONSTRUCTION_SET) != 0, out, error) &&
+                   KREP_IO(krep_numbers_put(out, head, KREP_CONSTRUCTION_HEAD_WORDS) != 0, head, error) &&
+                   KREP_IO(krep_length_put(out, length) != 0, out, error) &&
+                   KREP_IO(krep_bytes_write(out, code, (size_t)length) != 0, code, error);
+    platform_cell_released(code, platform_place_g_program_owner);
+    return ok;
 }
 
 int krep_construction_write(const char *path, const EngineSideBytes *side, EngineError *error)
@@ -453,11 +689,43 @@ int krep_construction_counted(const KrepFileRead *read, unsigned long long *leav
     unsigned long long head[KREP_CONSTRUCTION_HEAD_WORDS] = {0ULL, 0ULL, 0ULL, 0ULL};
     const int ok = KREP_IO(peek.bytes != NULL, read, error) &&
                    KREP_IO(krep_head_read(&peek, KREP_TYPE_CONSTRUCTION_SET) != 0, read, error) &&
-                   KREP_IO(krep_words_read(&peek, head, KREP_CONSTRUCTION_HEAD_WORDS) != 0, head, error) &&
+                   KREP_IO(krep_numbers_read(&peek, head, KREP_CONSTRUCTION_HEAD_WORDS) != 0, head, error) &&
                    KREP_CHECK((head[KREP_CONSTRUCTION_KIND] == KREP_CONSTRUCTION_PARENT) &&
                                   (head[KREP_CONSTRUCTION_LEAVES] != 0ULL),
                               head, error, ENGINE_ERROR_LOGIC);
     *leaves = ok ? head[KREP_CONSTRUCTION_LEAVES] : 0ULL;
+    return ok;
+}
+
+// The members of the set from their code at the read's place, behind its length. The code fills one temporary cell
+// of the members' bytes, which the head counts, and the members then read from that cell. 1, or 0 with the error set
+static int krep_members_decoded(KrepFileRead *read, const unsigned long long head[KREP_CONSTRUCTION_HEAD_WORDS],
+                                EngineSideBytes *side, EngineError *error)
+{
+    const unsigned long long leaves = head[KREP_CONSTRUCTION_LEAVES];
+    const unsigned long long names = head[KREP_CONSTRUCTION_NAMES_BYTES];
+    const unsigned long long bytes = head[KREP_CONSTRUCTION_SIDE_BYTES];
+    unsigned long long length = 0ULL;
+    // each count stays below 2^48, and their sum then fits a word
+    const int counted = (leaves != 0ULL) && (leaves < (1ULL << 40u)) && (names < (1ULL << 48u)) &&
+                        (bytes < (1ULL << 48u)) && krep_length_read(read, &length) &&
+                        ((read->at + length) == read->size);
+    if (!KREP_CHECK(counted, head, error, ENGINE_ERROR_LOGIC))
+    {
+        return 0;
+    }
+    const unsigned long long raw = (8ULL * krep_member_words(leaves)) + names + bytes;
+    unsigned char *const laid = (unsigned char *)platform_cell_taken((size_t)raw + 1u, platform_place_g_program_owner,
+                                                                     PLATFORM_TIER_TEMPORARY);
+    KrepFileRead members = {laid, raw, 0ULL, 0};
+    const int ok = KREP_CHECK(laid != NULL, &laid, error, ENGINE_ERROR_RESOURCE) &&
+                   KREP_CHECK(kcr_bytes_decode(&read->bytes[read->at], length, laid, raw) != 0, read, error,
+                              ENGINE_ERROR_LOGIC) &&
+                   KREP_CHECK(krep_construction_fit(&members, head), head, error, ENGINE_ERROR_LOGIC) &&
+                   krep_members_read(&members, head, side, error) &&
+                   KREP_CHECK(members.at == members.size, &members, error, ENGINE_ERROR_LOGIC);
+    read->at += length;
+    platform_cell_released(laid, platform_place_g_program_owner);
     return ok;
 }
 
@@ -467,11 +735,11 @@ int krep_construction_parse(KrepFileRead *read, unsigned long long leaves, Engin
     unsigned long long head[KREP_CONSTRUCTION_HEAD_WORDS] = {0ULL, 0ULL, 0ULL, 0ULL};
     const int ok = KREP_IO(read->bytes != NULL, read, error) &&
                    KREP_IO(krep_head_read(read, KREP_TYPE_CONSTRUCTION_SET) != 0, read, error) &&
-                   KREP_IO(krep_words_read(read, head, KREP_CONSTRUCTION_HEAD_WORDS) != 0, head, error) &&
+                   KREP_IO(krep_numbers_read(read, head, KREP_CONSTRUCTION_HEAD_WORDS) != 0, head, error) &&
                    KREP_CHECK((head[KREP_CONSTRUCTION_KIND] == KREP_CONSTRUCTION_PARENT) &&
-                                  (head[KREP_CONSTRUCTION_LEAVES] == leaves) && krep_construction_fit(read, head),
+                                  (head[KREP_CONSTRUCTION_LEAVES] == leaves),
                               head, error, ENGINE_ERROR_LOGIC) &&
-                   krep_members_read(read, head, side, error) &&
+                   krep_members_decoded(read, head, side, error) &&
                    KREP_CHECK(read->at == read->size, read, error, ENGINE_ERROR_LOGIC);
     if (ok == 0)
     {
@@ -507,23 +775,26 @@ int krep_shard_begun(const char *path, unsigned int parent, EngineError *error)
     }
     // A shard goes to the disk a part at a time, each part after the last, and so it holds one part in memory. A run
     // keeps each of its files whole, and so it holds no shard yet
-    unsigned char head[KREP_HEAD_BYTES + (4u * KSH_HEAD_LIMBS)];
-    VerbaLinea line = mmgr_line_over((char *)head, sizeof(head) + 1u);
+    // The head's bytes, then one byte for the terminator. Each write of the line stores that terminator after its
+    // bytes, and so the line's room holds it
+    unsigned char head[KREP_HEAD_BYTES + (4u * KSH_HEAD_LIMBS) + 1u];
+    VerbaLinea line = mmgr_line_over((char *)head, sizeof(head));
     const unsigned int limbs[KSH_HEAD_LIMBS] = {KSH_FORMAT_PARTS, parent};
     return KREP_CHECK(qry_member_run() == NULL, path, error, ENGINE_ERROR_REQUEST) &&
            KREP_IO(krep_head_write(&line, KREP_TYPE_SHARD) != 0, &line, error) &&
            KREP_IO(krep_limbs_write(&line, limbs, KSH_HEAD_LIMBS) != 0, &line, error) &&
-           KREP_IO(platform_file_written(path, head, sizeof(head)) != 0, path, error);
+           KREP_IO(platform_file_written(path, head, sizeof(head) - 1u) != 0, path, error);
 }
 
 // a part's tag, its kind and its bytes, after the parts before it
 static int krep_shard_tagged(const char *path, unsigned long long kind, unsigned long long count, EngineError *error)
 {
-    unsigned char tag[KSH_TAG_WORDS * 8u];
-    VerbaLinea line = mmgr_line_over((char *)tag, sizeof(tag) + 1u);
+    // the tag's numbers, then one byte for the terminator that each write of the line stores
+    unsigned char tag[(KSH_TAG_WORDS * KREP_LENGTH_BYTES) + 1u];
+    VerbaLinea line = mmgr_line_over((char *)tag, sizeof(tag));
     const unsigned long long words[KSH_TAG_WORDS] = {kind, count};
-    return KREP_IO(krep_words_write(&line, words, KSH_TAG_WORDS) != 0, &line, error) &&
-           KREP_IO(platform_file_appended(path, tag, sizeof(tag)) != 0, path, error);
+    return KREP_IO(krep_numbers_put(&line, words, KSH_TAG_WORDS) != 0, &line, error) &&
+           KREP_IO(platform_file_appended(path, tag, line.at) != 0, path, error);
 }
 
 int krep_shard_appended(const char *path, const KrepShardPart *part, EngineError *error)
@@ -542,17 +813,22 @@ int krep_shard_ended(const char *path, EngineError *error)
            krep_shard_tagged(path, KSH_PART_END, 0ULL, error);
 }
 
-// The tag at `at` of the shard at `path`, `size` bytes long, read alone: its kind and its count of bytes
-static int krep_shard_tag_read(const char *path, unsigned long long at, unsigned long long size,
+// The tag at `*at` of the shard at `path`, `size` bytes long, read alone: its kind and its count of bytes, two
+// numbers. `*at` then moves past the tag
+static int krep_shard_tag_read(const char *path, unsigned long long *at, unsigned long long size,
                                unsigned long long words[KSH_TAG_WORDS], EngineError *error)
 {
-    unsigned char tag[8u * KSH_TAG_WORDS];
+    unsigned char tag[KREP_LENGTH_BYTES * KSH_TAG_WORDS];
+    const unsigned long long left = (*at <= size) ? (size - *at) : 0ULL;
+    const unsigned long long reach = (left < sizeof(tag)) ? left : sizeof(tag);
     unsigned long long got = 0ULL;
-    KrepFileRead read = {tag, sizeof(tag), 0ULL, 0};
-    return KREP_CHECK((at <= size) && ((size - at) >= sizeof(tag)), &at, error, ENGINE_ERROR_LOGIC) &&
-           KREP_IO((platform_file_read_at(path, at, tag, sizeof(tag), &got) != 0) && (got == sizeof(tag)), path,
-                   error) &&
-           KREP_IO(krep_words_read(&read, words, KSH_TAG_WORDS) != 0, &read, error);
+    KrepFileRead read = {tag, reach, 0ULL, 0};
+    const int ok =
+        KREP_CHECK(reach != 0ULL, at, error, ENGINE_ERROR_LOGIC) &&
+        KREP_IO((platform_file_read_at(path, *at, tag, reach, &got) != 0) && (got == reach), path, error) &&
+        KREP_CHECK(krep_numbers_read(&read, words, KSH_TAG_WORDS) != 0, &read, error, ENGINE_ERROR_LOGIC);
+    *at += ok ? read.at : 0ULL;
+    return ok;
 }
 
 int krep_shard_indexed(const char *path, unsigned int *parent, KrepShardPart *parts, unsigned long long capacity,
@@ -588,8 +864,7 @@ int krep_shard_indexed(const char *path, unsigned int *parent, KrepShardPart *pa
     unsigned long long words[KSH_TAG_WORDS] = {KSH_PART_CRYSTAL, 0ULL};
     while (ok && (words[0] != KSH_PART_END))
     {
-        ok = krep_shard_tag_read(path, at, size, words, error);
-        at += 8ULL * KSH_TAG_WORDS;
+        ok = krep_shard_tag_read(path, &at, size, words, error);
         const int end = ok && (words[0] == KSH_PART_END);
         ok = ok && KREP_CHECK((end && (words[1] == 0ULL)) ||
                                   (((words[0] == KSH_PART_CRYSTAL) || (words[0] == KSH_PART_CONSTRUCTION)) &&

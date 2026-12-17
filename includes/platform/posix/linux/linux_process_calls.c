@@ -172,9 +172,14 @@ typedef struct
 
 // The return from a handler of a signal on x86-64. It is the call of the kernel that puts back the state of the thread
 // from before the signal. The kernel finds it as the address of return of the handler. It is assembly at file scope,
-// with no frame, as a compiler can give a C function a prologue. AArch64 takes the return from the page of the kernel
+// with no frame, as a compiler can give a C function a prologue. AArch64 takes the return from the page of the kernel.
+//
+// The symbol is global and hidden. LTO can put this assembly in one partition and kernel_signal in another, and the
+// link joins two partitions only through a global symbol
 #if defined(__x86_64__)
 __asm__(".text\n"
+        ".globl linux_signal_returned\n"
+        ".hidden linux_signal_returned\n"
         ".type linux_signal_returned, @function\n"
         "linux_signal_returned:\n"
         "    movq $15, %rax\n"

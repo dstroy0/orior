@@ -4,6 +4,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "tessera.h"
+#include "tessera_text.h"
 
 #if defined(_WIN32)
 #define NOMINMAX
@@ -14,6 +15,10 @@
 #define TESSERA_SELF_LOCAL_SEGMENTS 0
 #define TESSERA_SELF_CORES 64u
 #define TESSERA_SELF_RESERVED_CORES 2ULL
+
+#if !defined(_WIN32)
+_Alignas(8) static const char s_self_hex_digits[] = "0123456789abcdef";
+#endif
 
 // dxcore's kernel-mode thunks, arranged as d3dkmthk.h positions them out
 typedef struct
@@ -125,12 +130,8 @@ int tessera_self_measure(unsigned long long luid, unsigned long long *used)
 
 int tessera_device_names_host(const unsigned char device[TESSERA_DEVICE_BYTES])
 {
-    unsigned int named = 0u;
-    for (unsigned int byte = 0u; byte < TESSERA_DEVICE_BYTES; byte += 1u)
-    {
-        named |= device[byte];
-    }
-    return named == 0u;
+    return EMBED_CALL(memor.run, MemoriaCfg, .src = device, .bytes = TESSERA_DEVICE_BYTES, .val = 0u) ==
+           TESSERA_DEVICE_BYTES;
 }
 
 // the logical processors of each core as one mask, the first sixty-four processors only. The return is how many cores
@@ -189,16 +190,18 @@ static unsigned int tessera_self_cores(unsigned long long cores[TESSERA_SELF_COR
         platform_file_close(siblings);
         // the mask is hex words split by commas, the highest processors first. A shift drops those past sixty-four
         unsigned long long affinity = 0ULL;
-        for (const char *digit = line; read && (*digit != '\0'); digit += 1)
+        const char *walk = read ? line : "";
+        while (walk[0] != '\0')
         {
-            const int decimal = (*digit >= '0') && (*digit <= '9');
-            const int lower = (*digit >= 'a') && (*digit <= 'f');
-            if (decimal || lower)
-            {
-                // a hexadecimal digit's value is below sixteen
-                affinity = (affinity << 4u) |
-                       (decimal ? (unsigned long long)(*digit - '0') : (unsigned long long)(*digit - 'a' + 10));
-            }
+            // a comma or the newline carries no part of the mask
+            walk += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = walk, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                               .other = s_self_hex_digits);
+            const size_t digits = tessera_hex_span(walk, PLATFORM_TEXT_TO_TERMINATOR);
+            // the last sixteen digits of a word are all that the mask keeps
+            const unsigned int kept = (digits < 16u) ? (unsigned int)digits : 16u;
+            const unsigned long long word = (kept != 0u) ? tessera_hex_value(walk + (digits - kept), kept) : 0ULL;
+            affinity = ((4u * digits) >= 64u) ? word : ((affinity << (4u * digits)) | word);
+            walk += digits;
         }
         int known = affinity == 0ULL;
         for (unsigned int at = 0u; !known && (at < count); at += 1u)

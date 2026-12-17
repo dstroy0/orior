@@ -4,17 +4,6 @@
 // coefficient takes a context of its coded neighbors and of its parent on the floor above
 #include "kcr_internal.h"
 
-// One subband of one floor: the axes the floor splits, which of them are high, and where the subband starts
-typedef struct
-{
-    unsigned long long origin[4];
-    unsigned long long size[4];
-    int parent_ok;
-    unsigned long long parent_origin[4];
-    unsigned long long parent_size[4];
-    unsigned int class_at;
-} KcrBand;
-
 // The orientation as the high axes among t, y and x; z joins t, since no lattice here has both
 static unsigned int kcr_orient(unsigned int high)
 {
@@ -99,15 +88,19 @@ static void kcr_band_walk(const unsigned long long stride[4], const KcrBand *ban
 }
 
 
-// The walk of both entry points. The coder's entry passes its visit as a constant, and the compiler can then call
-// it directly in a copy of its own. The floors are the engine's tower_floors, capped at the floors lifted
-static void kcr_tower_walk(const unsigned long long extent[4], unsigned int floors, int *values,
-                           const KcrContextSource *source, KcrContextVisit visit, void *user)
+// The bands of the walk in its order. Where `visit` is not 0, the walk visits each value of each band. Else it writes
+// each band into `bands`, up to `capacity`. It gives back the count of the bands. The coder's entry passes its visit
+// as a constant, and the compiler can then call it directly in a copy of its own. The floors are the engine's
+// tower_floors, capped at the floors lifted
+static unsigned int kcr_tower_walk(const unsigned long long extent[4], unsigned int floors, int *values,
+                                   const KcrContextSource *source, KcrContextVisit visit, void *user, KcrBand *bands,
+                                   unsigned int capacity)
 {
     TowerFloors plan;
     tower_floors(extent, &plan);
     plan.count = (floors < plan.count) ? floors : plan.count;
     const unsigned long long stride[4] = {extent[1] * extent[2] * extent[3], extent[2] * extent[3], extent[3], 1ULL};
+    unsigned int count = 0u;
     // the root: what the last floor leaves, one value where every extent reaches 1
     KcrBand root;
     for (unsigned int axis = 0u; axis < 4u; axis += 1u)
@@ -118,7 +111,16 @@ static void kcr_tower_walk(const unsigned long long extent[4], unsigned int floo
     }
     root.parent_ok = 0;
     root.class_at = ((KCR_LEVEL_CLASSES - 1u) * KCR_ORIENTS);
-    kcr_band_walk(stride, &root, values, source, visit, user);
+    root.level = plan.count + 1u;
+    if (visit != 0)
+    {
+        kcr_band_walk(stride, &root, values, source, visit, user);
+    }
+    else if (count < capacity)
+    {
+        bands[count] = root;
+    }
+    count += 1u;
     for (unsigned int level = plan.count; level > 0u; level -= 1u)
     {
         const unsigned long long *floor_extent = plan.step[level - 1u].extent;
@@ -141,9 +143,19 @@ static void kcr_tower_walk(const unsigned long long extent[4], unsigned int floo
                 tower_subband(plan.step[level].extent, coarser_split, high, band.parent_origin, band.parent_size);
             }
             band.class_at = (level_class * KCR_ORIENTS) + kcr_orient(high);
-            kcr_band_walk(stride, &band, values, source, visit, user);
+            band.level = level;
+            if (visit != 0)
+            {
+                kcr_band_walk(stride, &band, values, source, visit, user);
+            }
+            else if (count < capacity)
+            {
+                bands[count] = band;
+            }
+            count += 1u;
         }
     }
+    return count;
 }
 
 // The coder's visit: the model and the range that code each value of the walk
@@ -163,11 +175,31 @@ void kcr_context_code(const unsigned long long extent[4], unsigned int floors, i
                       const KcrContextSource *source, KcrModel *model, KcrRange *range)
 {
     KcrCodeVisit code = {model, range};
-    kcr_tower_walk(extent, floors, values, source, kcr_code_visit, &code);
+    (void)kcr_tower_walk(extent, floors, values, source, kcr_code_visit, &code, 0, 0u);
 }
 
 void kcr_context_walk(const unsigned long long extent[4], unsigned int floors, int *values,
                       const KcrContextSource *source, KcrContextVisit visit, void *user)
 {
-    kcr_tower_walk(extent, floors, values, source, visit, user);
+    (void)kcr_tower_walk(extent, floors, values, source, visit, user, 0, 0u);
+}
+
+unsigned int kcr_context_bands(const unsigned long long extent[4], unsigned int floors, KcrBand *bands,
+                               unsigned int capacity)
+{
+    const KcrContextSource none = {0};
+    return kcr_tower_walk(extent, floors, 0, &none, 0, 0, bands, capacity);
+}
+
+unsigned long long kcr_band_lanes(const KcrBand *band)
+{
+    return band->size[0] * band->size[1] * band->size[2] * band->size[3];
+}
+
+void kcr_context_band_code(const unsigned long long extent[4], const KcrBand *band, int *values,
+                           const KcrContextSource *source, KcrModel *model, KcrRange *range)
+{
+    const unsigned long long stride[4] = {extent[1] * extent[2] * extent[3], extent[2] * extent[3], extent[3], 1ULL};
+    KcrCodeVisit code = {model, range};
+    kcr_band_walk(stride, band, values, source, kcr_code_visit, &code);
 }

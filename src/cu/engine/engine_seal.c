@@ -78,9 +78,13 @@ static void entry_words_place(unsigned char *out, const unsigned long long *word
 static int entry_seal_lanes(const unsigned short *lanes, const unsigned long long extent[4], EngineSignum *nodes,
                             EngineError *error)
 {
+    const unsigned long long begun = platform_clock_ns();
     // Explicit cast writes the nodes as the bytes of their signa
     const ObsignatioLanesJobRequest request = {lanes, extent, (unsigned char *)nodes, error};
-    return ((entry_on_device() != 0) ? obsignatio_lanes_job(&request) : obsignatio_host_lanes(&request)) == 0L;
+    const int ok =
+        ((entry_on_device() != 0) ? obsignatio_lanes_job(&request) : obsignatio_host_lanes(&request)) == 0L;
+    entry_phase_timed(ENTRY_PHASE_SEAL, begun);
+    return ok;
 }
 
 // the leaves of the chunks of the stream, sealed into `leaves`. One job of the device seals them, or the host where
@@ -91,13 +95,17 @@ static int entry_seal_chunks(const EngineStream *stream, EngineSignum *leaves, E
     {
         return 1;
     }
+    const unsigned long long begun = platform_clock_ns();
     unsigned char key[OBSIGNATIO_KEY_BYTES] = {0u};
     // Explicit cast writes the leaves as the bytes of their signa
     const ObsignatioBitsJobRequest request = {
         stream->stream,        stream->offsets,         stream->chunks, stream->bits, key,
         OBSIGNATIO_MODE_KEYED, (unsigned char *)leaves, error};
-    return (obsignatio_host_key(OBSIGNATIO_LEVEL_CHUNK, key, error) == 0L) &&
-           (((entry_on_device() != 0) ? obsignatio_bits_job(&request) : obsignatio_host_bits(&request)) == 0L);
+    const int ok =
+        (obsignatio_host_key(OBSIGNATIO_LEVEL_CHUNK, key, error) == 0L) &&
+        (((entry_on_device() != 0) ? obsignatio_bits_job(&request) : obsignatio_host_bits(&request)) == 0L);
+    entry_phase_timed(ENTRY_PHASE_SEAL, begun);
+    return ok;
 }
 
 static int entry_seal_stream(const EngineStream *stream, const EngineSignum *leaves, EngineSignum *root,

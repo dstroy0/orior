@@ -198,10 +198,13 @@ if [ "${TESSERA_DEVICE:-1}" = "1" ]; then
     elif [ "$DEVICE_TOOLCHAIN" = "1" ]; then
         MEASURE_OBJECT="$OUT/tessera_measure_host.$OBJECT"
         SELF_OBJECT="$OUT/tessera_self_host.$OBJECT"
-        rm -f "$MEASURE_OBJECT" "$SELF_OBJECT"
+        PATHS_OBJECT="$OUT/tessera_paths_host.$OBJECT"
+        rm -f "$MEASURE_OBJECT" "$SELF_OBJECT" "$PATHS_OBJECT"
         build_host -c "$MODULE/tessera_measure.c" -o "$MEASURE_OBJECT"
         build_host -c "$MODULE/tessera_self.c" -o "$SELF_OBJECT"
-        build_device "${FILE_DEFS_LTO_NVCC_LINK[@]}" "$TEST/tessera_measure_test.cu" "$MEASURE_OBJECT" "$SELF_OBJECT" "${DEVICE_LINK[@]}" \
+        # measure and self write and read their hex through tessera_paths
+        build_host -c "$MODULE/tessera_paths.c" -o "$PATHS_OBJECT"
+        build_device "${FILE_DEFS_LTO_NVCC_LINK[@]}" "$TEST/tessera_measure_test.cu" "$MEASURE_OBJECT" "$SELF_OBJECT" "$PATHS_OBJECT" "${DEVICE_LINK[@]}" \
             "${LONG_PATHS[@]}" \
             -o "$OUT/tessera_measure_test$SUFFIX"
         run_one tessera_measure_test

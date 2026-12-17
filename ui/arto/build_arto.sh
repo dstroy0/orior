@@ -39,7 +39,20 @@ for header in cu/engine/runtime/obsignatio engine/runtime/obsignatio engine/anal
     INCLUDES+=(-I "$TOP/src/$header")
 done
 
-cc "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c11 -O2 -Wall -Wextra \
-    -ffunction-sections -fdata-sections -Wl,--gc-sections "${EXACT_TYPES_FLAGS[@]}" "${INCLUDES[@]}" -I "$TOP" \
-    -o "$OUT/arto" "${SOURCES[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
+case "$(uname -s)" in
+MINGW* | MSYS* | CYGWIN*)
+    # On Windows arto compiles with clang for the target of MSVC. Then lld optimizes it whole through thin LTO, as it
+    # does for the device arto of build_arto_device.sh
+    CC=clang
+    source "$TOP/ui/cli/lto_words.sh"
+    clang --target=x86_64-pc-windows-msvc "${LTO_WORDS[@]}" "${LINK_WORDS[@]}" -std=c11 -O2 -g -Wall -Wextra \
+        -Wl,/OPT:REF -Wl,/OPT:ICF "${EXACT_TYPES_FLAGS[@]}" "${INCLUDES[@]}" -I "$TOP" \
+        -o "$OUT/arto.exe" "${SOURCES[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
+    ;;
+*)
+    cc "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c11 -O2 -Wall -Wextra \
+        -ffunction-sections -fdata-sections -Wl,--gc-sections "${EXACT_TYPES_FLAGS[@]}" "${INCLUDES[@]}" -I "$TOP" \
+        -o "$OUT/arto" "${SOURCES[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
+    ;;
+esac
 echo "  built $OUT/arto"

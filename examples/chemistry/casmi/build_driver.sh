@@ -72,7 +72,8 @@ MODULES=(../includes/formats/cfg_json ../includes/formats/stack ../includes/file
 INGEST=(../includes/formats/zarr ../includes/codecs/zstd ../includes/codecs/inflate ../includes/codecs/deflate
         ../includes/codecs/lz4 ../includes/codecs/snappy ../includes/codecs/blosc ../includes/formats/tiff
         ../includes/formats/hdf5 ../includes/codecs/zip ../includes/formats/dicom ../includes/codecs/ljpeg ../includes/formats/npy
-        ../includes/formats/nrrd ../includes/formats/nifti ../includes/formats/parquet ../includes/formats/fits)
+        ../includes/formats/nrrd ../includes/formats/nifti ../includes/formats/parquet ../includes/formats/fits
+        ../includes/codecs/rice ../includes/codecs/plio ../includes/codecs/hcompress)
 MODULES+=("${INGEST[@]}")
 INCLUDES=(-I "$ENGINE" -I "$ENGINE/../../../includes/codecs/crc" -I "$TOP/src/sims/cu" -I "$ROOT/src")
 SOURCES=("$ENGINE"/engine_{record,residual,report,history,device}.cu)

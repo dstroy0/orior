@@ -13,7 +13,19 @@ extern "C"
 
     int tessera_text_staged(VerbaLinea *line, const char *text);
 
+    // Writes `count` bytes as two lower-case hex digits each, the first byte first.
     void tessera_bytes_hex(VerbaLinea *line, const unsigned char *bytes, unsigned int count);
+
+    // Gives the count of lower-case hex digits at the start of `text`, `cap` at most.
+    size_t tessera_hex_span(const char *text, size_t cap);
+
+    // Gives the value of the first `digits` hex digits of `text`. The count is 16 at most, and the caller checks the
+    // digits with tessera_hex_span first.
+    unsigned long long tessera_hex_value(const char *text, unsigned int digits);
+
+    // Reads `count` bytes from two lower-case hex digits each into `bytes`. It gives 1, or 0 and writes nothing where
+    // the text has fewer digits.
+    int tessera_hex_bytes(const char *text, unsigned char *bytes, unsigned int count);
 
 #ifdef __cplusplus
 }

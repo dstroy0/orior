@@ -312,8 +312,11 @@ int entry_iapx_decode(const EngineStream *stream, const unsigned short *lanes, u
     code.coefficients = coefficients;
     code.error = error;
     code.planes = planes;
+    const unsigned long long decode_begun = platform_clock_ns();
     int ok = ENGINE_CHECK(coefficients != NULL, &coefficients, error, ENGINE_ERROR_RESOURCE) &&
              ENGINE_CHECK(planed, stream, error, ENGINE_ERROR_REQUEST) && (compression_context_decode(&code) == 0L);
+    entry_phase_timed(ENTRY_PHASE_DECODE, decode_begun);
+    const unsigned long long lower_begun = platform_clock_ns();
     if ((ok != 0) && (entry_on_device() != 0))
     {
         unsigned long long differ = 0ULL;
@@ -363,6 +366,7 @@ int entry_iapx_decode(const EngineStream *stream, const unsigned short *lanes, u
         }
     }
     platform_cell_released(coefficients, platform_place_g_program_owner);
+    entry_phase_timed(ENTRY_PHASE_LOWER, lower_begun);
     return ok;
 }
 
@@ -373,6 +377,7 @@ static int entry_lattice_encoded(const unsigned short *lanes, const int *values,
                                  unsigned int planes, CompressionCells *cells, EngineStream *stream,
                                  unsigned int *floors, EngineError *error)
 {
+    const unsigned long long lift_begun = platform_clock_ns();
     const unsigned long long count = entry_lanes(extent);
     unsigned long long plane[4];
     const int planed = compression_plane_extent(extent, planes, plane);
@@ -432,7 +437,10 @@ static int entry_lattice_encoded(const unsigned short *lanes, const int *values,
     code.stream = &stream->stream;
     code.error = error;
     code.cells = cells;
+    entry_phase_timed(ENTRY_PHASE_LIFT, lift_begun);
+    const unsigned long long code_begun = platform_clock_ns();
     ok = ok && (compression_context_encode(&code) == 0L);
+    entry_phase_timed(ENTRY_PHASE_CODE, code_begun);
     platform_cell_released(coefficients, platform_place_g_program_owner);
     return ok;
 }

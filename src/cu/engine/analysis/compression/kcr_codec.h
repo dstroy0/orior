@@ -48,14 +48,60 @@ extern "C"
         unsigned long long capacity;
         unsigned long long at;
         int overflow;
+        // 1 until the encode puts its first byte, which is always 0 and which the stream does not hold
+        int lead;
     } KcrRange;
 
     // An encode writes into `bytes`, and a decode reads from them. An encode past `capacity` sets `overflow` and
-    // writes no byte past it
+    // writes no byte past it. A decode reads 0 for each byte past `capacity`
     void kcr_range_start(KcrRange *range, unsigned int role, unsigned char *bytes, unsigned long long capacity);
 
-    // The bytes written. An encode must finish before a decode reads its bytes
+    // The bytes written. An encode must finish before a decode reads its bytes. The encode ends on the value of the
+    // range with the most low zero bits. The bytes stop before the zero bytes at its end, since a decode reads 0 there
     unsigned long long kcr_range_finish(KcrRange *range);
+
+    // each of `count` probabilities at its start, even odds
+    void kcr_probs_reset(KcrProb *probs, unsigned long long count);
+
+    // One binary decision by `prob`, which both roles adapt alike. An encode codes `bit`, and a decode ignores it. The
+    // answer is the bit
+    unsigned int kcr_range_bit(KcrRange *range, KcrProb *prob, unsigned int bit);
+
+    // one binary decision at even odds, which no model learns
+    unsigned int kcr_range_even(KcrRange *range, unsigned int bit);
+
+    // The coder of a run of signa, each ENGINE_SIGNUM_BYTES. Each signum codes as the one before it, as a new one at
+    // even odds, or as a signum that came before. The last takes its distance back among the distinct signa. A seal's
+    // nodes repeat where the samples repeat, and the code then holds each distinct signum once.
+    //
+    // The bytes of the code of `count` signa at `signa` into `bytes`, which hold `capacity`. The answer is the bytes
+    // that the code takes, or ~0 where the pool refuses the cells of the search. A code past `capacity` writes no byte
+    // past it, and the answer then passes `capacity`
+    unsigned long long kcr_signa_encode(const unsigned char *signa, unsigned long long count, unsigned char *bytes,
+                                        unsigned long long capacity);
+
+    // the most bytes that the code of `count` signa takes
+    unsigned long long kcr_signa_bound(unsigned long long count);
+
+    // `count` signa into `signa` from the `length` bytes of their code. 1, or 0 where the code names a signum that no
+    // signum before it gave, or the pool refuses a cell
+    int kcr_signa_decode(const unsigned char *bytes, unsigned long long length, unsigned char *signa,
+                         unsigned long long count);
+
+    // The coder of a run of bytes (kcr_bytes.c): the matches of deflate's matcher, coded in adaptive contexts by the
+    // range coder. The answer is the bytes of the code of the `count` bytes at `in` into `out`, which holds
+    // `capacity`. It is ~0 where the pool refuses a cell. A code past `capacity` writes no byte past it, and the answer
+    // then passes `capacity`
+    unsigned long long kcr_bytes_encode(const unsigned char *in, unsigned long long count, unsigned char *out,
+                                        unsigned long long capacity);
+
+    // the most bytes that the code of `count` bytes takes
+    unsigned long long kcr_bytes_bound(unsigned long long count);
+
+    // `count` bytes into `out` from the `length` bytes of their code. 1, or 0 where a match reaches before the first
+    // byte or past the last, or the pool refuses a cell
+    int kcr_bytes_decode(const unsigned char *code, unsigned long long length, unsigned char *out,
+                         unsigned long long count);
 
 // The context coder's model. A class is a floor class and a subband orientation on the tower path, and an activity
 // class on the plane path. A bucket is the quantized magnitude of the values coded around the one coded
@@ -127,6 +173,40 @@ extern "C"
     // contexts, and it cannot drift from them
     void kcr_context_walk(const unsigned long long extent[4], unsigned int floors, int *values,
                           const KcrContextSource *source, KcrContextVisit visit, void *user);
+
+    // One subband of one floor of the walk. `level` is the floor, 1 the finest. The root takes the count of floors
+    // plus 1. `parent_ok` is 1 where the band reads a parent on the floor above
+    typedef struct
+    {
+        unsigned long long origin[4];
+        unsigned long long size[4];
+        int parent_ok;
+        unsigned long long parent_origin[4];
+        unsigned long long parent_size[4];
+        unsigned int class_at;
+        unsigned int level;
+    } KcrBand;
+
+    // The bands of the walk in its order, the root first, then each floor's subbands, coarse floor first. Writes at
+    // most `capacity` bands into `bands`, and gives back the count of the whole walk. A call with capacity 0 counts
+    // them
+    unsigned int kcr_context_bands(const unsigned long long extent[4], unsigned int floors, KcrBand *bands,
+                                   unsigned int capacity);
+
+    // the values of one band
+    unsigned long long kcr_band_lanes(const KcrBand *band);
+
+    // Codes one band of the lattice `values` of `extent` through `range` with `model`, as kcr_context_code codes it.
+    // A band reads its own values and its parent band's values. A band on the same floor reads none of these
+    void kcr_context_band_code(const unsigned long long extent[4], const KcrBand *band, int *values,
+                               const KcrContextSource *source, KcrModel *model, KcrRange *range);
+
+    // The cells of the class `class_at` from `from` into `into`: its tokens, weights, mantissas and signs. No other
+    // class reads these cells
+    void kcr_model_class_taken(KcrModel *into, const KcrModel *from, unsigned int class_at);
+
+    // the cells that every class reads, the second and the third models, from `from` into `into`
+    void kcr_model_shared_taken(KcrModel *into, const KcrModel *from);
 
 // The plane path's predictors. The weighted predictor weighs the subpredictors, each by the inverse square of its
 // recent error at the coded neighbors

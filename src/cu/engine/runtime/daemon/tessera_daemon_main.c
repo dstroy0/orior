@@ -7,6 +7,7 @@
 #include "../../../../../includes/platform/platform.h"
 #include "../../engine_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
 
 #if defined(_WIN32)
@@ -467,10 +468,7 @@ static int daemon_run(int count, char **arguments)
             (peer != NULL) && platform_socket_peer(accepted, &pid) && platform_socket_peer_user(accepted, &user);
         // the uid in the order of its bytes from the bottom, the same on every host
         unsigned char uid[4];
-        for (unsigned int byte = 0u; byte < 4u; byte += 1u)
-        {
-            uid[byte] = (unsigned char)((user >> (8u * byte)) & 0xFFu);
-        }
+        (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = uid, .val = user, .width = MMGR_ENDIAN_32);
         const int named =
             credited && daemon_peer_owner(&peer->owner, "uid", uid, 4u) && (kernel_pipe2(peer->wake, 0) == 0);
         if (named)

@@ -130,11 +130,10 @@ static int tessera_process_user(unsigned char *user, unsigned char *owner, DWORD
 static int tessera_folder_of(const char *path, char *folder, KernelFacts *facts)
 {
     const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    size_t cut = length;
-    while ((cut != 0u) && (path[cut - 1u] != '/'))
-    {
-        cut -= 1u;
-    }
+    const char *const separator =
+        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = (uint8_t)'/');
+    // the cut keeps the separator, as the folder's length is the cut less one
+    const size_t cut = (separator != NULL) ? ((size_t)(separator - path) + 1u) : 0u;
     // a path with no folder, or the root alone, holds no folder that the check reads
     if ((cut <= 1u) || (cut > ENGINE_PATH_CAPACITY))
     {

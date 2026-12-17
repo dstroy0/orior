@@ -66,9 +66,12 @@ shared_objects_stale()
 
 # The source $2 compiled to the object $1 by the words after them. The object and its .d file go beside their places
 # first, and into their places when the compile ends. The .d file keeps the lines that name a file of the tree, and
-# the source is one of them. Two scripts that compile one object at the same time then each put a whole object there. A
-# source that does not compile goes in the file $SHARED_OBJECTS_FAILED, and the words of the compiler stay beside the
-# object
+# the source is one of them. Two scripts that compile one object at the same time then each put a whole object there.
+# A source that does not compile goes in the file $SHARED_OBJECTS_FAILED, and the words of the compiler stay beside
+# the object.
+#
+# Clang for the target of MSVC writes a backslash between the folders of each path. The .d file takes a slash in place
+# of each such backslash. The backslash at the end of a line and the backslash before a space stay
 shared_objects_compiled()
 {
     local object="$1"
@@ -85,7 +88,8 @@ shared_objects_compiled()
         [ "$(basename "$1")" = nvcc ] && counted=(-Xcompiler -dumpbase -Xcompiler "$object")
     fi
     if "$@" "${counted[@]+"${counted[@]}"}" "$depend" -MF "$part.d" -MT object "${SHARED_OBJECTS_PHASE:--c}" "$source" -o "$part" > "$object.log" 2>&1 &&
-        grep -F "$SHARED_OBJECTS_WRITTEN_TOP" "$part.d" > "$part.filtered" && mv -f "$part.filtered" "$object.d" &&
+        sed 's|\\\([^ ]\)|/\1|g' "$part.d" | grep -F "$SHARED_OBJECTS_WRITTEN_TOP" > "$part.filtered" &&
+        mv -f "$part.filtered" "$object.d" &&
         mv -f "$part" "$object"; then
         rm -f "$object.log" "$part.d"
     else

@@ -8,6 +8,7 @@
 #include "../../../../../includes/platform/platform.h"
 #include "../../engine_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
 
 _Alignas(8) static const char s_daemon_history[] = "history";
@@ -60,23 +61,16 @@ int daemon_state_file(const char *name, char *path)
     return (written >= 0) && ((unsigned int)written < ENGINE_PATH_CAPACITY);
 }
 
+// the long `value` at `bytes`, its low byte first
 static void daemon_put_long(unsigned char *bytes, unsigned long long value)
 {
-    for (unsigned int byte = 0u; byte < 8u; byte += 1u)
-    {
-        // one byte of the long, taken from the bottom
-        bytes[byte] = (unsigned char)((value >> (8u * byte)) & 0xFFULL);
-    }
+    (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = bytes, .val = value, .width = MMGR_ENDIAN_64);
 }
 
+// the long at `bytes`, its low byte first
 static unsigned long long daemon_get_long(const unsigned char *bytes)
 {
-    unsigned long long value = 0ULL;
-    for (unsigned int byte = 0u; byte < 8u; byte += 1u)
-    {
-        value |= (unsigned long long)bytes[byte] << (8u * byte);
-    }
-    return value;
+    return EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = bytes, .width = MMGR_ENDIAN_64);
 }
 
 int daemon_history_load(void)
@@ -219,7 +213,6 @@ static int daemon_ticket_path(unsigned long long identity, const TesseraPeer *pe
 static int daemon_ticket_seal_write(const char *path, const char *text, unsigned long long length)
 {
     // the ticket's text, then a last line that seals every byte above it
-    static const char s_hex[] = "0123456789abcdef";
     unsigned char signum[OBSIGNATIO_SIGNUM_BYTES];
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
@@ -229,12 +222,9 @@ static int daemon_ticket_seal_write(const char *path, const char *text, unsigned
         return 0;
     }
     char line[(2u * OBSIGNATIO_SIGNUM_BYTES) + 1u];
-    for (unsigned int byte = 0u; byte < OBSIGNATIO_SIGNUM_BYTES; byte += 1u)
-    {
-        line[2u * byte] = s_hex[signum[byte] >> 4u];
-        line[(2u * byte) + 1u] = s_hex[signum[byte] & 0x0Fu];
-    }
-    line[2u * OBSIGNATIO_SIGNUM_BYTES] = '\0';
+    VerbaLinea hex_line = mmgr_line_over(line, sizeof(line));
+    tessera_bytes_hex(&hex_line, signum, OBSIGNATIO_SIGNUM_BYTES);
+    (void)mmgr_line_finish(&hex_line);
     PlatformFile *const file = platform_file_open(path, "wb");
     if (file == NULL)
     {
@@ -265,12 +255,9 @@ int daemon_ticket_write(unsigned long long identity, const TesseraPeer *peer, un
     }
     // the ticket names its job's signum whole, so that its request finds a lost job again
     char signum[(2u * ENGINE_SIGNUM_BYTES) + 1u];
-    for (unsigned int byte = 0u; byte < ENGINE_SIGNUM_BYTES; byte += 1u)
-    {
-        VerbaLinea buffer_line = mmgr_line_over(signum + (2u * byte), 3u);
-        mmgr_line_hex(&buffer_line, peer->signum.bytes[byte], 2u);
-        (void)mmgr_line_finish(&buffer_line);
-    }
+    VerbaLinea signum_line = mmgr_line_over(signum, sizeof(signum));
+    tessera_bytes_hex(&signum_line, peer->signum.bytes, ENGINE_SIGNUM_BYTES);
+    (void)mmgr_line_finish(&signum_line);
     VerbaLinea formed_line_2 = mmgr_line_over(text, sizeof(text));
     mmgr_line_put(&formed_line_2, s_daemon_identity);
     mmgr_line_hex(&formed_line_2, identity, 16u);
@@ -324,24 +311,9 @@ int daemon_ticket_note(unsigned long long identity, const TesseraPeer *peer, con
     }
     const size_t body = length - seal_line;
     unsigned char signum[OBSIGNATIO_SIGNUM_BYTES];
-    for (unsigned int byte = 0u; byte < OBSIGNATIO_SIGNUM_BYTES; byte += 1u)
+    if (!tessera_hex_bytes(text + body + (sizeof(s_daemon_seal) - 1u), signum, OBSIGNATIO_SIGNUM_BYTES))
     {
-        const char *const pair = text + body + (sizeof(s_daemon_seal) - 1u) + (2u * byte);
-        unsigned int value = 0u;
-        for (unsigned int digit = 0u; digit < 2u; digit += 1u)
-        {
-            const char glyph = pair[digit];
-            const int decimal = (glyph >= '0') && (glyph <= '9');
-            const int character = (glyph >= 'a') && (glyph <= 'f');
-            if (!decimal && !character)
-            {
-                return 0;
-            }
-            // a checked hex digit is one nibble
-            value = (value << 4u) | (unsigned int)(decimal ? (glyph - '0') : (glyph - 'a' + 10));
-        }
-        // two nibbles are one byte
-        signum[byte] = (unsigned char)value;
+        return 0;
     }
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);

@@ -55,10 +55,12 @@ int krep_crystal_parse(KrepFileRead *crystal, EngineStream *stream, EngineSeal *
     int ok =
         krep_crystal_head_from(crystal, crystal, stream, head, error) && krep_seal_read(crystal, head, seal, error);
     const size_t limbs = ok ? (size_t)((stream->bits + 31ULL) / 32ULL) : 0u;
-    // the head bounds the chunks by the lanes and the bits by 64 lanes, each below 2^47. The offsets and the stream fit
-    // the bytes left before the reader asks the pool for cells of their count
-    ok = ok && KREP_CHECK(((8ULL * stream->chunks) + (4ULL * (unsigned long long)limbs)) <= krep_remaining(crystal),
-                          head, error, ENGINE_ERROR_LOGIC);
+    // The head bounds the bits by 64 lanes, below 2^47. The stream fits the bytes left before the reader asks the pool
+    // for cells. The chunks are the ones that the bits make, and each starts at KREP_CRYSTAL_CHUNK_BITS times its index
+    ok = ok && KREP_CHECK((4ULL * (unsigned long long)limbs) <= krep_remaining(crystal), head, error,
+                          ENGINE_ERROR_LOGIC) &&
+         KREP_CHECK(stream->chunks == ((stream->bits + KREP_CRYSTAL_CHUNK_BITS - 1ULL) / KREP_CRYSTAL_CHUNK_BITS), head,
+                    error, ENGINE_ERROR_LOGIC);
     unsigned long long *const offsets =
         ok ? (unsigned long long *)platform_cell_cleared((size_t)stream->chunks + 1u, sizeof(unsigned long long),
                                                          platform_place_g_program_owner, 0)
@@ -68,9 +70,12 @@ int krep_crystal_parse(KrepFileRead *crystal, EngineStream *stream, EngineSeal *
            : NULL;
     ok = ok && KREP_CHECK(offsets != NULL, &offsets, error, ENGINE_ERROR_RESOURCE) &&
          KREP_CHECK(limb_table != NULL, &limb_table, error, ENGINE_ERROR_RESOURCE) &&
-         KREP_IO(krep_words_read(crystal, offsets, (size_t)stream->chunks) != 0, offsets, error) &&
          KREP_IO(krep_limbs_read(crystal, limb_table, limbs) != 0, limb_table, error) &&
          KREP_CHECK(crystal->at == crystal->size, crystal, error, ENGINE_ERROR_LOGIC);
+    for (unsigned long long chunk = 0ULL; ok && (chunk < stream->chunks); chunk += 1ULL)
+    {
+        offsets[chunk] = chunk * KREP_CRYSTAL_CHUNK_BITS;
+    }
     stream->offsets = offsets;
     stream->stream = limb_table;
     if (ok == 0)

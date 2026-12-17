@@ -1075,3 +1075,61 @@ The store's writer thus used a libzstd from 1.5.2 to 1.5.6, in one call a chunk.
 | libzstd 1.5.6, one call a chunk | 50 | 2,720 to 2,800 | 64,496 to 64,880 |
 
 Each byte order read and write of the zstd coders now goes through MMgr's endian tables, and the two timings above include that change. Before it, clang took 4,090 ms and gcc 4,550 ms. Under LTO each read of a fixed width becomes one load, and no call of the encoder stays out of line. Status: measured; the zarr reader does not yet record a recipe for each chunk.
+
+## 2026-12-16
+
+## No archiver takes a byte off arto's crystals (R3)
+
+A crystal is the output of a coder, and so no general coder must find a byte to take from it. This run gave six crystals to xz `-9e`, zstd `-19 --ultra -22`, bzip2 `-9` and 7z `-mx=9`. zstd took 3,588 to 60,013 bytes off each crystal. The bytes it took were the parts of the file outside the coder: the seal's nodes, the construction set's side bytes, and the heads. Four changes now code each of those parts:
+
+- **The coder in segments.** Each floor of the tower with 2^16 values or more codes each of its classes as a segment of its own. A segment codes on a worker from a copy of the plane's model, and the class cells merge back after the floor. The head segment holds the root and every smaller floor. The stream opens with the length of each segment but the last.
+- **The range coder's ends.** The range coder writes no lead byte, and its last value is the shortest in its range. A crystal holds no chunk offsets: each chunk is 32,768 bits of the stream, and the reader counts their places.
+- **The seal's nodes as signa runs.** `kcr_signa.c` codes the lane nodes and the chunk leaves. Each node is the same as the one before, new, or the same as one further back, at a distance that it codes. A repeated node thus takes a few bits.
+- **The construction set's members as LZ and range code.** `kcr_bytes.c` cuts the member tables, the names and the side bytes into literals and matches with the deflate matcher. The kcr range coder then codes each token in the context of the tokens before it. A literal takes the byte before it as its context.
+- **The heads as numbers.** The crystal's head, the construction set's head and each shard tag hold their values as numbers of 7 bits a byte, the low bits first.
+
+arto has two builds, the host's and the device's. clang built both builds with thin LTO. The host build runs with no device, and the device build runs the lift and the lower on the GPU. The two builds write the same crystals byte for byte.
+
+The host's numbers come from two machines. One is a Raspberry Pi 5 of 8 GB, with an NVMe disk on its PCIe cap. The other is a Windows PC with an Intel Core i7-5960X, 64 GB and an RTX 3070. The device's numbers come from the PC and its RTX 3070. Every number below comes from the PC, and the Pi does not yet have them.
+
+| file | crystal before | crystal now |
+|---|---|---|
+| SDSS cube (`cube_center_run1752_camcol1_f360_2-5-800-800.fits`) | 4,447,513 | 4,432,120 |
+| Keck LRIS (`LR.20051204.41155.fits`) | 5,047,804 | 5,026,455 |
+| HST ACS (`j6la01umq_raw.fits`) | 16,915,700 | 16,821,888 |
+| JWST NIRCam (`jw01018003001_02101_00001_nrca1_uncal.fits`) | 50,859,086 | 50,722,131 |
+| Sentinel-2 `B05.tif` | 25,384,111 | 25,321,197 |
+| Sentinel-2 `B8A.tif` | 25,301,923 | 25,238,646 |
+
+The seconds of each run on the PC. "Before" is the host build before the four changes:
+
+| file | host encode before | host encode now | device encode now | host test before | host test now | device test now |
+|---|---|---|---|---|---|---|
+| SDSS cube | 2.92 | 1.46 | 1.26 | 1.33 | 0.65 | 0.77 |
+| Keck LRIS | 2.99 | 1.58 | 1.98 | 1.90 | 0.72 | 0.84 |
+| HST ACS | 12.07 | 5.86 | 5.02 | 7.65 | 2.47 | 2.38 |
+| JWST NIRCam | 33.25 | 16.47 | 13.22 | 16.57 | 6.26 | 4.52 |
+| `B05.tif` | 34.14 | 17.86 | 17.02 | 12.11 | 7.89 | 7.52 |
+| `B8A.tif` | 24.96 | 18.02 | 17.37 | 11.80 | 8.03 | 7.69 |
+
+What each archiver adds to each crystal now, in bytes. Every number is above 0, and so each archiver makes every crystal larger:
+
+| file | xz | zstd | 7z | bzip2 |
+|---|---|---|---|---|
+| SDSS cube | +284 | +115 | +487 | +20,358 |
+| Keck LRIS | +313 | +130 | +475 | +23,062 |
+| HST ACS | +896 | +400 | +1,196 | +73,244 |
+| JWST NIRCam | +2,573 | +1,174 | +3,344 | +223,833 |
+| `B05.tif` | +1,315 | +595 | +1,700 | +112,073 |
+| `B8A.tif` | +1,314 | +592 | +1,694 | +112,958 |
+
+On the HST file the side bytes are mostly FITS header text. The construction set codes them in about 44 KB, and xz codes the same bytes in 47,308. `arto -t` passes on all six crystals. `arto -d` gives back the HST file and `B8A.tif` byte for byte. Status: measured.
+
+`arto -p` gives the milliseconds of each phase of a run. On `B05.tif` on the PC, after the coder in segments:
+
+| build | side | read | lift | code | seal | decode | lower | write back | total |
+|---|---|---|---|---|---|---|---|---|---|
+| host | 5,297 | 1,335 | 696 | 2,971 | 658 | 2,826 | 713 | 4,691 | 19,433 |
+| device | 5,442 | 1,153 | 128 | 2,446 | 424 | 2,542 | 146 | 4,104 | 16,616 |
+
+The device lifts and lowers on the GPU, and the two builds share every other phase. The side phase reads each Deflate chunk and writes it again under each zlib setting until one gives its stream. With that write left out, the side phase takes 1,390 ms. The write of the chunks thus takes about 3.9 s of the side phase, and the write back writes each chunk again. Both run one chunk at a time. Status: measured; the chunks on the workers are next.
