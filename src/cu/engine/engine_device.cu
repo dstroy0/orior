@@ -42,6 +42,12 @@ extern "C" int entry_on_device(void)
     return s_device_reached;
 }
 
+// the floors' job of the device where the program reaches one, else 0. The host's threads then code the floors
+extern "C" CompressionFloorsJob entry_compression_floors(void)
+{
+    return (entry_on_device() != 0) ? compression_floors_job : 0;
+}
+
 // The budget, and the pool of the device declared at it. A lift or a lower takes at most 12 bytes a lane on the device,
 // under the ENTRY_TILE_LANE_BYTES of the budget. Thus a crystal that fits the budget fits the pool.
 //

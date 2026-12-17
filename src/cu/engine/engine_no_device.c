@@ -11,6 +11,11 @@ int entry_on_device(void)
     return 0;
 }
 
+CompressionFloorsJob entry_compression_floors(void)
+{
+    return 0;
+}
+
 unsigned long long entry_memory_budget(unsigned long long memory)
 {
     return memory;

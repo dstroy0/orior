@@ -64,6 +64,31 @@ typedef struct
     unsigned long long start;
 } KcrStrip;
 
+// A strip's mixers at their start. Each mixer weighs its six models alike and the bias at none. Each small mixer takes
+// the strip's own estimate alone
+KCR_CORE void kcr_strip_mixers_begun(KcrStripModel *own)
+{
+    for (unsigned int step = 0u; step < KCR_TOKENS; step += 1u)
+    {
+        for (unsigned int input = 0u; input < KCR_STRIP_INPUTS; input += 1u)
+        {
+            own->weight[step][input] = ((input + 1u) < KCR_STRIP_INPUTS) ? KCR_STRIP_WEIGHT_START : 0;
+        }
+        for (unsigned int slot = 0u; slot < 3u; slot += 1u)
+        {
+            own->mantissa_weight[step][slot][0] = KCR_SMALL_WEIGHT_START;
+            own->mantissa_weight[step][slot][1] = 0;
+            own->mantissa_weight[step][slot][2] = 0;
+        }
+    }
+    for (unsigned int context = 0u; context < KCR_SIGN_CONTEXTS; context += 1u)
+    {
+        own->sign_weight[context][0] = KCR_SMALL_WEIGHT_START;
+        own->sign_weight[context][1] = 0;
+        own->sign_weight[context][2] = 0;
+    }
+}
+
 // Each point of an APM at its start: the squash of its place
 KCR_CORE void kcr_apm_reset(int *points, unsigned long long count)
 {
@@ -168,23 +193,44 @@ KCR_CORE void kcr_head_value(KcrRange *range, KcrModel *model, KcrApm *apm, cons
     *value = (int)((negative != 0u) ? -(long long)decoded : (long long)decoded);
 }
 
-// One mantissa or sign bit of a strip through its small mixer: its own probability, the shared slow estimate and the
-// bias. The mixer and its own probability learn the bit
+// The mix of a mantissa or sign bit: the small mixer's inputs and its chance of a 1
+typedef struct
+{
+    int in[KCR_SMALL_INPUTS];
+    int one;
+} KcrSmallMix;
+
+// The small mix of a bit: its own probability, the shared slow estimate and the bias. It changes no model
+KCR_CORE void kcr_small_predicted(const KcrModel *shared, const KcrProb *own, const KcrProb *slow, const int *weights,
+                                  KcrSmallMix *mix)
+{
+    mix->in[0] = shared->stretch[kcr_one_4096(own)];
+    mix->in[1] = shared->stretch[kcr_slow_one_4096(slow)];
+    mix->in[2] = KCR_STRIP_BIAS;
+    const long long dot = ((long long)weights[0] * mix->in[0]) + ((long long)weights[1] * mix->in[1]) +
+                          ((long long)weights[2] * mix->in[2]);
+    mix->one = kcr_squash(kcr_logit_clamped(dot));
+}
+
+// the small mixer and its own probability learn the coded bit of the mix
+KCR_CORE void kcr_small_learned(KcrProb *own, int *weights, const KcrSmallMix *mix, unsigned int coded)
+{
+    const int error = ((int)coded << 12) - mix->one;
+    for (unsigned int input = 0u; input < KCR_SMALL_INPUTS; input += 1u)
+    {
+        weights[input] += (mix->in[input] * error) >> KCR_STRIP_LEARN_SHIFT;
+    }
+    kcr_prob_update(own, coded);
+}
+
+// One mantissa or sign bit of a strip through its small mixer. The mixer and its own probability learn the bit
 KCR_CORE unsigned int kcr_small_bit(KcrRange *range, const KcrModel *shared, KcrProb *own, const KcrProb *slow,
                                     int *weights, unsigned int bit, unsigned int role)
 {
-    const int in[KCR_SMALL_INPUTS] = {shared->stretch[kcr_one_4096(own)], shared->stretch[kcr_slow_one_4096(slow)],
-                                      KCR_STRIP_BIAS};
-    const long long dot = ((long long)weights[0] * in[0]) + ((long long)weights[1] * in[1]) +
-                          ((long long)weights[2] * in[2]);
-    const int one = kcr_squash(kcr_logit_clamped(dot));
-    const unsigned int coded = kcr_code(range, kcr_zero_of(one), bit, role);
-    const int error = ((int)coded << 12) - one;
-    for (unsigned int input = 0u; input < KCR_SMALL_INPUTS; input += 1u)
-    {
-        weights[input] += (in[input] * error) >> KCR_STRIP_LEARN_SHIFT;
-    }
-    kcr_prob_update(own, coded);
+    KcrSmallMix mix;
+    kcr_small_predicted(shared, own, slow, weights, &mix);
+    const unsigned int coded = kcr_code(range, kcr_zero_of(mix.one), bit, role);
+    kcr_small_learned(own, weights, &mix, coded);
     return coded;
 }
 
@@ -221,6 +267,24 @@ KCR_CORE void kcr_strip_mix_predicted(const KcrStripModel *own, const KcrModel *
     mix->final_one = kcr_apm_refined(own->apm[step][bucket], logit, mix->one, &mix->low, &mix->within);
 }
 
+// The cells of step `step` learn its decision `more`: the APM's two points, the mixer's weights and the three own
+// probabilities. No other step reads or writes these cells
+KCR_CORE void kcr_strip_step_learned(KcrStripModel *own, KcrProb *const own_rows[3], unsigned int bucket,
+                                     unsigned int step, const KcrStripMix *mix, unsigned int more)
+{
+    kcr_apm_learn(own->apm[step][bucket], mix->low, mix->within, more);
+    const int error = ((int)more << 12) - mix->one;
+    int *const weights = own->weight[step];
+    for (unsigned int input = 0u; input < KCR_STRIP_INPUTS; input += 1u)
+    {
+        weights[input] += (mix->in[input] * error) >> KCR_STRIP_LEARN_SHIFT;
+    }
+    for (unsigned int model = 0u; model < 3u; model += 1u)
+    {
+        kcr_prob_update(&own_rows[model][step], more);
+    }
+}
+
 // One value of a strip in one role, from the strip's own model and the shared model's slow estimates. The shared
 // model does not change here. It learns the round's decisions after the round, through kcr_prob_merged
 KCR_CORE void kcr_strip_value(KcrRange *range, KcrStripModel *own, const KcrModel *shared, const KcrContexts *contexts,
@@ -247,17 +311,7 @@ KCR_CORE void kcr_strip_value(KcrRange *range, KcrStripModel *own, const KcrMode
             kcr_strip_mix_predicted(own, shared, own_rows, shared_rows, contexts->bucket, length + 1u, &next);
         }
         const unsigned int more = kcr_code(range, kcr_zero_of(current.final_one), bit, role);
-        kcr_apm_learn(own->apm[length][contexts->bucket], current.low, current.within, more);
-        const int error = ((int)more << 12) - current.one;
-        int *const weights = own->weight[length];
-        for (unsigned int input = 0u; input < KCR_STRIP_INPUTS; input += 1u)
-        {
-            weights[input] += (current.in[input] * error) >> KCR_STRIP_LEARN_SHIFT;
-        }
-        for (unsigned int model = 0u; model < 3u; model += 1u)
-        {
-            kcr_prob_update(&own_rows[model][length], more);
-        }
+        kcr_strip_step_learned(own, own_rows, contexts->bucket, length, &current, more);
         if (more == 0u)
         {
             break;
@@ -295,6 +349,93 @@ KCR_CORE void kcr_strip_value(KcrRange *range, KcrStripModel *own, const KcrMode
                       role);
     *value = (int)((negative != 0u) ? -(long long)decoded : (long long)decoded);
 }
+
+#if defined(__CUDACC__)
+// One value of a strip in one role by the 32 threads of a warp. Each thread calls it with the same arguments, and
+// `range` is the thread's own copy. The bytes are those of kcr_strip_value.
+//
+// The mix of a step reads the cells of that step alone, and the decision of a step changes them alone. Thus each
+// thread first mixes the step of its lane. Then each thread codes the decisions alike, with each step's chance from
+// its lane. Then each thread learns the step of its lane. The mantissa and the sign go the same way: the first four
+// lanes mix the three slots and the sign
+__device__ static inline void kcr_strip_value_warp(KcrRange *range, KcrStripModel *own, const KcrModel *shared,
+                                                   const KcrContexts *contexts, int *value, unsigned int role)
+{
+    const unsigned int lane = threadIdx.x & 31u;
+    const unsigned int class_at = contexts->class_at;
+    const unsigned int bucket = contexts->bucket;
+    const unsigned long long magnitude = (role == KCR_ROLE_ENCODE) ? kcr_magnitude(*value) : 0ULL;
+    const unsigned int length_in = kcr_bit_length(magnitude);
+    KcrProb *const own_rows[3] = {own->token[bucket], own->second[contexts->second], own->third[contexts->third]};
+    const KcrProb *const shared_rows[3] = {shared->token[class_at][bucket], shared->second[contexts->second],
+                                           shared->third[contexts->third]};
+    KcrStripMix mix;
+    kcr_strip_mix_predicted(own, shared, own_rows, shared_rows, bucket, lane, &mix);
+    unsigned int length = 0u;
+    while (length < 32u)
+    {
+        const int final_one = __shfl_sync(0xFFFFFFFFu, mix.final_one, (int)length);
+        const unsigned int more = kcr_code(range, kcr_zero_of(final_one), (length_in > length) ? 1u : 0u, role);
+        if (more == 0u)
+        {
+            break;
+        }
+        length += 1u;
+    }
+    // the steps of the decisions are 0 to the length, and 31 at most
+    if (lane <= length)
+    {
+        kcr_strip_step_learned(own, own_rows, bucket, lane, &mix, (lane < length) ? 1u : 0u);
+    }
+    if (length == 0u)
+    {
+        *value = 0;
+        __syncwarp();
+        return;
+    }
+    // lanes 0 to 2 mix the mantissa's three slots, and lane 3 the sign
+    const unsigned int sign = contexts->sign;
+    const unsigned int slot = (lane < 3u) ? lane : 0u;
+    KcrProb *const small_own = (lane == 3u) ? &own->sign[sign] : &own->mantissa[length][slot];
+    const KcrProb *const small_slow =
+        (lane == 3u) ? &shared->sign[class_at][sign] : &shared->mantissa[class_at][length][slot];
+    int *const small_weights = (lane == 3u) ? own->sign_weight[sign] : own->mantissa_weight[length][slot];
+    KcrSmallMix small;
+    kcr_small_predicted(shared, small_own, small_slow, small_weights, &small);
+    unsigned long long decoded = 1ULL;
+    unsigned int slot_coded[3] = {2u, 2u, 2u};
+    for (unsigned int position = length - 1u; position > 0u; position -= 1u)
+    {
+        const unsigned int bit_in = (unsigned int)((magnitude >> (position - 1u)) & 1ULL);
+        unsigned int used = 3u;
+        if (position == (length - 1u))
+        {
+            used = 0u;
+        }
+        else if (position == (length - 2u))
+        {
+            used = 1u + (unsigned int)(decoded & 1ULL);
+        }
+        const int one = __shfl_sync(0xFFFFFFFFu, small.one, (int)((used < 3u) ? used : 0u));
+        const unsigned int bit = kcr_code(range, (used < 3u) ? kcr_zero_of(one) : KCR_PROB_HALF, bit_in, role);
+        slot_coded[(used < 3u) ? used : 0u] = (used < 3u) ? bit : slot_coded[0];
+        decoded = (decoded << 1) | bit;
+    }
+    const int sign_one = __shfl_sync(0xFFFFFFFFu, small.one, 3);
+    const unsigned int negative =
+        kcr_code(range, kcr_zero_of(sign_one), (role == KCR_ROLE_ENCODE) ? ((*value < 0) ? 1u : 0u) : 0u, role);
+    if ((lane < 3u) && (slot_coded[lane] < 2u))
+    {
+        kcr_small_learned(small_own, small_weights, &small, slot_coded[lane]);
+    }
+    if (lane == 3u)
+    {
+        kcr_small_learned(small_own, small_weights, &small, negative);
+    }
+    *value = (int)((negative != 0u) ? -(long long)decoded : (long long)decoded);
+    __syncwarp();
+}
+#endif
 
 // The shared model's probabilities as one list of cells. The token cells come first, then the second, third, mantissa
 // and sign cells, each in the order of its array
@@ -500,6 +641,37 @@ KCR_CORE unsigned long long kcr_strip_contexts(const unsigned long long stride[4
 extern "C"
 {
 #endif
+    // One plane's large floors in one role on a device: the floors from `cut` down to 1, as the host codes them. The
+    // strips of floor l are `strips` from level_first[l], level_count[l] of them, in level_steps[l] steps. `shared` and
+    // `head` are the plane's model and its head's APM after the head. Segment k of `bytes` holds strip k from
+    // segment_at[k], with segment_room[k] bytes: its room in an encode and its length in a decode. An encode gives
+    // each strip's length and overflow back, and a decode gives the floors' values back into `values`
+    typedef struct KcrFloorsJobRequest
+    {
+        unsigned int role;
+        unsigned long long plane[4];
+        const KcrBand *bands;
+        unsigned int band_count;
+        const KcrStrip *strips;
+        unsigned int strip_count;
+        unsigned int strips_most;
+        unsigned int cut;
+        const unsigned int *level_first;
+        const unsigned int *level_count;
+        const unsigned long long *level_steps;
+        int *values;
+        const int *previous;
+        const KcrModel *shared;
+        const KcrApm *head;
+        unsigned char *bytes;
+        unsigned long long bytes_count;
+        const unsigned long long *segment_at;
+        const unsigned long long *segment_room;
+        unsigned long long *segment_length;
+        int *segment_overflow;
+        EngineError *error;
+    } KcrFloorsJobRequest;
+
     // The strips of the bands of floor `level` in their order, each band's strips from its first column, into
     // `strips`, at most `capacity`. The answer is the count of them all. `*steps` takes the steps of the floor
     unsigned int kcr_strips_of_level(const KcrBand *bands, unsigned int band_count, unsigned int level,

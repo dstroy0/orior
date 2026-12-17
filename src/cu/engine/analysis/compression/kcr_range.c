@@ -6,25 +6,7 @@
 
 void kcr_range_start(KcrRange *range, unsigned int role, unsigned char *bytes, unsigned long long capacity)
 {
-    range->role = role;
-    range->low = 0ULL;
-    range->range = 0xFFFFFFFFu;
-    range->code = 0u;
-    range->cache = 0u;
-    range->cache_size = 1ULL;
-    range->bytes = bytes;
-    range->capacity = capacity;
-    range->at = 0ULL;
-    range->overflow = 0;
-    range->lead = (role == KCR_ROLE_ENCODE) ? 1 : 0;
-    if (role == KCR_ROLE_DECODE)
-    {
-        // the code's first byte is the 0 that the stream does not hold
-        for (unsigned int count = 0u; count < 4u; count += 1u)
-        {
-            range->code = (range->code << 8) | kcr_range_take(range);
-        }
-    }
+    kcr_range_opened(range, role, bytes, capacity);
 }
 
 unsigned long long kcr_range_finish(KcrRange *range)

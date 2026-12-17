@@ -312,6 +312,7 @@ int entry_iapx_decode(const EngineStream *stream, const unsigned short *lanes, u
     code.coefficients = coefficients;
     code.error = error;
     code.planes = planes;
+    code.floors = entry_compression_floors();
     const unsigned long long decode_begun = platform_clock_ns();
     int ok = ENGINE_CHECK(coefficients != NULL, &coefficients, error, ENGINE_ERROR_RESOURCE) &&
              ENGINE_CHECK(planed, stream, error, ENGINE_ERROR_REQUEST) && (compression_context_decode(&code) == 0L);
@@ -437,6 +438,7 @@ static int entry_lattice_encoded(const unsigned short *lanes, const int *values,
     code.stream = &stream->stream;
     code.error = error;
     code.cells = cells;
+    code.floors = entry_compression_floors();
     entry_phase_timed(ENTRY_PHASE_LIFT, lift_begun);
     const unsigned long long code_begun = platform_clock_ns();
     ok = ok && (compression_context_encode(&code) == 0L);

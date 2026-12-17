@@ -17,6 +17,14 @@ extern "C"
 // The bits of one chunk of the crystal's stream, the span that the seal hashes as one leaf. The last chunk is shorter
 #define COMPRESSION_CONTEXT_CHUNK_BITS KREP_CRYSTAL_CHUNK_BITS
 
+    // A job that codes one plane's large floors on a device (kcr_strip.h). 0 where it codes them, 1 where the device
+    // lacks the room and the host must code them, or COMPRESSION_ERROR with the error set
+    struct KcrFloorsJobRequest;
+    typedef long (*CompressionFloorsJob)(const struct KcrFloorsJobRequest *request);
+
+    // the job of the device in compression_floors.cu, which a program with a device links
+    long compression_floors_job(const struct KcrFloorsJobRequest *request);
+
     // The host cells of an encode's answer, which the caller owns. The offsets and the stream stay readable until the
     // next encode into the same cells. The cells grow and never shrink until compression_cells_release. Two threads
     // that encode at once each hold cells of their own
@@ -52,6 +60,8 @@ extern "C"
         // Where not 0, a lattice of `extent` that the decode already has. Its value at each index joins the contexts of
         // the value at that index
         const int *previous;
+        // Where not 0, the job that codes each plane's large floors on a device. The host codes the heads
+        CompressionFloorsJob floors;
     } CompressionContextEncodeRequest;
 
     long compression_context_encode(const CompressionContextEncodeRequest *request);
@@ -71,6 +81,8 @@ extern "C"
         // Where not 0, a lattice of `extent` that the decode already has. Its value at each index joins the contexts of
         // the value at that index
         const int *previous;
+        // Where not 0, the job that codes each plane's large floors on a device. The host codes the heads
+        CompressionFloorsJob floors;
     } CompressionContextDecodeRequest;
 
     long compression_context_decode(const CompressionContextDecodeRequest *request);

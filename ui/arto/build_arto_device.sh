@@ -79,7 +79,8 @@ for source in "${EXACT_TYPES_PLATFORM[@]}"; do
     [[ "$source" == *tessera* ]] || PLATFORM_SOURCES+=("$source")
 done
 CU_SOURCES=("$TOP/src/cu/engine/engine_device.cu" "$HERE/arto_device.cu"
-            "$TOP/src/cu/engine/runtime/obsignatio/obsignatio_hash.cu")
+            "$TOP/src/cu/engine/runtime/obsignatio/obsignatio_hash.cu"
+            "$TOP/src/cu/engine/analysis/compression/compression_floors.cu")
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}")
 rm -f "$BINARY"
 

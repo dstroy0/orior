@@ -36,12 +36,13 @@ KCR_CORE unsigned int kcr_prob_zero(const KcrProb *prob)
 // division takes exact integers. Thus the decoder steps as the encoder did
 KCR_CORE unsigned int kcr_prob_step(unsigned int estimate, unsigned int target, unsigned int seen, unsigned int rate)
 {
-    const long long gap = (long long)target - (long long)estimate;
+    // The estimate and the target lie in 0 to 65536. Thus the gap and its quotient fit in an int
+    const int gap = (int)target - (int)estimate;
     if ((seen + 2u) < (1u << rate))
     {
-        return (unsigned int)((long long)estimate + (gap / (long long)(seen + 2u)));
+        return (unsigned int)((int)estimate + (gap / (int)(seen + 2u)));
     }
-    return (unsigned int)((long long)estimate + ((gap >= 0LL) ? (gap >> rate) : -((-gap) >> rate)));
+    return (unsigned int)((int)estimate + ((gap >= 0) ? (gap >> rate) : -((-gap) >> rate)));
 }
 
 // A count at its cap is past both rates. Both estimates then step by their shifts, and the count stays. One test of
@@ -87,6 +88,30 @@ KCR_CORE unsigned char kcr_range_take(KcrRange *range)
     const unsigned char byte = (range->at < range->capacity) ? range->bytes[range->at] : (unsigned char)0u;
     range->at += 1ULL;
     return byte;
+}
+
+// The range at its start in `role` over `capacity` bytes of `bytes`. A decode reads the code's first four bytes
+KCR_CORE void kcr_range_opened(KcrRange *range, unsigned int role, unsigned char *bytes, unsigned long long capacity)
+{
+    range->role = role;
+    range->low = 0ULL;
+    range->range = 0xFFFFFFFFu;
+    range->code = 0u;
+    range->cache = 0u;
+    range->cache_size = 1ULL;
+    range->bytes = bytes;
+    range->capacity = capacity;
+    range->at = 0ULL;
+    range->overflow = 0;
+    range->lead = (role == KCR_ROLE_ENCODE) ? 1 : 0;
+    if (role == KCR_ROLE_DECODE)
+    {
+        // the code's first byte is the 0 that the stream does not hold
+        for (unsigned int count = 0u; count < 4u; count += 1u)
+        {
+            range->code = (range->code << 8) | kcr_range_take(range);
+        }
+    }
 }
 
 // The carry of the low end reaches bytes that the coder already decided. The cache holds the last byte and the run of

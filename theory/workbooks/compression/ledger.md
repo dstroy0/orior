@@ -1267,3 +1267,32 @@ What each archiver adds to each crystal now, in bytes:
 Every number is above 0, and so each archiver makes every crystal larger. brotli runs at `-q 11 -w 24`. It comes nearest, because each crystal of a shard still opens with its own k-file head and the parent's words.
 
 Status: measured. The coder on the GPU is next.
+
+## The large floors on the GPU, a warp to each strip (R3)
+
+The device build now codes each plane's large floors on the GPU. `compression_floors.cu` holds the kernel and its job, and the engine and arto both link it. The host codes the heads. Then it carries the plane's values, the shared model and the head's APM in. An encode carries the strips' bytes out, and a decode carries the plane's values out. The crystals are the same byte for byte as the host's.
+
+A warp codes each strip. The mix of a step reads the cells of that step alone, and the decision of the step changes them alone. Thus each of the 32 threads mixes one step of the value at the same time. Then the threads code the decisions alike, from their registers, and each thread learns its own step. The three slots of the mantissa and the sign go the same way.
+
+On a warp of its own a strip codes 0.38 million values a second. On one thread of its own it codes 0.18 million, and on a thread that shares its warp 0.05 million. A warp runs each branch of each of its strips in turn, and so each strip needs a warp of its own.
+
+Each block of the grid is one warp, and the grid holds a block for each strip of the widest floor. The barrier of the platform's grid separates the phases of a round. After its row, each warp counts the decisions of its strip, a column to each thread. Then the threads of the grid merge each shared cell that has counts.
+
+The step of an estimate now divides in 32 bits. The gap and the count fit in 32 bits, and the quotient is the same. A GPU thread codes about 15% faster, and a host thread about 20% faster.
+
+Where the pool of the device refuses a cell, the job changes nothing. The host's threads then code the floors from the same models, and the bytes are the same.
+
+Every number below comes from the PC (Intel Core i7-5960X, 64 GB, RTX 3070). The crystals and their roots are those of the entry above. The seconds of each run, encode and test:
+
+| file | host | device, floors on the host | device, floors on the GPU |
+|---|---|---|---|
+| SDSS cube | 3.82 / 1.63 | 3.12 / 1.57 | 2.37 / 1.22 |
+| Keck LRIS | 3.91 / 1.87 | 3.75 / 1.90 | 3.40 / 1.63 |
+| HST ACS | 13.90 / 6.71 | 12.87 / 6.00 | 9.50 / 4.23 |
+| JWST NIRCam | 42.17 / 18.78 | 40.05 / 17.40 | 27.69 / 10.52 |
+| `B05.tif` | 23.56 / 11.19 | 23.00 / 11.19 | 21.37 / 10.64 |
+| `B8A.tif` | 22.96 / 11.54 | 23.51 / 11.21 | 21.21 / 10.26 |
+
+The SDSS cube goes as 4 tiles of 45 to 60 strips. The largest tile's floors take 342 ms to encode and 296 ms to decode, about 0.33 ms a round. The rounds of a tile run in turn, and one tile fills about 60 of the GPU's 46 × 16 places for a warp. The GPU codes 82 million values a second with 368 strips at once, and 87 million with 736.
+
+Status: measured. Many tiles in one launch are next.

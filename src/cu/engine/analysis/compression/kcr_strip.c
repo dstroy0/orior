@@ -55,25 +55,7 @@ static void kcr_strip_probs_taken(KcrStripModel *own, const KcrModel *shared, un
 void kcr_strip_model_begun(KcrStripModel *own, const KcrModel *shared, const KcrApm *head, unsigned int class_at)
 {
     kcr_strip_probs_taken(own, shared, class_at);
-    for (unsigned int step = 0u; step < KCR_TOKENS; step += 1u)
-    {
-        for (unsigned int input = 0u; input < KCR_STRIP_INPUTS; input += 1u)
-        {
-            own->weight[step][input] = ((input + 1u) < KCR_STRIP_INPUTS) ? KCR_STRIP_WEIGHT_START : 0;
-        }
-        for (unsigned int slot = 0u; slot < 3u; slot += 1u)
-        {
-            own->mantissa_weight[step][slot][0] = KCR_SMALL_WEIGHT_START;
-            own->mantissa_weight[step][slot][1] = 0;
-            own->mantissa_weight[step][slot][2] = 0;
-        }
-    }
-    for (unsigned int context = 0u; context < KCR_SIGN_CONTEXTS; context += 1u)
-    {
-        own->sign_weight[context][0] = KCR_SMALL_WEIGHT_START;
-        own->sign_weight[context][1] = 0;
-        own->sign_weight[context][2] = 0;
-    }
+    kcr_strip_mixers_begun(own);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = own->apm, .src = *head, .bytes = sizeof(own->apm));
 }
 

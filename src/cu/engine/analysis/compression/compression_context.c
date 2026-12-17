@@ -621,6 +621,109 @@ static void compression_plan_coded(CompressionBatch *batch, unsigned int threads
     }
 }
 
+// One plane's large floors through the device's job `job`, in the batch's role. The job's lists of segments hold the
+// plane's strips in the plan's order. `bytes_count` is the span of the batch's bytes. 1 where the job codes them, 2
+// where the device lacks the room, or 0 with the error set
+static int compression_floors_carried(const CompressionBatch *batch, CompressionFloorsJob job, unsigned int plane,
+                                      unsigned long long bytes_count, EngineError *error)
+{
+    const CompressionPlan *const plan = batch->plan;
+    const unsigned long long count = plan->strip_count;
+    // three lists of words, then the list of the overflows
+    unsigned long long *const lists = (unsigned long long *)platform_cell_taken(
+        (size_t)((3ULL * count * sizeof(unsigned long long)) + (count * sizeof(int)) + 1ULL), COMPRESSION_CONTEXT_PLACE,
+        PLATFORM_TIER_TEMPORARY);
+    if (!COMPRESSION_CHECK(lists != 0, &lists, error, ENGINE_ERROR_RESOURCE))
+    {
+        return 0;
+    }
+    unsigned long long *const segment_at = lists;
+    unsigned long long *const segment_room = lists + count;
+    unsigned long long *const segment_length = lists + (2ULL * count);
+    // Explicit cast takes the part of the cell after the three lists of words as the list of the overflows
+    int *const segment_overflow = (int *)(lists + (3ULL * count));
+    for (unsigned int index = 1u; index < plan->batch_count; index += 1u)
+    {
+        const unsigned int level = plan->batch_level[index];
+        const unsigned int strips = plan->level_count[level];
+        const CompressionSegment *const segments = &plan->segments[plan->batch_first[index] + (plane * strips)];
+        for (unsigned int strip = 0u; strip < strips; strip += 1u)
+        {
+            const unsigned int global = plan->level_first[level] + strip;
+            segment_at[global] = segments[strip].at;
+            segment_room[global] =
+                (batch->role == KCR_ROLE_ENCODE) ? segments[strip].capacity : segments[strip].length;
+            segment_length[global] = 0ULL;
+            segment_overflow[global] = 0;
+        }
+    }
+    const unsigned long long from = (unsigned long long)plane * plan->plane_lanes;
+    const KcrFloorsJobRequest request = {batch->role,
+                                         {plan->plane[0], plan->plane[1], plan->plane[2], plan->plane[3]},
+                                         plan->bands,
+                                         plan->band_count,
+                                         plan->strips,
+                                         plan->strip_count,
+                                         plan->strips_most,
+                                         plan->cut,
+                                         plan->level_first,
+                                         plan->level_count,
+                                         plan->level_steps,
+                                         batch->coefficients + from,
+                                         (batch->previous != 0) ? (batch->previous + from) : 0,
+                                         &batch->models[plane],
+                                         &batch->apms[plane],
+                                         batch->bytes,
+                                         bytes_count,
+                                         segment_at,
+                                         segment_room,
+                                         segment_length,
+                                         segment_overflow,
+                                         error};
+    const long answer = job(&request);
+    const int ok = answer == 0L;
+    for (unsigned int index = 1u; ok && (batch->role == KCR_ROLE_ENCODE) && (index < plan->batch_count); index += 1u)
+    {
+        const unsigned int level = plan->batch_level[index];
+        const unsigned int strips = plan->level_count[level];
+        CompressionSegment *const segments = &plan->segments[plan->batch_first[index] + (plane * strips)];
+        for (unsigned int strip = 0u; strip < strips; strip += 1u)
+        {
+            const unsigned int global = plan->level_first[level] + strip;
+            segments[strip].length = segment_length[global];
+            segments[strip].overflow = segment_overflow[global];
+        }
+    }
+    platform_cell_released(lists, COMPRESSION_CONTEXT_PLACE);
+    return ok ? 1 : ((answer == 1L) ? 2 : 0);
+}
+
+// The plan in the batch's role. The host's threads code the heads. The device codes the large floors where `job` is
+// not 0, else the host's threads code them. `bytes_count` is the span of the batch's bytes. 1, or 0 with the error set.
+//
+// The job changes no model of the host. The device can lack the room for a plane. The host's threads then code every
+// plane's floors again from the same models, and the bytes and the values are the same
+static int compression_plan_run(CompressionBatch *batch, unsigned int threads, CompressionFloorsJob job,
+                                unsigned long long bytes_count, EngineError *error)
+{
+    if ((job == 0) || (batch->plan->cut == 0u))
+    {
+        compression_plan_coded(batch, threads);
+        return 1;
+    }
+    compression_batch_coded(batch, 0u, threads);
+    int answer = 1;
+    for (unsigned int plane = 0u; (answer == 1) && (plane < batch->plan->planes); plane += 1u)
+    {
+        answer = compression_floors_carried(batch, job, plane, bytes_count, error);
+    }
+    for (unsigned int index = 1u; (answer == 2) && (index < batch->plan->batch_count); index += 1u)
+    {
+        compression_batch_coded(batch, index, threads);
+    }
+    return answer != 0;
+}
+
 // The cells of a code: each plane's model and its head's APM, and the floor's strips' models, ranges, contexts,
 // indices and marks in one cell. 1, or 0 with the error set
 typedef struct
@@ -763,8 +866,8 @@ long compression_context_encode(const CompressionContextEncodeRequest *request)
             CompressionBatch batch = {EMBED_ATOMIC_INIT(0ULL), EMBED_ATOMIC_INIT(0ULL), EMBED_ATOMIC_INIT(0ULL),
                                       0u, 1u, &plan, request->coefficients, request->previous, bytes, work.models, work.apms,
                                       &work.floor, KCR_ROLE_ENCODE};
-            compression_plan_coded(&batch, threads);
-            coded = 1;
+            ok = compression_plan_run(&batch, threads, request->floors, capacity, error);
+            coded = ok;
             for (unsigned int at = 0u; at < plan.segment_count; at += 1u)
             {
                 coded = coded && (plan.segments[at].overflow == 0);
@@ -878,7 +981,7 @@ long compression_context_decode(const CompressionContextDecodeRequest *request)
             CompressionBatch batch = {EMBED_ATOMIC_INIT(0ULL), EMBED_ATOMIC_INIT(0ULL), EMBED_ATOMIC_INIT(0ULL),
                                       0u, 1u, &plan, request->coefficients, request->previous, bytes, work.models, work.apms,
                                       &work.floor, KCR_ROLE_DECODE};
-            compression_plan_coded(&batch, threads);
+            ok = compression_plan_run(&batch, threads, request->floors, length, error);
         }
     }
     platform_cell_released(bytes, COMPRESSION_CONTEXT_PLACE);

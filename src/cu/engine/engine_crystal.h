@@ -191,6 +191,10 @@ extern "C"
     // part of the device links a version that gives 0
     int entry_on_device(void);
 
+    // The job that codes a plane's large floors on the device, or 0 where the program has no device. The coder then
+    // codes them on the host's threads (compression.h)
+    CompressionFloorsJob entry_compression_floors(void);
+
     // The memory budget of a program's crystals from the `memory` bytes that it names, 0 where it names none. A
     // program that reaches a device declares the pool of the device at the budget, before the first job. The device
     // gives no page only when the program touches it. Thus a program that names no budget takes the default pool of
