@@ -21,7 +21,20 @@
 // the steps of one wake at most, where the game falls behind its clock
 #define GAME_STEPS_CAP 8u
 
+// The pool of the game compositor, the regions of the temporary tier among them. The frames of a skeleton bake at the
+// scale of the window, and thus they take the square of the scale times their pixels. A game on a large monitor needs
+// more than the pool of the command line. The system gives a page only where the game writes it
+#define GAME_POOL_BYTES (1ULL << 30u)
+
 static GameCompositor s_game;
+
+// the pool at GAME_POOL_BYTES, or at the budget of the setting of the window where that budget is larger
+unsigned long long program_pool_bytes(void)
+{
+    const unsigned long long least = GAME_POOL_BYTES - (unsigned long long)MMGR_CARCER_REGION_AREA;
+    const unsigned long long budget = cli_pool_budget_bytes();
+    return (budget > least) ? budget : least;
+}
 
 // the text `text` written to the standard output
 static void game_said(const char *text)
