@@ -68,7 +68,9 @@ static void kcr_band_walk(const unsigned long long stride[4], const KcrBand *ban
 // The bands of the walk in its order. Where `visit` is not 0, the walk visits each value of each band. Else it writes
 // each band into `bands`, up to `capacity`. It gives back the count of the bands. The coder's entry passes its visit
 // as a constant, and the compiler can then call it directly in a copy of its own. The floors are the engine's
-// tower_floors, capped at the floors lifted
+// tower_floors, capped at the floors lifted.
+//
+// The walk reads `values` and `source` only where it visits
 static unsigned int kcr_tower_walk(const unsigned long long extent[4], unsigned int floors, int *values,
                                    const KcrContextSource *source, KcrContextVisit visit, void *user, KcrBand *bands,
                                    unsigned int capacity)
@@ -164,8 +166,7 @@ void kcr_context_walk(const unsigned long long extent[4], unsigned int floors, i
 unsigned int kcr_context_bands(const unsigned long long extent[4], unsigned int floors, KcrBand *bands,
                                unsigned int capacity)
 {
-    const KcrContextSource none = {0};
-    return kcr_tower_walk(extent, floors, 0, &none, 0, 0, bands, capacity);
+    return kcr_tower_walk(extent, floors, 0, 0, 0, 0, bands, capacity);
 }
 
 unsigned long long kcr_band_lanes(const KcrBand *band)
