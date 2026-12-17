@@ -20,17 +20,12 @@ static void dicom_fields_raised(const DicomSlice *slice, unsigned char *pixels)
     for (unsigned long long element = 0ULL; (low != 0u) && (element < elements); element += 1ULL)
     {
         unsigned char *const at = pixels + (element * element_bytes);
-        unsigned long long word = 0ULL;
-        for (unsigned int place = element_bytes; place > 0u; place -= 1u)
-        {
-            word = (word << 8u) | (unsigned long long)at[place - 1u];
-        }
+        // the parse holds an element to 8 bytes at most
+        const unsigned long long word =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = at, .width = (mmgr_endian_width)element_bytes);
         const unsigned long long raised = (word << low) & width_mask;
-        for (unsigned int place = 0u; place < element_bytes; place += 1u)
-        {
-            // the call takes one byte of the raised word whole
-            at[place] = (unsigned char)((raised >> (8u * place)) & 0xFFULL);
-        }
+        (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = at, .val = raised,
+                         .width = (mmgr_endian_width)element_bytes);
     }
 }
 
@@ -121,11 +116,9 @@ static int dicom_frame_written(const DicomSlice *head, const unsigned char *part
         {
             static const unsigned char item[4u] = {0xFEu, 0xFFu, 0x00u, 0xE0u};
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + put, .src = item, .bytes = 4u);
-            for (unsigned int place = 0u; place < 4u; place += 1u)
-            {
-                // the length is 32 bits, written a byte at a time, low first
-                out[put + 4ULL + place] = (unsigned char)((length >> (8u * place)) & 0xFFULL);
-            }
+            // the item's length is 32 bits, low byte first
+            (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = out + put + 4ULL, .val = length,
+                             .width = MMGR_ENDIAN_32);
             put += 8ULL;
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + put, .src = stream + taken, .bytes = (size_t)length);

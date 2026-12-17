@@ -153,33 +153,27 @@ static unsigned long long dicom_sign_extend(const DicomSlice *slice, unsigned ch
         for (unsigned long long element = 0ULL; element < elements; element += 1ULL)
         {
             unsigned char *const at = pixels + (element * 2ULL);
-            const unsigned long long word = (unsigned long long)at[0] | ((unsigned long long)at[1] << 8u);
+            const unsigned long long word =
+                EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = at, .width = MMGR_ENDIAN_16);
             const unsigned long long stored = (word >> low) & field;
             const unsigned long long extended = ((stored & sign) != 0ULL) ? ((stored | ~field) & width_mask) : stored;
             extended_any |= (((extended << low) & width_mask) != word) ? 1ULL : 0ULL;
-            // the extended element is 16 bits, taken a byte at a time
-            at[0] = (unsigned char)(extended & 0xFFULL);
-            at[1] = (unsigned char)((extended >> 8u) & 0xFFULL);
+            (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = at, .val = extended, .width = MMGR_ENDIAN_16);
         }
         return extended_any;
     }
     for (unsigned long long element = 0ULL; element < elements; element += 1ULL)
     {
         unsigned char *const at = pixels + (element * element_bytes);
-        unsigned long long word = 0ULL;
-        for (unsigned int place = element_bytes; place > 0u; place -= 1u)
-        {
-            word = (word << 8u) | (unsigned long long)at[place - 1u];
-        }
+        // the parse holds an element to 8 bytes at most
+        const unsigned long long word =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = at, .width = (mmgr_endian_width)element_bytes);
         const unsigned long long stored = (word >> low) & field;
         const unsigned long long extended = ((stored & sign) != 0ULL) ? ((stored | ~field) & width_mask) : stored;
         const unsigned long long canonical = (extended << low) & width_mask;
         extended_any |= (canonical != word) ? 1ULL : 0ULL;
-        for (unsigned int place = 0u; place < element_bytes; place += 1u)
-        {
-            // the call takes one byte of the extended word whole
-            at[place] = (unsigned char)((extended >> (8u * place)) & 0xFFULL);
-        }
+        (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = at, .val = extended,
+                         .width = (mmgr_endian_width)element_bytes);
     }
     return extended_any;
 }
