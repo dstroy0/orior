@@ -2062,3 +2062,17 @@ On every pair that assembles with s at most 64, 2,431 planes in all, the low ban
 `tower_level_check` holds the 16 checks of the pyramid's check and 6 more, and all 22 pass. For each rule and each pair up to 48 samples, the call agrees with the check's own reference by units on whether the floor assembles. Each floor that assembles up to 24 samples holds the level as its low band and lowers to its values. Two mutants show that the floor checks can fail. A lift with no half in its rounding fails 2 checks. A test of assembly that passes over a shared sample fails 4.
 
 No crystal reads a level floor yet, and so no crystal changes. arto builds, and its check of 28 files gives main's crystals byte for byte. Status: built. The shard does not write level floors yet. The floor runs on the host, and the device can read the same tap functions.
+
+## The device takes all of `-M`, and its tiles follow `-M` as the host's do (device)
+
+The staging region of the device is now one line of 64 bytes. A crossing goes on the copy engines and not through the region. The device's pool is thus all of `-M`, and the device cuts a file into the tiles that the host cuts at the same `-M`.
+
+At the same `-M` the two builds write the same crystal. At 50,327,272 bytes the device gives the host's six crystals byte for byte on the build of 7d3190f55. At 67,108,864 bytes the JWST ramp takes larger tiles on both builds. Each then writes 43,934,953 bytes, root 88fbddb7098247f4, and a construction set of 9,216 bytes:
+
+| JWST NIRCam at `-M` | crystal and set | root |
+|---|---|---|
+| 50,327,272 | 44,026,069 | b26a05644d762d71 |
+| 67,108,864, host | 43,934,953 | 88fbddb7098247f4 |
+| 67,108,864, device | 43,934,953 | 88fbddb7098247f4 |
+
+Each build reads the crystal of the other, and every root of its seal verifies. Status: measured. A comparison of the device with the host must give both builds the same `-M`.
