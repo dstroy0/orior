@@ -256,6 +256,14 @@ int tiff_page_chunks(TiffFile *file, const TiffPage *page, unsigned long long **
 int tiff_chunk_decode(TiffFile *file, const TiffPage *page, TiffScratch *scratch, unsigned long long offset,
                       unsigned long long bytes, unsigned long long rows);
 
+// The decoder of a chunk's stream under `compression`: LZW, PackBits, zstd or Deflate. NULL where the file's tools
+// give none. Each decoder holds no state between calls, and so many threads can run one at once
+EngineBytesDecode tiff_chunk_decoder(const TiffFile *file, unsigned long long compression);
+
+// The decoded samples of a chunk's first `rows` rows turned to the read's order. The call swaps their bytes where the
+// file is big-endian, and undoes the differences of Predictor 2
+void tiff_chunk_turned(const TiffFile *file, const TiffPage *page, unsigned char *chunk, unsigned long long rows);
+
 // the bytes of a packed row of the page's chunks
 unsigned long long tiff_packed_row_bytes(const TiffPage *page);
 
@@ -300,11 +308,12 @@ int tiff_compression_bridged(unsigned long long compression);
 int tiff_chunk_record(TiffFile *file, const TiffPage *page, TiffScratch *scratch, unsigned long long offset,
                       unsigned long long bytes, unsigned long long rows, unsigned long long columns);
 
-// The zlib settings that write a Deflate chunk's stream, `bytes` of them at `packed`. The search tries `hint` first.
-// The call inflates the stream into a temporary cell of its own, and gives it back before it returns. Many threads
-// can run it at once. 1 with the settings in `recipe`, or 0 where no setting writes the stream or the pool refuses
-int tiff_deflate_searched(const TiffPage *page, EngineBytesDecode inflate, const unsigned char *packed,
-                          unsigned long long bytes, const DeflateZlibRecipe *hint, DeflateZlibRecipe *recipe);
+// The zlib settings that write a Deflate chunk's stream, `bytes` of them at `packed`, from its `inflated` bytes. The
+// search tries `hint` first. Many threads can run it at once. 1 with the settings in `recipe`, or 0 where no setting
+// writes the stream
+int tiff_deflate_searched(const TiffPage *page, const unsigned char *inflated, unsigned long long inflated_bytes,
+                          const unsigned char *packed, unsigned long long bytes, const DeflateZlibRecipe *hint,
+                          DeflateZlibRecipe *recipe);
 
 // The chunk whose image samples the walk put in the scratch, with its part, written into `target`, its `bytes`
 int tiff_chunk_encode(TiffFile *file, const TiffPage *page, TiffScratch *scratch, unsigned char *target,

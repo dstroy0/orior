@@ -496,32 +496,22 @@ static int tiff_deflate_found(TiffFile *file, const TiffPage *page, TiffScratch 
 
 // The inflated stream is the chunk in its stored order, before the read undoes its Predictor and byte order. The
 // search thus writes again from it as it stands
-int tiff_deflate_searched(const TiffPage *page, EngineBytesDecode inflate, const unsigned char *packed,
-                          unsigned long long bytes, const DeflateZlibRecipe *hint, DeflateZlibRecipe *recipe)
+int tiff_deflate_searched(const TiffPage *page, const unsigned char *inflated, unsigned long long inflated_bytes,
+                          const unsigned char *packed, unsigned long long bytes, const DeflateZlibRecipe *hint,
+                          DeflateZlibRecipe *recipe)
 {
     const unsigned long long element_bytes = page->element_bytes;
-    const unsigned long long capacity = page->chunk_width * page->chunk_height * element_bytes;
-    unsigned char *const inflated = (unsigned char *)platform_cell_taken((size_t)capacity + 1u,
-                                                                         platform_place_g_program_owner,
-                                                                         PLATFORM_TIER_TEMPORARY);
-    if ((inflated == NULL) || (inflate == NULL) || (element_bytes == 0u))
+    if (element_bytes == 0u)
     {
-        platform_cell_released(inflated, platform_place_g_program_owner);
         return 0;
     }
-    const EngineBytesRequest request = {packed, bytes, inflated, capacity};
-    const long long produced = inflate(&request);
     TiffScratch scratch;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &scratch, .bytes = sizeof(scratch), .val = 0);
-    // Explicit cast lets the scratch name the stream, which the search reads and never writes
+    // Explicit casts let the scratch name the stream and its bytes, which the search reads and never writes
     scratch.packed = (unsigned char *)packed;
-    scratch.inflated = inflated;
+    scratch.inflated = (unsigned char *)inflated;
     scratch.deflate_recipe = *hint;
-    const long long written =
-        (produced >= 0LL)
-            ? tiff_deflate_matched(&scratch, ((unsigned long long)produced / element_bytes) * element_bytes, bytes)
-            : DEFLATE_ZLIB_DIFFERS;
-    platform_cell_released(inflated, platform_place_g_program_owner);
+    const long long written = tiff_deflate_matched(&scratch, (inflated_bytes / element_bytes) * element_bytes, bytes);
     *recipe = scratch.deflate_recipe;
     return (written >= 0LL) && ((unsigned long long)written == bytes);
 }

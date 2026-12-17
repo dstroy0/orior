@@ -112,6 +112,18 @@ static int check_sunk(void *context, unsigned long long at, const unsigned char 
     return 1;
 }
 
+// The items of a run in order, on the thread that calls. The writer and the reads then take their batch paths, as
+// they do on the workers
+static int check_each(unsigned long long items, EngineEachWork work, void *context)
+{
+    int ok = 1;
+    for (unsigned long long item = 0ULL; ok && (item < items); item += 1ULL)
+    {
+        ok = work(context, item);
+    }
+    return ok;
+}
+
 static long long check_read(const EngineFileRange *range)
 {
     unsigned long long got = 0ULL;
@@ -201,7 +213,7 @@ static long long check_written(const char *path, const EngineIngestTools *tools,
     s_sink.end = 0ULL;
     *crystals = 0ULL;
     TiffShardWriter writer;
-    if (tiff_shard_begun(&writer, side, check_sunk, &s_sink, &error) != 0L)
+    if (tiff_shard_begun(&writer, side, check_sunk, &s_sink, tools->each, &error) != 0L)
     {
         return -1LL;
     }
@@ -240,7 +252,7 @@ static int check_kind_refused(const EngineSideBytes *side)
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     TiffShardWriter writer;
-    if (tiff_shard_begun(&writer, side, check_sunk, &s_sink, &error) != 0L)
+    if (tiff_shard_begun(&writer, side, check_sunk, &s_sink, NULL, &error) != 0L)
     {
         return 0;
     }
@@ -307,6 +319,7 @@ static void check_case(const CheckCase *one, const char *files, const char *out)
     tools.read = check_read;
     tools.size = check_size;
     tools.decode[ENGINE_CODEC_ZLIB] = inflate_zlib_decode;
+    tools.each = check_each;
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     int gridded = -1;

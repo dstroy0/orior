@@ -1133,3 +1133,28 @@ On the HST file the side bytes are mostly FITS header text. The construction set
 | device | 5,442 | 1,153 | 128 | 2,446 | 424 | 2,542 | 146 | 4,104 | 16,616 |
 
 The device lifts and lowers on the GPU, and the two builds share every other phase. The side phase reads each Deflate chunk and writes it again under each zlib setting until one gives its stream. With that write left out, the side phase takes 1,390 ms. The write of the chunks thus takes about 3.9 s of the side phase, and the write back writes each chunk again. Both run one chunk at a time. Status: measured; the chunks on the workers are next.
+
+## 2026-12-17
+
+## A TIFF's chunks on the workers (R8)
+
+arto's side pass, its tile read and its write back each took a TIFF's chunks one at a time. Each now takes them in batches on the workers, one chunk to a worker:
+
+- **The side pass.** The main thread fetches the streams of a batch. Each worker inflates its chunk and searches the zlib settings that write the stream again. It then undoes the byte order and the Predictor. The main thread takes the chunks in the page's order for the overviews, the record and the check of constant chunks.
+- **The tile read.** Each worker decodes its chunk into its own rows of the tile.
+- **The write back.** The main thread fills the chunks of a batch and adds them to the overviews in turn. Each worker then writes its chunk's stream again. The main thread gives the streams to the sink in the file's order.
+
+Each search tries the settings of the first chunk first. Thus the settings that a chunk records do not depend on the count of workers. The main thread takes again each chunk that a worker does not decode or whose settings it does not find. It then gives the file's reason. A run of items takes every processor where `$TESSERA_RUN_PROCESSORS` names no count.
+
+`B05.tif` and `B8A.tif` give the same crystals byte for byte as before, on both builds, and `arto -d` writes both files again byte for byte. A DICOM zip of 12 slices comes back byte for byte, and its crystal is the same on 1 worker and on 16. `tiff_shard_check` passes 464 checks with a runner that takes the items in order. Its side pass, tile read and write back thus take the batch paths.
+
+The phases of `B05.tif` on the PC of the ledger of 16 December, in ms. Each number below is the least of three runs, and other work ran on the PC at the time. The host build ran with `-M 50327272` and the device build with `-M 67108864`:
+
+| build | when | side | read | lift | code | seal | decode | lower | write back | total |
+|---|---|---|---|---|---|---|---|---|---|---|
+| host | 16 December | 5,297 | 1,335 | 696 | 2,971 | 658 | 2,826 | 713 | 4,691 | 19,433 |
+| host | now | 2,428 | 893 | 727 | 2,910 | 688 | 2,914 | 703 | 2,314 | 14,125 |
+| device | 16 December | 5,442 | 1,153 | 128 | 2,446 | 424 | 2,542 | 146 | 4,104 | 16,616 |
+| device | now | 2,220 | 776 | 118 | 2,583 | 374 | 2,609 | 141 | 2,104 | 11,561 |
+
+The side pass still takes each chunk in turn on the main thread, after its batch. The coder's code and decode are now the largest phases. Status: measured.

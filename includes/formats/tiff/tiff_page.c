@@ -514,10 +514,7 @@ int tiff_chunk_decode(TiffFile *file, const TiffPage *page, TiffScratch *scratch
     }
     else
     {
-        const EngineBytesDecode decoder = (compression == 5ULL)       ? &tiff_lzw_decode
-                                          : (compression == 32773ULL) ? &tiff_packbits_decode
-                                          : (compression == 50000ULL) ? file->tools->decode[ENGINE_CODEC_ZSTD]
-                                                                      : file->tools->decode[ENGINE_CODEC_ZLIB];
+        const EngineBytesDecode decoder = tiff_chunk_decoder(file, compression);
         if (decoder == NULL)
         {
             return tiff_fail_number(file, "Compression", compression, "needs a decoder the engine did not supply");
@@ -540,14 +537,32 @@ int tiff_chunk_decode(TiffFile *file, const TiffPage *page, TiffScratch *scratch
         return tiff_fail_number(file, "a strip or tile under Compression", compression, "does not decode to its size");
     }
     scratch->chunk_bytes = (unsigned long long)produced;
-    // a lossless JPEG decode and an unpack give their samples low byte first whatever the file's order (ljpeg.h)
-    if (file->big_endian && (page->element_bytes > 1u) && (compression != 7ULL) && (page->bits >= 16ULL))
+    tiff_chunk_turned(file, page, scratch->chunk, rows);
+    return file->reason == NULL;
+}
+
+EngineBytesDecode tiff_chunk_decoder(const TiffFile *file, unsigned long long compression)
+{
+    if ((compression == 5ULL) || (compression == 32773ULL))
     {
-        tiff_swap(scratch->chunk, rows * page->chunk_width, page->element_bytes);
+        return (compression == 5ULL) ? &tiff_lzw_decode : &tiff_packbits_decode;
+    }
+    if (file->tools == NULL)
+    {
+        return NULL;
+    }
+    return (compression == 50000ULL) ? file->tools->decode[ENGINE_CODEC_ZSTD] : file->tools->decode[ENGINE_CODEC_ZLIB];
+}
+
+void tiff_chunk_turned(const TiffFile *file, const TiffPage *page, unsigned char *chunk, unsigned long long rows)
+{
+    // a lossless JPEG decode and an unpack give their samples low byte first whatever the file's order (ljpeg.h)
+    if (file->big_endian && (page->element_bytes > 1u) && (page->compression != 7ULL) && (page->bits >= 16ULL))
+    {
+        tiff_swap(chunk, rows * page->chunk_width, page->element_bytes);
     }
     if (page->predictor == 2ULL)
     {
-        tiff_undo_differencing(scratch->chunk, rows, page->chunk_width, page->element_bytes);
+        tiff_undo_differencing(chunk, rows, page->chunk_width, page->element_bytes);
     }
-    return file->reason == NULL;
 }
