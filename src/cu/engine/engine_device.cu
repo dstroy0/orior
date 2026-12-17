@@ -48,6 +48,17 @@ extern "C" CompressionFloorsJob entry_compression_floors(void)
     return (entry_on_device() != 0) ? compression_floors_job : 0;
 }
 
+extern "C" const CompressionFloorsSlots *entry_compression_slots(void)
+{
+    return (entry_on_device() != 0) ? &g_compression_floors_slots : NULL;
+}
+
+extern "C" int entry_device_room(unsigned long long bytes)
+{
+    unsigned long long free_bytes = 0ULL;
+    return (entry_on_device() != 0) && platform_device_free_read(&free_bytes) && (free_bytes >= bytes);
+}
+
 // The budget, and the pool of the device declared at it. A lift or a lower takes at most 12 bytes a lane on the device,
 // under the ENTRY_TILE_LANE_BYTES of the budget. Thus a crystal that fits the budget fits the pool.
 //

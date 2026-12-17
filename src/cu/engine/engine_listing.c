@@ -288,36 +288,20 @@ static int *entry_tower_scratch(const unsigned long long extent[4])
                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
 }
 
-// The crystal's stream decoded on the host, then lowered on the device, or on the host where there is none. The
-// rebuilt samples go in `rebuilt`, a room of the lanes of the extent. The count of the samples that differ from
-// `lanes` goes in `*mismatches`, 0 where `lanes` is NULL. 1, or 0 with the error set
-int entry_iapx_decode(const EngineStream *stream, const unsigned short *lanes, unsigned short *rebuilt,
-                      unsigned long long *mismatches, EngineError *error)
+// The decoded `coefficients` of the stream lowered on the device, or on the host where there is none. The rebuilt
+// samples go in `rebuilt`, a room of the lanes of the extent. The count of the samples that differ from `lanes` goes in
+// `*mismatches`, 0 where `lanes` is NULL. The lower on the host changes the coefficients. 1, or 0 with the error set
+static int entry_lattice_lowered(const EngineStream *stream, int *coefficients, const unsigned short *lanes,
+                                 unsigned short *rebuilt, unsigned long long *mismatches, EngineError *error)
 {
     const unsigned long long count = entry_lanes(stream->extent);
-    int *const coefficients = (count != 0ULL)
-                                  ? (int *)platform_cell_taken((size_t)count * sizeof(int),
-                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-                                  : NULL;
     // each plane of the parent's element is a tower of its own (compression.h)
     const unsigned int planes = entry_parent_planes(stream->parent.element);
     unsigned long long plane[4];
     const int planed = compression_plane_extent(stream->extent, planes, plane);
     const unsigned long long plane_lanes = planed ? entry_lanes(plane) : 0ULL;
-    CompressionContextDecodeRequest code;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &code, .bytes = sizeof(code), .val = 0);
-    code.stream = stream->stream;
-    code.bits = stream->bits;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code.extent, .src = stream->extent, .bytes = sizeof(code.extent));
-    code.coefficients = coefficients;
-    code.error = error;
-    code.planes = planes;
-    code.floors = entry_compression_floors();
-    const unsigned long long decode_begun = platform_clock_ns();
-    int ok = ENGINE_CHECK(coefficients != NULL, &coefficients, error, ENGINE_ERROR_RESOURCE) &&
-             ENGINE_CHECK(planed, stream, error, ENGINE_ERROR_REQUEST) && (compression_context_decode(&code) == 0L);
-    entry_phase_timed(ENTRY_PHASE_DECODE, decode_begun);
     const unsigned long long lower_begun = platform_clock_ns();
+    int ok = ENGINE_CHECK(planed, stream, error, ENGINE_ERROR_REQUEST);
     if ((ok != 0) && (entry_on_device() != 0))
     {
         unsigned long long differ = 0ULL;
@@ -366,27 +350,99 @@ int entry_iapx_decode(const EngineStream *stream, const unsigned short *lanes, u
             *mismatches = differ;
         }
     }
-    platform_cell_released(coefficients, platform_place_g_program_owner);
     entry_phase_timed(ENTRY_PHASE_LOWER, lower_begun);
     return ok;
 }
 
-// The lattice `lanes` or `values` on the host lifted on the device, or on the host where there is none. The
-// coefficients then take the crystal's code on the host, its stream in `stream` and in the caller's `cells`. 1, or 0
-// with the error set
-static int entry_lattice_encoded(const unsigned short *lanes, const int *values, const unsigned long long extent[4],
-                                 unsigned int planes, CompressionCells *cells, EngineStream *stream,
-                                 unsigned int *floors, EngineError *error)
+// the decode's request of the stream into `coefficients`, with the job of the device's floors
+static CompressionContextDecodeRequest entry_decode_request(const EngineStream *stream, int *coefficients,
+                                                            EngineError *error)
+{
+    CompressionContextDecodeRequest code;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &code, .bytes = sizeof(code), .val = 0);
+    code.stream = stream->stream;
+    code.bits = stream->bits;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code.extent, .src = stream->extent, .bytes = sizeof(code.extent));
+    code.coefficients = coefficients;
+    code.error = error;
+    // each plane of the parent's element is a tower of its own (compression.h)
+    code.planes = entry_parent_planes(stream->parent.element);
+    code.floors = entry_compression_floors();
+    return code;
+}
+
+// a temporary cell of the coefficients of the stream's extent, NULL where the extent holds no lane
+static int *entry_coefficients_taken(const EngineStream *stream)
+{
+    const unsigned long long count = entry_lanes(stream->extent);
+    return (count != 0ULL) ? (int *)platform_cell_taken((size_t)count * sizeof(int), platform_place_g_program_owner,
+                                                        PLATFORM_TIER_TEMPORARY)
+                           : NULL;
+}
+
+// The crystal's stream decoded on the host, then lowered on the device, or on the host where there is none. The
+// rebuilt samples go in `rebuilt`, a room of the lanes of the extent. The count of the samples that differ from
+// `lanes` goes in `*mismatches`, 0 where `lanes` is NULL. 1, or 0 with the error set
+int entry_iapx_decode(const EngineStream *stream, const unsigned short *lanes, unsigned short *rebuilt,
+                      unsigned long long *mismatches, EngineError *error)
+{
+    int *const coefficients = entry_coefficients_taken(stream);
+    const CompressionContextDecodeRequest code = entry_decode_request(stream, coefficients, error);
+    const unsigned long long decode_begun = platform_clock_ns();
+    int ok = ENGINE_CHECK(coefficients != NULL, &coefficients, error, ENGINE_ERROR_RESOURCE) &&
+             (compression_context_decode(&code) == 0L);
+    entry_phase_timed(ENTRY_PHASE_DECODE, decode_begun);
+    ok = ok && entry_lattice_lowered(stream, coefficients, lanes, rebuilt, mismatches, error);
+    platform_cell_released(coefficients, platform_place_g_program_owner);
+    return ok;
+}
+
+int entry_iapx_decode_begun(const EngineStream *stream, CompressionPending *pending, EngineError *error)
+{
+    pending->state = NULL;
+    const CompressionFloorsSlots *const slots = entry_compression_slots();
+    if (slots == NULL)
+    {
+        return 1;
+    }
+    int *const coefficients = entry_coefficients_taken(stream);
+    const CompressionContextDecodeRequest code = entry_decode_request(stream, coefficients, error);
+    const unsigned long long decode_begun = platform_clock_ns();
+    // an answer of 1 leaves the pending code empty, and the end then decodes the stream at once
+    const int ok = ENGINE_CHECK(coefficients != NULL, &coefficients, error, ENGINE_ERROR_RESOURCE) &&
+                   (compression_context_decode_begun(&code, slots, pending) != COMPRESSION_ERROR);
+    entry_phase_timed(ENTRY_PHASE_DECODE, decode_begun);
+    platform_cell_released(coefficients, platform_place_g_program_owner);
+    return ok;
+}
+
+int entry_iapx_decode_ended(const EngineStream *stream, CompressionPending *pending, const unsigned short *lanes,
+                            unsigned short *rebuilt, unsigned long long *mismatches, EngineError *error)
+{
+    int *const coefficients = entry_coefficients_taken(stream);
+    const CompressionContextDecodeRequest code = entry_decode_request(stream, coefficients, error);
+    const unsigned long long decode_begun = platform_clock_ns();
+    int ok = ENGINE_CHECK(coefficients != NULL, &coefficients, error, ENGINE_ERROR_RESOURCE) &&
+             (((pending->state != NULL) ? compression_context_decode_ended(&code, pending)
+                                        : compression_context_decode(&code)) == 0L);
+    compression_pending_released(pending);
+    entry_phase_timed(ENTRY_PHASE_DECODE, decode_begun);
+    ok = ok && entry_lattice_lowered(stream, coefficients, lanes, rebuilt, mismatches, error);
+    platform_cell_released(coefficients, platform_place_g_program_owner);
+    return ok;
+}
+
+
+// The lattice `lanes` or `values` on the host lifted into `coefficients` on the device, or on the host where there is
+// none. `floors` takes the most floors of any plane. 1, or 0 with the error set
+static int entry_lattice_lifted(const unsigned short *lanes, const int *values, const unsigned long long extent[4],
+                                unsigned int planes, int *coefficients, unsigned int *floors, EngineError *error)
 {
     const unsigned long long lift_begun = platform_clock_ns();
     const unsigned long long count = entry_lanes(extent);
     unsigned long long plane[4];
     const int planed = compression_plane_extent(extent, planes, plane);
     const unsigned long long plane_lanes = planed ? entry_lanes(plane) : 0ULL;
-    int *const coefficients = (count != 0ULL)
-                                  ? (int *)platform_cell_taken((size_t)count * sizeof(int),
-                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-                                  : NULL;
     int ok = ENGINE_CHECK(coefficients != NULL, &coefficients, error, ENGINE_ERROR_RESOURCE) &&
              ENGINE_CHECK(planed, &planes, error, ENGINE_ERROR_REQUEST);
     // each plane of the parent's element lifts as a tower of its own (compression.h). The floors are the most of any
@@ -427,6 +483,16 @@ static int entry_lattice_encoded(const unsigned short *lanes, const int *values,
         }
         platform_cell_released(scratch, platform_place_g_program_owner);
     }
+    entry_phase_timed(ENTRY_PHASE_LIFT, lift_begun);
+    return ok;
+}
+
+// the encode's request of `coefficients` of `extent`, its stream into `stream` and `cells`, with the job of the
+// device's floors
+static CompressionContextEncodeRequest entry_encode_request(int *coefficients, const unsigned long long extent[4],
+                                                            unsigned int planes, CompressionCells *cells,
+                                                            EngineStream *stream, EngineError *error)
+{
     CompressionContextEncodeRequest code;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &code, .bytes = sizeof(code), .val = 0);
     code.coefficients = coefficients;
@@ -439,11 +505,65 @@ static int entry_lattice_encoded(const unsigned short *lanes, const int *values,
     code.error = error;
     code.cells = cells;
     code.floors = entry_compression_floors();
-    entry_phase_timed(ENTRY_PHASE_LIFT, lift_begun);
+    return code;
+}
+
+// The lattice `lanes` or `values` on the host lifted on the device, or on the host where there is none. The
+// coefficients then take the crystal's code on the host, its stream in `stream` and in the caller's `cells`. 1, or 0
+// with the error set
+static int entry_lattice_encoded(const unsigned short *lanes, const int *values, const unsigned long long extent[4],
+                                 unsigned int planes, CompressionCells *cells, EngineStream *stream,
+                                 unsigned int *floors, EngineError *error)
+{
+    const unsigned long long count = entry_lanes(extent);
+    int *const coefficients = (count != 0ULL)
+                                  ? (int *)platform_cell_taken((size_t)count * sizeof(int),
+                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                                  : NULL;
+    int ok = entry_lattice_lifted(lanes, values, extent, planes, coefficients, floors, error);
+    const CompressionContextEncodeRequest code = entry_encode_request(coefficients, extent, planes, cells, stream, error);
     const unsigned long long code_begun = platform_clock_ns();
     ok = ok && (compression_context_encode(&code) == 0L);
     entry_phase_timed(ENTRY_PHASE_CODE, code_begun);
     platform_cell_released(coefficients, platform_place_g_program_owner);
+    return ok;
+}
+
+int entry_iapx_lifted(const unsigned short *lanes, const unsigned long long extent[4], unsigned int planes,
+                      int *coefficients, unsigned int *floors, EngineError *error)
+{
+    return entry_lattice_lifted(lanes, NULL, extent, planes, coefficients, floors, error);
+}
+
+int entry_iapx_code_begun(int *coefficients, const unsigned long long extent[4], unsigned int planes,
+                          CompressionCells *cells, EngineStream *stream, CompressionPending *pending,
+                          EngineError *error)
+{
+    pending->state = NULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = stream, .bytes = sizeof(*stream), .val = 0);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = stream->extent, .src = extent, .bytes = sizeof(stream->extent));
+    const CompressionContextEncodeRequest code = entry_encode_request(coefficients, extent, planes, cells, stream, error);
+    const CompressionFloorsSlots *const slots = entry_compression_slots();
+    const unsigned long long code_begun = platform_clock_ns();
+    // a code that cannot wait in slots codes at once
+    const long answer = (slots != NULL) ? compression_context_encode_begun(&code, slots, pending) : 1L;
+    const int ok = (answer == 0L) || ((answer == 1L) && (compression_context_encode(&code) == 0L));
+    entry_phase_timed(ENTRY_PHASE_CODE, code_begun);
+    return ok;
+}
+
+int entry_iapx_code_ended(const unsigned long long extent[4], unsigned int planes, CompressionCells *cells,
+                          EngineStream *stream, CompressionPending *pending, EngineError *error)
+{
+    if (pending->state == NULL)
+    {
+        return 1;
+    }
+    const CompressionContextEncodeRequest code = entry_encode_request(NULL, extent, planes, cells, stream, error);
+    const unsigned long long code_begun = platform_clock_ns();
+    const int ok = compression_context_encode_ended(&code, pending) == 0L;
+    compression_pending_released(pending);
+    entry_phase_timed(ENTRY_PHASE_CODE, code_begun);
     return ok;
 }
 

@@ -149,17 +149,17 @@ typedef struct
 } CompressionPlan;
 
 // The plan of a code of `planes` planes of `plane` each, lifted over `floors` floors: its bands, its strips and its
-// segments, each in one cell. 1, or 0 with the error set
+// segments. Each is in one cell on the tier `tier`. 1, or 0 with the error set
 static int compression_plan_made(CompressionPlan *plan, const unsigned long long plane[4], unsigned int planes,
-                                 unsigned int floors, EngineError *error)
+                                 unsigned int floors, int tier, EngineError *error)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = plan, .bytes = sizeof(*plan), .val = 0);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = plan->plane, .src = plane, .bytes = sizeof(plan->plane));
     plan->plane_lanes = compression_context_lanes(plane);
     plan->planes = planes;
     plan->band_count = kcr_context_bands(plane, floors, 0, 0u);
-    plan->bands = (KcrBand *)platform_cell_taken((size_t)plan->band_count * sizeof(KcrBand),
-                                                 COMPRESSION_CONTEXT_PLACE, PLATFORM_TIER_TEMPORARY);
+    plan->bands =
+        (KcrBand *)platform_cell_taken((size_t)plan->band_count * sizeof(KcrBand), COMPRESSION_CONTEXT_PLACE, tier);
     if (!COMPRESSION_CHECK(plan->bands != 0, &plan->bands, error, ENGINE_ERROR_RESOURCE))
     {
         return 0;
@@ -185,10 +185,10 @@ static int compression_plan_made(CompressionPlan *plan, const unsigned long long
         plan->strips_most = (plan->level_count[level] > plan->strips_most) ? plan->level_count[level] : plan->strips_most;
     }
     plan->strips = (KcrStrip *)platform_cell_taken((size_t)(plan->strip_count + 1u) * sizeof(KcrStrip),
-                                                   COMPRESSION_CONTEXT_PLACE, PLATFORM_TIER_TEMPORARY);
+                                                   COMPRESSION_CONTEXT_PLACE, tier);
     plan->segment_count = planes * (1u + plan->strip_count);
-    plan->segments = (CompressionSegment *)platform_cell_taken(
-        (size_t)plan->segment_count * sizeof(CompressionSegment), COMPRESSION_CONTEXT_PLACE, PLATFORM_TIER_TEMPORARY);
+    plan->segments = (CompressionSegment *)platform_cell_taken((size_t)plan->segment_count * sizeof(CompressionSegment),
+                                                               COMPRESSION_CONTEXT_PLACE, tier);
     if (!COMPRESSION_CHECK((plan->strips != 0) && (plan->segments != 0), &plan->segments, error,
                            ENGINE_ERROR_RESOURCE))
     {
@@ -817,27 +817,35 @@ static void compression_threads_ended(void)
     (void)embed_atomic_u64_fetch_sub(&leave);
 }
 
-// One plane's large floors through the device's job `job`, in the batch's role. The job's lists of segments hold the
-// plane's strips in the plan's order. `bytes_count` is the span of the batch's bytes. 1 where the job codes them, 2
-// where the device lacks the room, or 0 with the error set
-static int compression_floors_carried(const CompressionBatch *batch, CompressionFloorsJob job, unsigned int plane,
-                                      unsigned long long bytes_count, EngineError *error)
+// The lists of one plane's strips' segments, as a job of the floors reads them. The lists are their places, their
+// rooms, their lengths and their overflows. Each is `count` long, in the plan's order of the strips
+typedef struct
 {
-    const CompressionPlan *const plan = batch->plan;
-    const unsigned long long count = plan->strip_count;
-    // three lists of words, then the list of the overflows
-    unsigned long long *const lists = (unsigned long long *)platform_cell_taken(
-        (size_t)((3ULL * count * sizeof(unsigned long long)) + (count * sizeof(int)) + 1ULL), COMPRESSION_CONTEXT_PLACE,
-        PLATFORM_TIER_TEMPORARY);
-    if (!COMPRESSION_CHECK(lists != 0, &lists, error, ENGINE_ERROR_RESOURCE))
-    {
-        return 0;
-    }
-    unsigned long long *const segment_at = lists;
-    unsigned long long *const segment_room = lists + count;
-    unsigned long long *const segment_length = lists + (2ULL * count);
+    unsigned long long *at;
+    unsigned long long *room;
+    unsigned long long *length;
+    int *overflow;
+} CompressionLists;
+
+// the bytes of the lists of `count` strips: three lists of words, then the list of the overflows
+static unsigned long long compression_lists_bytes(unsigned long long count)
+{
+    return (3ULL * count * sizeof(unsigned long long)) + (count * sizeof(int));
+}
+
+// The four lists of `count` strips at the start of `words`, a cell of compression_lists_bytes(count) bytes at least
+static CompressionLists compression_lists_over(unsigned long long *words, unsigned long long count)
+{
     // Explicit cast takes the part of the cell after the three lists of words as the list of the overflows
-    int *const segment_overflow = (int *)(lists + (3ULL * count));
+    const CompressionLists lists = {words, words + count, words + (2ULL * count), (int *)(words + (3ULL * count))};
+    return lists;
+}
+
+// The lists of one plane's strips from its segments in the role `role`. An encode's room is a segment's capacity, and
+// a decode's room is its length
+static void compression_lists_set(const CompressionPlan *plan, unsigned int role, unsigned int plane,
+                                  const CompressionLists *lists)
+{
     for (unsigned int index = 1u; index < plan->batch_count; index += 1u)
     {
         const unsigned int level = plan->batch_level[index];
@@ -846,15 +854,42 @@ static int compression_floors_carried(const CompressionBatch *batch, Compression
         for (unsigned int strip = 0u; strip < strips; strip += 1u)
         {
             const unsigned int global = plan->level_first[level] + strip;
-            segment_at[global] = segments[strip].at;
-            segment_room[global] =
-                (batch->role == KCR_ROLE_ENCODE) ? segments[strip].capacity : segments[strip].length;
-            segment_length[global] = 0ULL;
-            segment_overflow[global] = 0;
+            lists->at[global] = segments[strip].at;
+            lists->room[global] = (role == KCR_ROLE_ENCODE) ? segments[strip].capacity : segments[strip].length;
+            lists->length[global] = 0ULL;
+            lists->overflow[global] = 0;
         }
     }
+}
+
+// the lengths and the overflows of an encode's lists back to one plane's segments
+static void compression_lists_taken(const CompressionPlan *plan, unsigned int plane, const CompressionLists *lists)
+{
+    for (unsigned int index = 1u; index < plan->batch_count; index += 1u)
+    {
+        const unsigned int level = plan->batch_level[index];
+        const unsigned int strips = plan->level_count[level];
+        CompressionSegment *const segments = &plan->segments[plan->batch_first[index] + (plane * strips)];
+        for (unsigned int strip = 0u; strip < strips; strip += 1u)
+        {
+            const unsigned int global = plan->level_first[level] + strip;
+            segments[strip].length = lists->length[global];
+            segments[strip].overflow = lists->overflow[global];
+        }
+    }
+}
+
+// The request of one plane's large floors in the role `role`. It holds the plan's strips and the plane's values in
+// `coefficients`, its model and its head's APM. It also holds the code's `bytes`, `bytes_count` of them, and the
+// plane's lists. Where `coefficients` is 0, the request has no values
+static KcrFloorsJobRequest compression_request_made(const CompressionPlan *plan, unsigned int role, unsigned int plane,
+                                                    int *coefficients, const int *previous, const KcrModel *model,
+                                                    const KcrApm *apm, unsigned char *bytes,
+                                                    unsigned long long bytes_count, const CompressionLists *lists,
+                                                    EngineError *error)
+{
     const unsigned long long from = (unsigned long long)plane * plan->plane_lanes;
-    const KcrFloorsJobRequest request = {batch->role,
+    const KcrFloorsJobRequest request = {role,
                                          {plan->plane[0], plan->plane[1], plan->plane[2], plan->plane[3]},
                                          plan->bands,
                                          plan->band_count,
@@ -865,34 +900,56 @@ static int compression_floors_carried(const CompressionBatch *batch, Compression
                                          plan->level_first,
                                          plan->level_count,
                                          plan->level_steps,
-                                         batch->coefficients + from,
-                                         (batch->previous != 0) ? (batch->previous + from) : 0,
-                                         &batch->models[plane],
-                                         &batch->apms[plane],
-                                         batch->bytes,
+                                         (coefficients != 0) ? (coefficients + from) : 0,
+                                         (previous != 0) ? (previous + from) : 0,
+                                         model,
+                                         apm,
+                                         bytes,
                                          bytes_count,
-                                         segment_at,
-                                         segment_room,
-                                         segment_length,
-                                         segment_overflow,
+                                         lists->at,
+                                         lists->room,
+                                         lists->length,
+                                         lists->overflow,
                                          error};
+    return request;
+}
+
+// One plane's large floors through the device's job `job`, in the batch's role. The job's lists of segments hold the
+// plane's strips in the plan's order. `bytes_count` is the span of the batch's bytes. 1 where the job codes them, 2
+// where the device lacks the room, or 0 with the error set
+static int compression_floors_carried(const CompressionBatch *batch, CompressionFloorsJob job, unsigned int plane,
+                                      unsigned long long bytes_count, EngineError *error)
+{
+    const CompressionPlan *const plan = batch->plan;
+    const unsigned long long count = plan->strip_count;
+    unsigned long long *const words = (unsigned long long *)platform_cell_taken(
+        (size_t)compression_lists_bytes(count) + 1u, COMPRESSION_CONTEXT_PLACE, PLATFORM_TIER_TEMPORARY);
+    if (!COMPRESSION_CHECK(words != 0, &words, error, ENGINE_ERROR_RESOURCE))
+    {
+        return 0;
+    }
+    const CompressionLists lists = compression_lists_over(words, count);
+    compression_lists_set(plan, batch->role, plane, &lists);
+    const KcrFloorsJobRequest request =
+        compression_request_made(plan, batch->role, plane, batch->coefficients, batch->previous, &batch->models[plane],
+                                 &batch->apms[plane], batch->bytes, bytes_count, &lists, error);
     const long answer = job(&request);
     const int ok = answer == 0L;
-    for (unsigned int index = 1u; ok && (batch->role == KCR_ROLE_ENCODE) && (index < plan->batch_count); index += 1u)
+    if (ok && (batch->role == KCR_ROLE_ENCODE))
     {
-        const unsigned int level = plan->batch_level[index];
-        const unsigned int strips = plan->level_count[level];
-        CompressionSegment *const segments = &plan->segments[plan->batch_first[index] + (plane * strips)];
-        for (unsigned int strip = 0u; strip < strips; strip += 1u)
-        {
-            const unsigned int global = plan->level_first[level] + strip;
-            segments[strip].length = segment_length[global];
-            segments[strip].overflow = segment_overflow[global];
-        }
+        compression_lists_taken(plan, plane, &lists);
     }
-    platform_cell_released(lists, COMPRESSION_CONTEXT_PLACE);
+    platform_cell_released(words, COMPRESSION_CONTEXT_PLACE);
     return ok ? 1 : ((answer == 1L) ? 2 : 0);
 }
+
+// The job of compression_plan_run that codes the heads alone. The run compares its address and never calls it
+static long compression_heads_only(const struct KcrFloorsJobRequest *request)
+{
+    (void)request;
+    return COMPRESSION_ERROR;
+}
+#define COMPRESSION_HEADS_ONLY compression_heads_only
 
 // The plan in the batch's role. The ring's workers code the heads. The device codes the large floors where `job` is
 // not 0, else the ring's workers code them. `bytes_count` is the span of the batch's bytes. 1, or 0 with the error set.
@@ -918,8 +975,10 @@ static int compression_plan_run(CompressionBatch *batch, unsigned int threads, C
         batch->parts *= 2u;
     }
     compression_heads_ran(ring, batch);
-    int answer = ((job == 0) || (batch->plan->cut == 0u)) ? 2 : 1;
-    for (unsigned int plane = 0u; (answer == 1) && (plane < batch->plan->planes); plane += 1u)
+    // a job of COMPRESSION_HEADS_ONLY leaves the large floors to the caller
+    int answer = (job == COMPRESSION_HEADS_ONLY) ? 1 : (((job == 0) || (batch->plan->cut == 0u)) ? 2 : 1);
+    for (unsigned int plane = 0u; (job != COMPRESSION_HEADS_ONLY) && (answer == 1) && (plane < batch->plan->planes);
+         plane += 1u)
     {
         answer = compression_floors_carried(batch, job, plane, bytes_count, error);
     }
@@ -1030,6 +1089,53 @@ static int compression_length_read(const unsigned char *bytes, unsigned long lon
     return 0;
 }
 
+// The stream of an encode whose segments all fit. The lengths of the segments but the last come first. Then each
+// segment goes down against the one before it in `bytes`. The limbs of the stream then go into the request's cells, and the request's
+// answers take the stream. 1, or 0 with the error set
+static int compression_stream_put(const CompressionPlan *plan, unsigned char *bytes,
+                                  const CompressionContextEncodeRequest *request, EngineError *error)
+{
+    unsigned long long length = 0ULL;
+    for (unsigned int at = 0u; (at + 1u) < plan->segment_count; at += 1u)
+    {
+        length = compression_length_put(bytes, length, plan->segments[at].length);
+    }
+    for (unsigned int at = 0u; at < plan->segment_count; at += 1u)
+    {
+        EMBED_CALL(memor.move_down, MemoriaCfg, .dst = bytes + length, .src = bytes + plan->segments[at].at,
+                   .bytes = (size_t)plan->segments[at].length);
+        length += plan->segments[at].length;
+    }
+    const unsigned long long bits = 8ULL * length;
+    const unsigned long long chunks = (bits + COMPRESSION_CONTEXT_CHUNK_BITS - 1ULL) / COMPRESSION_CONTEXT_CHUNK_BITS;
+    const unsigned long long limbs = (bits + 31ULL) / 32ULL;
+    if (!compression_context_room(request->cells, chunks, limbs, error))
+    {
+        return 0;
+    }
+    unsigned long long *const offsets = request->cells->offsets;
+    unsigned int *const stream = request->cells->stream;
+    for (unsigned long long chunk = 0ULL; chunk < chunks; chunk += 1ULL)
+    {
+        offsets[chunk] = chunk * COMPRESSION_CONTEXT_CHUNK_BITS;
+    }
+    for (unsigned long long limb = 0ULL; limb <= limbs; limb += 1ULL)
+    {
+        unsigned int word = 0u;
+        for (unsigned int part = 0u; part < 4u; part += 1u)
+        {
+            const unsigned long long at = (4ULL * limb) + part;
+            word |= (at < length) ? ((unsigned int)bytes[at] << (8u * part)) : 0u;
+        }
+        stream[limb] = word;
+    }
+    *request->chunks = chunks;
+    *request->bits = bits;
+    *request->offsets = offsets;
+    *request->stream = stream;
+    return 1;
+}
+
 long compression_context_encode(const CompressionContextEncodeRequest *request)
 {
     if ((request == 0) || (request->error == 0))
@@ -1049,7 +1155,7 @@ long compression_context_encode(const CompressionContextEncodeRequest *request)
     CompressionPlan plan;
     CompressionWork work = {0};
     int ok = compression_plan_made(&plan, plane, request->planes, (request->flat != 0u) ? 0u : TOWER_FLOORS_MAX,
-                                   error);
+                                   PLATFORM_TIER_TEMPORARY, error);
     ok = ok && compression_work_taken(&work, &plan, error);
     const unsigned int threads = compression_threads_begun();
     const unsigned long long head_room =
@@ -1084,54 +1190,13 @@ long compression_context_encode(const CompressionContextEncodeRequest *request)
             }
         }
     }
-    ok = ok && COMPRESSION_CHECK(coded != 0, &length, error, ENGINE_ERROR_RESOURCE);
-    if (ok != 0)
-    {
-        // the lengths, then each segment down against the one before it
-        for (unsigned int at = 0u; (at + 1u) < plan.segment_count; at += 1u)
-        {
-            length = compression_length_put(bytes, length, plan.segments[at].length);
-        }
-        for (unsigned int at = 0u; at < plan.segment_count; at += 1u)
-        {
-            EMBED_CALL(memor.move_down, MemoriaCfg, .dst = bytes + length, .src = bytes + plan.segments[at].at,
-                       .bytes = (size_t)plan.segments[at].length);
-            length += plan.segments[at].length;
-        }
-    }
-    const unsigned long long bits = 8ULL * length;
-    const unsigned long long chunks = (bits + COMPRESSION_CONTEXT_CHUNK_BITS - 1ULL) / COMPRESSION_CONTEXT_CHUNK_BITS;
-    const unsigned long long limbs = (bits + 31ULL) / 32ULL;
-    ok = ok && compression_context_room(request->cells, chunks, limbs, error);
-    unsigned long long *const offsets = ok ? request->cells->offsets : 0;
-    unsigned int *const stream = ok ? request->cells->stream : 0;
-    for (unsigned long long chunk = 0ULL; ok && (chunk < chunks); chunk += 1ULL)
-    {
-        offsets[chunk] = chunk * COMPRESSION_CONTEXT_CHUNK_BITS;
-    }
-    for (unsigned long long limb = 0ULL; ok && (limb <= limbs); limb += 1ULL)
-    {
-        unsigned int word = 0u;
-        for (unsigned int part = 0u; part < 4u; part += 1u)
-        {
-            const unsigned long long at = (4ULL * limb) + part;
-            word |= (at < length) ? ((unsigned int)bytes[at] << (8u * part)) : 0u;
-        }
-        stream[limb] = word;
-    }
+    ok = ok && COMPRESSION_CHECK(coded != 0, &length, error, ENGINE_ERROR_RESOURCE) &&
+         compression_stream_put(&plan, bytes, request, error);
     platform_cell_released(bytes, COMPRESSION_CONTEXT_PLACE);
     compression_work_released(&work);
     compression_threads_ended();
     compression_plan_released(&plan);
-    if (ok == 0)
-    {
-        return COMPRESSION_ERROR;
-    }
-    *request->chunks = chunks;
-    *request->bits = bits;
-    *request->offsets = offsets;
-    *request->stream = stream;
-    return 0L;
+    return (ok != 0) ? 0L : COMPRESSION_ERROR;
 }
 
 long compression_context_decode(const CompressionContextDecodeRequest *request)
@@ -1154,7 +1219,7 @@ long compression_context_decode(const CompressionContextDecodeRequest *request)
     CompressionPlan plan;
     CompressionWork work = {0};
     int ok = compression_plan_made(&plan, plane, request->planes, (request->flat != 0u) ? 0u : TOWER_FLOORS_MAX,
-                                   error);
+                                   PLATFORM_TIER_TEMPORARY, error);
     ok = ok && compression_work_taken(&work, &plan, error);
     const unsigned int threads = compression_threads_begun();
     unsigned char *const bytes =
@@ -1199,4 +1264,386 @@ long compression_context_decode(const CompressionContextDecodeRequest *request)
     compression_threads_ended();
     compression_plan_released(&plan);
     return (ok != 0) ? 0L : COMPRESSION_ERROR;
+}
+
+// The state of a pending code in one cell of the persistent tier. It holds the plan, the table of the slots and the
+// role. It also holds the count of the slots with cells, and the bytes of an encode with their span. The cell holds a
+// slot record for each plane after the state, then the lists of each plane's strips
+typedef struct
+{
+    CompressionPlan plan;
+    const CompressionFloorsSlots *slots;
+    unsigned int role;
+    unsigned int filled;
+    unsigned char *bytes;
+    unsigned long long capacity;
+    unsigned long long record_bytes;
+    unsigned long long list_words;
+    unsigned char *records;
+    unsigned long long *words;
+} CompressionPendingState;
+
+// the bytes of one record of the cell of a pending code, rounded up to a multiple of 16
+#define COMPRESSION_PENDING_ROUND(bytes_) ((((bytes_) + 15ULL) / 16ULL) * 16ULL)
+
+// The state of a pending code over the plan `plan`, which the state then owns, in a new cell of the persistent tier.
+// 0 with the error set where the pool refuses the cell
+static CompressionPendingState *compression_pending_made(const CompressionPlan *plan,
+                                                         const CompressionFloorsSlots *slots, unsigned int role,
+                                                         EngineError *error)
+{
+    const unsigned long long head = COMPRESSION_PENDING_ROUND(sizeof(CompressionPendingState));
+    const unsigned long long record_bytes = COMPRESSION_PENDING_ROUND(slots->slot_bytes);
+    const unsigned long long list_words = (compression_lists_bytes(plan->strip_count) + 7ULL) / 8ULL;
+    const unsigned long long bytes =
+        head + ((unsigned long long)plan->planes * (record_bytes + (list_words * sizeof(unsigned long long))));
+    // Explicit cast reads the new cell as the state at its start
+    CompressionPendingState *const state = (CompressionPendingState *)platform_cell_taken(
+        (size_t)bytes, COMPRESSION_CONTEXT_PLACE, PLATFORM_TIER_PERSISTENT);
+    if (!COMPRESSION_CHECK(state != 0, &state, error, ENGINE_ERROR_RESOURCE))
+    {
+        return 0;
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = state, .bytes = (size_t)bytes, .val = 0);
+    state->plan = *plan;
+    state->slots = slots;
+    state->role = role;
+    state->record_bytes = record_bytes;
+    state->list_words = list_words;
+    // Explicit casts take the parts of the cell after the state, each at a multiple of 16 bytes
+    state->records = (unsigned char *)state + head;
+    state->words = (unsigned long long *)(void *)(state->records + ((unsigned long long)plan->planes * record_bytes));
+    return state;
+}
+
+// the slot record of the plane `plane`
+static void *compression_pending_record(const CompressionPendingState *state, unsigned int plane)
+{
+    return state->records + ((unsigned long long)plane * state->record_bytes);
+}
+
+// the lists of the strips of the plane `plane`
+static CompressionLists compression_pending_lists(const CompressionPendingState *state, unsigned int plane)
+{
+    return compression_lists_over(state->words + ((unsigned long long)plane * state->list_words),
+                                  state->plan.strip_count);
+}
+
+// The state's slots, its bytes, its plan and its cell back to the pools
+static void compression_pending_given(CompressionPendingState *state)
+{
+    for (unsigned int plane = 0u; plane < state->filled; plane += 1u)
+    {
+        state->slots->given(compression_pending_record(state, plane));
+    }
+    platform_cell_released(state->bytes, COMPRESSION_CONTEXT_PLACE);
+    compression_plan_released(&state->plan);
+    platform_cell_released(state, COMPRESSION_CONTEXT_PLACE);
+}
+
+// A slot filled for each plane of the state after its heads ran. A slot takes the plane's values in `coefficients`,
+// its model and its head's APM in `work`. It also takes the code's `bytes`, `bytes_count` of them. 1 where every
+// plane holds a slot, 2 where the pool of the device lacks the room, or 0 with the error set
+static int compression_pending_filled(CompressionPendingState *state, const CompressionWork *work, int *coefficients,
+                                      const int *previous, unsigned char *bytes, unsigned long long bytes_count,
+                                      EngineError *error)
+{
+    int answer = 1;
+    for (unsigned int plane = 0u; (answer == 1) && (plane < state->plan.planes); plane += 1u)
+    {
+        const CompressionLists lists = compression_pending_lists(state, plane);
+        compression_lists_set(&state->plan, state->role, plane, &lists);
+        const KcrFloorsJobRequest request =
+            compression_request_made(&state->plan, state->role, plane, coefficients, previous, &work->models[plane],
+                                     &work->apms[plane], bytes, bytes_count, &lists, error);
+        answer = state->slots->filled(&request, compression_pending_record(state, plane));
+        state->filled += (answer == 1) ? 1u : 0u;
+    }
+    if (answer == 0)
+    {
+        (void)COMPRESSION_CHECK(0, state, error, ENGINE_ERROR_RESOURCE);
+    }
+    return answer;
+}
+
+// The answers of each plane's slot after the launch. An encode's bytes go into the state's bytes, and each strip's
+// length and overflow into the plan's segments. A decode's values go into `coefficients`. 1, or 0 with the error set
+static int compression_pending_emptied(CompressionPendingState *state, int *coefficients, EngineError *error)
+{
+    int ok = 1;
+    for (unsigned int plane = 0u; ok && (plane < state->plan.planes); plane += 1u)
+    {
+        const CompressionLists lists = compression_pending_lists(state, plane);
+        const KcrFloorsJobRequest request =
+            compression_request_made(&state->plan, state->role, plane, coefficients, 0, 0, 0, state->bytes,
+                                     state->capacity, &lists, error);
+        ok = COMPRESSION_CHECK(state->slots->emptied(&request, compression_pending_record(state, plane)), state, error,
+                               ENGINE_ERROR_RESOURCE);
+        if (ok && (state->role == KCR_ROLE_ENCODE))
+        {
+            compression_lists_taken(&state->plan, plane, &lists);
+        }
+    }
+    return ok;
+}
+
+long compression_context_encode_begun(const CompressionContextEncodeRequest *request,
+                                      const CompressionFloorsSlots *slots, CompressionPending *pending)
+{
+    if ((request == 0) || (request->error == 0) || (pending == 0))
+    {
+        return COMPRESSION_ERROR;
+    }
+    pending->state = 0;
+    EngineError *const error = request->error;
+    const unsigned long long lanes = compression_context_lanes(request->extent);
+    unsigned long long plane[4];
+    if (!COMPRESSION_CHECK((request->coefficients != 0) && (slots != 0) && (lanes != 0ULL) &&
+                               compression_plane_extent(request->extent, request->planes, plane),
+                           request, error, ENGINE_ERROR_REQUEST))
+    {
+        return COMPRESSION_ERROR;
+    }
+    CompressionPlan plan;
+    if (!compression_plan_made(&plan, plane, request->planes, (request->flat != 0u) ? 0u : TOWER_FLOORS_MAX,
+                               PLATFORM_TIER_PERSISTENT, error))
+    {
+        compression_plan_released(&plan);
+        return COMPRESSION_ERROR;
+    }
+    if (plan.cut == 0u)
+    {
+        // no large floor, and the caller codes the lattice at once
+        compression_plan_released(&plan);
+        return 1L;
+    }
+    CompressionPendingState *const state = compression_pending_made(&plan, slots, KCR_ROLE_ENCODE, error);
+    if (state == 0)
+    {
+        compression_plan_released(&plan);
+        return COMPRESSION_ERROR;
+    }
+    CompressionPlan *const own = &state->plan;
+    state->capacity = (unsigned long long)(own->segment_count - 1u) * COMPRESSION_LENGTH_BYTES;
+    for (unsigned int at = 0u; at < own->segment_count; at += 1u)
+    {
+        own->segments[at].at = state->capacity;
+        own->segments[at].capacity = (own->segments[at].lanes * COMPRESSION_CONTEXT_ROOM_BYTES) + 4096ULL;
+        state->capacity += own->segments[at].capacity;
+    }
+    state->bytes =
+        (unsigned char *)platform_cell_taken((size_t)state->capacity, COMPRESSION_CONTEXT_PLACE, PLATFORM_TIER_PERSISTENT);
+    CompressionWork work = {0};
+    int ok = COMPRESSION_CHECK(state->bytes != 0, &state->bytes, error, ENGINE_ERROR_RESOURCE) &&
+             compression_work_taken(&work, own, error);
+    const unsigned int threads = compression_threads_begun();
+    CompressionBatch batch = {0u,         0u,         0ULL,      1u,          own,
+                              request->coefficients, request->previous, state->bytes, work.models, work.apms,
+                              &work.floor, KCR_ROLE_ENCODE};
+    ok = ok && compression_plan_run(&batch, threads, COMPRESSION_HEADS_ONLY, state->capacity, error);
+    // a head past its room leaves the code to the caller at once, as the room of the slots stays fixed
+    int answer = ok ? 1 : 0;
+    for (unsigned int at = 0u; ok && (at < own->planes); at += 1u)
+    {
+        answer = (own->segments[at].overflow == 0) ? answer : 2;
+    }
+    answer = (answer == 1)
+                 ? compression_pending_filled(state, &work, request->coefficients, request->previous, state->bytes,
+                                              state->capacity, error)
+                 : answer;
+    compression_work_released(&work);
+    compression_threads_ended();
+    if (answer != 1)
+    {
+        compression_pending_given(state);
+        return (answer == 2) ? 1L : COMPRESSION_ERROR;
+    }
+    pending->state = state;
+    return 0L;
+}
+
+long compression_context_encode_ended(const CompressionContextEncodeRequest *request, CompressionPending *pending)
+{
+    if ((request == 0) || (request->error == 0))
+    {
+        return COMPRESSION_ERROR;
+    }
+    EngineError *const error = request->error;
+    // Explicit cast reads the state of the pending code, which compression_context_encode_begun made
+    CompressionPendingState *const state = (pending != 0) ? (CompressionPendingState *)pending->state : 0;
+    if (!COMPRESSION_CHECK((state != 0) && (state->role == KCR_ROLE_ENCODE) && (request->chunks != 0) &&
+                               (request->bits != 0) && (request->offsets != 0) && (request->stream != 0) &&
+                               (request->cells != 0),
+                           request, error, ENGINE_ERROR_REQUEST))
+    {
+        return COMPRESSION_ERROR;
+    }
+    if (!compression_pending_emptied(state, 0, error))
+    {
+        return COMPRESSION_ERROR;
+    }
+    int coded = 1;
+    for (unsigned int at = 0u; at < state->plan.segment_count; at += 1u)
+    {
+        coded = coded && (state->plan.segments[at].overflow == 0);
+    }
+    if (coded)
+    {
+        return compression_stream_put(&state->plan, state->bytes, request, error) ? 0L : COMPRESSION_ERROR;
+    }
+    // A floor past its room: the code again from the values in the slots, as compression_context_encode codes them
+    const CompressionPlan *const plan = &state->plan;
+    const unsigned long long lanes = (unsigned long long)plan->planes * plan->plane_lanes;
+    int *const values =
+        (int *)platform_cell_taken((size_t)lanes * sizeof(int), COMPRESSION_CONTEXT_PLACE, PLATFORM_TIER_TEMPORARY);
+    int ok = COMPRESSION_CHECK(values != 0, &values, error, ENGINE_ERROR_RESOURCE);
+    for (unsigned int plane = 0u; ok && (plane < plan->planes); plane += 1u)
+    {
+        ok = COMPRESSION_CHECK(state->slots->values_read(compression_pending_record(state, plane),
+                                                         values + ((unsigned long long)plane * plan->plane_lanes),
+                                                         plan->plane_lanes),
+                               state, error, ENGINE_ERROR_RESOURCE);
+    }
+    CompressionContextEncodeRequest again = *request;
+    again.coefficients = values;
+    const long answer = ok ? compression_context_encode(&again) : COMPRESSION_ERROR;
+    platform_cell_released(values, COMPRESSION_CONTEXT_PLACE);
+    return answer;
+}
+
+long compression_context_decode_begun(const CompressionContextDecodeRequest *request,
+                                      const CompressionFloorsSlots *slots, CompressionPending *pending)
+{
+    if ((request == 0) || (request->error == 0) || (pending == 0))
+    {
+        return COMPRESSION_ERROR;
+    }
+    pending->state = 0;
+    EngineError *const error = request->error;
+    const unsigned long long lanes = compression_context_lanes(request->extent);
+    const unsigned long long length = request->bits / 8ULL;
+    unsigned long long plane[4];
+    if (!COMPRESSION_CHECK((request->coefficients != 0) && (slots != 0) &&
+                               ((request->stream != 0) || (length == 0ULL)) && (lanes != 0ULL) &&
+                               ((request->bits % 8ULL) == 0ULL) &&
+                               compression_plane_extent(request->extent, request->planes, plane),
+                           request, error, ENGINE_ERROR_REQUEST))
+    {
+        return COMPRESSION_ERROR;
+    }
+    CompressionPlan plan;
+    if (!compression_plan_made(&plan, plane, request->planes, (request->flat != 0u) ? 0u : TOWER_FLOORS_MAX,
+                               PLATFORM_TIER_PERSISTENT, error))
+    {
+        compression_plan_released(&plan);
+        return COMPRESSION_ERROR;
+    }
+    if (plan.cut == 0u)
+    {
+        // no large floor, and the caller decodes the lattice at once
+        compression_plan_released(&plan);
+        return 1L;
+    }
+    CompressionPendingState *const state = compression_pending_made(&plan, slots, KCR_ROLE_DECODE, error);
+    if (state == 0)
+    {
+        compression_plan_released(&plan);
+        return COMPRESSION_ERROR;
+    }
+    CompressionPlan *const own = &state->plan;
+    CompressionWork work = {0};
+    int ok = compression_work_taken(&work, own, error);
+    const unsigned int threads = compression_threads_begun();
+    unsigned char *const bytes =
+        ok ? (unsigned char *)platform_cell_taken((size_t)length + 1u, COMPRESSION_CONTEXT_PLACE,
+                                                  PLATFORM_TIER_TEMPORARY)
+           : 0;
+    ok = ok && COMPRESSION_CHECK(bytes != 0, &bytes, error, ENGINE_ERROR_RESOURCE);
+    int answer = 0;
+    if (ok != 0)
+    {
+        // the limbs, least byte first, back to the bytes that the coder wrote
+        for (unsigned long long at = 0ULL; at < length; at += 1ULL)
+        {
+            bytes[at] = (unsigned char)((request->stream[at / 4ULL] >> (8u * (unsigned int)(at % 4ULL))) & 0xFFu);
+        }
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = request->coefficients, .bytes = (size_t)lanes * sizeof(int), .val = 0);
+        // each segment's bytes from the lengths at the head; the last takes the bytes that remain
+        unsigned long long at = 0ULL;
+        unsigned long long sum = 0ULL;
+        for (unsigned int segment = 0u; ok && ((segment + 1u) < own->segment_count); segment += 1u)
+        {
+            ok = COMPRESSION_CHECK(compression_length_read(bytes, length, &at, &own->segments[segment].length), &at,
+                                   error, ENGINE_ERROR_REQUEST);
+            sum += ok ? own->segments[segment].length : 0ULL;
+        }
+        ok = ok && COMPRESSION_CHECK(sum <= (length - at), &sum, error, ENGINE_ERROR_REQUEST);
+        if (ok != 0)
+        {
+            own->segments[own->segment_count - 1u].length = length - at - sum;
+            for (unsigned int segment = 0u; segment < own->segment_count; segment += 1u)
+            {
+                own->segments[segment].at = at;
+                at += own->segments[segment].length;
+            }
+            CompressionBatch batch = {0u,         0u,         0ULL,      1u,          own,
+                                      request->coefficients, request->previous, bytes, work.models, work.apms,
+                                      &work.floor, KCR_ROLE_DECODE};
+            ok = compression_plan_run(&batch, threads, COMPRESSION_HEADS_ONLY, length, error);
+            answer = ok ? compression_pending_filled(state, &work, request->coefficients, request->previous, bytes,
+                                                     length, error)
+                        : 0;
+        }
+    }
+    platform_cell_released(bytes, COMPRESSION_CONTEXT_PLACE);
+    compression_work_released(&work);
+    compression_threads_ended();
+    if (answer != 1)
+    {
+        compression_pending_given(state);
+        return (answer == 2) ? 1L : COMPRESSION_ERROR;
+    }
+    pending->state = state;
+    return 0L;
+}
+
+long compression_context_decode_ended(const CompressionContextDecodeRequest *request, CompressionPending *pending)
+{
+    if ((request == 0) || (request->error == 0))
+    {
+        return COMPRESSION_ERROR;
+    }
+    EngineError *const error = request->error;
+    // Explicit cast reads the state of the pending code, which compression_context_decode_begun made
+    CompressionPendingState *const state = (pending != 0) ? (CompressionPendingState *)pending->state : 0;
+    if (!COMPRESSION_CHECK((state != 0) && (state->role == KCR_ROLE_DECODE) && (request->coefficients != 0),
+                           request, error, ENGINE_ERROR_REQUEST))
+    {
+        return COMPRESSION_ERROR;
+    }
+    return compression_pending_emptied(state, request->coefficients, error) ? 0L : COMPRESSION_ERROR;
+}
+
+unsigned int compression_pending_slots(const CompressionPending *pending, void **slots, unsigned int at,
+                                       unsigned int capacity)
+{
+    // Explicit cast reads the state of the pending code, which a begin made
+    const CompressionPendingState *const state =
+        ((pending != 0) && (slots != 0)) ? (const CompressionPendingState *)pending->state : 0;
+    for (unsigned int plane = 0u; (state != 0) && (plane < state->filled) && (at < capacity); plane += 1u)
+    {
+        slots[at] = compression_pending_record(state, plane);
+        at += 1u;
+    }
+    return at;
+}
+
+void compression_pending_released(CompressionPending *pending)
+{
+    if ((pending != 0) && (pending->state != 0))
+    {
+        // Explicit cast reads the state of the pending code, which a begin made
+        compression_pending_given((CompressionPendingState *)pending->state);
+        pending->state = 0;
+    }
 }

@@ -213,6 +213,17 @@ extern "C"
     // codes them on the host's threads (compression.h)
     CompressionFloorsJob entry_compression_floors(void);
 
+    // The slots of the device that hold the large floors of many crystals for one launch, or NULL where the program
+    // has no device (compression.h)
+    const CompressionFloorsSlots *entry_compression_slots(void);
+
+    // The bytes of the device that a lift or a lower takes at most for each lane
+#define ENTRY_DEVICE_LANE_BYTES 12ULL
+
+    // 1 where the persistent tier of the pool of the device can still give `bytes`, else 0. A program with no device
+    // gives 0
+    int entry_device_room(unsigned long long bytes);
+
     // The memory budget of a program's crystals from the `memory` bytes that it names, 0 where it names none. A
     // program that reaches a device declares the pool of the device at the budget, before the first job. The device
     // gives no page only when the program touches it. Thus a program that names no budget takes the default pool of
@@ -259,6 +270,27 @@ extern "C"
     int entry_iapx_encode(const unsigned short *lanes, const unsigned long long extent[4], unsigned int planes,
                           CompressionCells *cells, EngineStream *stream, unsigned int *floors, EngineError *error);
 
+    // The encode of entry_iapx_encode in its parts, as a batch of crystals runs it. The lift takes the samples `lanes`
+    // into `coefficients`, a cell of the caller of the lanes of the extent. The begin of the code waits in the slots
+    // of the device, and the caller may then give the coefficients back. A code that cannot wait codes at once, and
+    // `pending` then holds nothing. The end takes the stream after the launch of the slots, and releases `pending`.
+    // Each is 1, or 0 with the error set
+    int entry_iapx_lifted(const unsigned short *lanes, const unsigned long long extent[4], unsigned int planes,
+                          int *coefficients, unsigned int *floors, EngineError *error);
+    int entry_iapx_code_begun(int *coefficients, const unsigned long long extent[4], unsigned int planes,
+                              CompressionCells *cells, EngineStream *stream, CompressionPending *pending,
+                              EngineError *error);
+    int entry_iapx_code_ended(const unsigned long long extent[4], unsigned int planes, CompressionCells *cells,
+                              EngineStream *stream, CompressionPending *pending, EngineError *error);
+
+    // The decode of entry_iapx_decode in its parts. The begin waits in the slots of the device, or holds nothing where
+    // the decode cannot wait. The end after the launch of the slots takes the coefficients, or decodes them at once
+    // where `pending` holds nothing. It then lowers them as entry_iapx_decode does, and releases `pending`. Each is 1,
+    // or 0 with the error set
+    int entry_iapx_decode_begun(const EngineStream *stream, CompressionPending *pending, EngineError *error);
+    int entry_iapx_decode_ended(const EngineStream *stream, CompressionPending *pending, const unsigned short *lanes,
+                                unsigned short *rebuilt, unsigned long long *mismatches, EngineError *error);
+
     int entry_side_same(const EngineSideBytes *one, const EngineSideBytes *other);
 
     EMBED_STATIC_ASSERT(OBSIGNATIO_SIGNUM_BYTES == ENGINE_SIGNUM_BYTES, "the engine's signum is obsignatio's");
@@ -281,6 +313,15 @@ extern "C"
     int entry_crystal_verify(const EngineStream *file, const EngineSideBytes *side, const EngineSeal *seal,
                              const unsigned short *source, unsigned short *rebuilt, EngineSampleRecord *record,
                              EngineError *error);
+
+    // The check of entry_crystal_verify in two parts, with the decode between them. The open checks the stream's
+    // roots and those of the construction set, and `fresh` takes the seal that the check builds. The close checks the
+    // rebuilt `samples` against the seal and gives `fresh` back. An open that fails holds no fresh seal. Each is 1, or
+    // 0 with the error set
+    int entry_crystal_opened(const EngineStream *file, const EngineSideBytes *side, const EngineSeal *seal,
+                             EngineSeal *fresh, EngineSampleRecord *record, EngineError *error);
+    int entry_crystal_closed(const EngineStream *file, const EngineSeal *seal, EngineSeal *fresh,
+                             const unsigned short *samples, EngineSampleRecord *record, EngineError *error);
 
     int entry_set_root(const EngineSignum *roots, unsigned long long count, EngineSignum *root, EngineError *error);
 

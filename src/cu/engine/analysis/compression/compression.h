@@ -25,6 +25,30 @@ extern "C"
     // the job of the device in compression_floors.cu, which a program with a device links
     long compression_floors_job(const struct KcrFloorsJobRequest *request);
 
+    // The large floors of many planes on a device in one launch, in three steps, one slot to each plane. The fill
+    // crosses one plane's floors into the pool of the device. One launch runs the jobs of many filled slots. The empty
+    // crosses each slot's answers out. A slot is a host record of `slot_bytes` that the caller holds from its fill to
+    // its give. Its cells in the pool of the device are on the persistent tier, and so slots go back in any order
+    typedef struct
+    {
+        // 1 where the floors cross into the slot, 2 where the pool of the device lacks the room, or 0 where a crossing
+        // fails. A slot that does not answer 1 holds no cell
+        int (*filled)(const struct KcrFloorsJobRequest *request, void *slot);
+        // 1 where the one launch of the jobs of the `count` filled slots ran, else 0. The call does not wait for it
+        int (*ran)(void *const *slots, unsigned int count);
+        // The answers of a slot after its launch: the bytes, the lengths and the overflows of an encode, or the
+        // values of a decode. 1, or 0 where a crossing fails
+        int (*emptied)(const struct KcrFloorsJobRequest *request, void *slot);
+        // the `count` values of the slot's plane into `values`: 1, or 0 where a crossing fails
+        int (*values_read)(void *slot, int *values, unsigned long long count);
+        // the cells of a slot back to the pool of the device
+        void (*given)(void *slot);
+        unsigned long long slot_bytes;
+    } CompressionFloorsSlots;
+
+    // the slots of the device in compression_floors.cu, which a program with a device links
+    extern const CompressionFloorsSlots g_compression_floors_slots;
+
     // The host cells of an encode's answer, which the caller owns. The offsets and the stream stay readable until the
     // next encode into the same cells. The cells grow and never shrink until compression_cells_release. Two threads
     // that encode at once each hold cells of their own
@@ -86,6 +110,48 @@ extern "C"
     } CompressionContextDecodeRequest;
 
     long compression_context_decode(const CompressionContextDecodeRequest *request);
+
+    // A code whose large floors wait in the slots of a device. The begin of the code codes the heads on the host and
+    // fills a slot for each plane. The caller then runs the slots of many codes in one launch, and the end of each
+    // code empties its slots. Its host cells are on the persistent tier, since they last from the begin to the
+    // release across the temporary cells of other codes. The caller releases each pending code that began
+    typedef struct
+    {
+        void *state;
+    } CompressionPending;
+
+    // The encode of the request up to its large floors, which wait in slots of `slots`. The answer is 0, or
+    // COMPRESSION_ERROR with the error set. The answer is 1 where the code cannot wait in slots. That is, the pool of the
+    // device lacks the room, the lattice has no large floor, or a head passes its room. The pending code then holds
+    // nothing, and the caller codes the lattice with compression_context_encode. The caller may give its coefficients
+    // back after the call
+    long compression_context_encode_begun(const CompressionContextEncodeRequest *request,
+                                          const CompressionFloorsSlots *slots, CompressionPending *pending);
+
+    // The encode's end after the launch of its slots: the floors' bytes out, and the stream into the request's cells,
+    // as compression_context_encode gives it. A floor past its room codes again on the host from the slot's values. 0,
+    // or COMPRESSION_ERROR with the error set. The request's coefficients may be 0
+    long compression_context_encode_ended(const CompressionContextEncodeRequest *request, CompressionPending *pending);
+
+    // The decode of the request up to its large floors. The heads decode into the request's coefficients, which cross
+    // into slots of `slots` with each floor's bytes. The answer is 0, or COMPRESSION_ERROR with the error set. The
+    // answer is 1 where the pool of the device lacks the room or the lattice has no large floor. The pending code then
+    // holds nothing, and the caller decodes the lattice with compression_context_decode. The caller may give its
+    // coefficients back after the call
+    long compression_context_decode_begun(const CompressionContextDecodeRequest *request,
+                                          const CompressionFloorsSlots *slots, CompressionPending *pending);
+
+    // The decode's end after the launch of its slots: every value into the request's coefficients. 0, or
+    // COMPRESSION_ERROR with the error set
+    long compression_context_decode_ended(const CompressionContextDecodeRequest *request, CompressionPending *pending);
+
+    // The slots of the pending code into `slots` from `at`, at most `capacity` in all. The answer is the count after
+    // them
+    unsigned int compression_pending_slots(const CompressionPending *pending, void **slots, unsigned int at,
+                                           unsigned int capacity);
+
+    // the slots and the host cells of the pending code back, in any order. A pending code with no state does nothing
+    void compression_pending_released(CompressionPending *pending);
 
     // The extent of one of the `planes` that lie along t, each a tower of its own. 0 where the planes do not split t
     // evenly

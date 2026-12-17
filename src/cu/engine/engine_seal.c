@@ -232,21 +232,13 @@ static unsigned long long entry_roots_differ(const EngineSeal *fresh, const Engi
     return entry_signum_same(&fresh->roots[root], &stored->roots[root]) ? 0ULL : 1ULL;
 }
 
-int entry_crystal_verify(const EngineStream *file, const EngineSideBytes *side, const EngineSeal *seal,
-                         const unsigned short *source, unsigned short *rebuilt, EngineSampleRecord *record,
-                         EngineError *error)
+int entry_crystal_opened(const EngineStream *file, const EngineSideBytes *side, const EngineSeal *seal,
+                         EngineSeal *fresh_seal, EngineSampleRecord *record, EngineError *error)
 {
-    // the room of the rebuilt samples, which the call takes and gives back where the caller gives none
-    unsigned short *const room =
-        (rebuilt != NULL)
-            ? NULL
-            : (unsigned short *)platform_cell_taken((size_t)entry_lanes(file->extent) * sizeof(unsigned short),
-                                                    platform_place_g_program_owner, 1);
-    unsigned short *const samples = (rebuilt != NULL) ? rebuilt : room;
+    EngineSeal fresh;
     record->crystal_read = 1ULL;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = record->extent, .src = file->extent, .bytes = sizeof(record->extent));
     record->root = seal->roots[ENGINE_SEAL_SAMPLE];
-    EngineSeal fresh;
     int ok = entry_seal_open(file, &fresh, error);
     record->extent_differ =
         (ok && ((seal->lane_count != fresh.lane_count) || (seal->chunk_count != fresh.chunk_count))) ? 1ULL : 0ULL;
@@ -275,19 +267,51 @@ int entry_crystal_verify(const EngineStream *file, const EngineSideBytes *side, 
         record->roots_differ +=
             entry_roots_differ(&fresh, seal, ENGINE_SEAL_SIDE) + entry_roots_differ(&fresh, seal, ENGINE_SEAL_MEMBERS);
     }
-    ok = ok && ENGINE_CHECK(record->roots_differ == 0ULL, seal, error, ENGINE_ERROR_LOGIC) &&
-         ENGINE_CHECK(samples != NULL, &samples, error, ENGINE_ERROR_RESOURCE) &&
-         (entry_iapx_decode(file, source, samples, &record->voxels_differ, error) != 0) &&
-         entry_seal_lanes(samples, file->extent, fresh.lane_nodes, error) && entry_seal_sample(file, &fresh, error);
+    ok = ok && ENGINE_CHECK(record->roots_differ == 0ULL, seal, error, ENGINE_ERROR_LOGIC);
+    if (ok == 0)
+    {
+        krep_seal_release(&fresh);
+    }
+    *fresh_seal = fresh;
+    return ok;
+}
+
+int entry_crystal_closed(const EngineStream *file, const EngineSeal *seal, EngineSeal *fresh,
+                         const unsigned short *samples, EngineSampleRecord *record, EngineError *error)
+{
+    int ok = entry_seal_lanes(samples, file->extent, fresh->lane_nodes, error) && entry_seal_sample(file, fresh, error);
     if (ok)
     {
-        record->rebuilt_root = fresh.roots[ENGINE_SEAL_SAMPLE];
+        record->rebuilt_root = fresh->roots[ENGINE_SEAL_SAMPLE];
         record->root_rebuilt = 1ULL;
-        record->roots_differ += entry_roots_differ(&fresh, seal, ENGINE_SEAL_SAMPLE);
+        record->roots_differ += entry_roots_differ(fresh, seal, ENGINE_SEAL_SAMPLE);
     }
     ok = ok && ENGINE_CHECK((record->roots_differ == 0ULL) && (record->voxels_differ == 0ULL), seal, error,
                             ENGINE_ERROR_LOGIC);
-    krep_seal_release(&fresh);
+    krep_seal_release(fresh);
+    return ok;
+}
+
+int entry_crystal_verify(const EngineStream *file, const EngineSideBytes *side, const EngineSeal *seal,
+                         const unsigned short *source, unsigned short *rebuilt, EngineSampleRecord *record,
+                         EngineError *error)
+{
+    // the room of the rebuilt samples, which the call takes and gives back where the caller gives none
+    unsigned short *const room =
+        (rebuilt != NULL)
+            ? NULL
+            : (unsigned short *)platform_cell_taken((size_t)entry_lanes(file->extent) * sizeof(unsigned short),
+                                                    platform_place_g_program_owner, 1);
+    unsigned short *const samples = (rebuilt != NULL) ? rebuilt : room;
+    EngineSeal fresh;
+    int ok = entry_crystal_opened(file, side, seal, &fresh, record, error);
+    const int decoded = ok && ENGINE_CHECK(samples != NULL, &samples, error, ENGINE_ERROR_RESOURCE) &&
+                        (entry_iapx_decode(file, source, samples, &record->voxels_differ, error) != 0);
+    if ((ok != 0) && (decoded == 0))
+    {
+        krep_seal_release(&fresh);
+    }
+    ok = ok && decoded && entry_crystal_closed(file, seal, &fresh, samples, record, error);
     platform_cell_released(room, platform_place_g_program_owner);
     return ok;
 }

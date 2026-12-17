@@ -16,6 +16,17 @@ CompressionFloorsJob entry_compression_floors(void)
     return 0;
 }
 
+const CompressionFloorsSlots *entry_compression_slots(void)
+{
+    return NULL;
+}
+
+int entry_device_room(unsigned long long bytes)
+{
+    (void)bytes;
+    return 0;
+}
+
 unsigned long long entry_memory_budget(unsigned long long memory)
 {
     return memory;
