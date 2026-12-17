@@ -1296,3 +1296,39 @@ Every number below comes from the PC (Intel Core i7-5960X, 64 GB, RTX 3070). The
 The SDSS cube goes as 4 tiles of 45 to 60 strips. The largest tile's floors take 342 ms to encode and 296 ms to decode, about 0.33 ms a round. The rounds of a tile run in turn, and one tile fills about 60 of the GPU's 46 × 16 places for a warp. The GPU codes 82 million values a second with 368 strips at once, and 87 million with 736.
 
 Status: measured. Many tiles in one launch are next.
+
+## The host's floors on the ticket ring (R3)
+
+The host codes the heads and the large floors on a ticket ring of embedded_types: the ring of `embed_ticket_ring.h`, read through the tests of `ticket_order.h`. The thread of the code is the grantor, and it grants and pushes each job inside a pass. A worker takes the next ticket by one fetch-add, and it pops that ticket inside a pass. It runs the job, then it drains and releases the place. The grantor also takes tickets in a run. Thus a code has its processors less 1 as workers.
+
+A wait is the backoff of the turnstiles: a pause in the first microsecond, then a sleep on a lane. The workers sleep on one lane, which moves once after the pushes of a run. The grantor sleeps on a second lane, which moves at each release. One lane for both wakes every worker at each push and each release, and a run at 16 processors then takes four times as long.
+
+A round of a floor has two runs. Before the first run, the grantor codes the first column of each strip. In the first run, each strip codes the rest of its row, a job to each strip, and it lists the decisions of its values. In the second run, each part of the merge counts the decisions of its own cells from each list. Then each cell that the round touched learns its counts.
+
+A part takes the blocks of 64 cells whose order is the part over the count of parts, and so no two parts write one line. The count of parts is a power of two, the largest at or below the threads of the ring, and 16 at most. Each part reads every list. Thus the work of the merge grows with the parts, and a ring of 4 threads has 4 parts.
+
+The crystals are the same byte for byte. All six files give the roots of the entries above, on the host and on the device.
+
+Every number below comes from the PC (Intel Core i7-5960X, 64 GB, RTX 3070). The seconds of an encode of the SDSS cube with its read back, at each count of processors. The two builds ran one after the other, on the same load:
+
+| processors | threads at a barrier | ticket ring |
+|---|---|---|
+| 16 | 4.12 | 3.95 |
+| 8 | 5.29 | 4.03 |
+| 4 | 6.60 | 4.54 |
+| 1 | 9.69 | 8.12 |
+
+At 16 processors, a round of the SDSS cube's largest tile takes 0.04 ms for the first columns, 0.23 ms for the rows and 0.19 ms for the merge. On one thread the rows take 1.4 ms and the merge 0.3 ms.
+
+The seconds of each run, encode and test, of the six files. The PC had another load in this run. At the same time, `B05.tif` took 37.38 s with the threads at a barrier and 31.04 s on the ring:
+
+| file | host | device, floors on the GPU |
+|---|---|---|
+| SDSS cube | 3.71 / 1.86 | 2.37 / 1.27 |
+| Keck LRIS | 4.16 / 2.10 | 3.10 / 1.65 |
+| HST ACS | 13.43 / 7.20 | 9.81 / 4.79 |
+| JWST NIRCam | 44.51 / 20.05 | 27.04 / 11.10 |
+| `B05.tif` | 28.85 / 12.88 | 23.56 / 11.88 |
+| `B8A.tif` | 29.50 / 13.81 | 24.87 / 11.44 |
+
+Status: measured.
