@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton.h: the read of a `.skeleton` file, the grammar of the art of reddo2d (skeleton_format.md). The words are the
 // words of the Spine JSON format, and a dot chain is the hierarchy. The parent of a bone is the bone of the longest
 // front of its chain. A category of a font program finds its parent in the same way.

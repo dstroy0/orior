@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // statement.c: the words of a statement of a skeleton or a game, and the read of each word and of the keys of a record.
 // The split jumps over the blanks and over each word with one span. A quoted word ends at the next quote. The tables
 // of words and of keys are short, and a find walks them as the atlas walks its words (atlas_read.c)

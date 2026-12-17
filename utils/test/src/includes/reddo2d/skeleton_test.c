@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_test.c: the check of the read of a skeleton. A skeleton reads whole with its head, its bones, its `slot`
 // records, a skin with three attachments, four constraints, an event, a tag and an animation. A bone finds its parent
 // through its chain, and each value that it leaves out takes the default of Spine. A `slot` and an attachment find

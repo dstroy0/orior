@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // servers_sheets_bake.c: the bake of a skeleton on a thread of the servers. The own check of the servers calls it with
 // the text of the file. The bake makes the sheet once, and its diagnostics and the preview both take that sheet.
 //

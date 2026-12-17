@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // scene_test.c: the check of the scene of a game. The make gives the sprites in the order of their names. Each has
 // its frames, its time and its box, and each image comes once with its path. The draw records a room and its instances
 // into the compositor, and the compose gives the pixels of each. The deeper instance draws first, a negative scale

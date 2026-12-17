@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // play.c: the make of a play, in the order of what each step needs. The game comes first, as it names the other
 // files. Then the atlases and the maps come, then the scene that reads them, and the images that the scene names. Last
 // is the drawn set at the scale of the window. The font of the texts comes after the game. A refusal at any step ends

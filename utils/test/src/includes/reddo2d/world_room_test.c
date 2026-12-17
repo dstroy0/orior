@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // world_room_test.c: the check of the rooms of a world. The first map of a game is the first room, with its size and
 // the objects of its object layers. An instance over a tile with a flag runs its tile event. A move to the next room
 // ends each instance with no destroy event, and the next room comes with its own objects. A layer moves by its speed

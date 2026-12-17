@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // world_room.c: the rooms of a world, each a map of its game. The begin checks each map once, and so the entry to a
 // room cannot fail. An entry takes the size and the solid tiles of the map, and the bit in the map of the flag of each
 // tile rule. Then each object of the map whose type names an object of the game comes, with its create event

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pose_path.c: the path constraint of a pose, as PathConstraint of the runtimes of Spine gives it. The path is the path
 // attachment of the target `slot`, and its vertices come in the world first (pose_mesh.c). The bones of the constraint
 // then go along the path, each at a space from the bone before it, and turn to follow it.

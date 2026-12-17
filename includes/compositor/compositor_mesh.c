@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // compositor_mesh.c: the textured triangles of a mesh, as the runtimes of Spine give a mesh to a renderer. Each vertex
 // has a place in the target and a place on the image, its UV. A pixel takes its color from the image at the UV that
 // its triangle gives the center of the pixel.

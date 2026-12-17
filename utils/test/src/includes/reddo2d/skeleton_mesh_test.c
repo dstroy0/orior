@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_mesh_test.c: the check of the meshes of a skeleton. A mesh reads its UVs, its triangles, its hull and its
 // vertices. A mesh with weights reads the count of the bones of each vertex, and finds each bone by its chain. A linked
 // mesh finds its parent in the skin `default`. A deform key reads the name of its mesh and its offset, and the lines of

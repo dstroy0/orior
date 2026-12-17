@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // bake_mesh.c: the images and the triangles of the meshes of a bake. A mesh draws its image on its triangles, as Spine
 // draws one. The image of a mesh is a PNG part, or a group of the SVG art. The bake paints a group once, at a scale of
 // 1, and keeps the pixels of its covered box. The triangles fill of the compositor then maps that image through the

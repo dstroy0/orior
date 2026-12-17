@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // map_test.c: the check of the read of a map of Tiled. A TMX map reads with its tilesets, its layers, its groups and
 // its objects, and its tileset of a TSX file reads after it. The finish gives the flags their bits, each place the
 // bits of its tiles, and the grid of solid tiles. The same map in TMJ, with a tileset of a TSJ file, gives the same

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // world_step.c: one step of a world, its systems in the order of world.h. The motion moves every row at once through
 // includes/physics, and the rows that went move with the rest. Each other system skips the rows that went. The
 // collisions sort the boxes of the masks once, then sweep them once (physics_sweep.c)

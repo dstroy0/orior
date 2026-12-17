@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // game.c: the count, the lay and the read of a game, and its find. The count and the walk jump from one line end to
 // the next, as the walk of a skeleton does (skeleton.c). The walk gives the statements of the top to
 // game_statement.c, and keeps the place of each other line as a rule. Then the read sorts the names once, and

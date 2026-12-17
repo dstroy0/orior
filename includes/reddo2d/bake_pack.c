@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // bake_pack.c: the pack of the frames of a bake on pages. A sort puts the frames in the order of their heights once,
 // tallest first, as the texture packer of Spine sorts them. Each frame then goes on the skyline of the first page that
 // has room for it (skyline.h). A frame that no page has room for opens a new page.

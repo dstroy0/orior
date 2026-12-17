@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // preview_skeleton_items.c: the items of the preview of a skeleton. The counts come first. A refusal is one run of
 // text. A sheet is the name of the animation that plays, its frame on a ground, and each page under its name. The
 // call fills a cell of the temporary tier for the items and one for their text, at those counts. Then it writes each

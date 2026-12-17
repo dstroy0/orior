@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // game_world.c: the values of an action of the game, which names no instance. An action that makes an instance takes
 // an object and a place, which can be from the place of `self`. A follow of the view takes an object, and a move of
 // the view takes a place. A change of room takes a map. A speed of a layer takes the name of the layer, which each

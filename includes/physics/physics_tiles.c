@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // physics_tiles.c: a box moved against a grid of solid tiles, across first and then down. A move looks at each line of
 // tiles that the edge of the box enters, in the order that it enters them. The first line with a solid tile under the
 // box stops the move at its edge.

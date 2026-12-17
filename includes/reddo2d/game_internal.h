@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // game_internal.h: what the sources of the read of a game share. That is the state of the read, and the reads of
 // the statements of the first walk. Then it is the reads of the lines that name an object. The sources of the game
 // alone include this (game.c, game_statement.c, game_rule.c)

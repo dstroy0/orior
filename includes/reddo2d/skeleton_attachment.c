@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_attachment.c: the attachments of a skin of a skeleton, and their bodies. An attachment takes the keys of
 // its type. A region can take shapes, and a polygon takes `vertices`. A mesh takes `uvs`, `triangles` and `vertices`,
 // and a path takes `lengths` and `vertices`, as the JSON format of Spine gives them. The `slot` of an attachment stays

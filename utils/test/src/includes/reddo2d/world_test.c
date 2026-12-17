@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // world_test.c: the check of the world of a game. The instances of the start come with their create events. An alarm
 // runs its event at 0, a key that stays down moves an instance, and the frames of a sprite run its end. A collision
 // takes a value off one instance and destroys the other. Then an event of the game makes a new one, and the view

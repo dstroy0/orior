@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // sheet_write.c: a sheet written to the disk. Each page becomes a PNG in one cell at the bound of its size, as the bake
 // gives it, and goes to its file. The atlas then grows on a text of the movable tier, as each file of a run does. It
 // goes to its file whole

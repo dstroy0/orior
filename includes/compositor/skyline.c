@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skyline.c: the fit and the take of a box on a skyline. A fit walks the segments once from each start. A take puts one
 // segment in, cuts the segments that the box covers, and joins the segments of one height side by side
 #include "skyline.h"

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pose_mesh.c: the world places of the vertices of a mesh or a path, as VertexAttachment.computeWorldVertices of the
 // runtimes of Spine gives them. A vertex with no weights goes through the matrix of the bone of its `slot`. A vertex
 // with weights is the sum of its place through the matrix of each of its bones, by the weight of the bone.

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // play_internal.h: what the sources of a play share. That is the path of a name beside a file, and the read of a
 // file into one cell. It is also the record of a refusal, and the read of the images of the scene
 #ifndef REDDO2D_PLAY_INTERNAL_H

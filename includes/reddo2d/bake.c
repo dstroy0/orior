@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // bake.c: the entry of the bake. One measure gives the frames and the bytes before any cell. Then one cell of the
 // temporary tier holds the state of the bake and its work. The read of a skeleton lays its tables in a cell in this
 // way (skeleton.c). The pixels of the trimmed frames grow on a text of the movable tier, as the rows of a file of krep

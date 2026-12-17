@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_statement.c: the statements of the first walk of a skeleton. These are the head, the records that declare a
 // name, and the skins. A record takes its keys through its table of keys (skeleton_words.c). The names of a record
 // stay as text until the sort of the names, and skeleton_resolve.c finds what they name. The attachments of a skin

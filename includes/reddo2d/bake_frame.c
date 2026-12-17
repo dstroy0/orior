@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // bake_frame.c: the draw of one frame of a bake. The pose comes at the time of the frame. Each `slot` in the draw order
 // then paints the region of its attachment into a clear layer. The paint goes through the matrix of its bone and the
 // place of the region. A mesh fills its triangles at the places of its vertices in the pose, from its image.

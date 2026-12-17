@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // bake_test.c: the check of the bake. A skeleton of a square of inline shapes bakes a frame at each step of its fps.
 // The trim cuts each frame to its square, and the atlas holds a region for each frame, with its offsets, its pivot and
 // its box. The page holds the pixels of each frame at its region. A clip keeps the part of the square inside its

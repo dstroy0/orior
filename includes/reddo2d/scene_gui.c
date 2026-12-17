@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // scene_gui.c: the texts and the health bars of the draw of the GUI, in the pixels of the window. Before the compose
 // of the view, the lay puts each glyph and each bar of one frame at its place. Where they
 // differ from the last frame, it gives the box of both frames, and the caller marks that box dirty. The show draws the

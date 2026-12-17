@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pose.h: the pose of a skeleton at one time, as the runtimes of Spine give it. The setup puts the values of the file
 // on each bone, `slot` and constraint. An animation then puts the values of its keys at a time, through their curves.
 // Last, the world gives each bone its matrix from its parent, and then applies the constraints in their order.

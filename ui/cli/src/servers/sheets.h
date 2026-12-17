@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // sheets.h: the sheets that the servers bake, one for each file of a skeleton. The own check of the servers bakes the
 // text of a skeleton once and puts its sheet here (servers_sheets_bake.c). The preview reads the sheet of its file,
 // and owns no cell of it (servers_sheets.c).

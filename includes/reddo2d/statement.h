@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // statement.h: the statements of the two grammars of reddo2d, the skeleton and the game. A statement is the words of
 // one line. A word reads as a number, a truth, a color, a code of a table of words, or a name. Then the words after the
 // first read as the keys of a record, each through its row of the table of keys of the record.

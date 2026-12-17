@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // bake.h: the bake of a skeleton into the frames of an atlas. Each animation gives a frame at each step of the `fps` of
 // the skeleton, and each frame is the size of the box of the head. The pose of a frame comes once (pose.h). Each
 // `slot` in the draw order paints its attachment through the SVG paint into a layer. Then the blend row of the

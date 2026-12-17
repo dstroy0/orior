@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // replay_test.c: the check of the record of a play and its play again. A record of two steps goes to a file. It holds
 // a key that goes down, a repeat that does not go, an axis of a pad, and a key that comes up. It also holds the digest
 // of each step. The play again reads it, gives the inputs of each step in their order, and finds a digest that

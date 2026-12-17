@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # build.sh: the game compositor, `build.sh [target]`, into build/cli/<target>/ under its name in bin_names.tsv. It
 # links its own sources with the system's body of the window and of the pads, and with the library of ui/cli/build.sh.
 # The compiler is CC where the caller sets it, else clang.

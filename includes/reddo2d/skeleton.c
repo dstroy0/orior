@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton.c: the count, the lay and the read of a skeleton, and its finds. The count and each walk jump from one line
 // end to the next, as the walk of an atlas does (atlas.c). The first walk gives its lines to skeleton_statement.c.
 // Then the read sorts the names once, through a cell of the temporary tier, and skeleton_resolve.c finds what the

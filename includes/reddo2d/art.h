@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // art.h: the art of a skeleton, read from the disk once. The `images` of a skeleton names an SVG file or a folder of
 // PNG files, from the folder of the skeleton. An SVG file reads into one cell at its size, and then through svg_file.h.
 // A folder lists its PNG files and the PNG files of its folders, counted first. Each names a part (png_art.h), and each

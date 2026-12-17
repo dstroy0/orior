@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // game_test.c: the check of the read of a game. The game of game_format.md reads whole with its head, its atlas, its
 // map, its objects, its variables, its instance and its rules. An object finds its parent through its chain, and each
 // value that it leaves out takes the value of its parent. The variables of an object follow those of its parent.

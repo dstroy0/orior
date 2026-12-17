@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // preview_skeleton_internal.h: the state of the preview of a skeleton, which its two files share. The reads of the
 // sheet and the play are in preview_skeleton.c, and the items are in preview_skeleton_items.c
 #ifndef CLI_PREVIEW_SKELETON_INTERNAL_H

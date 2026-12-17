@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // servers_sheets_internal.h: what the bake of a sheet and the store of the sheets share. The bake makes a sheet in
 // movable cells on a thread of the servers (servers_sheets_bake.c), and the store takes the cells whole
 // (servers_sheets.c)

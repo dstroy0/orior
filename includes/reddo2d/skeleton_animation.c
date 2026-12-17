@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_animation.c: the statements of the second walk of a skeleton, the lines of its animations. A `time` gives
 // the time and the curve of the keys after it. A key is a chain that chain.c reads against the sorted names of the
 // skeleton and the rows of the timelines below. Then the timeline of its row reads the words in its brackets

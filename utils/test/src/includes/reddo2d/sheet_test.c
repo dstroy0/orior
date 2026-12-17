@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // sheet_test.c: the check of the sheet of a skeleton. A sheet makes from its text with a region for each frame. A
 // sheet written to a folder gives each page as a PNG and its atlas. The atlas reads back to its regions, and the page
 // reads back to the red of the square

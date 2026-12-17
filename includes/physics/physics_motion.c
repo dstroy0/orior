@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // physics_motion.c: one tick of the motion of the bodies of a world, as GameMaker moves its instances. The values are
 // in 16.16, so that a tick gives the same places on each target. The friction of a body slows the length of its speed,
 // through an integer root. The gravity and the move then add, eight bodies at a time where the target has vectors.

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // physics.h: the physics of the pose of a skeleton and of the world of a game, on one fixed step. The clock turns the
 // time since the last call into whole steps, and it keeps the rest for the next call. The spring is the spring of the
 // physics constraint of Spine. One step pulls its offset back to 0 by its strength, and slows it by its damping.

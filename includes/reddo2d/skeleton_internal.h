@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_internal.h: what the sources of the read of a skeleton share. That is the state of the read across
 // the lines, and the tables of words of Spine. The words of a statement and the read of the keys of a record come
 // from statement.h. The sources of the skeleton alone include this (skeleton.c, skeleton_words.c,

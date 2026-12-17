@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // world_variable.c: the read and the write of a variable of an instance, as GameMaker gives each one. Most variables
 // are a row of their table. `speed` and `direction` come from `hspeed` and `vspeed`, and a write of either keeps the
 // other. A write of the gravity or its direction works out the pull of the gravity across and down once

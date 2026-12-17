@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pose_physics.c: the physics constraint of a pose, as PhysicsConstraint.update of the runtimes of Spine gives it. The
 // bone of the constraint has four springs. The springs of x and y follow the moves of the bone. The springs of the turn
 // and the scale follow its tip. Each spring steps on the clock of the constraint, by the fixed step of its `fps`

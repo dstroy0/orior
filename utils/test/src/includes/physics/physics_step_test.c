@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // physics_step_test.c: the check of the clock and the spring. The clock gives the whole steps of the time and keeps
 // the rest. It stops at its cap, and gives no step for a time below 0 or a step of 0. One step of a spring matches
 // numbers from the hand. The damping of one step is the damping of a sixtieth of a second to the power of the step

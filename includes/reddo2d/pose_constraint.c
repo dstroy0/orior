@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pose_constraint.c: the constraints of a pose. An ik constraint and a transform constraint follow IkConstraint and
 // TransformConstraint of the runtimes of Spine, with a skeleton at a scale of 1. A path constraint goes to
 // pose_path.c, and a physics constraint goes to pose_physics.c

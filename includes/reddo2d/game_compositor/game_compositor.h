@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // game_compositor.h: the game compositor, the program that runs a .game in a window of its own. The play makes the
 // game ready once. Then the world runs on the thread of the window. A pacer thread waits for each refresh of the
 // display and wakes the window. Each wake steps the world on the fixed step of the game and draws the scene. It

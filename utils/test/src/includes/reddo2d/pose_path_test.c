@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pose_path_test.c: the check of the path attachment and the path constraint. A path reads its knots, its handles and
 // its lengths. A path constraint puts two bones along a straight path down, each at its length from the one before, and
 // turns each to the tangent. A path of constant speed and a path of the lengths of the file give the same places.

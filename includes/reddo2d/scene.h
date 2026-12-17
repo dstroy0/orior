@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // scene.h: what a game draws, and the draw of a world through the compositor. The make of a scene reads the atlases
 // and the maps of a game once. It gives the sprites that the world takes and the frame of each. It also gives the
 // images that the compositor holds, each once, with the path of its file. Then each draw records the room and the

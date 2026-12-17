@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // game.h: a game of reddo2d as its read gives it (game_format.md). A game holds its head, its atlases and its maps,
 // its objects and their variables, the instances of its start, and its events as rules. Each record has a fixed
 // size, with its names inline. The read counts the lines first, and the caller takes one cell for the tables at that

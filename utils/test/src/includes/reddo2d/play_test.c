@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // play_test.c: the check of the play of a game from its files. The check writes a game, an atlas with its PNG page, a
 // skeleton, and a map in a folder. It also writes a tileset of its own file with its PNG. The play reads each file,
 // bakes the skeleton, and reads each image once with its colors multiplied by their alpha. Then the compositor takes

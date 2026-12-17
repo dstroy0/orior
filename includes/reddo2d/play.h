@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // play.h: a game made ready to play from the path of its `.game` file. The play reads the game and the font of its
 // texts. Then it reads each atlas with its regions, and each map with the files of its tilesets. An atlas that is a
 // `.skeleton` bakes once, as the play begins. Then the scene of the game comes, and each of its images reads once. The

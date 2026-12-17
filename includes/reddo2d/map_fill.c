@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // map_fill.c: the fill of each record of a map from the fields of a node, for TMX and for TMJ. A field is an attribute
 // of an element or a member of an object. The data of a layer of tiles is CSV or base64, and base64 comes with no
 // compression, zlib, gzip, or zstd. The gids of base64 are little endian, and each turns into a word of the host

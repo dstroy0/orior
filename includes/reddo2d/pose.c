@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pose.c: the setup of a pose, its world, and the matrix of each bone. The matrix of a bone follows
 // Bone.updateWorldTransform of the runtimes of Spine, and its applied values follow Bone.updateAppliedTransform. The
 // skeleton is at a scale of 1. The world takes each matrix in the order of the bones, and a parent comes before its

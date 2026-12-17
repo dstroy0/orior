@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // game_frame.c: the frames of the game compositor, on the thread of the window. An input of the window goes to the
 // world, and a record also puts it into the replay. A wake steps the world for the whole steps of the time since the
 // last wake, at most PHYSICS_STEPS. Then it draws the scene between the last two steps and composes the view.

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // base64.c: the decode of base64. A table gives the digit of each byte, or a code for a blank, the pad, or a byte that
 // base64 does not hold. Each byte is a step of the decode, and the bits of the digits make the bytes
 #include "base64.h"

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // svg_file.h: the text of an SVG file read whole into a document. The read goes in three steps, each with one cell at
 // the count that the step before it gives. The XML takes the nodes and the attributes that the text holds. The sheet
 // takes the rules that the `<style>` elements hold. The document takes the shapes, the layers, the resources, the

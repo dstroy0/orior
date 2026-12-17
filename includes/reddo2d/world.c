@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // world.c: the begin of a world, the start and the end of its instances, its keys and its digest. The begin works
 // out once what each step needs from the game. That is the parents of each object as bits, and the rules of each
 // kind of each object. Then it is the sprite of each object and of each rule. It is also the keys that the rules name.

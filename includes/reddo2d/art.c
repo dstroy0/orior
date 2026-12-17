@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // art.c: the read of the art of a skeleton. An SVG file reads into one cell at the size that the disk gives, as each
 // input reads once at its count. A folder walks twice through the same listing. The first walk counts the PNG files.
 // The second walk names and reads each file into the one cell of the parts and the rasters. The parts then sort once

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // map_tmx.c: the read of TMX and TSX. The walk goes through the elements of the map in the order of the file. It goes
 // into a group, and it passes over the rest of an element that it reads or that the map does not use. A tileset, a
 // layer, an object layer and an image layer each read their own elements. A group gives each layer inside it what it

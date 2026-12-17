@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // sheet.h: the sheet of a skeleton, the one road from the text of a `.skeleton` to its baked atlas. The text reads
 // into a skeleton at its counts (skeleton.h). The art that `images` names reads from the folder of the file (art.h).
 // Then the bake gives each page to the caller and fills the atlas (bake.h). The preview of TABVLA, its Build job and

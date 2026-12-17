@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // world_rule.c: the runs of the rules of a world. A rule runs its action where each of its conditions holds. The rules
 // of one event of an object are one run of the sorted rules, which the begin found once (world.c). A collision finds
 // its run by a binary search, from the object of the instance and each of its parents. An event of the game runs once,

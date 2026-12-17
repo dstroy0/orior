@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_resolve.c: the names of the first walk of a skeleton found in its sorted names. A bone, a `slot` and an
 // attachment each find their parent through the longest front of their chain that names a thing of the right kind. A
 // link and a target find the thing of their whole name. Then each value that a record leaves out takes the default of

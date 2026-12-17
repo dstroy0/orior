@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // map.c: the read of a map, of the file of a tileset, and the finish. The read of a file parses it once into a cell of
 // the temporary tier, and gives the cell back before it returns. The read counts the records of the file, takes one
 // cell for its tables at those counts, and fills them. The tables lie aligned to 8 bytes, as in the read of an SVG

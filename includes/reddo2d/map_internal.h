@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // map_internal.h: what the sources of the map share. A source is the read of a file, TMX or TMJ. A node of it is an
 // element of the XML or a token of the JSON. The field of a node is an attribute or a member. The fill of each
 // record reads its fields through the source, and one fill serves both forms. The readers of TMX and TMJ count the

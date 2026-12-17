@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // preview_skeleton_test.c: the preview of a skeleton of reddo2d on a tree of its own, open as a view beside its text.
 // The check bakes each text through the store of the servers, as the own check of the servers does. Before a bake
 // the preview shows nothing. A bake of a skeleton that reads whole has no diagnostics, and a second bake of the same

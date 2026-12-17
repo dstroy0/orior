@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // preview_skeleton.c: the play of the sheet of a skeleton. The servers bake the sheet once for each text, and keep it
 // in their store of sheets (sheets.h). The preview owns no cell of the sheet. It holds the head that it last read. It
 // reads each animation, each frame and each row of a page from the store by the puts of that head.

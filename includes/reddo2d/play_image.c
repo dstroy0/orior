@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // play_image.c: the images of a play. A page of a skeleton that the play baked is the page of the bake. Each PNG
 // image reads from its file once, onto the persistent tier. The multiply of a PNG by the alpha goes a pixel at a time.
 // The red and the blue lanes go in one word and the green lane in another, each rounded as the compositor rounds.

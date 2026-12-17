@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // bake_mesh_test.c: the check of the bake of a mesh. A mesh of a PNG part draws the part on its triangles, through its
 // UVs. A deform key moves a vertex, and the frame grows with it. A mesh of a group of the SVG art draws the covered box
 // of the group. A linked mesh draws its own image on the triangles of its parent. A mesh whose image no art has refuses

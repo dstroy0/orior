@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // scene_text_test.c: the check of the texts of the draw of the GUI. The read takes a `font` line, the `draw_gui` event
 // and its `draw_text` action, and refuses each misuse. The bake puts each glyph of the texts into the atlas once. The
 // lay puts a word, and the value of a variable as GameMaker writes a number, at its place in the window. It gives the

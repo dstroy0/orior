@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // scene_text.c: the glyphs of the texts of a game, baked once into the atlas of the compositor. A glyph of a `.pen`
 // font is a frame of its program, whole (font_bake.c). Its size is the size of the font times the scale of the window.
 // Thus a text draws at the pixels of the window, and a change of the scale bakes the texts again.

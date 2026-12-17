@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // main.c: the entry of the game compositor. Its words are the path of a .game, then `--record <file>` or `--replay
 // <file>`. It makes the play and begins the world, then takes the cells of the view and its compositor. It takes the
 // cell of the frame once, at the size of the largest monitor. Then it opens the window at the largest whole scale of

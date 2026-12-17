@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // servers_sheets.c: the store of the sheets that the servers bake. It is a static table of CLI_SHEETS places, one for
 // each file, as the problems keep theirs (servers_problems.c). A place holds the key of its file and the count of the
 // check that put it. It holds the mark of its bake and its head. It holds the movable cells of its pages, its frames

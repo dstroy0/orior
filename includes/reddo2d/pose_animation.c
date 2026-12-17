@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pose_animation.c: the keys of an animation put on a pose at one time. The keys of a timeline lie together in the
 // order of their time, as the read sorts them. A binary search finds the last key at or before the time. The value
 // goes from that key to the next through the curve of the key, as the timelines of Spine give it. A bone takes its
