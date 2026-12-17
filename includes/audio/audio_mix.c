@@ -1,0 +1,210 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// audio_mix.c: the mixer (audio.h). The ring holds the orders as segments of one order each. The thread of the game
+// fills the next segment and publishes it, and the thread of the device takes the front segment and releases it.
+//
+// A pass of the mix clears the sum, then adds each voice: each sample times the gain of its voice, shifted down by 15
+// bits. A sum of 32 voices stays inside 32 bits. The pass then clamps each sample of the sum to 16 bits. The adds go in
+// any order and give the same bits, as each add is whole. Thus a voice that ends takes the place of the last voice.
+// The lanes add AUDIO_LANES samples at a time, and the samples past the last whole step go one at a time
+#include "audio.h"
+#include "embed_compiler_directives.h"
+#include "memoria_operor/memoria_operor.h"
+
+#if EMBED_HAS_VECTOR_SIZE && EMBED_HAS_BUILTIN(__builtin_convertvector) &&                                             \
+    EMBED_HAS_BUILTIN(__builtin_elementwise_min) && EMBED_HAS_BUILTIN(__builtin_elementwise_max)
+#define AUDIO_VECTOR 1
+#else
+#define AUDIO_VECTOR 0
+#endif
+
+// the least and the most sample of 16 bits with a sign
+#define AUDIO_SAMPLE_LEAST (-32768)
+#define AUDIO_SAMPLE_MOST 32767
+
+#if AUDIO_VECTOR
+// AUDIO_LANES samples of 16 bits and of 32 bits with a sign
+typedef embed_i16 AudioShorts EMBED_VECTOR(16);
+typedef embed_i32 AudioWords EMBED_VECTOR(32);
+_Static_assert(sizeof(AudioWords) == AUDIO_LANES * sizeof(embed_i32), "AudioWords holds AUDIO_LANES samples");
+
+// the value `value` in each lane
+static inline AudioWords mix_splat(embed_i32 value)
+{
+    const AudioWords lanes = {0};
+    return lanes + value;
+}
+#endif
+
+_Static_assert((AUDIO_ORDERS & (AUDIO_ORDERS - 1u)) == 0u, "AUDIO_ORDERS is a power of two, as the ring takes it");
+_Static_assert((long long)AUDIO_VOICES *(AUDIO_SAMPLE_MOST + 1LL) <= 0x7fffffffLL,
+               "a sum of AUDIO_VOICES voices at full gain stays inside 32 bits");
+
+void audio_mixer_begun(const AudioCfg *args)
+{
+    AudioMixer *const mixer = args->mixer;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = mixer, .val = 0, .bytes = sizeof(*mixer));
+    mixer->sounds = args->sounds;
+    mixer->sounds_count = args->sounds_count;
+    (void)anularis.init(&(AnularisCfg){.ring = &mixer->orders,
+                                       .buf = mixer->order_bytes,
+                                       .capacity = sizeof(mixer->order_bytes),
+                                       .segment_count = AUDIO_ORDERS});
+}
+
+unsigned int audio_played(const AudioCfg *args)
+{
+    AudioMixer *const mixer = args->mixer;
+    size_t at = 0u;
+    if (!anularis.seg_next(&(AnularisCfg){.ring = &mixer->orders, .out_index = &at}))
+    {
+        return AUDIO_FULL;
+    }
+    const AudioOrder order = {args->sound, args->gain};
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = anularis.seg_at(&(AnularisCfg){.ring = &mixer->orders, .index = at}),
+               .src = &order, .bytes = sizeof(order));
+    anularis.seg_publish(&(AnularisCfg){.ring = &mixer->orders});
+    return AUDIO_READ;
+}
+
+// The voice that the next order takes: the next free voice, else the voice furthest into its sound
+static unsigned int mix_voice_taken(AudioMixer *mixer)
+{
+    if (mixer->voices < AUDIO_VOICES)
+    {
+        mixer->voices += 1u;
+        return mixer->voices - 1u;
+    }
+    unsigned int furthest = 0u;
+    for (unsigned int voice = 1u; voice < AUDIO_VOICES; voice += 1u)
+    {
+        furthest = (mixer->voice_at[voice] > mixer->voice_at[furthest]) ? voice : furthest;
+    }
+    return furthest;
+}
+
+// Each order in the ring taken and released. An order of a sound that the mixer has, with frames, starts a voice at
+// the first frame of the sound. The mix clamps its gain from 0 to AUDIO_GAIN_ONE, and each product stays in 32 bits
+static void mix_orders_taken(AudioMixer *mixer)
+{
+    size_t at = 0u;
+    while (anularis.seg_front(&(AnularisCfg){.ring = &mixer->orders, .out_index = &at}))
+    {
+        AudioOrder order;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &order,
+                   .src = anularis.seg_at(&(AnularisCfg){.ring = &mixer->orders, .index = at}), .bytes = sizeof(order));
+        anularis.seg_release(&(AnularisCfg){.ring = &mixer->orders});
+        if ((order.sound < mixer->sounds_count) && (mixer->sounds[order.sound].count != 0u))
+        {
+            const unsigned int voice = mix_voice_taken(mixer);
+            mixer->voice_sound[voice] = order.sound;
+            mixer->voice_at[voice] = 0u;
+            const embed_i32 least = (order.gain < 0) ? 0 : order.gain;
+            mixer->voice_gain[voice] = (least > AUDIO_GAIN_ONE) ? AUDIO_GAIN_ONE : least;
+        }
+    }
+}
+
+// The `count` samples at `samples`, each times `gain` and shifted down by 15 bits, added into the sum `sum`. With
+// `lanes`, the whole steps of AUDIO_LANES go as lanes
+static void mix_added(embed_i32 *sum, const embed_i16 *samples, unsigned int count, embed_i32 gain, int lanes)
+{
+    unsigned int at = 0u;
+#if AUDIO_VECTOR
+    if (lanes)
+    {
+        const AudioWords gains = mix_splat(gain);
+        for (; (at + AUDIO_LANES) <= count; at += AUDIO_LANES)
+        {
+            AudioShorts taken;
+            AudioWords total;
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &taken, .src = &samples[at], .bytes = sizeof(taken));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &total, .src = &sum[at], .bytes = sizeof(total));
+            total += (__builtin_convertvector(taken, AudioWords) * gains) >> 15;
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &sum[at], .src = &total, .bytes = sizeof(total));
+        }
+    }
+#else
+    (void)lanes;
+#endif
+    for (; at < count; at += 1u)
+    {
+        sum[at] += ((embed_i32)samples[at] * gain) >> 15;
+    }
+}
+
+// The `count` samples of the sum `sum` clamped to 16 bits into `out`. With `lanes`, the whole steps of AUDIO_LANES go
+// as lanes
+static void mix_clamped(embed_i16 *out, const embed_i32 *sum, unsigned int count, int lanes)
+{
+    unsigned int at = 0u;
+#if AUDIO_VECTOR
+    if (lanes)
+    {
+        const AudioWords least = mix_splat(AUDIO_SAMPLE_LEAST);
+        const AudioWords most = mix_splat(AUDIO_SAMPLE_MOST);
+        for (; (at + AUDIO_LANES) <= count; at += AUDIO_LANES)
+        {
+            AudioWords total;
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &total, .src = &sum[at], .bytes = sizeof(total));
+            const AudioShorts clamped = __builtin_convertvector(
+                __builtin_elementwise_min(__builtin_elementwise_max(total, least), most), AudioShorts);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &out[at], .src = &clamped, .bytes = sizeof(clamped));
+        }
+    }
+#endif
+    for (; at < count; at += 1u)
+    {
+        const embed_i32 low = (sum[at] < AUDIO_SAMPLE_LEAST) ? AUDIO_SAMPLE_LEAST : sum[at];
+        // the clamp keeps the sample inside 16 bits with a sign
+        out[at] = (embed_i16)((low > AUDIO_SAMPLE_MOST) ? AUDIO_SAMPLE_MOST : low);
+    }
+}
+
+// One pass of the mix of `mixer` into the `frames` frames at `out`, AUDIO_BLOCK at most. A voice at the end of its
+// sound takes the place of the last voice
+static void mix_pass(AudioMixer *mixer, embed_i16 *out, unsigned int frames, int lanes)
+{
+    const unsigned int samples = frames * AUDIO_CHANNELS;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = mixer->sum, .val = 0, .bytes = samples * sizeof(embed_i32));
+    unsigned int voice = 0u;
+    while (voice < mixer->voices)
+    {
+        const AudioSound *const sound = &mixer->sounds[mixer->voice_sound[voice]];
+        const unsigned int left = sound->count - mixer->voice_at[voice];
+        const unsigned int taken = (left < frames) ? left : frames;
+        mix_added(mixer->sum, &sound->frames[mixer->voice_at[voice] * AUDIO_CHANNELS], taken * AUDIO_CHANNELS,
+                  mixer->voice_gain[voice], lanes);
+        mixer->voice_at[voice] += taken;
+        const int ended = mixer->voice_at[voice] == sound->count;
+        const unsigned int last = mixer->voices - 1u;
+        mixer->voice_sound[voice] = ended ? mixer->voice_sound[last] : mixer->voice_sound[voice];
+        mixer->voice_at[voice] = ended ? mixer->voice_at[last] : mixer->voice_at[voice];
+        mixer->voice_gain[voice] = ended ? mixer->voice_gain[last] : mixer->voice_gain[voice];
+        mixer->voices -= ended ? 1u : 0u;
+        voice += ended ? 0u : 1u;
+    }
+    mix_clamped(out, mixer->sum, samples, lanes);
+}
+
+// The `count` frames at `out` mixed from `mixer` in passes of AUDIO_BLOCK, after the orders start their voices
+static void mix_all(const AudioCfg *args, int lanes)
+{
+    AudioMixer *const mixer = args->mixer;
+    mix_orders_taken(mixer);
+    for (unsigned int at = 0u; at < args->count; at += AUDIO_BLOCK)
+    {
+        const unsigned int frames = ((args->count - at) < AUDIO_BLOCK) ? args->count - at : AUDIO_BLOCK;
+        mix_pass(mixer, &args->out[at * AUDIO_CHANNELS], frames, lanes);
+    }
+}
+
+void audio_mixed(const AudioCfg *args)
+{
+    mix_all(args, 1);
+}
+
+void audio_mixed_scalar(const AudioCfg *args)
+{
+    mix_all(args, 0);
+}
