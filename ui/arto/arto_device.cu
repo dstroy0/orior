@@ -274,38 +274,18 @@ static void arto_given(void *cell)
     platform_device_given(cell, platform_place_g_program_owner);
 }
 
-// `count` bytes of the host carried into the cell by the copy engines. Each launch after the call waits for them.
-// 1, or 0 where the driver refuses
+// `count` bytes of the host crossed into the cell through the staging region of the platform (Crossing.Protocol). The
+// crossing ends at its done word, before the next launch. 1, or 0 where a wait passes its bound
 static int arto_carried_in(void *cell, const void *bytes, unsigned long long count)
 {
-    if (count == 0ULL)
-    {
-        return 1;
-    }
-    PlatformDeviceMark done;
-    const int ok = platform_device_mark_begun(&done) && platform_device_carried_into(cell, bytes, count, NULL, &done) &&
-                   platform_device_mark_ordered(&done);
-    platform_device_mark_ended(&done);
-    return ok;
+    return (count == 0ULL) || platform_device_crossed_into(cell, bytes, count);
 }
 
-// `count` bytes of the cell carried out into the host by the copy engines, after each launch before the call. The
-// host waits for them. 1, or 0 where the driver refuses
+// `count` bytes of the cell crossed out into the host. The done word of the crossing holds its epoch only after each
+// launch before the call ended (`crossing_read`). 1, or 0 where a wait passes its bound
 static int arto_carried_out(void *bytes, const void *cell, unsigned long long count)
 {
-    if (count == 0ULL)
-    {
-        return 1;
-    }
-    PlatformDeviceMark after;
-    PlatformDeviceMark done;
-    const int after_begun = platform_device_mark_begun(&after);
-    const int done_begun = platform_device_mark_begun(&done);
-    const int ok = after_begun && done_begun && platform_device_marked(&after) &&
-                   platform_device_carried_out(bytes, cell, count, &after, &done) && platform_device_mark_waited(&done);
-    platform_device_mark_ended(&done);
-    platform_device_mark_ended(&after);
-    return ok;
+    return (count == 0ULL) || platform_device_crossed_out(bytes, cell, count);
 }
 
 // the lanes of an extent of four axes

@@ -23,38 +23,18 @@ static void floors_given(void *cell)
     platform_device_given(cell, platform_place_g_program_owner);
 }
 
-// `count` bytes of the host carried into the cell by the copy engines. Each launch after the call waits for them.
-// 1, or 0 where the driver refuses
+// `count` bytes of the host crossed into the cell through the staging region of the platform (Crossing.Protocol). The
+// crossing ends at its done word, before the next launch. 1, or 0 where a wait passes its bound
 static int floors_carried_in(void *cell, const void *bytes, unsigned long long count)
 {
-    if (count == 0ULL)
-    {
-        return 1;
-    }
-    PlatformDeviceMark done;
-    const int ok = platform_device_mark_begun(&done) && platform_device_carried_into(cell, bytes, count, NULL, &done) &&
-                   platform_device_mark_ordered(&done);
-    platform_device_mark_ended(&done);
-    return ok;
+    return (count == 0ULL) || platform_device_crossed_into(cell, bytes, count);
 }
 
-// `count` bytes of the cell carried out into the host by the copy engines, after each launch before the call. The
-// host waits for them. 1, or 0 where the driver refuses
+// `count` bytes of the cell crossed out into the host. The done word of the crossing holds its epoch only after each
+// launch before the call ended (`crossing_read`). 1, or 0 where a wait passes its bound
 static int floors_carried_out(void *bytes, const void *cell, unsigned long long count)
 {
-    if (count == 0ULL)
-    {
-        return 1;
-    }
-    PlatformDeviceMark after;
-    PlatformDeviceMark done;
-    const int after_begun = platform_device_mark_begun(&after);
-    const int done_begun = platform_device_mark_begun(&done);
-    const int ok = after_begun && done_begun && platform_device_marked(&after) &&
-                   platform_device_carried_out(bytes, cell, count, &after, &done) && platform_device_mark_waited(&done);
-    platform_device_mark_ended(&done);
-    platform_device_mark_ended(&after);
-    return ok;
+    return (count == 0ULL) || platform_device_crossed_out(bytes, cell, count);
 }
 
 // the floors of one code at max: every floor of the tower, the root and the head among them
@@ -371,8 +351,18 @@ extern "C" long compression_floors_job(const KcrFloorsJobRequest *request)
          floors_carried_in(cells.shared, request->shared, sizeof(KcrModel)) &&
          floors_carried_in(cells.head, request->head, sizeof(KcrApm)) &&
          floors_carried_in(segment_at, request->segment_at, strips * sizeof(unsigned long long)) &&
-         floors_carried_in(segment_room, request->segment_room, strips * sizeof(unsigned long long)) &&
-         ((request->role == KCR_ROLE_ENCODE) || floors_carried_in(cells.bytes, request->bytes, request->bytes_count));
+         floors_carried_in(segment_room, request->segment_room, strips * sizeof(unsigned long long));
+    // A decode crosses each floor's bytes in, from its first strip's segment to the end of its last. The plane's
+    // strips of a floor lie in order in the plan, each segment after the one before it
+    for (unsigned int level = 1u; ok && (request->role == KCR_ROLE_DECODE) && (level <= request->cut); level += 1u)
+    {
+        const unsigned int first = request->level_first[level];
+        const unsigned int last = first + request->level_count[level] - 1u;
+        const unsigned long long from = request->segment_at[first];
+        const unsigned long long to = request->segment_at[last] + request->segment_room[last];
+        ok = (request->level_count[level] == 0u) ||
+             floors_carried_in((unsigned char *)cells.bytes + from, request->bytes + from, to - from);
+    }
     FloorsJob floors = {};
     floors.role = request->role;
     floors.cut = request->cut;

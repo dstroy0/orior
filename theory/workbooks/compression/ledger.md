@@ -1633,3 +1633,24 @@ With the map, each written name must hold no byte that Windows refuses. Cygwin's
 On the Pi the DNG goes in under its own name and as `x:y.dng`. `-t` passes on both, and `-d` writes each back byte for byte under its name. The organoid store's 56 files come back byte for byte through the new code.
 
 Status: measured on Linux. The check holds the Windows bridge's names to the map alone. A Windows host has not written one yet. On Windows, two names can name one file. They can differ in case alone, or by a character against its U+F000 form. arto does not check for either yet.
+
+## The bytes of the device through the crossing (R3)
+
+The device arto and the floors job move each byte between the host and the device through the crossing of the platform, the model of `theory/crossing`. A crossing into the device copies its bytes into the staging region, and a grid then copies them on. Each block adds 1 to the arrival word, and the last block stores the epoch into the done word. The host waits for that word.
+
+A crossing out runs the other way. Its done word holds the epoch only after each launch before it ended (`crossing_read`). Thus the job needs no mark of the driver to wait for its kernel.
+
+A decode crosses in each floor's bytes of the plane alone, from the first strip's segment to the end of the last.
+
+The crystals are the same byte for byte, and all six files give the roots of the entries above.
+
+Every number below comes from the PC (Intel Core i7-5960X, 64 GB, RTX 3070). The seconds of an encode with its read back, the two builds one after the other on the same load:
+
+| file | copy engines and marks | crossing |
+|---|---|---|
+| SDSS cube | 3.22 | 3.53 |
+| JWST NIRCam | 26.57, 27.55 | 29.57, 30.90 |
+
+Each crossing waits for its done word, and each round copies its bytes two times. JWST has 64 tiles of 12 planes, and each plane crosses about 10 spans each way.
+
+Status: measured.
