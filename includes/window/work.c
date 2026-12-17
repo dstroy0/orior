@@ -114,10 +114,36 @@ int gui_work_press(const GuiWorkCfg *args)
     }
     if ((args->index == GUI_WORK_NOTHING) || (args->index == GUI_WORK_OUTSIDE) || (open->press == NULL))
     {
-        return 1;
+        return GUI_WORK_TAKEN;
     }
     const GuiWorkCfg positioned = EMBED_CALL(work_positioned, WorkCtx, .work = args);
-    return EMBED_CALL(work_answered, WorkCtx, .work = args, .answer = open->press(&positioned));
+    const unsigned int answer = open->press(&positioned);
+    (void)EMBED_CALL(work_answered, WorkCtx, .work = args, .answer = answer);
+    // an answer is one of the five of work.h, far inside an int
+    return (int)answer;
+}
+
+unsigned int gui_work_moved(const GuiWorkCfg *args)
+{
+    const GuiWorkTable *const open = args->work->open;
+    if ((open == NULL) || (open->moved == NULL))
+    {
+        return GUI_WORK_PASSED;
+    }
+    const GuiWorkCfg positioned = EMBED_CALL(work_positioned, WorkCtx, .work = args);
+    const unsigned int answer = open->moved(&positioned);
+    (void)EMBED_CALL(work_answered, WorkCtx, .work = args, .answer = answer);
+    return answer;
+}
+
+void gui_work_released(const GuiWorkCfg *args)
+{
+    const GuiWorkTable *const open = args->work->open;
+    if ((open != NULL) && (open->released != NULL))
+    {
+        const GuiWorkCfg positioned = EMBED_CALL(work_positioned, WorkCtx, .work = args);
+        open->released(&positioned);
+    }
 }
 
 int gui_work_wheel(const GuiWorkCfg *args)
@@ -144,8 +170,7 @@ int gui_work_key(const GuiWorkCfg *args)
     }
     // the view sees the key first, and Escape closes the view only where the view passes it
     const GuiWorkCfg positioned = EMBED_CALL(work_positioned, WorkCtx, .work = args);
-    if ((open->key != NULL) &&
-        EMBED_CALL(work_answered, WorkCtx, .work = args, .answer = open->key(&positioned)))
+    if ((open->key != NULL) && EMBED_CALL(work_answered, WorkCtx, .work = args, .answer = open->key(&positioned)))
     {
         return 1;
     }

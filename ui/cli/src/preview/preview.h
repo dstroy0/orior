@@ -113,14 +113,11 @@ extern const unsigned short g_cli_preview_advance[95];
 #define CLI_PREVIEW_ROLE_INK 0x1000000u
 
 // what a press answers: nothing, or a file of the tree to open. Also a place in the preview, already scrolled to, or an
-// address opened in the reader's browser. Then a line of the file of the preview, with the cursor already on it. Last,
-// a word of the tool row of a skeleton, already lit
+// address opened in the reader's browser
 #define CLI_PREVIEW_OPEN_NONE 0u
 #define CLI_PREVIEW_OPEN_FILE 1u
 #define CLI_PREVIEW_OPEN_PLACE 2u
 #define CLI_PREVIEW_OPEN_OUT 3u
-#define CLI_PREVIEW_OPEN_LINE 4u
-#define CLI_PREVIEW_OPEN_TOOL 5u
 
 // One item, a row of the items cell: its type, and its rectangle in unscaled pixels from the preview's top left. A
 // segment's rectangle is its run across and down. Also a run's text, `length` bytes from `text` in the text cell, its
@@ -390,13 +387,8 @@ EMBED_TABLE_STORAGE CliPreviewScrollNs cli_preview_scroll EMBED_UNUSED = {
 int cli_preview_mark_line(const CliPreviewMarkCfg *args);
 // a press at `x`, `y` unscaled pixels from the preview's top left, resolved into `open_out`. A link to a place of the
 // preview scrolls there, and one to a file of the tree answers the file. The call opens one to an address out of the
-// tree in the reader's browser. A press on a bone of a skeleton puts the cursor of the view on the statement of the
-// bone, and answers its line. A press on a word of the tool row of a skeleton picks it. The target,
-// CLI_PREVIEW_OPEN_NONE where the press is on no link, bone or word
+// tree in the reader's browser. The target, CLI_PREVIEW_OPEN_NONE where the press is on no link
 unsigned int cli_preview_mark_press(const CliPreviewMarkCfg *args);
-// A move to `x`, `y` unscaled pixels from the preview's top left, while a press holds a bone of a skeleton. The bone
-// takes the tool of the tool row, and its statement in the view takes its new values. 1 where the text changed
-int cli_preview_mark_drag(const CliPreviewMarkCfg *args);
 struct CliPreviewMarkCfg
 {
     unsigned long long line;
@@ -409,13 +401,11 @@ typedef struct
 {
     int (*mark)(const CliPreviewMarkCfg *args);
     unsigned int (*press)(const CliPreviewMarkCfg *args);
-    int (*drag)(const CliPreviewMarkCfg *args);
 } CliPreviewMarkNs;
-EMBED_TABLE_LAYOUT(CliPreviewMarkNs, mark, press, drag);
+EMBED_TABLE_LAYOUT(CliPreviewMarkNs, mark, press);
 EMBED_TABLE_STORAGE CliPreviewMarkNs cli_preview_mark EMBED_UNUSED = {
     .mark = cli_preview_mark_line,
     .press = cli_preview_mark_press,
-    .drag = cli_preview_mark_drag,
 };
 
 #endif

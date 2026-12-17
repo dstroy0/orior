@@ -62,8 +62,7 @@ EMBED_INLINE void window_session_save(const GuiWindowCtx *args)
     cli_view_session_save(&(CliViewAtCfg){.root = cli_command_line_root()});
     const int tool = args->window->side_menu.displayed;
     // the tool displayed is among the tools
-    if ((tool >= 0) &&
-        (EMBED_CALL(gui_side_menu.dock, GuiSideMenuCfg, .at = (unsigned int)tool) == GUI_TOOL_DOCK_LEFT))
+    if ((tool >= 0) && (EMBED_CALL(gui_side_menu.dock, GuiSideMenuCfg, .at = (unsigned int)tool) == GUI_TOOL_DOCK_LEFT))
     {
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_GROUP_KEY, .value = g_gui_tools[tool].name);
     }
@@ -142,19 +141,20 @@ EMBED_INLINE unsigned long long window_units(const GuiWindowCtx *args)
     return units;
 }
 
-// The block of Column Selection Mode set. The anchor goes at the unit `at` of the line `row`. The cursor goes at that
-// unit of the line `place`'s, and the selection runs between
+// The block of Column Selection Mode set. The cursor goes at `place`. The anchor goes at the unit of `place` on the
+// line `row`, and the selection runs between
 EMBED_INLINE void window_block_set(const GuiWindowCtx *args)
 {
     const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = key,
-                     .input = &(CliViewInput){.type = CLI_VIEW_POSITION, .row = args->row, .column = args->at},
+                     .input = &(CliViewInput){.type = CLI_VIEW_POSITION, .row = args->row, .column = args->place->col},
                      .err_msg = &err_msg);
     (void)EMBED_CALL(
         cli_view_input_table.input, CliViewInputCfg, .key = key,
-        .input = &(CliViewInput){.type = CLI_VIEW_POSITION, .row = args->place->line, .column = args->at, .shift = 1},
+        .input = &(
+            CliViewInput){.type = CLI_VIEW_POSITION, .row = args->place->line, .column = args->place->col, .shift = 1},
         .err_msg = &err_msg);
 }
 
@@ -290,7 +290,7 @@ EMBED_INLINE int window_column_input(const GuiWindowCtx *args)
                                       ? low + EMBED_CALL(window_units, GuiWindowCtx, .name = input->text, .row = length)
                                       : (((low == high) && back && (low > 0ULL)) ? low - 1ULL : low);
     const CliPosition end = {last, at};
-    EMBED_CALL(window_block_set, GuiWindowCtx, .row = first, .at = at, .place = &end);
+    EMBED_CALL(window_block_set, GuiWindowCtx, .row = first, .place = &end);
     return 1;
 }
 
@@ -342,6 +342,7 @@ void window_tab_close(const GuiWindowCtx *args)
         return;
     }
     EMBED_CALL(window_notebook_closed, GuiWindowCtx, .window = args->window, .key = key);
+    EMBED_CALL(window_skeleton_closed, GuiWindowCtx, .window = args->window, .key = key);
     cli_view_file_close(&(CliViewAtCfg){.at = args->at});
     EMBED_CALL(window_displayed, GuiWindowCtx, .window = args->window);
 }
@@ -959,12 +960,15 @@ void window_reader_bar_follow(const GuiWindowCtx *args)
 
 // The menus' answer to whether an item is off. It is off where it needs a file open and none is, or text chosen in the
 // terminal and none is. It is off where it needs the view on display changed and it is not, or any view changed and
-// none is. It is off where it needs a file of SQL, of requests or of TeX on display and the file is not of it. It is
-// off where it needs a file's view on display and none is. It is off where it needs changes, the view on display has
-// none, and no diff view or merge view is over the editor. It is off where it needs a compare and no diff view or merge
-// view is over the editor. Play and Retain are off with no macro recorded. A step of the Debug pane's bar is off where
-// the bar has it off. Start of the Run menu is off with no job chosen, and its Stop with no displayed run that goes on.
-// Else it is off where the reader can never choose it
+// none is. It is off where it needs a file of SQL, of requests or of TeX on display and the file is not of it.
+//
+// It is off where it needs a file's view on display and none is. It is off where it needs changes, the view on display
+// has none, and no diff view or merge view is over the editor. It is off where it needs a compare and no diff view or
+// merge view is over the editor.
+//
+// Play and Retain are off with no macro recorded. A step of the Debug pane's bar is off where the bar has it off. Start
+// of the Run menu is off with no job chosen, and its Stop with no displayed run that goes on. Else it is off where the
+// reader can never choose it
 int window_item_disabled(const CliItem *item)
 {
     const char *const needs = item->needs;
@@ -988,8 +992,7 @@ int window_item_disabled(const CliItem *item)
                               EMBED_CALL(window_tab_changed, GuiWindowCtx, .key = key));
     }
     const char *const displayed = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
-    const int displayed_changed =
-        (displayed != NULL) && EMBED_CALL(window_tab_changed, GuiWindowCtx, .key = displayed);
+    const int displayed_changed = (displayed != NULL) && EMBED_CALL(window_tab_changed, GuiWindowCtx, .key = displayed);
     // a step of the Debug pane's bar is off where the bar has it off
     CliDebugBarItem step;
     const unsigned int step_at = EMBED_CALL(cli_debug_pane_bar.named, CliDebugPaneBarCfg, .name = item->command);

@@ -1,0 +1,291 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// skeleton_editor_test.c: the skeleton editor of a .skeleton on a tree of its own, open as a view of the work over its
+// text. The check bakes the text through the store of the servers, as the own check of the servers does. Before a
+// bake the editor shows no frame.
+//
+// After the bake, the setup pose stands in the middle of the viewport at the zoom of 8. The frame draws in its red,
+// and the bone over it in the link color. The bone whose statement holds the cursor draws in the signal color.
+//
+// The main toolbar stands at the foot, with Rotate and Local on the hover's ground. A press on Translate picks it, and
+// a press on World picks the axes and keeps the tool.
+//
+// A press beside the bone puts the cursor on its statement. A drag of the bone with Translate writes its place into
+// its statement, and one undo takes back the drag. A press far from the bone takes nothing. The keys that edit a text
+// do nothing, and each other key passes on. A text that the read refuses shows its refusal
+#include "../../../../../includes/window/block.h"
+#include "../../../../../ui/cli/src/command_line/command_line.h"
+#include "../../../../../ui/cli/src/editor/view.h"
+#include "../../../../../ui/cli/src/skeleton/skeleton_editor.h"
+#include "../../../../../ui/gui/src/skeletonview.h"
+#include "../cli/cli_check.h"
+
+static char s_root[CLI_PATH_MAX_LEN];
+
+// a square of eight units on a frame of sixteen, with a bone of four units from its middle. Its statement is the line
+// 6, from 1
+static const char s_square[] = "skeleton dot\n"
+                               "x -8\n"
+                               "y -8\n"
+                               "size 16 16\n"
+                               "fps 2\n"
+                               "bone root length 4\n"
+                               "slot root.body attachment square\n"
+                               "skin default\n"
+                               "attachment root.body.square region\n"
+                               "rect -4 -4 8 8 color ff0000ff\n"
+                               "end\n"
+                               "end\n";
+
+// a skeleton with a statement that the grammar does not hold, at the line 5
+static const char s_bad[] = "skeleton bad\n"
+                            "size 16 16\n"
+                            "fps 2\n"
+                            "bone root\n"
+                            "wobble 3\n";
+
+// the file `relative` of the tree written with `text`
+static void file_written(const char *relative, const char *text)
+{
+    char path[CLI_PATH_MAX_LEN];
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = relative, .joined = path);
+    cli_check(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = text,
+                         .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = 1ULL << 20u})),
+              relative);
+}
+
+// The text `text` of the file `relative` baked by the check `run`, as the own check of the servers bakes it. The
+// window has no tree, and so the store names the file by `relative`
+static void baked(const char *relative, const char *text, unsigned long long run)
+{
+    char found[4096];
+    VerbaLinea out = {found, sizeof(found), 0ULL};
+    EMBED_CALL(cli_servers_sheets.baked, CliServersSheetsCfg, .path = relative, .text = text,
+               .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = 1ULL << 20u}), .run = run, .out = &out);
+    cli_check(mmgr_line_finish(&out) != 0ULL, "the bake writes its diagnostics");
+}
+
+// the key of the view of the file `relative`, opened, into `key`, CLI_NAME_MAX_LEN bytes
+static const char *view_opened(const char *relative, char *key)
+{
+    char why_text[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea why = {why_text, sizeof(why_text), 0ULL};
+    const int place = cli_view_file_open(s_root, relative, 40u, 120u, NULL, &why);
+    cli_check(place >= 0, relative);
+    // the place of the view is not negative, as checked
+    return ((place >= 0) && cli_view_key(&(CliViewAtCfg){.at = (unsigned int)place, .key_out = key})) ? key : NULL;
+}
+
+// the view `key`'s input `input` taken
+static void view_input(const char *key, const CliViewInput *input)
+{
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    cli_check(EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = key, .input = input, .err_msg = &err_msg),
+              "the view takes the input");
+}
+
+// the text of a view copied into the text of the context, cut at its room
+static void text_copied(const CliEachTextLengthCfg *args)
+{
+    char *const out = (char *)args->context;
+    const size_t bytes = (args->length < 1023ULL) ? (size_t)args->length : 1023u;
+    memor.cpy(&(MemoriaCfg){.dst = out, .src = args->text, .bytes = bytes});
+    out[bytes] = '\0';
+}
+
+// whether the text of the view `key` holds `line`
+static int view_holds(const char *key, const char *line)
+{
+    char text[1024];
+    text[0] = '\0';
+    (void)EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = key, .each = text_copied, .context = text);
+    return cellul.has(&(CatenaFinitaCfg){.src = text, .cap = sizeof(text), .other = line});
+}
+
+// the editor shown on the view `key` of the file `relative`, and stepped
+static int editor_stepped(const char *key, const char *relative)
+{
+    EMBED_CALL(cli_skeleton_editor.shown, CliSkeletonEditorCfg, .key = key, .root = cli_command_line_root(),
+               .path = relative);
+    return EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
+}
+
+// the raster cleared and the view drawn over it
+static void drawn(GuiRaster *raster, const GuiWork *work, const GuiFrame *frame, GuiGlyphs *glyphs,
+                  const GuiPalette *palette)
+{
+    memor.set(&(MemoriaCfg){.dst = raster->pixels,
+                            .val = 0,
+                            .bytes = (unsigned long long)raster->width * raster->height * sizeof(GuiColor)});
+    EMBED_CALL(gui_work.draw, GuiWorkCfg, .work_read = work, .frame = frame, .raster = raster, .glyphs = glyphs,
+               .palette = palette);
+}
+
+// the pixel at x, y of the raster, both inside it
+static GuiColor pixel_at(const GuiRaster *raster, int x, int y)
+{
+    // the places of the check are inside the raster, and so not negative
+    return raster->pixels[((unsigned int)y * raster->width) + (unsigned int)x];
+}
+
+// The box of the frame at the zoom of 8, in the middle of the viewport over the toolbar. The frame is sixteen units
+// a side
+static GuiRect box_placed(const GuiFrame *frame)
+{
+    const GuiRect rect = frame->editor;
+    const int height = rect.height - GUI_SKELETONVIEW_BAR;
+    return (GuiRect){rect.x + ((rect.width - 128) / 2), rect.y + ((height - 128) / 2), 128, 128};
+}
+
+// The drag of the bone from its middle at `x`, `y`, with Translate in the axes World. One unit of the pose is eight
+// pixels
+static void drag_checked(GuiWork *work, const GuiFrame *frame, GuiGlyphs *glyphs, const char *key, int x, int y)
+{
+    cli_check(EMBED_CALL(gui_work.moved, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y) ==
+                  GUI_WORK_TAKEN,
+              "a drag that does not move writes nothing");
+    cli_check((EMBED_CALL(gui_work.moved, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x + 32,
+                          .y = y) == GUI_WORK_EDITED) &&
+                  view_holds(key, "bone root length 4 x 4 y 0\n"),
+              "a drag with Translate writes the new place of the bone at the end of its statement");
+    cli_check((EMBED_CALL(gui_work.moved, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x + 64,
+                          .y = y) == GUI_WORK_EDITED) &&
+                  view_holds(key, "bone root length 4 x 8 y 0\n"),
+              "a later move writes each value again in its place");
+    EMBED_CALL(gui_work.released, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x + 64, .y = y);
+    const CliViewInput undo = {.type = CLI_VIEW_KEY, .name = "undo"};
+    view_input(key, &undo);
+    cli_check(view_holds(key, "bone root length 4\n"), "one undo takes back the whole drag");
+}
+
+// The main toolbar: Rotate and Local lit, then a press on Translate and one on World. The first word starts a pad in
+// from the left of the view
+static void toolbar_checked(GuiRaster *raster, GuiWork *work, const GuiFrame *frame, GuiGlyphs *glyphs,
+                            const GuiPalette *palette)
+{
+    const GuiRect rect = frame->editor;
+    const int bar_y = rect.y + rect.height - GUI_SKELETONVIEW_BAR;
+    const int rotate_x = rect.x + GUI_SKELETONVIEW_PAD + 1;
+    const int word_y = bar_y + GUI_SKELETONVIEW_GAP + 1;
+    cli_check(EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = rotate_x,
+                         .y = word_y) == GUI_SKELETONVIEW_WORD,
+              "the first word of the toolbar is Rotate");
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check(pixel_at(raster, rotate_x, word_y) == palette->hover, "Rotate stands on the hover's ground");
+    (void)EMBED_CALL(gui_work.press, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = GUI_SKELETONVIEW_WORD + 1u);
+    CliSkeletonEditorShown shown;
+    EMBED_CALL(cli_skeleton_editor.view, CliSkeletonEditorCfg, .shown_out = &shown);
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check((shown.tool == 1u) && (shown.axes == 0u) && (pixel_at(raster, rotate_x, word_y) == palette->surface),
+              "a press on Translate picks it, and Rotate goes out");
+    (void)EMBED_CALL(gui_work.press, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = GUI_SKELETONVIEW_WORD + GUI_SKELETONVIEW_TOOLS + 2u);
+    EMBED_CALL(cli_skeleton_editor.view, CliSkeletonEditorCfg, .shown_out = &shown);
+    cli_check((shown.tool == 1u) && (shown.axes == 2u), "a press on World picks the axes and keeps the tool");
+}
+
+int program_main(int word_count, char **words)
+{
+    (void)word_count;
+    (void)words;
+    (void)cli_pool_made(CLI_POOL_BYTES);
+    cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
+                         .height = CLI_CHECK_MONITOR_HEIGHT),
+              "the block is reserved for the monitor");
+    char error_text[1024];
+    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    GuiGlyphs glyphs;
+    if (!EMBED_CALL(gui_glyphs.init, GuiGlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
+    {
+        (void)mmgr_line_finish(&why);
+        cli_check(0, error_text);
+        return cli_on_check();
+    }
+    const GuiPalette *const palette = EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
+    GuiFrame frame = {0};
+    EMBED_CALL(gui_frame_scale.layout, GuiFrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
+    GuiRaster raster;
+    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
+              "the raster is taken");
+    cli_check_folder("skeleton_editor_tree", s_root);
+    char skel[CLI_PATH_MAX_LEN];
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "skel", .joined = skel);
+    (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = skel);
+    file_written("skel/dot.skeleton", s_square);
+    file_written("skel/bad.skeleton", s_bad);
+    char key_text[CLI_NAME_MAX_LEN];
+    const char *const key = view_opened("skel/dot.skeleton", key_text);
+    cli_check(EMBED_CALL(cli_skeleton_editor.opened, CliSkeletonEditorCfg, .key = key) &&
+                  EMBED_CALL(cli_skeleton_editor.is_open, CliSkeletonEditorCfg, .key = key),
+              "the tab opens as a skeleton");
+    GuiWork work;
+    EMBED_CALL(gui_work.init, GuiWorkCfg, .work = &work);
+    EMBED_CALL(gui_work.open, GuiWorkCfg, .work = &work, .table = &gui_skeletonview_table, .frame = &frame);
+    cli_check(!editor_stepped(key, "skel/dot.skeleton"), "before the bake the step reads no sheet");
+    drawn(&raster, &work, &frame, &glyphs, palette);
+    const GuiRect box = box_placed(&frame);
+    cli_check(pixel_at(&raster, box.x + 48, box.y + 48) == palette->well,
+              "before the bake the viewport shows no frame");
+
+    baked("skel/dot.skeleton", s_square, 1ULL);
+    cli_check(editor_stepped(key, "skel/dot.skeleton"), "the step after the bake reads the setup pose");
+    drawn(&raster, &work, &frame, &glyphs, palette);
+    cli_check(pixel_at(&raster, box.x + 48, box.y + 48) == 0xffff0000u, "the frame draws in its red at the zoom of 8");
+    // the bone runs from the middle of the box four units across, and its middle is two units in
+    const int bone_x = box.x + 80;
+    const int bone_y = box.y + 64;
+    cli_check(pixel_at(&raster, bone_x, bone_y) == palette->link, "the bone draws in the link color");
+    const CliViewInput on_bone = {.type = CLI_VIEW_POSITION, .row = 5ULL, .column = 0ULL};
+    view_input(key, &on_bone);
+    drawn(&raster, &work, &frame, &glyphs, palette);
+    cli_check(pixel_at(&raster, bone_x, bone_y) == palette->signal,
+              "the bone whose statement holds the cursor draws in the signal color");
+    const CliViewInput off_bone = {.type = CLI_VIEW_POSITION, .row = 0ULL, .column = 0ULL};
+    view_input(key, &off_bone);
+
+    toolbar_checked(&raster, &work, &frame, &glyphs, palette);
+
+    cli_check(EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = &work, .frame = &frame, .glyphs = &glyphs, .x = bone_x,
+                         .y = bone_y + 2) == GUI_SKELETONVIEW_VIEWPORT,
+              "a pixel of the viewport hits the viewport");
+    cli_check(EMBED_CALL(gui_work.press, GuiWorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs,
+                         .index = GUI_SKELETONVIEW_VIEWPORT, .x = bone_x, .y = bone_y + 2) == (int)GUI_WORK_CURSOR,
+              "a press beside a bone takes the bone");
+    CliPosition cursor = {0ULL, 0ULL};
+    (void)EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = key, .cursor = &cursor);
+    cli_check(cursor.line == 5ULL, "the press puts the cursor on the statement of the bone");
+    drag_checked(&work, &frame, &glyphs, key, bone_x, bone_y + 2);
+    cli_check(EMBED_CALL(gui_work.press, GuiWorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs,
+                         .index = GUI_SKELETONVIEW_VIEWPORT, .x = bone_x, .y = bone_y + 40) == (int)GUI_WORK_TAKEN,
+              "a press far from every bone takes none");
+    EMBED_CALL(gui_work.released, GuiWorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs);
+    cli_check(
+        EMBED_CALL(gui_work.key, GuiWorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .name = "Backspace") &&
+            view_holds(key, "bone root length 4\n") &&
+            !EMBED_CALL(gui_work.key, GuiWorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .name = "Mod+Z") &&
+            EMBED_CALL(gui_work.is_open, GuiWorkCfg, .work_read = &work),
+        "a key that edits a text does nothing, and another key passes on");
+
+    char bad_text[CLI_NAME_MAX_LEN];
+    const char *const bad = view_opened("skel/bad.skeleton", bad_text);
+    cli_check(EMBED_CALL(cli_skeleton_editor.opened, CliSkeletonEditorCfg, .key = bad), "a second tab opens as one");
+    baked("skel/bad.skeleton", s_bad, 1ULL);
+    (void)editor_stepped(bad, "skel/bad.skeleton");
+    CliSkeletonEditorShown shown;
+    EMBED_CALL(cli_skeleton_editor.view, CliSkeletonEditorCfg, .shown_out = &shown);
+    drawn(&raster, &work, &frame, &glyphs, palette);
+    cli_check((shown.head->refusal_length != 0u) && (pixel_at(&raster, box.x + 48, box.y + 48) == palette->well),
+              "a text that the read refuses shows its refusal in place of the frame");
+    EMBED_CALL(cli_skeleton_editor.closed, CliSkeletonEditorCfg, .key = bad);
+    cli_check(!EMBED_CALL(cli_skeleton_editor.is_open, CliSkeletonEditorCfg, .key = bad) &&
+                  EMBED_CALL(cli_skeleton_editor.is_open, CliSkeletonEditorCfg, .key = key),
+              "a tab back to its text leaves the other open");
+    EMBED_CALL(gui_work.close, GuiWorkCfg, .work = &work, .frame = &frame);
+
+    raster.pixels = NULL;
+    EMBED_CALL(gui_glyphs.free, GuiGlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(gui_block_size.free, GuiBlockSizeCfg);
+    return cli_on_check();
+}

@@ -1,0 +1,179 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// skeleton_editor.c: the tabs open as a skeleton, and the reads of the store for the editor on show. Each step loads
+// the count of every put. A change of the count reads the head again. A new sheet of the file reads the frame of its
+// setup pose and its bones once
+#include "skeleton_editor_internal.h"
+
+#include "../../../../includes/arith/arith.h"
+#include "../command_line/cli_internal.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
+
+SkeletonEditor g_skeleton_editor;
+
+// the keys of the views of the tabs open as a skeleton, and their count
+static char s_tabs[CLI_SKELETON_EDITOR_TABS][CLI_NAME_MAX_LEN];
+static unsigned int s_tab_count;
+
+// the place of the key `key` in the tabs open as a skeleton, CLI_SKELETON_EDITOR_TABS where it has none
+static unsigned int skeleton_tab_at(const char *key)
+{
+    unsigned int found = CLI_SKELETON_EDITOR_TABS;
+    for (unsigned int at = 0u; at < s_tab_count; at += 1u)
+    {
+        found = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_tabs[at], .other = key, .cap = CLI_NAME_MAX_LEN)
+                    ? at
+                    : found;
+    }
+    return found;
+}
+
+int cli_skeleton_editor_opened(const CliSkeletonEditorCfg *args)
+{
+    if (skeleton_tab_at(args->key) != CLI_SKELETON_EDITOR_TABS)
+    {
+        return 1;
+    }
+    if (s_tab_count == CLI_SKELETON_EDITOR_TABS)
+    {
+        return 0;
+    }
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_tabs[s_tab_count], .src = args->key, .cap = CLI_NAME_MAX_LEN);
+    s_tab_count += 1u;
+    return 1;
+}
+
+void cli_skeleton_editor_closed(const CliSkeletonEditorCfg *args)
+{
+    const unsigned int at = skeleton_tab_at(args->key);
+    if (at == CLI_SKELETON_EDITOR_TABS)
+    {
+        return;
+    }
+    // the last key takes the place of the closed one, and the order of the tabs means nothing
+    s_tab_count -= 1u;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_tabs[at], .src = s_tabs[s_tab_count], .bytes = CLI_NAME_MAX_LEN);
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = g_skeleton_editor.key, .other = args->key,
+                   .cap = CLI_NAME_MAX_LEN))
+    {
+        cli_skeleton_editor_released(args);
+        g_skeleton_editor.key[0] = '\0';
+    }
+}
+
+int cli_skeleton_editor_is_open(const CliSkeletonEditorCfg *args)
+{
+    return skeleton_tab_at(args->key) != CLI_SKELETON_EDITOR_TABS;
+}
+
+void cli_skeleton_editor_shown(const CliSkeletonEditorCfg *args)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    char path[CLI_PATH_MAX_LEN];
+    if (args->root != NULL)
+    {
+        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->root, .relative = args->path, .joined = path);
+    }
+    else
+    {
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = path, .src = args->path, .cap = CLI_PATH_MAX_LEN);
+    }
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = editor->key, .src = args->key, .cap = CLI_NAME_MAX_LEN);
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = path, .other = editor->path, .cap = CLI_PATH_MAX_LEN))
+    {
+        return;
+    }
+    cli_skeleton_editor_released(args);
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = editor->path, .src = path, .cap = CLI_PATH_MAX_LEN);
+    editor->head = (CliSheetHead){0};
+    editor->frame = (CliSheetFrame){0};
+    // the count of every put is never this, and so the next step reads the head
+    editor->count = ~0ULL;
+}
+
+// The frame of the setup pose and its bones read from the store, or none where the sheet has no setup pose
+static void skeleton_setup_read(void)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    const unsigned int setup = editor->head.setup;
+    const int framed = (editor->head.refusal_length == 0u) && (editor->head.frames != 0u) && (setup != REDDO2D_NONE);
+    if (!framed || !EMBED_CALL(cli_servers_sheets.frame, CliServersSheetsCfg, .path = editor->path,
+                               .puts = editor->head.puts, .at = setup, .frame_out = &editor->frame))
+    {
+        editor->frame = (CliSheetFrame){0};
+    }
+    if (!framed || !EMBED_CALL(cli_servers_sheets.bones, CliServersSheetsCfg, .path = editor->path,
+                               .puts = editor->head.puts, .at = setup, .bones_out = editor->bones))
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = editor->bones, .val = 0u, .bytes = sizeof(editor->bones));
+    }
+}
+
+int cli_skeleton_editor_step(const CliSkeletonEditorCfg *args)
+{
+    (void)args;
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    const unsigned long long count = cli_servers_sheets_count();
+    if ((editor->path[0] == '\0') || (count == editor->count))
+    {
+        return 0;
+    }
+    editor->count = count;
+    const unsigned long long had = editor->head.puts;
+    if (!EMBED_CALL(cli_servers_sheets.head, CliServersSheetsCfg, .path = editor->path, .head_out = &editor->head))
+    {
+        editor->head = (CliSheetHead){0};
+    }
+    if (editor->head.puts == had)
+    {
+        return 0;
+    }
+    skeleton_setup_read();
+    return 1;
+}
+
+void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args)
+{
+    const SkeletonEditor *const editor = &g_skeleton_editor;
+    *args->shown_out =
+        (CliSkeletonEditorShown){editor->key, &editor->head, &editor->frame, editor->bones, editor->tool, editor->axes};
+}
+
+void cli_skeleton_editor_picked(const CliSkeletonEditorCfg *args)
+{
+    g_skeleton_editor.tool = args->tool;
+    g_skeleton_editor.axes = args->axes;
+}
+
+unsigned long long cli_skeleton_editor_press(const CliSkeletonEditorCfg *args)
+{
+    const SkeletonEditor *const editor = &g_skeleton_editor;
+    float nearest = args->grip * args->grip;
+    unsigned long long line = 0ULL;
+    const unsigned int bones = (editor->frame.width != 0u) ? editor->head.bones : 0u;
+    for (unsigned int at = 0u; at < bones; at += 1u)
+    {
+        const Reddo2dBakeBone *const bone = &editor->bones[at];
+        // the place of the press along the bone, from 0 at its origin to 1 at its tip
+        const float across = bone->x1 - bone->x0;
+        const float down = bone->y1 - bone->y0;
+        const float along = (across * across) + (down * down);
+        const float reach = ((args->x - bone->x0) * across) + ((args->y - bone->y0) * down);
+        const float share = arith_min_f32(arith_max_f32(reach / arith_max_f32(along, 1.0f), 0.0f), 1.0f);
+        const float off_x = args->x - (bone->x0 + (share * across));
+        const float off_y = args->y - (bone->y0 + (share * down));
+        const float far = (off_x * off_x) + (off_y * off_y);
+        const int nearer = far <= nearest;
+        nearest = nearer ? far : nearest;
+        line = nearer ? editor->head.bone_lines[at] : line;
+    }
+    return line;
+}
+
+int cli_skeleton_editor_row(const CliPreviewImageCfg *args)
+{
+    const SkeletonEditor *const editor = &g_skeleton_editor;
+    return EMBED_CALL(cli_servers_sheets.row, CliServersSheetsCfg, .path = editor->path, .puts = editor->head.puts,
+                      .page = args->page, .x = args->x, .y = args->y, .width = args->width, .row_out = args->out);
+}

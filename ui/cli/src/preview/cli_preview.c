@@ -1103,30 +1103,6 @@ unsigned int cli_preview_mark_press(const CliPreviewMarkCfg *args)
     const int pad = (items->pages != 0u) ? CLI_PREVIEW_PAD : 0;
     const int x = EMBED_CALL(pixels_units, PreviewCtx, .pixels = args->x - pad);
     const int y = EMBED_CALL(pixels_units, PreviewCtx, .pixels = args->y) + s_preview.top_px;
-    // a press on a word of the tool row of a skeleton picks it
-    if ((s_preview.type == CLI_PREVIEW_SKELETON) && s_preview.bound &&
-        EMBED_CALL(cli_preview_skeleton.picked, CliPreviewSkeletonCfg, .items = &s_preview.items, .x = x, .y = y))
-    {
-        open->target = CLI_PREVIEW_OPEN_TOOL;
-        return CLI_PREVIEW_OPEN_TOOL;
-    }
-    // a press on a bone of a skeleton puts the cursor of its view on the statement of the bone
-    const unsigned long long bone = (s_preview.type == CLI_PREVIEW_SKELETON) && s_preview.bound
-                                        ? EMBED_CALL(cli_preview_skeleton.press, CliPreviewSkeletonCfg, .x = x, .y = y)
-                                        : 0ULL;
-    if (bone != 0ULL)
-    {
-        const CliViewInput placed = {.type = CLI_VIEW_POSITION, .row = bone - 1ULL, .column = 0ULL};
-        char why[CLI_ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = s_preview.key, .input = &placed,
-                         .err_msg = &err_msg);
-        (void)EMBED_CALL(cli_preview_skeleton.grabbed, CliPreviewSkeletonCfg, .key = s_preview.key, .line = bone - 1ULL,
-                         .x = x, .y = y);
-        open->line = bone - 1ULL;
-        open->target = CLI_PREVIEW_OPEN_LINE;
-        return CLI_PREVIEW_OPEN_LINE;
-    }
     for (unsigned int at = EMBED_CALL(cli_preview_item.first, CliPreviewItemCfg, .top_px = y); at < items->items;
          at += 1u)
     {
@@ -1155,17 +1131,4 @@ unsigned int cli_preview_mark_press(const CliPreviewMarkCfg *args)
         }
     }
     return CLI_PREVIEW_OPEN_NONE;
-}
-
-int cli_preview_mark_drag(const CliPreviewMarkCfg *args)
-{
-    if ((s_preview.type != CLI_PREVIEW_SKELETON) || !s_preview.bound)
-    {
-        return 0;
-    }
-    // the move in the items' unit, as a press takes it
-    const int pad = (s_preview.items.pages != 0u) ? CLI_PREVIEW_PAD : 0;
-    const int x = EMBED_CALL(pixels_units, PreviewCtx, .pixels = args->x - pad);
-    const int y = EMBED_CALL(pixels_units, PreviewCtx, .pixels = args->y) + s_preview.top_px;
-    return EMBED_CALL(cli_preview_skeleton.dragged, CliPreviewSkeletonCfg, .key = s_preview.key, .x = x, .y = y);
 }

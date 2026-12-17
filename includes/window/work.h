@@ -19,10 +19,13 @@ typedef struct GuiWorkTable GuiWorkTable;
 #define GUI_WORK_OUTSIDE 0xFFFFFFFFu
 #define GUI_WORK_NOTHING 0xFFFFFFFEu
 
-// what a hook answers of an input: not taken, taken, and taken with the view to close
+// What a hook answers of an input: not taken, taken, and taken with the view to close. Then taken with the cursor of
+// the tab's view moved, and taken with the text of the tab's view changed
 #define GUI_WORK_PASSED 0u
 #define GUI_WORK_TAKEN 1u
 #define GUI_WORK_CLOSES 2u
+#define GUI_WORK_CURSOR 3u
+#define GUI_WORK_EDITED 4u
 
 // The state of the host: the open table, NULL for none, and how many rows the view scrolled off its top
 typedef struct
@@ -39,7 +42,9 @@ typedef struct
 // - the wheel turned `rows` rows. A turn of none brings the first change of the view into sight;
 // - the key `name` pressed, and `length` bytes of `text` typed. Each of these four gives one of the answers above;
 // - the menu at `index`, built as the own rows of the menus: 1 where it has any, NULL for none;
-// - the view closed, with its data let go.
+// - the view closed, with its data let go;
+// - the pointer moved to x, y while a press on the view holds, which gives one of the answers above. NULL for none;
+// - the press let go. NULL for none.
 struct GuiWorkTable
 {
     const char *name;
@@ -51,6 +56,8 @@ struct GuiWorkTable
     unsigned int (*text)(const GuiWorkCfg *args);
     int (*menu)(const GuiWorkCfg *args);
     void (*close)(const GuiWorkCfg *args);
+    unsigned int (*moved)(const GuiWorkCfg *args);
+    void (*released)(const GuiWorkCfg *args);
 };
 
 // The calls of the host:
@@ -68,7 +75,11 @@ struct GuiWorkTable
 // - `length` bytes of `text`;
 // - the menu at `index`.
 //
-// The last five give 1 where the open view took the input, and 0 with no view open or where the view passed it on
+// The last five give 1 where the open view took the input, and 0 with no view open or where the view passed it on.
+// The press gives the view's answer, and GUI_WORK_TAKEN where the press is on no control or row of it.
+//
+// Then come the move of the pointer to x, y while a press on the view holds, which gives the view's answer. Last comes
+// the release of that press
 void gui_work_init(const GuiWorkCfg *args);
 void gui_work_open(const GuiWorkCfg *args);
 void gui_work_close(const GuiWorkCfg *args);
@@ -80,6 +91,8 @@ int gui_work_wheel(const GuiWorkCfg *args);
 int gui_work_key(const GuiWorkCfg *args);
 int gui_work_text(const GuiWorkCfg *args);
 int gui_work_menu(const GuiWorkCfg *args);
+unsigned int gui_work_moved(const GuiWorkCfg *args);
+void gui_work_released(const GuiWorkCfg *args);
 struct GuiWorkCfg
 {
     GuiWork *work;
@@ -115,8 +128,10 @@ typedef struct
     int (*key)(const GuiWorkCfg *args);
     int (*text)(const GuiWorkCfg *args);
     int (*menu)(const GuiWorkCfg *args);
+    unsigned int (*moved)(const GuiWorkCfg *args);
+    void (*released)(const GuiWorkCfg *args);
 } GuiWorkNs;
-EMBED_TABLE_LAYOUT(GuiWorkNs, init, open, close, is_open, draw, hit, press, wheel, key, text, menu);
+EMBED_TABLE_LAYOUT(GuiWorkNs, init, open, close, is_open, draw, hit, press, wheel, key, text, menu, moved, released);
 EMBED_TABLE_STORAGE GuiWorkNs gui_work EMBED_UNUSED = {
     .init = gui_work_init,
     .open = gui_work_open,
@@ -129,6 +144,8 @@ EMBED_TABLE_STORAGE GuiWorkNs gui_work EMBED_UNUSED = {
     .key = gui_work_key,
     .text = gui_work_text,
     .menu = gui_work_menu,
+    .moved = gui_work_moved,
+    .released = gui_work_released,
 };
 
 #endif

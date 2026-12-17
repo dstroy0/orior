@@ -288,17 +288,23 @@ Skins, Constraints, Events and Animations. A bone and a `slot` show the last lin
 A press on a row puts the cursor on its statement, and the row of the statement that holds the cursor is lit. A text
 that does not read keeps the tree of its last read.
 
-## The viewport
+## The preview
 
 The preview plays the animation whose block holds the cursor. With the cursor outside every animation, the setup pose
 stands still, as the setup mode of Spine shows it. The bake of the editor gives the setup pose as its first frame, under
-the name of the skeleton.
+the name of the skeleton. The preview only plays: the edits are in the skeleton editor.
 
-The preview draws each bone over the frame that plays, as a line from its origin to its tip. The bake gives the place
-of each bone in each frame (`bake.h`), and the frames play from the bake. The bone whose statement holds the cursor is
-lit. A press on a bone puts the cursor on its statement.
+## The skeleton editor
 
-Over the frame stands the tool row of Spine: the tools Rotate, Translate, Scale and Shear, then the axes Local, Parent
+Open As `skeleton` opens the tab of a `.skeleton` as its skeleton editor, over the text in its place. Open As `text`
+gives the text back. The tab stays a view of the text, and each edit of the editor writes that text.
+
+The viewport fills the editor. The frame of the setup pose stands in its middle, at the largest whole zoom that fits,
+8 at most. The editor draws each bone over the frame, as a line from its origin to its tip. The bake gives the place of
+each bone in each frame (`bake.h`). The bone whose statement holds the cursor is lit. A press on a bone puts the cursor
+on its statement.
+
+The main toolbar of Spine stands at the foot: the tools Rotate, Translate, Scale and Shear, then the axes Local, Parent
 and World. A press on a word picks it, and the word of each pick is lit.
 
 A drag of a bone in the setup pose moves it by the tool (`edit.h`). Rotate and Shear follow the turn of the pointer

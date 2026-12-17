@@ -109,9 +109,8 @@ void window_notebook_follow(const GuiWindowCtx *args)
     const int modeled =
         (key != NULL) && EMBED_CALL(cli_notebook_cells_open.is_open, CliNotebookCellsOpenCfg, .key = key);
     const int shown = g_window_work.open == &gui_notebook_table;
-    const int same =
-        shown && modeled &&
-        cellul.eq(&(CatenaFinitaCfg){.src = gui_notebook_shown(), .other = key, .cap = CLI_NAME_MAX_LEN});
+    const int same = shown && modeled &&
+                     cellul.eq(&(CatenaFinitaCfg){.src = gui_notebook_shown(), .other = key, .cap = CLI_NAME_MAX_LEN});
     if (modeled && !same && ((g_window_work.open == NULL) || shown))
     {
         gui_notebook_show(key);
@@ -145,9 +144,10 @@ EMBED_INLINE int window_notebook_opened(const GuiWindowCtx *args)
     return 1;
 }
 
-// Open As with `words`, `count` of them: the tab's key, then `text` or `notebook`. With no second word the tab opens
-// as the other of the two. A key that no tab has is a file's path from the tree's top. Its view's key is the key, and
-// the file opens in a tab first. 1 where the tab opened as asked, 2 where the command refused with a notice
+// Open As with `words`, `count` of them: the tab's key, then `text`, `notebook` or `skeleton`. With no second word the
+// tab opens as a notebook, or as text where it is one. A key that no tab has is a file's path from the tree's top. Its
+// view's key is the key, and the file opens in a tab first. 1 where the tab opened as asked, 2 where the command
+// refused with a notice
 EMBED_INLINE int window_notebook_open_as(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
@@ -173,14 +173,17 @@ EMBED_INLINE int window_notebook_open_as(const GuiWindowCtx *args)
         return 2;
     }
     const int modeled = EMBED_CALL(cli_notebook_cells_open.is_open, CliNotebookCellsOpenCfg, .key = key);
-    const int notebook = (args->count > 1u)
-                             ? EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[1], .key = "notebook")
-                             : !modeled;
-    if ((args->count > 1u) && !notebook && !EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[1], .key = "text"))
+    const int notebook =
+        (args->count > 1u) ? EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[1], .key = "notebook") : !modeled;
+    const int skeleton =
+        (args->count > 1u) && EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[1], .key = "skeleton");
+    if ((args->count > 1u) && !notebook && !skeleton &&
+        !EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[1], .key = "text"))
     {
-        // a word that is neither: the box of the words opens for a person, else a notice names the words it takes
+        // a word that is none of them: the box of the words opens for a person, else a notice names the words it takes
         return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = args->name) ? 1 : 2;
     }
+    // the tab is a skeleton, a notebook or text, and one of the three at a time
     int done = 1;
     if (notebook && !modeled)
     {
@@ -195,11 +198,16 @@ EMBED_INLINE int window_notebook_open_as(const GuiWindowCtx *args)
             EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 1);
         }
     }
+    // a notebook that keeps its model keeps the tab from the skeleton editor
+    done = done && EMBED_CALL(window_skeleton_set, GuiWindowCtx, .window = window, .key = key,
+                              .on = skeleton &&
+                                    !EMBED_CALL(cli_notebook_cells_open.is_open, CliNotebookCellsOpenCfg, .key = key));
     if ((int)at != cli_view_displayed())
     {
         EMBED_CALL(window_tab_show, GuiWindowCtx, .window = window, .at = at);
     }
     EMBED_CALL(window_notebook_follow, GuiWindowCtx, .window = window);
+    EMBED_CALL(window_skeleton_follow, GuiWindowCtx, .window = window);
     return done ? 1 : 2;
 }
 
@@ -230,9 +238,8 @@ int window_notebook_run(const GuiWindowCtx *args)
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "notebook-kernel"))
     {
-        if ((args->count != 0u) &&
-            EMBED_CALL(cli_notebook_kernel_pick.pick, CliNotebookKernelPickCfg, .key = gui_notebook_shown(),
-                       .name = args->words[0], .err_msg = &err_msg))
+        if ((args->count != 0u) && EMBED_CALL(cli_notebook_kernel_pick.pick, CliNotebookKernelPickCfg,
+                                              .key = gui_notebook_shown(), .name = args->words[0], .err_msg = &err_msg))
         {
             return 1;
         }

@@ -374,6 +374,12 @@ int window_notebook_put(const GuiWindowCtx *args);
 int window_tab_changed(const GuiWindowCtx *args);
 void window_notebook_closed(const GuiWindowCtx *args);
 void window_notebook_follow(const GuiWindowCtx *args);
+// The skeleton editor of a tab (window_skeleton.c). First the tab under `key` open as a skeleton where `on` is 1, and
+// back to its text where it is 0: 1, or 0 with a notice. Then the editor of the tab under `key` closed as its tab
+// closes. Last, the editor's step and the view that follows the tab on display
+int window_skeleton_set(const GuiWindowCtx *args);
+void window_skeleton_closed(const GuiWindowCtx *args);
+void window_skeleton_follow(const GuiWindowCtx *args);
 int window_print_run(const GuiWindowCtx *args);
 // Export as PDF for the displayed TeX file, its PDF beside it (window_runs.c). 1 where `name` is the command
 int window_export_run(const GuiWindowCtx *args);

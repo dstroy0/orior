@@ -130,14 +130,19 @@ EMBED_INLINE void preview_border(const PreviewCtx *args)
     }
 }
 
-// An image drawn into `place`, no further than `clip` and the clip of the raster. Each pixel takes the nearest pixel
-// of its source. It goes over the raster as the compositor puts a pixel with its colors multiplied by its alpha. A row
-// of the source reads once for each row that it gives, and the rows that it gives share one sample
+// An image of a preview item drawn into `place`, its source the bytes of the item's text
 EMBED_INLINE void preview_image_draw(const PreviewCtx *args)
 {
-    GuiRaster *const raster = args->preview->raster;
     CliPreviewImage source = {0};
     memor.cpy(&(MemoriaCfg){.dst = &source, .src = args->text, .bytes = sizeof(source)});
+    EMBED_CALL(gui_preview_image.draw, GuiPreviewImageCfg, .raster = args->preview->raster, .place = args->place,
+               .clip = args->clip, .source = source, .row = cli_preview_image_row);
+}
+
+void gui_preview_image_draw(const GuiPreviewImageCfg *args)
+{
+    GuiRaster *const raster = args->raster;
+    const CliPreviewImage source = args->source;
     GuiRect shown = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = args->place, .other = args->clip);
     shown = EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = raster->clip)
                 ? shown
@@ -167,8 +172,8 @@ EMBED_INLINE void preview_image_draw(const PreviewCtx *args)
         if (from != read)
         {
             read = from;
-            if (!EMBED_CALL(cli_preview_image.row, CliPreviewImageCfg, .page = source.page, .x = source.x,
-                            .y = source.y + from, .width = source.width, .out = row))
+            if (!args->row(&(CliPreviewImageCfg){
+                    .page = source.page, .x = source.x, .y = source.y + from, .width = source.width, .out = row}))
             {
                 break;
             }
@@ -494,12 +499,4 @@ unsigned int gui_preview_press(const GuiPreviewCfg *args)
     const int scale = (args->frame->scale > 0) ? args->frame->scale : GUI_SCALE_ONE;
     return EMBED_CALL(cli_preview_mark.press, CliPreviewMarkCfg, .x = ((args->x - rect.x) * GUI_SCALE_ONE) / scale,
                       .y = ((args->y - rect.y) * GUI_SCALE_ONE) / scale, .open_out = args->open_out);
-}
-
-int gui_preview_drag(const GuiPreviewCfg *args)
-{
-    const GuiRect rect = args->frame->preview;
-    const int scale = (args->frame->scale > 0) ? args->frame->scale : GUI_SCALE_ONE;
-    return EMBED_CALL(cli_preview_mark.drag, CliPreviewMarkCfg, .x = ((args->x - rect.x) * GUI_SCALE_ONE) / scale,
-                      .y = ((args->y - rect.y) * GUI_SCALE_ONE) / scale);
 }

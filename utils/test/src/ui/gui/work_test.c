@@ -1,16 +1,19 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// work_test.c: the check of the work host: with none open nothing is drawn, hit or taken; a table opened is turned the
-// wheel of no rows, draws in the frame's editor rectangle alone, answers the hits on the editor with its index and on
-// the map with none, and takes the presses, the wheel, the keys and the text there, a press it answers closing closing
-// it; Escape closes it where it passes Escape, and a view that takes Escape stays; and a second table opened closes the
-// first
+// work_test.c: the check of the work host. With no table open, the host draws nothing, hits nothing and takes nothing.
+// The host turns a table that opens by the wheel of no rows. The table draws in the editor rectangle of the frame
+// alone. It answers a hit on the editor with its index, and a hit on the map with none.
+//
+// The table takes the presses, the wheel, the keys and the text there. A press that it answers with a close closes
+// it. A press and each move while the press holds give the answer of the view, and the release reaches it. Escape
+// closes the view where the view passes Escape, and a view that takes Escape stays. A second table that opens closes
+// the first
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/work.h"
 #include "../cli/cli_check.h"
 
-// what the check's tables were asked: how many draws, wheels and closes, the last wheel's rows, and the last press's,
-// key's and text's
+// What the host asked of the tables of the check: how many draws, wheels and closes, and the rows of the last wheel.
+// Then the last press, key and text, the x of the last move, and how many releases
 typedef struct
 {
     unsigned int draws;
@@ -20,6 +23,8 @@ typedef struct
     unsigned int pressed;
     const char *key;
     unsigned long long typed;
+    int moved;
+    unsigned int releases;
 } WorkSeen;
 
 static WorkSeen s_seen[2];
@@ -49,7 +54,7 @@ static int check_hit(const GuiWorkCfg *args)
     return 1;
 }
 
-// the control 9 closes the view; any other is taken
+// the control 9 closes the view, and the view takes each other control
 static unsigned int check_press(const GuiWorkCfg *args)
 {
     s_seen[seen_at(args)].pressed = args->index;
@@ -64,7 +69,7 @@ static unsigned int check_wheel(const GuiWorkCfg *args)
     return GUI_WORK_TAKEN;
 }
 
-// F7 is taken, any other key passes on
+// the view takes F7, and each other key passes on
 static unsigned int check_key(const GuiWorkCfg *args)
 {
     s_seen[seen_at(args)].key = args->name;
@@ -82,6 +87,18 @@ static void check_close(const GuiWorkCfg *args)
     s_seen[seen_at(args)].closes += 1u;
 }
 
+// a move right of the editor's middle changes the text, and any other moves the cursor
+static unsigned int check_moved(const GuiWorkCfg *args)
+{
+    s_seen[seen_at(args)].moved = args->x;
+    return (args->x >= args->rect.x + (args->rect.width / 2)) ? GUI_WORK_EDITED : GUI_WORK_CURSOR;
+}
+
+static void check_released(const GuiWorkCfg *args)
+{
+    s_seen[seen_at(args)].releases += 1u;
+}
+
 static const GuiWorkTable s_first = {
     .name = "first",
     .draw = check_draw,
@@ -91,6 +108,8 @@ static const GuiWorkTable s_first = {
     .key = check_key,
     .text = check_text,
     .close = check_close,
+    .moved = check_moved,
+    .released = check_released,
 };
 
 static const GuiWorkTable s_second = {
@@ -210,10 +229,26 @@ int program_main(int word_count, char **words)
               "text reaches the view");
     cli_check(EMBED_CALL(gui_work.menu, GuiWorkCfg, .work_read = &work, .frame = &frame, .index = 7u) == 0,
               "a view with no menu builds none");
+    cli_check(
+        (EMBED_CALL(gui_work.press, GuiWorkCfg, .work = &work, .frame = &frame, .index = 7u) == (int)GUI_WORK_TAKEN) &&
+            (EMBED_CALL(gui_work.moved, GuiWorkCfg, .work = &work, .frame = &frame, .x = left_x, .y = middle_y) ==
+             GUI_WORK_CURSOR) &&
+            (s_seen[0].moved == left_x),
+        "a press gives the view's answer, and a move while it holds gives the view's answer");
+    cli_check(EMBED_CALL(gui_work.moved, GuiWorkCfg, .work = &work, .frame = &frame, .x = right_x, .y = middle_y) ==
+                  GUI_WORK_EDITED,
+              "a move that changes the text answers so");
+    EMBED_CALL(gui_work.released, GuiWorkCfg, .work = &work, .frame = &frame, .x = right_x, .y = middle_y);
+    cli_check(s_seen[0].releases == 1u, "the release reaches the view");
 
     EMBED_CALL(gui_work.open, GuiWorkCfg, .work = &work, .table = &s_second, .frame = &frame);
     cli_check((s_seen[0].closes == 1u) && (s_seen[1].wheels == 1u) && (work.open == &s_second),
               "a second table opened closes the first");
+    cli_check((EMBED_CALL(gui_work.moved, GuiWorkCfg, .work = &work, .frame = &frame, .x = right_x, .y = middle_y) ==
+               GUI_WORK_PASSED) &&
+                  (s_seen[1].moved == 0) && (s_seen[1].releases == 0u),
+              "a view with no move passes each move");
+    EMBED_CALL(gui_work.released, GuiWorkCfg, .work = &work, .frame = &frame, .x = right_x, .y = middle_y);
     cli_check(EMBED_CALL(gui_work.press, GuiWorkCfg, .work = &work, .frame = &frame, .index = 9u) &&
                   (s_seen[1].closes == 1u) && !EMBED_CALL(gui_work.is_open, GuiWorkCfg, .work_read = &work),
               "a press the view answers closing closes it");

@@ -441,7 +441,7 @@
         { "label": "menu.tab.tab-group", "command": "tab-group", "args": "<file> [group]" },
         { "label": "menu.tab.tab-ungroup", "command": "tab-ungroup", "args": "<file>" },
         { "label": "menu.tab.tab-mark", "command": "tab-mark", "args": "<file>" },
-        { "label": "menu.tab.tab-open-as", "command": "tab-open-as", "args": "<file> <text|notebook>" },
+        { "label": "menu.tab.tab-open-as", "command": "tab-open-as", "args": "<file> <text|notebook|skeleton>" },
         { "label": "menu.tab.notebook-run", "command": "notebook-run", "args": "[file]", "hidden": true },
         { "label": "menu.tab.notebook-debug", "command": "notebook-debug", "args": "[file]", "hidden": true },
         { "label": "menu.tab.notebook-retype", "command": "notebook-retype", "args": "[file]", "hidden": true },

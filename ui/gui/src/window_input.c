@@ -277,8 +277,15 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
     case CLI_HIT_WORK: {
         // a press that opens a menu, as the notebook's kernel text does, places the menu where it now is
         const unsigned int levels = cli_menus_levels();
-        (void)EMBED_CALL(gui_work.press, GuiWorkCfg, .work = &g_window_work, .frame = &window->frame,
-                         .glyphs = &window->glyphs, .index = hit->index, .x = hit->x, .y = hit->y);
+        const int answer = EMBED_CALL(gui_work.press, GuiWorkCfg, .work = &g_window_work, .frame = &window->frame,
+                                      .glyphs = &window->glyphs, .index = hit->index, .x = hit->x, .y = hit->y);
+        // the press holds the view until the release: each move goes to it. A view that moved the cursor of the tab's
+        // view, or changed its text, has the view taken anew
+        window->work_dragged = 1;
+        if ((answer == (int)GUI_WORK_CURSOR) || (answer == (int)GUI_WORK_EDITED))
+        {
+            EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = answer == (int)GUI_WORK_EDITED);
+        }
         if (cli_menus_levels() != levels)
         {
             EMBED_CALL(window_menus_positioned, GuiWindowCtx, .window = window);
@@ -309,8 +316,7 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
     }
     case CLI_HIT_PREVIEW: {
         // a link pressed: a file of the tree opened, or a place of the preview already scrolled to, the view it led
-        // taken anew. A bone pressed put the cursor on its line, and the window takes the view anew. A word of the tool
-        // row pressed is lit, and the window draws it
+        // taken anew
         CliPreviewOpen open;
         const unsigned int target = EMBED_CALL(gui_preview.press, GuiPreviewCfg, .frame = &window->frame, .x = hit->x,
                                                .y = hit->y, .open_out = &open);
@@ -320,11 +326,10 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
             EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = open.path,
                        .place = open.placed ? &place : NULL);
         }
-        else if ((target == CLI_PREVIEW_OPEN_PLACE) || (target == CLI_PREVIEW_OPEN_LINE))
+        else if (target == CLI_PREVIEW_OPEN_PLACE)
         {
             EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0);
         }
-        window->bone_dragged = target == CLI_PREVIEW_OPEN_LINE;
         window->pending = 1;
         break;
     }
@@ -1261,13 +1266,15 @@ static void window_move(const GuiInputHandlerCfg *args)
         EMBED_CALL(window_preview_drag, GuiWindowCtx, .window = window, .x = args->input->x);
         return;
     }
-    // a bone that a press holds in the preview follows the pointer, and its statement in the view takes its new values
-    if (window->bone_dragged)
+    // a press that holds a view of the work gives it each move, as the drag of a bone in the skeleton editor
+    if (window->work_dragged)
     {
-        if (EMBED_CALL(gui_preview.drag, GuiPreviewCfg, .frame = &window->frame, .x = args->input->x,
-                       .y = args->input->y))
+        const unsigned int answer =
+            EMBED_CALL(gui_work.moved, GuiWorkCfg, .work = &g_window_work, .frame = &window->frame,
+                       .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y);
+        if ((answer == GUI_WORK_CURSOR) || (answer == GUI_WORK_EDITED))
         {
-            EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 1);
+            EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = answer == GUI_WORK_EDITED);
             window->pending = 1;
         }
         return;
@@ -1488,7 +1495,12 @@ static void window_release(const GuiInputHandlerCfg *args)
                .time_ms = cli_clock_milliseconds());
     window->buttons_moving = 1;
     window->terminal_gripped = 0;
-    window->bone_dragged = 0;
+    if (window->work_dragged)
+    {
+        window->work_dragged = 0;
+        EMBED_CALL(gui_work.released, GuiWorkCfg, .work = &g_window_work, .frame = &window->frame,
+                   .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y);
+    }
     // the window saves the share that the drag of the preview's edge left once, at the release
     if (window->preview_gripped)
     {
