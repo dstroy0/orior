@@ -270,6 +270,21 @@ extern "C" long cycle_record_load(const EngineRecordLayout *layout, CycleRecord 
     return (long)layout->out_bits;
 }
 
+extern "C" unsigned long long cycle_record_bytes(const EngineRecordLayout *layout)
+{
+    // the steps, the error count, the tables where the program has them, the block and the hot words
+    const unsigned long long table_bytes = layout->table_word_count * sizeof(unsigned int);
+    return platform_cell_bytes((unsigned long long)layout->steps * sizeof(DeviceRecordStep)) +
+           platform_cell_bytes(sizeof(unsigned int)) + ((table_bytes != 0ULL) ? platform_cell_bytes(table_bytes) : 0ULL) +
+           platform_cell_bytes(sizeof(EngineProgramBlock)) + platform_cell_bytes(sizeof(CycleHot));
+}
+
+extern "C" unsigned long long cycle_record_load_bytes(const EngineRecordLayout *layout)
+{
+    // the load takes the cells of the record first, and the compile takes its cells while they are held
+    return cycle_record_bytes(layout) + cycle_record_compile_bytes(layout);
+}
+
 extern "C" void cycle_record_release(CycleRecord *record)
 {
     if (record == NULL)

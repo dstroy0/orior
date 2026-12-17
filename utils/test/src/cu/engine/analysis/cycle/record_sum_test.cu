@@ -50,9 +50,6 @@ extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 30u;
 
 #define SUM_TEST_GROUPS 4u
 
-// the max the test puts on the device at once: the program's records, with room beside for the small allocations
-#define SUM_TEST_DECLARED ((SUM_TEST_LANES * 8ULL * sizeof(unsigned int)) + (16ULL << 20u))
-
 typedef struct
 {
     unsigned long long checks;
@@ -61,6 +58,18 @@ typedef struct
 } SumResults;
 
 static unsigned long long s_sum_state = 0x5EED5A1E5C0FFEE1ULL;
+
+// The count pass. While it is set, the loads, the runs and the sums on the device take no cell. They add what the
+// device would take to the most bytes, and the device's route gives the records and the sums of the host.
+// s_sum_held is the bytes that the test holds on the device while a sum runs
+static int s_sum_counting = 0;
+static unsigned long long s_sum_counted = 0ULL;
+static unsigned long long s_sum_held = 0ULL;
+
+static void sum_count(unsigned long long bytes)
+{
+    s_sum_counted = (bytes > s_sum_counted) ? bytes : s_sum_counted;
+}
 
 static unsigned long long sum_random(void)
 {
@@ -183,6 +192,11 @@ static long sum_run(int device, const unsigned int *records, unsigned long long 
                     unsigned int *sums, EngineError *error)
 {
     const CycleRecordSumRequest request = {records, count, group, out_limbs, offset, bits, sum_limbs, sums, error};
+    if ((device != 0) && (s_sum_counting != 0))
+    {
+        sum_count(s_sum_held + cycle_record_sum_bytes(&request));
+        return cycle_record_sum_host(&request);
+    }
     return (device != 0) ? cycle_record_sum(&request) : cycle_record_sum_host(&request);
 }
 
@@ -222,6 +236,12 @@ static int sum_load(SumLoaded *loaded)
     {
         keymath_record_release(&loaded->key);
         return 0;
+    }
+    if (s_sum_counting != 0)
+    {
+        sum_count(cycle_record_load_bytes(&loaded->layout));
+        loaded->record = NULL;
+        return 1;
     }
     if (cycle_record_load(&loaded->layout, &loaded->record, &loaded->error) == CYCLE_ERROR)
     {
@@ -265,15 +285,31 @@ static void sum_program(SumResults *results)
     const CycleRecordRunRequest run = {loaded.record, {NULL, NULL, NULL}, {1ULL, 0ULL, 0ULL}, NULL, SUM_TEST_LANES,
                                        NULL,          &loaded.error};
     CycleRecordRunRequest sweep = run;
-    int ok = (out != NULL) && (device_sums != NULL) && (host_sums != NULL) &&
+    int ok = (out != NULL) && (device_sums != NULL) && (host_sums != NULL);
+    if (s_sum_counting != 0)
+    {
+        // the record, the shared atom and the records of the run, held while the sums run, and the cells of the run.
+        // The host's records stand in for the device's
+        s_sum_held = cycle_record_bytes(&loaded.layout) + platform_cell_bytes(sizeof(shared)) +
+                     platform_cell_bytes(words * sizeof(unsigned int));
+        sum_count(s_sum_held + cycle_record_run_bytes(out_limbs, SUM_TEST_LANES));
+        const CycleRecordHostRequest host = {&loaded.layout, {shared, NULL, NULL}, {1ULL, 0ULL, 0ULL}, NULL,
+                                             SUM_TEST_LANES, out,                  &loaded.error};
+        ok = ok && (cycle_record_run_host(&host) != CYCLE_ERROR);
+        device_out = out;
+    }
+    else
+    {
+        ok = ok &&
              (platform_device_room_taken(sizeof(shared), platform_place_g_program_owner, 1, (void **)&device_shared)) &&
              (platform_device_room_taken(words * sizeof(unsigned int), platform_place_g_program_owner, 1,
                                          (void **)&device_out)) &&
              (platform_device_crossed_into(device_shared, shared, sizeof(shared)));
-    sweep.device_in[0] = device_shared;
-    sweep.device_out = device_out;
-    ok = ok && (cycle_record_run(&sweep) != CYCLE_ERROR) &&
-         (platform_device_crossed_out(out, device_out, words * sizeof(unsigned int)));
+        sweep.device_in[0] = device_shared;
+        sweep.device_out = device_out;
+        ok = ok && (cycle_record_run(&sweep) != CYCLE_ERROR) &&
+             (platform_device_crossed_out(out, device_out, words * sizeof(unsigned int)));
+    }
     sum_check(results, ok, "the lane program sweeps 2^22 lanes on the device");
     const char *const names[SUM_TEST_OUTPUTS] = {"l", "-l", "l^2", "-l^2"};
     const unsigned int output_steps[SUM_TEST_OUTPUTS] = {0u, 2u, 3u, 4u};
@@ -333,7 +369,7 @@ static void sum_program(SumResults *results)
         }
     }
     platform_device_given(device_shared, platform_place_g_program_owner);
-    platform_device_given(device_out, platform_place_g_program_owner);
+    platform_device_given((s_sum_counting != 0) ? NULL : device_out, platform_place_g_program_owner);
     platform_cell_released(out, platform_place_g_program_owner);
     platform_cell_released(device_sums, platform_place_g_program_owner);
     platform_cell_released(host_sums, platform_place_g_program_owner);
@@ -351,9 +387,18 @@ static void sum_records(SumResults *results)
     unsigned int *const host_sums = (unsigned int *)platform_cell_taken(
         (size_t)SUM_TEST_RECORDS * SUM_TEST_SUM_LIMBS * sizeof(unsigned int), platform_place_g_program_owner, 0);
     unsigned int *device_records = NULL;
-    int ok = (records != NULL) && (device_sums != NULL) && (host_sums != NULL) &&
-             (platform_device_room_taken(words * sizeof(unsigned int), platform_place_g_program_owner, 1,
-                                         (void **)&device_records));
+    int ok = (records != NULL) && (device_sums != NULL) && (host_sums != NULL);
+    if (s_sum_counting != 0)
+    {
+        // the records, held while the sums run. The host's records stand in for the device's
+        s_sum_held = platform_cell_bytes(words * sizeof(unsigned int));
+        device_records = records;
+    }
+    else
+    {
+        ok = ok && (platform_device_room_taken(words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                               (void **)&device_records));
+    }
     sum_check(results, ok, "the random records are allocated on the host and the device");
     const unsigned int offsets[SUM_TEST_FIELDS] = {0u, 5u, 30u, 32u, 7u, 0u};
     const unsigned int bits[SUM_TEST_FIELDS] = {1u, 31u, 34u, 32u, 200u, 32u * SUM_TEST_RECORD_LIMBS};
@@ -378,7 +423,8 @@ static void sum_records(SumResults *results)
                     record[at / 32u] = (record[at / 32u] & ~(1u << (at % 32u))) | ((set ? 1u : 0u) << (at % 32u));
                 }
             }
-            ok = ok && (platform_device_crossed_into(device_records, records, words * sizeof(unsigned int)));
+            ok = ok && ((s_sum_counting != 0) ||
+                        platform_device_crossed_into(device_records, records, words * sizeof(unsigned int)));
             for (unsigned int g = 0u; (ok != 0) && (g < SUM_TEST_GROUPS); g += 1u)
             {
                 EngineError error;
@@ -432,7 +478,7 @@ static void sum_records(SumResults *results)
                   (device != 0) ? "the device refuses a run past 2^32 records"
                                 : "the host refuses a run past 2^32 records");
     }
-    platform_device_given(device_records, platform_place_g_program_owner);
+    platform_device_given((s_sum_counting != 0) ? NULL : device_records, platform_place_g_program_owner);
     platform_cell_released(records, platform_place_g_program_owner);
     platform_cell_released(device_sums, platform_place_g_program_owner);
     platform_cell_released(host_sums, platform_place_g_program_owner);
@@ -450,10 +496,18 @@ int program_main(int count, char **arguments)
     {
         return 2;
     }
+    // the count pass runs the cases on the host first, and the job declares the most that the device holds at once.
+    // Its checks and its text go back with it, and the draws start again after it
+    SumResults counting = results;
+    s_sum_counting = 1;
+    sum_program(&counting);
+    sum_records(&counting);
+    s_sum_counting = 0;
+    s_sum_state = 0x5EED5A1E5C0FFEE1ULL;
     char job_capacity[SIM_LINE_CAPACITY];
     SimResults job;
     sim_open(&job, job_capacity);
-    const int admitted = sim_job_submit(&job, "record_sum_test", count, arguments, SUM_TEST_DECLARED);
+    const int admitted = sim_job_submit(&job, "record_sum_test", count, arguments, s_sum_counted);
     if (admitted != 0)
     {
         sum_program(&results);

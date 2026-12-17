@@ -15,9 +15,6 @@
 
 #include "memoria_operor/memoria_operor.h"
 
-// the max the test puts on the device at once: a round's calls and answers, and the ledger's arrays
-#define DEVICE_TEST_DECLARED (64ULL << 20u)
-
 #define DEVICE_TEST_ROUNDS 200u
 #define DEVICE_TEST_CALLS 400u
 
@@ -27,7 +24,9 @@
 // the device's capacity in each round
 #define DEVICE_TEST_CAPACITY 1000ULL
 
-static unsigned long long s_device_test_state = 0x9E3779B97F4A7C15ULL;
+#define DEVICE_TEST_SEED 0x9E3779B97F4A7C15ULL
+
+static unsigned long long s_device_test_state = DEVICE_TEST_SEED;
 
 static unsigned long long device_test_random(void)
 {
@@ -182,10 +181,9 @@ static int device_test_ledger_same(const TesseraLedger *left, const TesseraLedge
     return same;
 }
 
-// one round: a stream of calls made of the host's ledger and the device's, the answers and the ledgers compared equal
-static void device_test_round(DeviceTestResults *results, unsigned int round, unsigned long long *grown)
+// a round's calls, drawn in order
+static void device_test_calls(TesseraCall calls[DEVICE_TEST_CALLS])
 {
-    TesseraCall calls[DEVICE_TEST_CALLS];
     unsigned long long now = 0ULL;
     unsigned long long submitted = 0ULL;
     for (unsigned int at = 0u; at < DEVICE_TEST_CALLS; at += 1u)
@@ -194,6 +192,30 @@ static void device_test_round(DeviceTestResults *results, unsigned int round, un
         calls[at] = device_test_call(now, submitted);
         submitted += (calls[at].type == TESSERA_CALL_SUBMIT) ? 1ULL : 0ULL;
     }
+}
+
+// The most bytes that the rounds hold on the device at once. The count draws the calls of each round, then sets the
+// state back to the seed, so that the rounds draw the same calls
+static unsigned long long device_test_declared(void)
+{
+    unsigned long long most = 0ULL;
+    for (unsigned int round = 0u; round < DEVICE_TEST_ROUNDS; round += 1u)
+    {
+        TesseraCall calls[DEVICE_TEST_CALLS];
+        device_test_calls(calls);
+        const TesseraCapacity capacity = tessera_device_capacity(calls, DEVICE_TEST_CALLS);
+        const unsigned long long bytes = tessera_device_bytes(&capacity, DEVICE_TEST_CALLS);
+        most = (bytes > most) ? bytes : most;
+    }
+    s_device_test_state = DEVICE_TEST_SEED;
+    return most;
+}
+
+// one round: a stream of calls made of the host's ledger and the device's, the answers and the ledgers compared equal
+static void device_test_round(DeviceTestResults *results, unsigned int round)
+{
+    TesseraCall calls[DEVICE_TEST_CALLS];
+    device_test_calls(calls);
     TesseraLedger host;
     tessera_ledger_open(&host);
     TesseraAnswer host_answers[DEVICE_TEST_CALLS];
@@ -203,7 +225,8 @@ static void device_test_round(DeviceTestResults *results, unsigned int round, un
     }
     TesseraDevice device;
     TesseraAnswer device_answers[DEVICE_TEST_CALLS];
-    const int opened = tessera_device_open(&device, 1ULL);
+    const TesseraCapacity capacity = tessera_device_capacity(calls, DEVICE_TEST_CALLS);
+    const int opened = tessera_device_open(&device, &capacity);
     const int made = opened && tessera_device_calls(&device, calls, DEVICE_TEST_CALLS, device_answers);
     device_test_check(results, made, "the device makes the calls", round);
     if (made)
@@ -218,7 +241,6 @@ static void device_test_round(DeviceTestResults *results, unsigned int round, un
         const int read = tessera_device_read(&device, &copy);
         device_test_check(results, read && device_test_ledger_same(&host, &copy), "the device's ledger is the host's",
                           round);
-        *grown += (device.host_ledger.job_capacity > 1ULL) ? 1ULL : 0ULL;
         if (read)
         {
             tessera_ledger_close(&copy);
@@ -242,13 +264,12 @@ int program_main(int count, char **arguments)
     char job_capacity[SIM_LINE_CAPACITY];
     SimResults job;
     sim_open(&job, job_capacity);
-    const int admitted = sim_job_submit(&job, "tessera_device_test", count, arguments, DEVICE_TEST_DECLARED);
-    unsigned long long grown = 0ULL;
+    const int admitted = sim_job_submit(&job, "tessera_device_test", count, arguments, device_test_declared());
     if (admitted != 0)
     {
         for (unsigned int round = 0u; round < DEVICE_TEST_ROUNDS; round += 1u)
         {
-            device_test_round(&results, round, &grown);
+            device_test_round(&results, round);
         }
     }
     sim_job_release(&job);
@@ -262,8 +283,6 @@ int program_main(int count, char **arguments)
         mmgr_line_put(output_line, " rounds of ");
         mmgr_line_decimal(output_line, DEVICE_TEST_CALLS, 1u);
         mmgr_line_put(output_line, " calls, ");
-        mmgr_line_decimal(output_line, grown, 1u);
-        mmgr_line_put(output_line, " grew the device's job array past one; ");
         mmgr_line_decimal(output_line, results.checks, 1u);
         mmgr_line_put(output_line, " checks, ");
         mmgr_line_decimal(output_line, results.failed, 1u);

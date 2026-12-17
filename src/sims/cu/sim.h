@@ -35,8 +35,10 @@ typedef struct
     unsigned long long job_declared;
 } SimResults;
 
-// a sim that uses the device is one job on the device's tessera daemon, submitted before its first device
-// allocation and released by sim_close. The signum is the host BLAKE3 of the sim's name and arguments
+// A sim that uses the device is one job on the device's tessera daemon, submitted before its first device
+// allocation and released by sim_close. The signum is the host BLAKE3 of the sim's name and arguments. `declared` is
+// the pool of the device: the most bytes of cells that the sim holds at one time, each cell as platform_cell_bytes
+// counts it. The call takes the pool at that size, and a take past it is a refusal
 int sim_job_submit(SimResults *results, const char *name, int count, char *const *arguments,
                    unsigned long long declared);
 

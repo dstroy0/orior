@@ -25,6 +25,9 @@ typedef struct
     unsigned int background_orders[ENGINE_AXES];
     const FlattenOrders *orders;
     EngineError *error;
+    // The bodies of a frame that the max tree's room holds, taken once before the frames run. 0 holds one body at each
+    // voxel of the largest view, which every frame fits. A frame that counts more than a smaller room is refused
+    unsigned long long body_room;
 } FlattenSetRequest;
 
 int flatten_set(const FlattenSetRequest *request);

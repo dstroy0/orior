@@ -168,7 +168,9 @@ PLATFORM_DEVICE_KERNEL(max_tree_code_values_kernel, const unsigned int *residual
 
 struct MaxTreeResident
 {
+    // the voxels of the lattice of the call, and the voxels that the cells contain, taken once
     size_t voxels;
+    size_t voxel_capacity;
     unsigned int *code;
     unsigned int *order[2];
     unsigned int *keys[2];
@@ -188,8 +190,10 @@ struct MaxTreeResident
     unsigned int *at_chunk;
     unsigned int *host_chunks;
     unsigned long long *packed;
+    // The bodies of the last grade, which a later pack reads, in a movable cell that grows as the bodies grow. The
+    // cell holds body_capacity bodies. A call copies them into a cell of its own before a kernel reads them
     size_t body_capacity;
-    EngineBody *bodies;
+    const void *bodies;
     size_t last_bodies;
     unsigned int top;
     unsigned int threshold;
@@ -220,7 +224,7 @@ void max_tree_release_resident(MaxTreeResident *resident);
 
 int max_tree_reserve(size_t voxels, EngineError *error);
 
-int max_tree_grow_bodies(size_t bodies, EngineError *error);
+int max_tree_bodies_reserve(size_t bodies, EngineError *error);
 
 extern int g_max_tree_profile;
 

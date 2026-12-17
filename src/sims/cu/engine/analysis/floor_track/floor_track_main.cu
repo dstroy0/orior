@@ -259,6 +259,23 @@ static int track_scene(SimResults *results, const char *name, const SimScene *sc
     return ok;
 }
 
+// What the sim puts on the device at once. The rooms stay for the whole run: the frames of the longest scene, floor 2
+// and its planes for every frame, the queries, and the candidate word and reads of each query for every word. Beside
+// them go the tower's pool for one frame and a render of the most bodies. A render takes no truth
+static unsigned long long track_declared(void)
+{
+    SimScene widest;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &widest, .bytes = sizeof(widest), .val = 0);
+    widest.frames = TRACK_FRAMES_MAX;
+    widest.bodies = TRACK_BODIES_MAX;
+    return platform_cell_bytes(TRACK_FRAMES_MAX * TRACK_SAMPLES * sizeof(unsigned short)) +
+           platform_cell_bytes(TRACK_FRAMES_MAX * TRACK_FLOOR_VALUES * sizeof(unsigned short)) +
+           platform_cell_bytes(TRACK_FRAMES_MAX * TRACK_BITS * TRACK_WORDS * sizeof(unsigned int)) +
+           platform_cell_bytes(TRACK_QUERIES_MAX * sizeof(TrackQuery)) +
+           (2ULL * platform_cell_bytes(TRACK_QUERIES_MAX * TRACK_WORDS * sizeof(unsigned int))) +
+           tower_reserve_bytes(TRACK_SAMPLES) + sim_render_bytes(&widest, 0);
+}
+
 int program_main(int count, char **arguments)
 {
     // a sim of the device runs on the device alone. On a machine with none it says so and runs no check
@@ -301,7 +318,7 @@ int program_main(int count, char **arguments)
              (host.queries != NULL) && (host.truths != NULL) && (host.candidates != NULL) && (host.reads != NULL) &&
              (host.expected != NULL);
     sim_check(&results, ok, "the host buffers are allocated");
-    ok = ok && sim_job_submit(&results, "floor_track", count, arguments, TRACK_DECLARED);
+    ok = ok && sim_job_submit(&results, "floor_track", count, arguments, track_declared());
     TrackDevice device;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &device, .bytes = sizeof(device), .val = 0);
     ok = ok &&

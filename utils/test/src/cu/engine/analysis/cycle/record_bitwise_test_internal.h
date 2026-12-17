@@ -34,9 +34,6 @@
 
 #define BITWISE_TEST_WIDE_LANES 512u
 
-// the max the test puts on the device at once: the narrow sweep's atoms and records, under 64 words a lane
-#define BITWISE_TEST_DECLARED ((unsigned long long)BITWISE_TEST_NARROW_LANES * 64ULL * sizeof(unsigned int))
-
 // how far past each output's written width the oracle's sign must already extend
 #define BITWISE_TEST_BEYOND 64u
 
@@ -95,6 +92,15 @@ void bitwise_check(BitwiseResults *results, int passed, const char *what);
 void bitwise_step(BitwiseProgram *program, EngineRecordOperation operation, unsigned int left, unsigned int right);
 
 void bitwise_field(BitwiseProgram *program, unsigned int bits);
+
+// Sets the count pass of the test, and starts the draws of the atoms again. In the count pass the loads and the runs on
+// the device take no cell, and the test declares bitwise_counted, the most bytes that one of them would hold at once
+void bitwise_counting_set(int counting);
+
+unsigned long long bitwise_counted(void);
+
+// the record of the layout of `loaded` loaded on the device, or counted in the count pass. 1, or 0 where it errored
+int bitwise_record_loaded(BitwiseLoaded *loaded);
 
 int bitwise_load(const BitwiseProgram *program, BitwiseLoaded *loaded);
 

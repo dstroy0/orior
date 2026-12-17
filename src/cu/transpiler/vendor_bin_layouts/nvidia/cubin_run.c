@@ -113,8 +113,7 @@
 #include "memoria_operor/memoria_operor.h"
 
 // The pool of the program. It holds the vendor's tables for the gate on the persistent tier, about 20 MB for sm_86. It
-// also holds the staging region of the device, 16 MiB, and the cells of a round. The default pool of 64 MiB does not
-// hold the three together
+// also holds the cells of a round. The default pool of 64 MiB does not hold them together
 const unsigned long long g_program_pool_bytes = 1ULL << 27u;
 
 // The stack of each device thread of the carrier. The system keeps it for every thread that the part holds at once.

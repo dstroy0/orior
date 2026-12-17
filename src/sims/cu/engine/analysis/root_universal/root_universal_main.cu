@@ -40,24 +40,32 @@ int program_main(int argc, char **argv)
     const unsigned long long extent[ROOT_EXTENTS][4] = {{4ULL, 12ULL, 48ULL, 48ULL}, {3ULL, 13ULL, 37ULL, 41ULL}};
     RootVolume volume[ROOT_EXTENTS];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = volume, .bytes = sizeof(volume), .val = 0);
-    // the device lanes of both volumes, the pools of the tower and of the coder for the larger, and the table of the
-    // widest edge. The coded stream, whose size the values decide, stays for the kept peak
-    unsigned long long declared = (unsigned long long)ROOT_TABLE_CAPACITY * sizeof(unsigned int);
-    unsigned long long lanes_declared = 0ULL;
-    for (unsigned int shaped = 0u; shaped < ROOT_EXTENTS; shaped += 1u)
-    {
-        const unsigned long long lanes = extent[shaped][0] * extent[shaped][1] * extent[shaped][2] * extent[shaped][3];
-        declared += lanes * sizeof(unsigned short);
-        lanes_declared = (lanes > lanes_declared) ? lanes : lanes_declared;
-    }
-    // the tower's pool; the crystal's code runs on the host and takes no room of the device
-    declared += tower_reserve_bytes(lanes_declared);
-    int ok = sim_job_submit(&results, "root_universal", 0, NULL, declared);
+    // The device lanes of both volumes, the tower's pool for the larger, and the tower's table of the widest edge. The
+    // first program of each volume takes an edge of the widest. Beside them goes a render. The crystal's code runs on
+    // the host and takes no room of the device
+    unsigned long long declared = platform_cell_bytes((unsigned long long)ROOT_TABLE_CAPACITY * sizeof(unsigned int));
     unsigned long long lanes_max = 0ULL;
+    unsigned long long render = 0ULL;
     for (unsigned int shaped = 0u; shaped < ROOT_EXTENTS; shaped += 1u)
     {
-        ok = ok && root_volume_open(&results, &volume[shaped], extent[shaped]);
+        root_volume_shaped(&volume[shaped], extent[shaped]);
+        declared += platform_cell_bytes(volume[shaped].lanes * sizeof(unsigned short));
         lanes_max = (volume[shaped].lanes > lanes_max) ? volume[shaped].lanes : lanes_max;
+        const unsigned long long bytes = sim_render_bytes(&volume[shaped].scene, 0);
+        render = (bytes > render) ? bytes : render;
+    }
+    declared += tower_reserve_bytes(lanes_max) + render;
+    int ok = sim_job_submit(&results, "root_universal", 0, NULL, declared);
+    if (ok != 0)
+    {
+        EngineError reserve_error;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &reserve_error, .bytes = sizeof(reserve_error), .val = 0);
+        ok = tower_reserve(lanes_max, ROOT_TABLE_CAPACITY, &reserve_error);
+        sim_check(&results, ok, "the tower's pool and edge table are reserved once, for the larger volume");
+    }
+    for (unsigned int shaped = 0u; shaped < ROOT_EXTENTS; shaped += 1u)
+    {
+        ok = ok && root_volume_open(&results, &volume[shaped]);
     }
     RootProgram program;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &program, .bytes = sizeof(program), .val = 0);

@@ -90,6 +90,17 @@ PLATFORM_DEVICE_KERNEL(floor_massey_kernel, const FloorStream *streams, unsigned
 }
 #endif
 
+unsigned long long floor_massey_bytes(unsigned int count)
+{
+    return platform_cell_bytes(count * sizeof(FloorStream)) + (2ULL * platform_cell_bytes(count * sizeof(unsigned int)));
+}
+
+unsigned int floor_plane_streams(unsigned long long lanes_count)
+{
+    // the lane count over a stream's bits is far below 2^32 here
+    return (unsigned int)(lanes_count / FLOOR_STREAM_BITS) * FLOOR_PLANES;
+}
+
 static int floor_massey(SimResults *results, const FloorStream *streams, unsigned int count, unsigned int *lengths,
                         unsigned int *regenerated)
 {
@@ -248,9 +259,8 @@ void floor_random(SimResults *results, FloorStream *streams, unsigned int *lengt
 
 void floor_planes(SimResults *results, const unsigned short *lanes, unsigned long long lanes_count)
 {
-    // the lane count over a stream's bits is far below 2^32 here
-    const unsigned int per_plane = (unsigned int)(lanes_count / FLOOR_STREAM_BITS);
-    const unsigned int count = per_plane * FLOOR_PLANES;
+    const unsigned int count = floor_plane_streams(lanes_count);
+    const unsigned int per_plane = count / FLOOR_PLANES;
     FloorStream *const streams =
         (FloorStream *)platform_cell_cleared((unsigned long long)(count), (unsigned long long)(sizeof(FloorStream)),
                                              (unsigned int)platform_place_g_program_owner, 0);

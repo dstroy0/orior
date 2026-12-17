@@ -170,6 +170,26 @@ template <typename Element> static Element *codegen_device_take(DeviceArena *mem
     return NULL;
 }
 
+// the bytes of the pool that codegen_device_take takes for `count` elements, its cell as platform_cell_bytes counts it
+template <typename Element> static unsigned long long codegen_device_take_bytes(unsigned long long count)
+{
+    return platform_cell_bytes(((count == 0ULL) ? 1ULL : count) * sizeof(Element));
+}
+
+// the bytes of the pool that codegen_device_copy takes for `count` elements from `from`
+template <typename Element>
+static unsigned long long codegen_device_copy_bytes(const Element *from, unsigned long long count)
+{
+    (void)from;
+    return codegen_device_take_bytes<Element>(count);
+}
+
+// `peak` raised to `held` where `held` is more: the most bytes that a count of the takes of a call reaches
+static inline void codegen_device_peak(unsigned long long *peak, unsigned long long held)
+{
+    *peak = (held > *peak) ? held : *peak;
+}
+
 template <typename Element>
 static Element *codegen_device_copy(DeviceArena *memory, const Element *from, unsigned long long count)
 {
@@ -214,6 +234,9 @@ static unsigned long long codegen_device_scan(DeviceArena *memory, const Counted
 }
 
 int asm_printer_program_device(const AsmPrinterProgram *program, EngineRecordLayout *text_layout, VerbaLinea *error);
+
+// the bytes of the pool that asm_printer_program_device takes for `program` (layout_device_bytes)
+unsigned long long asm_printer_program_bytes(const AsmPrinterProgram *program);
 
 int asm_printer_program_placed(const AsmPrinterRuleset *text_rules, EngineRecordLayout *text_layout, VerbaLinea *error);
 

@@ -565,6 +565,81 @@ PLATFORM_DEVICE_KERNEL(platform_device_given_kernel, void *cell, unsigned int pl
 }
 #endif
 
+// The answer of a movable take, at the place in the staging region of the answer of a take
+typedef struct
+{
+    const void *cell;
+    unsigned long long available;
+} PlatformDeviceMovableAnswer;
+
+// One thread: the pool placed, a movable cell of `bytes` taken by the movable take of MMgr, the answer written to
+// `answer` in the staging region, and the arrival
+PLATFORM_DEVICE_KERNEL(platform_device_movable_taken_kernel, unsigned long long bytes, unsigned int place,
+                       PlatformDeviceMovableAnswer *answer, PlatformDeviceArrival arrival)
+#if defined(__CUDACC__)
+{
+    const int opened = platform_device_open();
+    answer->cell = (opened != 0) ? platform_device_movable_taken(bytes, place) : NULL;
+    answer->available = (opened != 0) ? platform_device_available() : 0ULL;
+    platform_device_arrived(&arrival);
+}
+#endif
+
+// One thread: the movable cell given back by the movable give of MMgr
+PLATFORM_DEVICE_KERNEL(platform_device_movable_given_kernel, const void *cell, unsigned int place)
+#if defined(__CUDACC__)
+{
+    platform_device_movable_released(cell, place);
+}
+#endif
+
+// the bytes of `value` that one write of a fill of a movable cell puts into the cell
+#define PLATFORM_DEVICE_MOVABLE_FILL 256u
+
+// The grid of a crossing of a movable cell. Thread k takes the span from k * chunk, as the span kernel does. Where
+// `out` is not NULL, it reads the span of the cell at `offset` into `out`. Else it writes the span of `in` into the
+// cell, or the span filled with `value` where `in` is NULL. A thread whose read or write the cell refuses stores 1
+// into `refused`. Each block then arrives
+PLATFORM_DEVICE_KERNEL(platform_device_movable_span_kernel, const void *cell, unsigned long long offset,
+                       unsigned char *out, const unsigned char *in, unsigned char value, unsigned long long count,
+                       unsigned long long chunk, unsigned int *refused, PlatformDeviceArrival arrival)
+#if defined(__CUDACC__)
+{
+    const unsigned long long thread = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
+    const unsigned long long start = thread * chunk;
+    if (start < count)
+    {
+        const unsigned long long left = count - start;
+        const unsigned long long bytes = (left < chunk) ? left : chunk;
+        int done = 1;
+        if (out != NULL)
+        {
+            done = platform_device_movable_read(cell, offset + start, out + start, bytes);
+        }
+        else if (in != NULL)
+        {
+            done = platform_device_movable_written(cell, offset + start, in + start, bytes);
+        }
+        else
+        {
+            unsigned char fill[PLATFORM_DEVICE_MOVABLE_FILL];
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = fill, .bytes = sizeof(fill), .val = value);
+            for (unsigned long long at = 0ULL; (done != 0) && (at < bytes); at += PLATFORM_DEVICE_MOVABLE_FILL)
+            {
+                const unsigned long long piece =
+                    ((bytes - at) < PLATFORM_DEVICE_MOVABLE_FILL) ? (bytes - at) : PLATFORM_DEVICE_MOVABLE_FILL;
+                done = platform_device_movable_written(cell, offset + start + at, fill, piece);
+            }
+        }
+        if (done == 0)
+        {
+            *refused = 1u;
+        }
+    }
+    platform_device_arrived(&arrival);
+}
+#endif
+
 // The grid of a crossing (Crossing/Span.lean). Thread k takes the span from k * chunk, min(chunk, count - k * chunk)
 // bytes of it. It copies the span from `from` with memor.cpy, or it fills the span with `value` through memor.set where
 // `from` is NULL. Each block then arrives
@@ -611,16 +686,25 @@ PLATFORM_DEVICE_KERNEL(platform_device_stamp_kernel, unsigned long long *stamp, 
 // the bytes of a span at least, so that a short crossing takes few threads
 #define PLATFORM_DEVICE_SPAN_LEAST 64ULL
 
-// The staging region: its head, and the bytes of a round of a crossing past the head. The head holds the done word and
-// the answer of a take. A page aligns its start, as the system maps it for the device by whole pages
+// The staging region: its head, and the body past the head that holds the probe of the device, in whole lines of 64
+// bytes. The head holds the done word and the answer of a take. A page aligns its start, as the system maps it for the
+// device by whole pages. The bytes of a crossing do not go through it: the copy engines carry them
 #define PLATFORM_DEVICE_STAGE_HEAD 64u
-#define PLATFORM_DEVICE_STAGE_BYTES (16ULL << 20u)
+#define PLATFORM_DEVICE_STAGE_BYTES ((((unsigned long long)sizeof(PlatformDeviceProbe) + 63ULL) / 64ULL) * 64ULL)
 #define PLATFORM_DEVICE_PAGE_BYTES 4096ULL
 
 // The place in the head of the two stamps of a bounded launch, past the done word and the answer of a take
 #define PLATFORM_DEVICE_STAMP_PLACE 32u
 static_assert(PLATFORM_DEVICE_STAMP_PLACE + (2u * sizeof(unsigned long long)) <= PLATFORM_DEVICE_STAGE_HEAD,
               "platform: the two stamps of a bounded launch fit in the head of the staging region");
+
+// The place in the head of the word that a refused span of a crossing of a movable cell sets. It is past the answer of
+// a take and before the two stamps
+#define PLATFORM_DEVICE_REFUSED_PLACE 24u
+static_assert((sizeof(embed_atomic_word) + sizeof(PlatformDeviceAnswer) <= PLATFORM_DEVICE_REFUSED_PLACE) &&
+                  (sizeof(embed_atomic_word) + sizeof(PlatformDeviceMovableAnswer) <= PLATFORM_DEVICE_REFUSED_PLACE) &&
+                  (PLATFORM_DEVICE_REFUSED_PLACE + sizeof(unsigned int) <= PLATFORM_DEVICE_STAMP_PLACE),
+              "platform: the refused word lies between the answer of a take and the two stamps");
 
 // the nanoseconds that a wait for the device lasts at max where the program declares none
 #define PLATFORM_DEVICE_WAIT_NS (3600ULL * 1000000000ULL)
@@ -690,21 +774,23 @@ static void platform_device_noted(const char *what, unsigned long long count, co
 
 // A note that the pool of the device refused a cell of `bytes` on a tier to the owner at `place`. It gives the bytes
 // that the persistent tier could still give, as the note of the host pool does
-static void platform_device_refused(unsigned long long bytes, unsigned int place, int ephemeral,
+static void platform_device_refused(unsigned long long bytes, unsigned int place, int tier,
                                     unsigned long long available)
 {
+    static const char *const s_tier_names[3] = {" bytes on the persistent tier", " bytes on the temporary tier",
+                                                " bytes as a movable cell"};
     EMBED_ALIGN(MMGR_ALIGN_BYTES) char text[512];
     VerbaLinea line = mmgr_line_over(text, sizeof(text));
     mmgr_line_put(&line, "  platform: the pool of the device of ");
     mmgr_line_decimal(&line, s_device_pool_bytes, 1u);
     mmgr_line_put(&line, " bytes cannot meet a cell of ");
     mmgr_line_decimal(&line, bytes, 1u);
-    mmgr_line_put(&line, (ephemeral != 0) ? " bytes on the temporary tier" : " bytes on the persistent tier");
+    mmgr_line_put(&line, s_tier_names[((tier >= 0) && (tier <= PLATFORM_TIER_MOVABLE)) ? tier : 0]);
     mmgr_line_put(&line, " for ");
     mmgr_line_put(&line, (place < (unsigned int)platform_place_count) ? mmgr_owner_table[place].name : "no owner");
     mmgr_line_put(&line, ", with ");
     mmgr_line_decimal(&line, available, 1u);
-    mmgr_line_put(&line, " bytes between the tiers; a program that needs more defines g_device_pool_bytes\n");
+    mmgr_line_put(&line, " bytes between the tiers; a program that needs more declares more\n");
     const size_t length = mmgr_line_finish(&line);
     platform_terminal_write(1, text, (unsigned long long)length);
 }
@@ -790,49 +876,38 @@ static int platform_device_stack_set(unsigned long long bytes);
 static int platform_device_memory_taken(unsigned long long bytes, void **memory);
 static int platform_device_host_mapped(void *host, unsigned long long bytes, void **device);
 
+// A crossing on the copy engines, which the carries below define: `count` bytes into the device at `device` from
+// `host` where `into` is 1, else out of `device` into `host`. 1, or 0 where the driver refuses the carry or the wait
+// passes its bound
+static int platform_device_crossing_carried(int into, void *host, void *device, unsigned long long count);
+
 // the bytes of the stack of each device thread: those that the program declares, else PLATFORM_DEVICE_STACK_BYTES
 static unsigned long long platform_device_stack_bytes(void)
 {
     return (g_device_stack_bytes != 0ULL) ? g_device_stack_bytes : (unsigned long long)PLATFORM_DEVICE_STACK_BYTES;
 }
 
-extern "C" int platform_device_storage_taken(void)
+// 1 once the driver opened, the staging region mapped and the probe measured the facts of the device
+static int s_device_probed;
+
+// The driver opened, the staging region mapped, and the facts of the device measured, one time for the life of the
+// program. None of these takes the pool, so a program reads the facts before it declares its pool. 1, or 0 with the
+// reason noted
+static int platform_device_probed(void)
 {
-    if (s_device_storage_taken != 0)
+    if (s_device_probed != 0)
     {
         return 1;
     }
-    // the bytes that the process declared, else the bytes that the program defines, else the default
-    const unsigned long long declared = (s_device_declared_bytes != 0ULL) ? s_device_declared_bytes
-                                        : (g_device_pool_bytes != 0ULL)   ? g_device_pool_bytes
-                                                                          : PLATFORM_DEVICE_POOL_BYTES;
-    const unsigned long long bytes = declared + (unsigned long long)MMGR_CARCER_REGION_AREA;
-    void *storage = NULL;
-    void *stage_device = NULL;
-    // The acquisition of the program from the system, one time for its life, as the host pool comes. The stack of each
-    // device thread comes up to platform_device_stack_bytes first, as the CUDA guide of MMgr asks. Every kernel that
-    // takes a cell then runs on it, the kernels of one thread among them
     if (!platform_device_driver_opened())
     {
         return 0;
     }
-    unsigned long long stack = 0ULL;
-    const int stacked =
-        platform_device_stack_read(&stack) &&
-        ((stack >= platform_device_stack_bytes()) || platform_device_stack_set(platform_device_stack_bytes()));
-    // The memory of the pool of the device. The system aligns it to 256 bytes, past MMGR_ALIGN_BYTES
-    int taken = stacked && platform_device_memory_taken(bytes, &storage);
-    if (!taken)
-    {
-        platform_device_noted("the device cannot meet a pool of ", bytes,
-                              " bytes and the stack of its threads; a program that needs less defines "
-                              "g_device_pool_bytes\n");
-        return 0;
-    }
-    s_device_pool_bytes = bytes;
+    void *stage_device = NULL;
+    int taken = 0;
     // The staging region: a cell of the host pool that the system maps for the device, whole pages from a page
     {
-        // the record of the note of the device comes past the rounds
+        // the record of the note of the device comes past the probe
         const unsigned long long stage_bytes =
             PLATFORM_DEVICE_STAGE_HEAD + PLATFORM_DEVICE_STAGE_BYTES + (unsigned long long)sizeof(PlatformDeviceNote);
         s_stage_cell = platform_cell_taken(stage_bytes + PLATFORM_DEVICE_PAGE_BYTES, platform_place_g_program_owner, 0);
@@ -856,17 +931,8 @@ extern "C" int platform_device_storage_taken(void)
     // writes those bytes out as a note
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_stage + PLATFORM_DEVICE_STAGE_HEAD + PLATFORM_DEVICE_STAGE_BYTES,
                .bytes = sizeof(PlatformDeviceNote), .val = 0);
-    // The pool goes to the device as the argument of one kernel, which H1 of Crossing/Protocol.lean delivers
-    const PlatformDeviceArrival arrival = platform_device_arrival_next(1u);
-    PlatformDeviceNote *const note_device =
-        (PlatformDeviceNote *)(void *)(s_stage_device + PLATFORM_DEVICE_STAGE_HEAD + PLATFORM_DEVICE_STAGE_BYTES);
-    PLATFORM_DEVICE_LAUNCH(platform_device_storage_kernel, 1, 1, 0u, (uint8_t *)storage, bytes, note_device, arrival);
-    if (!platform_device_epoch_waited(arrival.epoch))
-    {
-        return 0;
-    }
-    // The facts of the device, measured once for the life of the program. The probe crosses them out through the
-    // rounds of the staging region, which no crossing holds now. Each limit of a processor then comes from the table
+    // The facts of the device. The probe writes them into the body of the staging region, which the host maps. Each
+    // limit of a processor then comes from the table
     PlatformDeviceProbe *const probe_host = (PlatformDeviceProbe *)(void *)(s_stage + PLATFORM_DEVICE_STAGE_HEAD);
     PlatformDeviceProbe *const probe_device =
         (PlatformDeviceProbe *)(void *)(s_stage_device + PLATFORM_DEVICE_STAGE_HEAD);
@@ -883,25 +949,82 @@ extern "C" int platform_device_storage_taken(void)
     s_device_facts.major = probe_host->arch / 100u;
     s_device_facts.minor = (probe_host->arch % 100u) / 10u;
     s_device_facts.threads_each_processor = PLATFORM_DEVICE_ARCH_THREADS(probe_host->arch);
+    s_device_probed = 1;
+    return 1;
+}
+
+extern "C" int platform_device_storage_taken(void)
+{
+    if (s_device_storage_taken != 0)
+    {
+        return 1;
+    }
+    // the bytes that the process declared, else the bytes that the program defines, else the default
+    const unsigned long long declared = (s_device_declared_bytes != 0ULL) ? s_device_declared_bytes
+                                        : (g_device_pool_bytes != 0ULL)   ? g_device_pool_bytes
+                                                                          : PLATFORM_DEVICE_POOL_BYTES;
+    // The pool rounds up to the grain of a cell, as each cell rounds. The temporary tier starts at the end of the pool,
+    // so its headers then fall on the grain that the atomic words of MMgr need
+    const unsigned long long bytes =
+        (unsigned long long)mmgr_buf_align_up((size_t)declared) + (unsigned long long)MMGR_CARCER_REGION_AREA;
+    void *storage = NULL;
+    // The acquisition of the program from the system, one time for its life, as the host pool comes. The stack of each
+    // device thread comes up to platform_device_stack_bytes before the pool, as the CUDA guide of MMgr asks. Every
+    // kernel that takes a cell then runs on it, the kernels of one thread among them
+    if (!platform_device_probed())
+    {
+        return 0;
+    }
+    unsigned long long stack = 0ULL;
+    const int stacked =
+        platform_device_stack_read(&stack) &&
+        ((stack >= platform_device_stack_bytes()) || platform_device_stack_set(platform_device_stack_bytes()));
+    // The memory of the pool of the device. The system aligns it to 256 bytes, past MMGR_ALIGN_BYTES
+    const int taken = stacked && platform_device_memory_taken(bytes, &storage);
+    if (!taken)
+    {
+        platform_device_noted("the device cannot meet a pool of ", bytes,
+                              " bytes and the stack of its threads; a program that needs less defines "
+                              "g_device_pool_bytes\n");
+        return 0;
+    }
+    s_device_pool_bytes = bytes;
+    // The pool goes to the device as the argument of one kernel, which H1 of Crossing/Protocol.lean delivers
+    const PlatformDeviceArrival arrival = platform_device_arrival_next(1u);
+    PlatformDeviceNote *const note_device =
+        (PlatformDeviceNote *)(void *)(s_stage_device + PLATFORM_DEVICE_STAGE_HEAD + PLATFORM_DEVICE_STAGE_BYTES);
+    PLATFORM_DEVICE_LAUNCH(platform_device_storage_kernel, 1, 1, 0u, (uint8_t *)storage, bytes, note_device, arrival);
+    if (!platform_device_epoch_waited(arrival.epoch))
+    {
+        return 0;
+    }
     s_device_facts.pool_bytes = bytes;
     s_device_storage_taken = 1;
     return 1;
 }
 
-// The grid of a crossing of `count` bytes into `into`, from `from` or filled with `value`, and the wait for it. The
-// threads reach `count` with spans of `chunk` bytes, as grid_exact of Crossing/Span.lean needs. 1, or 0 where the wait
-// passes its bound
-static int platform_device_spans_ran(unsigned char *into, const unsigned char *from, unsigned char value,
-                                     unsigned long long count)
+// The grid of a crossing of `count` bytes: the bytes of the span of each thread, and the blocks. The threads reach
+// `count` with spans of `chunk` bytes, as grid_exact of Crossing/Span.lean needs
+static void platform_device_span_grid(unsigned long long count, unsigned long long *chunk,
+                                      unsigned long long *blocks)
 {
     const unsigned long long wanted = (count + (PLATFORM_DEVICE_SPAN_LEAST - 1u)) / PLATFORM_DEVICE_SPAN_LEAST;
     const unsigned long long threads_all = (wanted == 0ULL) ? 1ULL
                                            : (wanted < PLATFORM_DEVICE_SPAN_THREADS_MOST)
                                                ? wanted
                                                : PLATFORM_DEVICE_SPAN_THREADS_MOST;
-    const unsigned long long chunk = (count == 0ULL) ? 1ULL : ((count + (threads_all - 1u)) / threads_all);
-    const unsigned long long blocks =
-        (threads_all + (PLATFORM_DEVICE_SPAN_THREADS - 1u)) / PLATFORM_DEVICE_SPAN_THREADS;
+    *chunk = (count == 0ULL) ? 1ULL : ((count + (threads_all - 1u)) / threads_all);
+    *blocks = (threads_all + (PLATFORM_DEVICE_SPAN_THREADS - 1u)) / PLATFORM_DEVICE_SPAN_THREADS;
+}
+
+// The grid of a crossing of `count` bytes into `into`, from `from` or filled with `value`, and the wait for it. 1, or 0
+// where the wait passes its bound
+static int platform_device_spans_ran(unsigned char *into, const unsigned char *from, unsigned char value,
+                                     unsigned long long count)
+{
+    unsigned long long chunk = 0ULL;
+    unsigned long long blocks = 0ULL;
+    platform_device_span_grid(count, &chunk, &blocks);
     const PlatformDeviceArrival arrival = platform_device_arrival_next(blocks);
     // Explicit cast takes a count of blocks at max 4096, which an unsigned int holds
     PLATFORM_DEVICE_LAUNCH(platform_device_span_kernel, (unsigned int)blocks, PLATFORM_DEVICE_SPAN_THREADS, 0u, into,
@@ -909,7 +1032,9 @@ static int platform_device_spans_ran(unsigned char *into, const unsigned char *f
     return platform_device_epoch_waited(arrival.epoch);
 }
 
-extern "C" int platform_device_room_taken(unsigned long long bytes, unsigned int place, int ephemeral, void **cell)
+// A cell of `bytes` taken as platform_device_room_taken takes it, with its bytes as the pool left them. 1, or 0 where
+// the pool cannot meet the bytes, which the call notes
+static int platform_device_room_held(unsigned long long bytes, unsigned int place, int ephemeral, void **cell)
 {
     *cell = NULL;
     if (!platform_device_storage_taken())
@@ -929,10 +1054,17 @@ extern "C" int platform_device_room_taken(unsigned long long bytes, unsigned int
     *cell = answer_host->cell;
     if ((*cell == NULL) && (bytes != 0ULL))
     {
-        platform_device_refused(bytes, place, ephemeral, answer_host->available);
+        platform_device_refused(bytes, place, (ephemeral != 0) ? PLATFORM_TIER_TEMPORARY : PLATFORM_TIER_PERSISTENT,
+                                answer_host->available);
         return 0;
     }
-    return (*cell == NULL) || platform_device_spans_ran((unsigned char *)*cell, NULL, 0u, bytes);
+    return 1;
+}
+
+extern "C" int platform_device_room_taken(unsigned long long bytes, unsigned int place, int ephemeral, void **cell)
+{
+    return platform_device_room_held(bytes, place, ephemeral, cell) &&
+           ((*cell == NULL) || platform_device_spans_ran((unsigned char *)*cell, NULL, 0u, bytes));
 }
 
 extern "C" void platform_device_given(void *cell, unsigned int place)
@@ -943,50 +1075,159 @@ extern "C" void platform_device_given(void *cell, unsigned int place)
     }
 }
 
-extern "C" int platform_device_crossed_into(void *into, const void *bytes, unsigned long long count)
+// The grid of a crossing of `count` bytes of a movable cell at `offset`, and the wait for it. It reads the bytes into
+// `out` where `out` is not NULL. Else it writes them from `in`, or fills them with `value` where `in` is NULL. 1, or 0
+// where the cell refuses a span or the wait passes its bound
+static int platform_device_movable_spans_ran(const void *cell, unsigned long long offset, unsigned char *out,
+                                             const unsigned char *in, unsigned char value, unsigned long long count)
 {
+    unsigned long long chunk = 0ULL;
+    unsigned long long blocks = 0ULL;
+    platform_device_span_grid(count, &chunk, &blocks);
+    volatile unsigned int *const refused_host = (volatile unsigned int *)(void *)(s_stage + PLATFORM_DEVICE_REFUSED_PLACE);
+    *refused_host = 0u;
+    const PlatformDeviceArrival arrival = platform_device_arrival_next(blocks);
+    // Explicit cast takes a count of blocks at max 4096, which an unsigned int holds
+    PLATFORM_DEVICE_LAUNCH(platform_device_movable_span_kernel, (unsigned int)blocks, PLATFORM_DEVICE_SPAN_THREADS, 0u,
+                           cell, offset, out, in, value, count, chunk,
+                           (unsigned int *)(void *)(s_stage_device + PLATFORM_DEVICE_REFUSED_PLACE), arrival);
+    return platform_device_epoch_waited(arrival.epoch) && (*refused_host == 0u);
+}
+
+// A movable cell of `bytes` taken by a one-thread kernel, as platform_device_room_taken takes a cell. The bytes are as
+// the pool left them. 1, or 0 where the pool cannot meet the cell, which the note of a refusal reports
+static int platform_device_movable_room(unsigned long long bytes, unsigned int place, const void **cell)
+{
+    *cell = NULL;
     if (!platform_device_storage_taken())
     {
         return 0;
     }
-    // the rounds of Crossing/Rounds.lean: each round through the staging region, the host copy then the grid
-    for (unsigned long long at = 0ULL; at < count; at += PLATFORM_DEVICE_STAGE_BYTES)
+    const PlatformDeviceMovableAnswer *const answer_host =
+        (const PlatformDeviceMovableAnswer *)(const void *)(s_stage + sizeof(embed_atomic_word));
+    PlatformDeviceMovableAnswer *const answer_device =
+        (PlatformDeviceMovableAnswer *)(void *)(s_stage_device + sizeof(embed_atomic_word));
+    const PlatformDeviceArrival arrival = platform_device_arrival_next(1u);
+    PLATFORM_DEVICE_LAUNCH(platform_device_movable_taken_kernel, 1, 1, 0u, bytes, place, answer_device, arrival);
+    if (!platform_device_epoch_waited(arrival.epoch))
     {
-        const unsigned long long left = count - at;
-        const unsigned long long round = (left < PLATFORM_DEVICE_STAGE_BYTES) ? left : PLATFORM_DEVICE_STAGE_BYTES;
-        // Explicit cast takes the bytes of one round, at max PLATFORM_DEVICE_STAGE_BYTES, which a size_t counts
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_stage + PLATFORM_DEVICE_STAGE_HEAD,
-                   .src = (const unsigned char *)bytes + at, .bytes = (size_t)round);
-        if (!platform_device_spans_ran((unsigned char *)into + at, s_stage_device + PLATFORM_DEVICE_STAGE_HEAD, 0u,
-                                       round))
-        {
-            return 0;
-        }
+        return 0;
+    }
+    *cell = answer_host->cell;
+    if ((*cell == NULL) && (bytes != 0ULL))
+    {
+        platform_device_refused(bytes, place, PLATFORM_TIER_MOVABLE, answer_host->available);
+        return 0;
     }
     return 1;
 }
 
+extern "C" int platform_device_movable_room_taken(unsigned long long bytes, unsigned int place, const void **cell)
+{
+    return platform_device_movable_room(bytes, place, cell) &&
+           ((*cell == NULL) || platform_device_movable_spans_ran(*cell, 0ULL, NULL, NULL, 0u, bytes));
+}
+
+extern "C" void platform_device_movable_given(const void *cell, unsigned int place)
+{
+    if (cell != NULL)
+    {
+        PLATFORM_DEVICE_LAUNCH(platform_device_movable_given_kernel, 1, 1, 0u, cell, place);
+    }
+}
+
+extern "C" const void *platform_device_movable_grown(const void *cell, unsigned long long held,
+                                                     unsigned long long bytes, unsigned int place)
+{
+    const void *grown = NULL;
+    if ((bytes == 0ULL) || !platform_device_movable_room(bytes, place, &grown) || (grown == NULL))
+    {
+        return NULL;
+    }
+    const unsigned long long kept = (held < bytes) ? held : bytes;
+    // The kept bytes stay on the device: the span grid reads them out of the old cell into a temporary cell of `kept`
+    // bytes, then writes them from there into the new cell. The temporary cell goes back before the call returns
+    void *working = NULL;
+    const int moved =
+        (kept == 0ULL) ||
+        (platform_device_room_held(kept, place, 1, &working) &&
+         platform_device_movable_spans_ran(cell, 0ULL, (unsigned char *)working, NULL, 0u, kept) &&
+         platform_device_movable_spans_ran(grown, 0ULL, NULL, (const unsigned char *)working, 0u, kept));
+    platform_device_given(working, place);
+    if ((moved == 0) || !platform_device_movable_spans_ran(grown, kept, NULL, NULL, 0u, bytes - kept))
+    {
+        platform_device_movable_given(grown, place);
+        return NULL;
+    }
+    platform_device_movable_given(cell, place);
+    return grown;
+}
+
+// A crossing of a movable cell: the copy engines carry the bytes between the host and a temporary cell of `count`
+// bytes, and the span grid copies them between that cell and the movable cell. The owner at `place` takes the
+// temporary cell and gives it back before the call returns
+extern "C" int platform_device_movable_crossed_into(const void *cell, unsigned long long offset, const void *bytes,
+                                                    unsigned long long count, unsigned int place)
+{
+    void *working = NULL;
+    // Explicit cast takes the bytes of the host as the source of the carry, which the carry only reads
+    const int crossed = platform_device_room_held(count, place, 1, &working) &&
+                        ((count == 0ULL) ||
+                         (platform_device_crossing_carried(1, (void *)bytes, working, count) &&
+                          platform_device_movable_spans_ran(cell, offset, NULL, (const unsigned char *)working, 0u,
+                                                            count)));
+    platform_device_given(working, place);
+    return crossed;
+}
+
+extern "C" int platform_device_movable_crossed_out(void *bytes, const void *cell, unsigned long long offset,
+                                                   unsigned long long count, unsigned int place)
+{
+    void *working = NULL;
+    // Explicit cast takes the address of the device as its bytes
+    const int crossed =
+        platform_device_room_held(count, place, 1, &working) &&
+        ((count == 0ULL) ||
+         (platform_device_movable_spans_ran(cell, offset, (unsigned char *)working, NULL, 0u, count) &&
+          platform_device_crossing_carried(0, bytes, working, count)));
+    platform_device_given(working, place);
+    return crossed;
+}
+
+extern "C" int platform_device_movable_copied_out(void *into, const void *cell, unsigned long long offset,
+                                                  unsigned long long count)
+{
+    // Explicit cast takes the address of the device as its bytes
+    return platform_device_storage_taken() &&
+           platform_device_movable_spans_ran(cell, offset, (unsigned char *)into, NULL, 0u, count);
+}
+
+extern "C" int platform_device_movable_copied_in(const void *cell, unsigned long long offset, const void *from,
+                                                 unsigned long long count)
+{
+    // Explicit cast takes the address of the device as its bytes
+    return platform_device_storage_taken() &&
+           platform_device_movable_spans_ran(cell, offset, NULL, (const unsigned char *)from, 0u, count);
+}
+
+extern "C" int platform_device_movable_filled(const void *cell, unsigned long long offset, unsigned char value,
+                                              unsigned long long count)
+{
+    return platform_device_storage_taken() &&
+           platform_device_movable_spans_ran(cell, offset, NULL, NULL, value, count);
+}
+
+// The crossings of the host and the device go on the copy engines (platform_device_crossing_carried)
+extern "C" int platform_device_crossed_into(void *into, const void *bytes, unsigned long long count)
+{
+    // Explicit cast takes the bytes of the host as the source of the carry, which the carry only reads
+    return platform_device_crossing_carried(1, (void *)bytes, into, count);
+}
+
 extern "C" int platform_device_crossed_out(void *bytes, const void *from, unsigned long long count)
 {
-    if (!platform_device_storage_taken())
-    {
-        return 0;
-    }
-    // the rounds of Crossing/Rounds.lean: each round through the staging region, the grid then the host copy
-    for (unsigned long long at = 0ULL; at < count; at += PLATFORM_DEVICE_STAGE_BYTES)
-    {
-        const unsigned long long left = count - at;
-        const unsigned long long round = (left < PLATFORM_DEVICE_STAGE_BYTES) ? left : PLATFORM_DEVICE_STAGE_BYTES;
-        if (!platform_device_spans_ran(s_stage_device + PLATFORM_DEVICE_STAGE_HEAD, (const unsigned char *)from + at,
-                                       0u, round))
-        {
-            return 0;
-        }
-        // Explicit cast takes the bytes of one round, at max PLATFORM_DEVICE_STAGE_BYTES, which a size_t counts
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (unsigned char *)bytes + at,
-                   .src = s_stage + PLATFORM_DEVICE_STAGE_HEAD, .bytes = (size_t)round);
-    }
-    return 1;
+    // Explicit cast takes the cell of the device as the source of the carry, which the carry only reads
+    return platform_device_crossing_carried(0, bytes, (void *)from, count);
 }
 
 extern "C" int platform_device_filled(void *into, unsigned char value, unsigned long long count)
@@ -1259,6 +1500,50 @@ extern "C" int platform_device_most_i32(const int *in, int *out, unsigned long l
     return ran;
 }
 
+// the tiles of a walk of `count` words, `threads` words to a tile and at most `most` tiles
+static unsigned long long platform_device_tiles(unsigned long long count, unsigned long long threads,
+                                                unsigned long long most)
+{
+    const unsigned long long wanted = (count + (threads - 1ULL)) / threads;
+    return (wanted < most) ? wanted : most;
+}
+
+extern "C" unsigned long long platform_device_scanned_bytes(unsigned long long count, unsigned long long word_bytes)
+{
+    // the cell of the sums of the tiles
+    const unsigned long long tiles =
+        platform_device_tiles(count, PLATFORM_DEVICE_SCAN_THREADS, PLATFORM_DEVICE_SCAN_TILES);
+    return (count == 0ULL) ? 0ULL : platform_cell_bytes(tiles * word_bytes);
+}
+
+extern "C" unsigned long long platform_device_selected_bytes(unsigned long long count)
+{
+    // the cell of the places of the bytes, and the prefix sum of the places that runs while the call holds it
+    return ((count == 0ULL) || (count > 0xFFFFFFFFULL))
+               ? 0ULL
+               : (platform_cell_bytes(count * sizeof(unsigned int)) +
+                  platform_device_scanned_bytes(count, sizeof(unsigned int)));
+}
+
+extern "C" unsigned long long platform_device_sorted_bytes(unsigned long long count)
+{
+    // the cell of the counts of each digit in each run, and the prefix sum of the counts that runs while the call
+    // holds it
+    const unsigned long long counts = (unsigned long long)PLATFORM_DEVICE_SORT_DIGITS * PLATFORM_DEVICE_SORT_RUNS;
+    return ((count < 2ULL) || (count > 0xFFFFFFFFULL))
+               ? 0ULL
+               : (platform_cell_bytes(counts * sizeof(unsigned int)) +
+                  platform_device_scanned_bytes(counts, sizeof(unsigned int)));
+}
+
+extern "C" unsigned long long platform_device_most_bytes(unsigned long long count)
+{
+    // the cell of the maximum of each tile
+    const unsigned long long tiles =
+        platform_device_tiles(count, PLATFORM_DEVICE_MOST_THREADS, PLATFORM_DEVICE_MOST_TILES);
+    return (count == 0ULL) ? 0ULL : platform_cell_bytes(tiles * sizeof(unsigned int));
+}
+
 extern "C" int platform_device_counted(int *count)
 {
     *count = platform_device_storage_taken() ? 1 : 0;
@@ -1274,7 +1559,7 @@ extern "C" unsigned long long platform_device_stage_held(void)
 
 extern "C" int platform_device_facts_read(PlatformDeviceFacts *facts)
 {
-    if (!platform_device_storage_taken())
+    if (!platform_device_probed())
     {
         return 0;
     }
@@ -1338,6 +1623,7 @@ typedef struct
     int (*event_destroyed)(void *);
     int (*event_recorded)(void *, void *);
     int (*event_synchronized)(void *);
+    int (*event_queried)(void *);
     int (*stream_event_waited)(void *, void *, unsigned int);
     int (*copied_into_async)(unsigned long long, const void *, size_t, void *);
     int (*copied_out_async)(void *, unsigned long long, size_t, void *);
@@ -1422,6 +1708,7 @@ static int platform_device_driver_opened(void)
         *(void **)&s_driver.event_destroyed = platform_device_entry(library, "cuEventDestroy_v2");
         *(void **)&s_driver.event_recorded = platform_device_entry(library, "cuEventRecord");
         *(void **)&s_driver.event_synchronized = platform_device_entry(library, "cuEventSynchronize");
+        *(void **)&s_driver.event_queried = platform_device_entry(library, "cuEventQuery");
         *(void **)&s_driver.stream_event_waited = platform_device_entry(library, "cuStreamWaitEvent");
         *(void **)&s_driver.copied_into_async = platform_device_entry(library, "cuMemcpyHtoDAsync_v2");
         *(void **)&s_driver.copied_out_async = platform_device_entry(library, "cuMemcpyDtoHAsync_v2");
@@ -1437,8 +1724,8 @@ static int platform_device_driver_opened(void)
             (s_driver.host_device_pointer != NULL) & (s_driver.host_unregistered != NULL) &
             (s_driver.stream_created != NULL) & (s_driver.event_created != NULL) & (s_driver.event_destroyed != NULL) &
             (s_driver.event_recorded != NULL) & (s_driver.event_synchronized != NULL) &
-            (s_driver.stream_event_waited != NULL) & (s_driver.copied_into_async != NULL) &
-            (s_driver.copied_out_async != NULL);
+            (s_driver.event_queried != NULL) & (s_driver.stream_event_waited != NULL) &
+            (s_driver.copied_into_async != NULL) & (s_driver.copied_out_async != NULL);
         if (!taken || (s_driver.init(0u) != 0) || (s_driver.device_get(&s_driver_device, 0) != 0) ||
             (s_driver.context_retain(&s_driver_context, s_driver_device) != 0))
         {
@@ -1595,7 +1882,12 @@ static int platform_device_host_mapped(void *host, unsigned long long bytes, voi
 static void *s_carry_stream;
 static int s_carry_stream_state;
 
-// 1 where the pool is there and the stream of the copy engines is there, which the first call makes
+// The two marks of a crossing: the end of the launches before it, and the end of its carry. The stream makes them
+static PlatformDeviceMark s_crossing_after;
+static PlatformDeviceMark s_crossing_done;
+
+// 1 where the pool is there and the stream of the copy engines and the marks of a crossing are there, which the first
+// call makes
 static int platform_device_carry_stream_made(void)
 {
     if (!platform_device_storage_taken())
@@ -1605,7 +1897,11 @@ static int platform_device_carry_stream_made(void)
     if (s_carry_stream_state == 0)
     {
         s_carry_stream_state =
-            (s_driver.stream_created(&s_carry_stream, PLATFORM_DEVICE_STREAM_NON_BLOCKING) == 0) ? 1 : -1;
+            ((s_driver.stream_created(&s_carry_stream, PLATFORM_DEVICE_STREAM_NON_BLOCKING) == 0) &&
+             (s_driver.event_created(&s_crossing_after.event, PLATFORM_DEVICE_EVENT_NO_TIME) == 0) &&
+             (s_driver.event_created(&s_crossing_done.event, PLATFORM_DEVICE_EVENT_NO_TIME) == 0))
+                ? 1
+                : -1;
     }
     return s_carry_stream_state == 1;
 }
@@ -1676,6 +1972,8 @@ static void platform_device_closed(void)
     s_program_module = NULL;
     s_carry_stream = NULL;
     s_carry_stream_state = 0;
+    s_crossing_after.event = NULL;
+    s_crossing_done.event = NULL;
 }
 
 extern "C" int platform_device_mark_begun(PlatformDeviceMark *mark)
@@ -1735,6 +2033,66 @@ extern "C" int platform_device_carried_out(void *bytes, const void *from, unsign
     return platform_device_carry_ordered(after) && (done->event != NULL) &&
            (s_driver.copied_out_async(bytes, (unsigned long long)from, (size_t)count, s_carry_stream) == 0) &&
            (s_driver.event_recorded(done->event, s_carry_stream) == 0);
+}
+
+// the status of the driver for a mark that it did not reach yet
+#define PLATFORM_DEVICE_NOT_READY 600
+
+// The wait of the host for the mark `done` of a carry: the mark queried until the driver reached it, with a pause
+// between two queries. 1, or 0 where the wait passes the bound of platform_device_epoch_waited first or the driver
+// gives an error, which the call notes
+static int platform_device_carry_waited(const PlatformDeviceMark *done)
+{
+    const unsigned long long bound_ns = (g_device_wait_ns != 0ULL) ? g_device_wait_ns : PLATFORM_DEVICE_WAIT_NS;
+    embed_atomic_word *const word = platform_device_done_host();
+    EmbedTurnstileBackoff backoff;
+    EMBED_CALL(embed_turnstile_backoff_begin, EmbedTurnstileBackoffBeginCfg, &backoff);
+    for (;;)
+    {
+        const int status = s_driver.event_queried(done->event);
+        if (status == 0)
+        {
+            return 1;
+        }
+        if (status != PLATFORM_DEVICE_NOT_READY)
+        {
+            (void)platform_device_status_recorded(status);
+            // Explicit cast takes the status of the driver, which is not negative, as the count of the note
+            platform_device_noted("the copy engines ended a crossing with the error ", (unsigned long long)status,
+                                  "\n");
+            return 0;
+        }
+        // Explicit cast takes the difference modulo the word, which is correct across a roll of the clock
+        if ((unsigned long long)(embed_word)(embed_clock_ns() - backoff.start_ns) >= bound_ns)
+        {
+            platform_device_noted("the copy engines did not end a crossing within ", bound_ns,
+                                  " ns; a kernel before it failed, or a program that waits longer defines "
+                                  "g_device_wait_ns\n");
+            return 0;
+        }
+        // the pause alone: the driver reaches the mark with no change of the word
+        EMBED_CALL(embed_turnstile_backoff_step, EmbedTurnstileBackoffStepCfg, word,
+                   EMBED_CALL(embed_atomic_word_load, EmbedAtomicWordLoadCfg, word), 0u, &backoff, EMBED_FALSE);
+    }
+}
+
+// A crossing on the copy engines. The carry starts after every launch before the call, and the host waits for its end.
+// The caller can then reuse the bytes of the host, and each launch after the call reads the bytes that it carried in
+static int platform_device_crossing_carried(int into, void *host, void *device, unsigned long long count)
+{
+    if (!platform_device_carry_stream_made())
+    {
+        return 0;
+    }
+    if (count == 0ULL)
+    {
+        return 1;
+    }
+    const int carried =
+        platform_device_marked(&s_crossing_after) &&
+        ((into != 0) ? platform_device_carried_into(device, host, count, &s_crossing_after, &s_crossing_done)
+                     : platform_device_carried_out(host, device, count, &s_crossing_after, &s_crossing_done));
+    return carried && platform_device_carry_waited(&s_crossing_done);
 }
 
 // The versions of the toolkit of the build, which name the libraries of its compiler and its linker
@@ -2259,7 +2617,8 @@ static int platform_device_word_read(int *count, char **words)
 extern "C" int platform_device_chosen(int *count, char **words, int *on_host)
 {
     *on_host = platform_device_word_read(count, words);
-    if (!*on_host && !platform_device_driver())
+    // the choice opens the driver and leaves the pool untaken, so a job declares the pool before its first take
+    if (!*on_host && !platform_device_driver_opened())
     {
         static const char s_none[] = "no device on this machine: run with --host to run the job on the host\n";
         platform_terminal_write(1, s_none, sizeof(s_none) - 1u);
@@ -2277,7 +2636,7 @@ extern "C" int platform_device_required(int *count, char **words)
         platform_terminal_write(1, s_device, sizeof(s_device) - 1u);
         return 0;
     }
-    if (!platform_device_driver())
+    if (!platform_device_driver_opened())
     {
         static const char s_none[] = "no device on this machine: this program runs on the device alone\n";
         platform_terminal_write(1, s_none, sizeof(s_none) - 1u);

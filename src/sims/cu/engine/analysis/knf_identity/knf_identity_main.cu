@@ -300,9 +300,16 @@ int program_main(int count, char **arguments)
              (record.history != NULL) && (record.cloud != NULL) && (record.centerd != NULL) &&
              (moved_record.history != NULL) && (moved_record.cloud != NULL) && (moved_record.centerd != NULL);
     sim_check(&results, ok, "host buffers");
-    ok = ok && sim_job_submit(&results, "knf_identity", count, arguments,
-                              (4ULL * lanes_count * sizeof(unsigned short)) +
-                                  ((history_words + cloud_words + 1ULL) * sizeof(unsigned long long)));
+    // The lanes on the device, beside a render or a projection of the entropy history, the larger of the two. The scene
+    // with its bodies renders with the most cells; the empty scene and the controls take none for bodies
+    const unsigned long long project_extent[4] = {KNF_FRAMES, KNF_SIDE, KNF_SIDE, KNF_SIDE};
+    const unsigned long long render = sim_render_bytes(&scene, 0);
+    const unsigned long long project = entropy_history_project_bytes(project_extent);
+    sim_check(&results, project != 0ULL, "the projection counts its bytes on the device");
+    ok = ok && (project != 0ULL) &&
+         sim_job_submit(&results, "knf_identity", count, arguments,
+                        platform_cell_bytes(lanes_count * sizeof(unsigned short)) +
+                            ((render > project) ? render : project));
     ok = ok && sim_status_check(&results,
                                 !platform_device_room_taken(lanes_count * sizeof(unsigned short),
                                                             platform_place_g_program_owner, 1, (void **)&device_lanes),

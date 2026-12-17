@@ -207,6 +207,14 @@
         "src/platform"
       ]
     },
+    "crossing_theory": {
+      "desc": "The proofs of theory/crossing, built by lake with the theory of MMgr and embedded_types: the carry of the copy engines, the span grid of a movable cell over the movable option of MMgr, and a witness for the hypotheses of each theorem, with no proof left open.",
+      "script": "utils/test/src/platform/crossing_theory_test.sh",
+      "src": [],
+      "tests": [
+        "src/platform"
+      ]
+    },
     "x11_wire": {
       "desc": "The X11 client with no C library against a headless Xvfb of its own and Xlib: every form of DISPLAY as xdpyinfo opens it, a refused cookie, the screen, every key in 14 states and the case of every keysym as Xlib translates them, PutImage read back through xwd, each request with a reply, and keys, motion and buttons sent through XTEST.",
       "script": "utils/test/src/platform/x11_wire_test.sh",
@@ -236,6 +244,23 @@
         "includes/exact_types/integerfloats/double_fields"
       ]
     },
+    "edouble_record": {
+      "desc": "",
+      "script": "utils/test/src/cu/types/integerfloats/edouble/edouble_record_test.sh",
+      "src": [
+        "+<../includes/exact_types/integerfloats/edouble/*>",
+        "+<../includes/exact_types/integers/*>",
+        "+<cu/transpiler/codegen/*>",
+        "+<../includes/parsers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<../includes/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "includes/exact_types/integerfloats/edouble"
+      ]
+    },
     "engine_c": {
       "desc": "The C engine through its CMake, then its graders (test_steer, test_adversarial, test_arm_agreement and the benches) on what it built.",
       "script": "utils/maint/engine/build_engine.sh",
@@ -254,6 +279,22 @@
       ],
       "tests": [
         "includes/exact_types/integers",
+        "includes/exact_types/integers"
+      ]
+    },
+    "exact_record": {
+      "desc": "",
+      "script": "utils/test/src/cu/types/integers/exact_record_test.sh",
+      "src": [
+        "+<../includes/exact_types/integers/*>",
+        "+<cu/transpiler/codegen/*>",
+        "+<../includes/parsers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<../includes/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
         "includes/exact_types/integers"
       ]
     },
@@ -303,6 +344,23 @@
         "src/cu/engine/analysis/period"
       ]
     },
+    "period_record": {
+      "desc": "",
+      "script": "utils/test/src/cu/engine/analysis/period/period_record_test.sh",
+      "src": [
+        "+<cu/engine/analysis/period/*>",
+        "+<../includes/exact_types/integers/*>",
+        "+<cu/transpiler/codegen/*>",
+        "+<../includes/parsers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<../includes/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "src/cu/engine/analysis/period"
+      ]
+    },
     
     
     "qasm": {
@@ -312,6 +370,189 @@
       "tests": [
         "examples/qasm"
       ]
+    },
+    "sim_nbody_lattice": {
+      "desc": "",
+      "script": "src/sims/run.sh",
+      "src": [
+        "+<sims/*>"
+      ],
+      "tests": [
+        "src/sims"
+      ],
+      "env": {
+        "SIM_NAME": "nbody_lattice"
+      }
+    },
+    "sim_knf_identity": {
+      "desc": "",
+      "script": "src/sims/run.sh",
+      "src": [
+        "+<sims/*>"
+      ],
+      "tests": [
+        "src/sims"
+      ],
+      "env": {
+        "SIM_NAME": "knf_identity"
+      }
+    },
+    "sim_noise_floor": {
+      "desc": "",
+      "script": "src/sims/run.sh",
+      "src": [
+        "+<sims/*>"
+      ],
+      "tests": [
+        "src/sims"
+      ],
+      "env": {
+        "SIM_NAME": "noise_floor"
+      }
+    },
+    "sim_noise_terms": {
+      "desc": "",
+      "script": "src/sims/run.sh",
+      "src": [
+        "+<sims/*>"
+      ],
+      "tests": [
+        "src/sims"
+      ],
+      "env": {
+        "SIM_NAME": "noise_terms"
+      }
+    },
+    "sim_noise_root": {
+      "desc": "",
+      "script": "src/sims/run.sh",
+      "src": [
+        "+<sims/*>"
+      ],
+      "tests": [
+        "src/sims"
+      ],
+      "env": {
+        "SIM_NAME": "noise_root"
+      }
+    },
+    "sim_period_power": {
+      "desc": "",
+      "script": "src/sims/run.sh",
+      "src": [
+        "+<sims/*>"
+      ],
+      "tests": [
+        "src/sims"
+      ],
+      "env": {
+        "SIM_NAME": "period_power"
+      }
+    },
+    "sim_root_universal": {
+      "desc": "",
+      "script": "src/sims/run.sh",
+      "src": [
+        "+<sims/*>"
+      ],
+      "tests": [
+        "src/sims"
+      ],
+      "env": {
+        "SIM_NAME": "root_universal"
+      }
+    },
+    "sim_chaitin_omega": {
+      "desc": "",
+      "script": "src/sims/run.sh",
+      "src": [
+        "+<sims/*>"
+      ],
+      "tests": [
+        "src/sims"
+      ],
+      "env": {
+        "SIM_NAME": "chaitin_omega"
+      }
+    },
+    "sim_pi_tower": {
+      "desc": "",
+      "script": "src/sims/run.sh",
+      "src": [
+        "+<sims/*>"
+      ],
+      "tests": [
+        "src/sims"
+      ],
+      "env": {
+        "SIM_NAME": "pi_tower"
+      }
+    },
+    "sim_pi_plane": {
+      "desc": "",
+      "script": "src/sims/run.sh",
+      "src": [
+        "+<sims/*>"
+      ],
+      "tests": [
+        "src/sims"
+      ],
+      "env": {
+        "SIM_NAME": "pi_plane",
+        "SIM_EXACT_LIMBS": "1024"
+      }
+    },
+    "sim_floor_match": {
+      "desc": "",
+      "script": "src/sims/run.sh",
+      "src": [
+        "+<sims/*>"
+      ],
+      "tests": [
+        "src/sims"
+      ],
+      "env": {
+        "SIM_NAME": "floor_match"
+      }
+    },
+    "sim_floor_track": {
+      "desc": "",
+      "script": "src/sims/run.sh",
+      "src": [
+        "+<sims/*>"
+      ],
+      "tests": [
+        "src/sims"
+      ],
+      "env": {
+        "SIM_NAME": "floor_track"
+      }
+    },
+    "sim_fixed_pattern": {
+      "desc": "",
+      "script": "src/sims/run.sh",
+      "src": [
+        "+<sims/*>"
+      ],
+      "tests": [
+        "src/sims"
+      ],
+      "env": {
+        "SIM_NAME": "fixed_pattern"
+      }
+    },
+    "sim_classify_reject_recover": {
+      "desc": "",
+      "script": "src/sims/run.sh",
+      "src": [
+        "+<sims/*>"
+      ],
+      "tests": [
+        "src/sims"
+      ],
+      "env": {
+        "SIM_NAME": "classify_reject_recover"
+      }
     },
     "record_bitwise": {
       "desc": "The record bitwise test, its lanes compiled as PTX; every compiled launch held to the interpreter.",
@@ -805,6 +1046,22 @@
         "CYCLE_RECORD_CHECK": "1",
         "CYCLE_RECORD_REPORT": "1"
       }
+    },
+    "record_sort": {
+      "desc": "",
+      "script": "utils/test/src/cu/engine/analysis/cycle/record_sort_test.sh",
+      "src": [
+        "+<../includes/exact_types/integers/*>",
+        "+<cu/transpiler/codegen/*>",
+        "+<../includes/parsers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<../includes/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "src/cu/engine/analysis/cycle"
+      ]
     },
     "record_order": {
       "desc": "The record order test, its lanes compiled as PTX; every compiled launch held to the interpreter.",

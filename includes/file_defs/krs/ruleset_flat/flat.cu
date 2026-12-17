@@ -594,7 +594,7 @@ static void ruleset_constructs_layout(RulesetCellPlan *plan, RulesetFlatConstruc
         plan, (unsigned long long)flat->placeholder_count + 1ULL, sizeof(unsigned int));
 }
 
-int ruleset_flat_constructs(const Ruleset *rules, RulesetFlatConstructs *flat)
+void ruleset_flat_constructs_counted(const Ruleset *rules, RulesetFlatConstructs *flat)
 {
     const unsigned int forms = rules->schema->form_count;
     flat->form_count = forms;
@@ -614,7 +614,15 @@ int ruleset_flat_constructs(const Ruleset *rules, RulesetFlatConstructs *flat)
     RulesetCellPlan plan = {NULL, 0ULL};
     ruleset_constructs_layout(&plan, flat);
     flat->bytes = plan.used;
-    flat->cell = ruleset_cell_taken(plan.used, PLATFORM_TIER_TEMPORARY);
+    flat->cell = NULL;
+}
+
+int ruleset_flat_constructs(const Ruleset *rules, RulesetFlatConstructs *flat)
+{
+    const unsigned int forms = rules->schema->form_count;
+    ruleset_flat_constructs_counted(rules, flat);
+    RulesetCellPlan plan = {NULL, 0ULL};
+    flat->cell = ruleset_cell_taken(flat->bytes, PLATFORM_TIER_TEMPORARY);
     if (flat->cell == NULL)
     {
         return 0;

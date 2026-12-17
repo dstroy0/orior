@@ -48,12 +48,12 @@ extern "C"
 
     BODY_OVERLAP_EXPORT long body_overlap_run_on_device(const BodyOverlapRequest *args);
 
-    // the device bytes that body_overlap_run allocates over `voxels` with room for `runs` runs. They are the labels and
-    // sign words of both frames, the count and offset of each chunk, and the pairs and lengths of the runs
-    BODY_OVERLAP_EXPORT unsigned long long body_overlap_bytes(unsigned long long voxels, unsigned long long runs);
-
-    // frees the buffers body_overlap_run and body_overlap_run_on_device allocate between calls
-    BODY_OVERLAP_EXPORT void body_overlap_release(void);
+    // The device bytes that one call of body_overlap_run takes over `voxels`, with `runs` runs and `lags` lags. They
+    // are the labels and sign words of both frames, the peaks and steps of the lags, and the count and offset of each
+    // chunk. They are also the pairs and lengths of the runs. Each cell is on the temporary tier, and the call gives
+    // it back before it returns. Each cell counts as platform_cell_bytes counts it
+    BODY_OVERLAP_EXPORT unsigned long long body_overlap_bytes(unsigned long long voxels, unsigned long long runs,
+                                                              unsigned long long lags);
 
 #ifdef __cplusplus
 }

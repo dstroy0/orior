@@ -8,6 +8,38 @@
 
 static unsigned long long s_bitwise_state = 0xB17B15E0A4D5EEDULL;
 
+// The count pass. While it is set, a load or a run on the device takes no cell. It adds what the device would take to
+// the most bytes, and a run on the device gives the records of the host
+static int s_bitwise_counting = 0;
+static unsigned long long s_bitwise_counted = 0ULL;
+
+void bitwise_counting_set(int counting)
+{
+    s_bitwise_counting = counting;
+    s_bitwise_state = 0xB17B15E0A4D5EEDULL;
+}
+
+unsigned long long bitwise_counted(void)
+{
+    return s_bitwise_counted;
+}
+
+static void bitwise_count(unsigned long long bytes)
+{
+    s_bitwise_counted = (bytes > s_bitwise_counted) ? bytes : s_bitwise_counted;
+}
+
+int bitwise_record_loaded(BitwiseLoaded *loaded)
+{
+    if (s_bitwise_counting != 0)
+    {
+        bitwise_count(cycle_record_load_bytes(&loaded->layout));
+        loaded->record = NULL;
+        return 1;
+    }
+    return cycle_record_load(&loaded->layout, &loaded->record, &loaded->error) != CYCLE_ERROR;
+}
+
 unsigned int bitwise_random(void)
 {
     s_bitwise_state ^= s_bitwise_state << 13u;
@@ -73,7 +105,7 @@ int bitwise_load(const BitwiseProgram *program, BitwiseLoaded *loaded)
         keymath_record_release(&loaded->key);
         return 0;
     }
-    if (cycle_record_load(&loaded->layout, &loaded->record, &loaded->error) == CYCLE_ERROR)
+    if (bitwise_record_loaded(loaded) == 0)
     {
         key_schedule_record_release(&loaded->layout);
         keymath_record_release(&loaded->key);
@@ -99,6 +131,21 @@ void bitwise_run(BitwiseLoaded *loaded, const unsigned int *atoms, unsigned int 
     const CycleRecordHostRequest host = {&loaded->layout, {atoms, NULL, NULL}, {count, 0ULL, 0ULL}, NULL, count,
                                          host_out,        &loaded->error};
     *host_ran = cycle_record_run_host(&host) != CYCLE_ERROR;
+    if (s_bitwise_counting != 0)
+    {
+        // the record, the atoms and the records of the run, and the cells of the run
+        bitwise_count(cycle_record_bytes(&loaded->layout) +
+                      platform_cell_bytes((unsigned long long)count * in_limbs * sizeof(unsigned int)) +
+                      platform_cell_bytes((unsigned long long)count * out_limbs * sizeof(unsigned int)) +
+                      cycle_record_run_bytes(out_limbs, count));
+        if (*host_ran != 0)
+        {
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = device_out, .src = host_out,
+                       .bytes = (size_t)count * out_limbs * sizeof(unsigned int));
+        }
+        *device_ran = *host_ran;
+        return;
+    }
     unsigned int *device_atoms = NULL;
     unsigned int *device_record = NULL;
     int ok = (platform_device_room_taken((size_t)count * in_limbs * sizeof(unsigned int),

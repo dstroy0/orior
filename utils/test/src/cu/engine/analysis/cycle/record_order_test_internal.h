@@ -48,12 +48,6 @@
 
 #define ORDER_TEST_HALTS 48u
 
-// the max the test puts on the device at once: the orders' lanes, their four words in and every floor's four words
-// out at no more than 33 bits each
-#define ORDER_TEST_DECLARED                                                                                            \
-    ((unsigned long long)ORDER_TEST_LANES *                                                                            \
-     (ORDER_TEST_WORDS + (((ORDER_TEST_WORDS * ORDER_TEST_FLOORS * 33ULL) + 31ULL) / 32ULL)) * sizeof(unsigned int))
-
 typedef struct
 {
     unsigned long long checks;
@@ -85,6 +79,12 @@ unsigned int order_random(void);
 void order_check(OrderResults *results, int passed, const char *what);
 
 unsigned int order_append(OrderStack *stack, EngineRecordOperation operation, unsigned int left, unsigned int right);
+
+// Sets the count pass of the test, and starts the draws again. In the count pass the loads and the runs on the device
+// take no cell, and the test declares order_counted, the most bytes that one of them would hold at once
+void order_counting_set(int counting);
+
+unsigned long long order_counted(void);
 
 int order_load(const OrderStack *stack, const unsigned int *field_bits, const unsigned int *field_offset,
                unsigned int fields, unsigned int in_limbs, const unsigned int *outputs, unsigned int output_count,

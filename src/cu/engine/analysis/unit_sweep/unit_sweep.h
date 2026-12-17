@@ -38,8 +38,9 @@ extern "C"
     // order, 2 for each spaced pair, and the `bit_length(n - 1)` of a comb
     unsigned long long unit_sweep_bits(const UnitSweepRequest *request);
 
-    // the device bytes of the cells of unit_sweep_residual for the request: its two planes, narrow and wide, and its
-    // two counters
+    // the device bytes unit_sweep_residual takes for the request: its two planes, narrow and wide, and where the request
+    // gives planes, the word that counts the readings past the width. Each is a cell of the device pool as
+    // platform_cell_bytes counts it
     unsigned long long unit_sweep_bytes(const UnitSweepRequest *request);
 
     typedef struct

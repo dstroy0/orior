@@ -281,6 +281,13 @@ long qasm_job_submit(const unsigned char *request, unsigned long long bytes, uns
         return QASM_ERROR;
     }
     *job = NULL;
+    // The declaration sizes the pool of the device, and the call takes the pool before the job requests. The daemon
+    // measures it with the process, so the process holds all that the run needs as it requests
+    if (!QASM_CHECK(platform_device_pool_declared(declared) && platform_device_storage_taken(), &declared, error,
+                    ENGINE_ERROR_RESOURCE))
+    {
+        return QASM_ERROR;
+    }
     PlatformDeviceIdentity properties;
     TesseraJobSubmit submit;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &submit, .bytes = sizeof(submit), .val = 0);
@@ -299,12 +306,10 @@ long qasm_job_submit(const unsigned char *request, unsigned long long bytes, uns
 #if defined(_WIN32)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &submit.luid, .src = properties.luid, .bytes = sizeof(submit.luid));
 #endif
-    submit.declared = declared;
+    // the process already holds its pool, so the run asks for no bytes past what the daemon measures
+    submit.declared = 0ULL;
     submit.grace_microseconds = QASM_JOB_RUNNING_MICROSECONDS;
     submit.sweep_microseconds = QASM_JOB_SWEEP_MICROSECONDS;
-    char override_value[PLATFORM_ENVIRONMENT_PATH_BYTES];
-    submit.override_budget =
-        (platform_environment("TESSERA_OVERRIDE", override_value, sizeof(override_value)) > 0ULL) ? 1u : 0u;
     submit.error = error;
     TesseraTicket ticket;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &ticket, .bytes = sizeof(ticket), .val = 0);
@@ -314,40 +319,6 @@ long qasm_job_submit(const unsigned char *request, unsigned long long bytes, uns
         engine_error_frame(error);
         return QASM_ERROR;
     }
-    if (ticket.over_budget != 0u)
-    {
-        {
-            EngineNote engine_note;
-            engine_note_begun(&engine_note);
-            mmgr_line_put(&engine_note.line, "tessera: the run declares ");
-            mmgr_line_decimal(&engine_note.line, declared, 1u);
-            mmgr_line_put(&engine_note.line, " bytes over its tracked peak of ");
-            mmgr_line_decimal(&engine_note.line, ticket.last_peak, 1u);
-            mmgr_line_put(&engine_note.line, "; TESSERA_OVERRIDE=1 admits it");
-            mmgr_line_ch(&engine_note.line, '\n');
-            engine_note_written(&engine_note);
-        }
-        const int admitted = (tessera_job_wait(client, &ticket, error) == 0L) && (ticket.lost == 0u);
-        if (!admitted)
-        {
-            if (ticket.lost != 0u)
-            {
-                {
-                    EngineNote engine_note;
-                    engine_note_begun(&engine_note);
-                    mmgr_line_put(&engine_note.line,
-                                  "tessera: the run was reserved past its grace time and lost (ticket in ");
-                    mmgr_line_put(&engine_note.line, ticket.lost_path);
-                    mmgr_line_put(&engine_note.line, ")");
-                    mmgr_line_ch(&engine_note.line, '\n');
-                    engine_note_written(&engine_note);
-                }
-                tessera_job_precalc_saved(client, error);
-            }
-            QASM_CHECK(0, client, error, ENGINE_ERROR_RESOURCE);
-            return QASM_ERROR;
-        }
-    }
     QasmJob *const new_job = (QasmJob *)platform_cell_cleared(1u, sizeof(QasmJob), platform_place_g_program_owner, 0);
     if (!QASM_CHECK(new_job != NULL, job, error, ENGINE_ERROR_RESOURCE))
     {
@@ -356,7 +327,7 @@ long qasm_job_submit(const unsigned char *request, unsigned long long bytes, uns
         return QASM_ERROR;
     }
     new_job->client = client;
-    new_job->declared = declared;
+    new_job->declared = ticket.located;
     *job = new_job;
     {
         EngineNote engine_note;
@@ -386,7 +357,7 @@ long qasm_job_release(QasmJob *job, EngineError *error)
         mmgr_line_put(&engine_note.line, "tessera: released, peak ");
         mmgr_line_decimal(&engine_note.line, ticket.last_peak, 1u);
         mmgr_line_put(&engine_note.line, " bytes");
-        mmgr_line_put(&engine_note.line, (ticket.last_peak > job->declared) ? ", more than it declared" : "");
+        mmgr_line_put(&engine_note.line, (ticket.last_peak > job->declared) ? ", more than it held as it requested" : "");
         mmgr_line_ch(&engine_note.line, '\n');
         engine_note_written(&engine_note);
     }

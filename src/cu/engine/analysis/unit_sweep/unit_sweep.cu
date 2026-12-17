@@ -580,8 +580,11 @@ extern "C" unsigned long long unit_sweep_bytes(const UnitSweepRequest *request)
     const unsigned long long wide_bits = unit_sweep_bits(request) - 1ULL;
     const unsigned long long narrow = voxels * ((narrow_bits + 31ULL) / 32ULL) * sizeof(unsigned int);
     const unsigned long long wide = voxels * ((wide_bits + 31ULL) / 32ULL) * sizeof(unsigned int);
-    // the two planes, the flag of the load, and the count of the comparison
-    return narrow + wide + sizeof(unsigned int) + sizeof(unsigned long long);
+    // the two planes, each a cell of the device pool, and where the request gives planes, the word of
+    // unit_sweep_planes_load that counts the readings past the width
+    const unsigned long long over_width =
+        (request->device_planes != NULL) ? platform_cell_bytes(sizeof(unsigned int)) : 0ULL;
+    return platform_cell_bytes(narrow) + platform_cell_bytes(wide) + over_width;
 }
 
 extern "C" long unit_sweep_residual(const UnitSweepRequest *request)
@@ -657,7 +660,7 @@ extern "C" long unit_sweep_residual(const UnitSweepRequest *request)
                                     (unsigned long long)request->depth * request->height * request->width};
     // the caller bounds the voxel count below 2^32: the block count fits unsigned int
     const unsigned int blocks = (unsigned int)((extent.voxels + UNIT_SWEEP_THREADS - 1u) / UNIT_SWEEP_THREADS);
-    // The two planes and the flag of the load are temporary cells of the pool of the device. The call gives them back
+    // The two planes are temporary cells of the pool of the device. The call gives them back
     // last first before it returns, through kernels on the stream after the sweep
     TesseraJobCells cells;
     tessera_job_cells_begun(&cells, platform_place_g_engine_owner);

@@ -588,6 +588,14 @@ void *platform_cell_cleared(unsigned long long count, unsigned long long size, u
     return cell;
 }
 
+unsigned long long platform_cell_bytes(unsigned long long bytes)
+{
+    // the header and the owner word are each one atomic size word, rounded up to the grain of a cell
+    const unsigned long long word = (unsigned long long)mmgr_buf_align_up(sizeof(embed_atomic_usize));
+    const unsigned long long payload = (unsigned long long)mmgr_buf_align_up((size_t)((bytes != 0ULL) ? bytes : 1ULL));
+    return (2ULL * word) + payload;
+}
+
 void platform_cell_released(void *cell, unsigned int place)
 {
     // platform_close gave the pages back, and every cell went with them. A destructor of a static that runs after

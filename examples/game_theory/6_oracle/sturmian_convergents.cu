@@ -825,7 +825,6 @@ int program_main(int argc, char **argv)
     game_release(&word);
     game_release(&gather);
     game_release(&lag);
-    cycle_record_sum_release();
     platform_cell_released(host_index, platform_place_g_program_owner);
     platform_cell_released(host_words, platform_place_g_program_owner);
     platform_cell_released(sums, platform_place_g_program_owner);

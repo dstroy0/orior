@@ -46,26 +46,40 @@ void codegen_device_launched(DeviceArena *memory)
     memory->ok = (memory->ok != 0) && (platform_device_waited());
 }
 
+// the limbs of the one member of the assembly printer, a record
+static const unsigned int s_asm_printer_in_limbs[ENGINE_RECORD_MEMBERS_MAX] = {ASM_PRINTER_RECORD_LIMBS, 0u, 0u};
+
+// the program of the assembly printer, as a build kept it, as the request that the device arranges
+static LayoutRequest asm_printer_program_request(const AsmPrinterProgram *program)
+{
+    LayoutRequest request{};
+    request.steps = program->steps;
+    // the assembly printer's steps are a few hundred, and its fields and tables a handful
+    request.count = program->step_count;
+    request.field_bits = program->field_bits;
+    request.field_offset = program->field_offset;
+    request.fields = ASM_PRINTER_FIELDS;
+    request.members = 1u;
+    request.in_limbs = s_asm_printer_in_limbs;
+    request.outputs = &program->output;
+    request.output_count = 1u;
+    request.tables = program->tables;
+    request.table_count = ASM_PRINTER_PROGRAM_TABLES;
+    request.reuse = 1;
+    return request;
+}
+
+unsigned long long asm_printer_program_bytes(const AsmPrinterProgram *program)
+{
+    const LayoutRequest request = asm_printer_program_request(program);
+    return layout_device_bytes(&request, program->key.arena_capacity);
+}
+
 // the assembly printer, arranged by the device from what a build kept of it, into `text_layout`. The caller gives it
 // back by key_schedule_record_release. The return is 1 where the device arranged it, else 0 and the reason
 int asm_printer_program_device(const AsmPrinterProgram *program, EngineRecordLayout *text_layout, VerbaLinea *error)
 {
-    const AsmPrinterProgram &host_program = *program;
-    const unsigned int in_limbs[ENGINE_RECORD_MEMBERS_MAX] = {ASM_PRINTER_RECORD_LIMBS, 0u, 0u};
-    LayoutRequest request{};
-    request.steps = host_program.steps;
-    // the assembly printer's steps are a few hundred, and its fields and tables a handful
-    request.count = host_program.step_count;
-    request.field_bits = host_program.field_bits;
-    request.field_offset = host_program.field_offset;
-    request.fields = ASM_PRINTER_FIELDS;
-    request.members = 1u;
-    request.in_limbs = in_limbs;
-    request.outputs = &host_program.output;
-    request.output_count = 1u;
-    request.tables = host_program.tables;
-    request.table_count = ASM_PRINTER_PROGRAM_TABLES;
-    request.reuse = 1;
+    const LayoutRequest request = asm_printer_program_request(program);
     char why_text[RULESET_ERROR_BYTES];
     VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
     if (layout_device(&request, text_layout, &why) == 0)

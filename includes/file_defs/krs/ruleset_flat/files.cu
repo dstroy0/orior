@@ -14,14 +14,35 @@ static int ruleset_part_folder(char *folder, size_t bytes)
 
 int ruleset_bytes_read(const char *path, PlatformText *text)
 {
+    const unsigned long long held = platform_text_size(text);
+    const unsigned long long room = (held < RULESET_FILE_MAX) ? (RULESET_FILE_MAX - held) : 0ULL;
+    if (qry_member_run() == NULL)
+    {
+        // With no run, the file is the disk's. The call reads it into a cell of the temporary tier and gives the cell
+        // back after the text takes its bytes. qry_member_file_blob keeps a cell for each read until the process ends,
+        // and a ruleset is read again for each lane
+        unsigned long long bytes = 0ULL;
+        unsigned char *const cell = (platform_file_size(path, &bytes) != 0)
+                                        ? (unsigned char *)platform_cell_taken(bytes + 1ULL,
+                                                                               platform_place_g_program_owner,
+                                                                               PLATFORM_TIER_TEMPORARY)
+                                        : NULL;
+        unsigned long long read = 0ULL;
+        const int whole = (cell != NULL) && platform_file_read(path, cell, bytes, &read);
+        if (whole != 0)
+        {
+            // the same cut as the read of a run below
+            (void)mmgr_line_put_n(&text->line, (const char *)cell, (size_t)((read < room) ? read : room));
+        }
+        platform_cell_released(cell, platform_place_g_program_owner);
+        return whole;
+    }
     const unsigned char *bytes = NULL;
     unsigned long long size = 0ULL;
     if (!qry_member_file_blob(path, &bytes, &size))
     {
         return 0;
     }
-    const unsigned long long held = platform_text_size(text);
-    const unsigned long long room = (held < RULESET_FILE_MAX) ? (RULESET_FILE_MAX - held) : 0ULL;
     // a ruleset that the reader accepts is below RULESET_FILE_MAX characters, which a size_t counts. The code cuts one
     // past it there, and the caller refuses it
     (void)mmgr_line_put_n(&text->line, (const char *)bytes, (size_t)((size < room) ? size : room));

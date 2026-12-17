@@ -69,6 +69,9 @@ typedef struct
 
 static PeriodRecordResident g_period_record;
 
+// 1 while period_record_bytes builds the programs. The build then arranges each program on the host and loads none
+static int s_period_record_arranging = 0;
+
 static void period_program_release(PeriodProgram *program)
 {
     if (program->record != NULL)
@@ -94,7 +97,8 @@ static int period_program_load(const ExactRecordProgram *built, unsigned int mem
     return PERIOD_CHECK(built->failed == 0, built, error, ENGINE_ERROR_RESOURCE) &&
            (keymath_record_encode(&encode) != KEYMATH_ERROR) &&
            (key_schedule_record_layout(&layout) != KEY_SCHEDULE_ERROR) &&
-           (cycle_record_load(&program->layout, &program->record, error) != CYCLE_ERROR);
+           ((s_period_record_arranging != 0) ||
+            (cycle_record_load(&program->layout, &program->record, error) != CYCLE_ERROR));
 }
 
 // [the voxel equals the voxel one lag on, and the pair is where the usable length of the axis holds it]. The place of
@@ -267,15 +271,23 @@ static void period_record_given(PeriodRecordResident *resident)
     resident->voxels = 0ULL;
 }
 
-// the cells grown to contain `voxels`; cells that already contain them stay as they are
-static int period_record_reserve(unsigned long long voxels, EngineError *error)
+// The programs made where they are not, and the cells taken once to contain `voxels`. Cells that already contain them
+// stay as they are. Cells that contain less refuse the call, and nothing is taken again
+extern "C" int period_record_reserve(unsigned long long voxels, EngineError *error)
 {
     PeriodRecordResident *const resident = &g_period_record;
+    if (period_record_make(error) == 0)
+    {
+        return 0;
+    }
     if (voxels <= resident->voxels)
     {
         return 1;
     }
-    period_record_given(resident);
+    if (!PERIOD_CHECK(resident->voxels == 0ULL, &resident->voxels, error, ENGINE_ERROR_RESOURCE))
+    {
+        return 0;
+    }
     unsigned long long bytes[PERIOD_RECORD_SLICES];
     period_record_slices(voxels, bytes);
     unsigned int **cells[PERIOD_RECORD_SLICES];
@@ -298,12 +310,93 @@ extern "C" unsigned long long period_record_reserve_bytes(unsigned long long vox
     }
     unsigned long long bytes[PERIOD_RECORD_SLICES];
     period_record_slices(voxels, bytes);
+    // each slice is a cell with its header and its owner word
     unsigned long long sum = 0ULL;
     for (unsigned int at = 0u; at < PERIOD_RECORD_SLICES; at += 1u)
     {
-        sum += bytes[at];
+        sum += platform_cell_bytes(bytes[at]);
     }
     return sum;
+}
+
+static void period_record_most(unsigned long long *most, unsigned long long bytes)
+{
+    *most = (bytes > *most) ? bytes : *most;
+}
+
+extern "C" unsigned long long period_record_bytes(const PeriodRequest *request, unsigned long long kept)
+{
+    PeriodLattice lattice;
+    unsigned long long voxels = 0ULL;
+    if ((request == NULL) || (period_lattice_fill(request, &lattice, &voxels) == 0) ||
+        (voxels > PERIOD_RECORD_VOXELS_MAX))
+    {
+        return 0ULL;
+    }
+    PeriodRecordResident built;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &built, .bytes = sizeof(built), .val = 0);
+    EngineError error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    s_period_record_arranging = 1;
+    const int ok = period_make_agree(&built, &error) && period_make_key(&built, &error) &&
+                   period_make_read(PERIOD_RECORD_PLACE_BITS, PERIOD_RECORD_KEYED_LIMBS, &built.place, &error) &&
+                   period_make_read(PERIOD_RECORD_VALUE_BITS, 1u, &built.gather, &error);
+    s_period_record_arranging = 0;
+    PeriodProgram *const programs[4] = {&built.agree, &built.key, &built.place, &built.gather};
+    unsigned long long most = 0ULL;
+    // The loads in the order that period_record_make makes them, each beside the records before it. A read after the
+    // first finds the programs made and loads none
+    unsigned long long held = 0ULL;
+    for (unsigned int at = 0u; (ok != 0) && (at < 4u); at += 1u)
+    {
+        if (kept == 0ULL)
+        {
+            period_record_most(&most, held + cycle_record_load_bytes(&programs[at]->layout));
+        }
+        held += cycle_record_bytes(&programs[at]->layout);
+    }
+    held += period_record_reserve_bytes((voxels > kept) ? voxels : kept);
+    period_record_most(&most, held);
+    // Each run, sum and sort beside the records and the cells. The count reads no record, so a stand-in address fills
+    // the addresses that the requests must name
+    const unsigned int *const stand_in = (const unsigned int *)(const void *)&built;
+    unsigned int sum[2] = {0u, 0u};
+    unsigned int order[1] = {0u};
+    for (unsigned int axis = 0u; (ok != 0) && (axis < lattice.rank); axis += 1u)
+    {
+        if (lattice.extent[axis] < 2u)
+        {
+            continue;
+        }
+        // the agreement of lag 1 sweeps the most lanes: on the lanes, and on the shuffled lanes with stride 1
+        const unsigned long long lanes = voxels - 1ULL;
+        const unsigned long long agreed = voxels - lattice.stride[axis];
+        period_record_most(&most, held + cycle_record_run_bytes(built.agree.layout.out_limbs, lanes));
+        const CycleRecordSumRequest total = {stand_in, agreed, agreed, 1u, built.agree_offset, built.agree_bits,
+                                             2u,       sum,    &error};
+        period_record_most(&most, held + cycle_record_sum_bytes(&total));
+        const CycleRecordSumRequest shuffled = {stand_in, lanes, lanes, 1u, built.agree_offset, built.agree_bits,
+                                                2u,       sum,   &error};
+        period_record_most(&most, held + cycle_record_sum_bytes(&shuffled));
+        // the null: the key, the sort of each line, the place and the gather
+        period_record_most(&most, held + cycle_record_run_bytes(built.key.layout.out_limbs, voxels));
+        const CycleRecordSortRequest sort = {stand_in,
+                                             voxels,
+                                             lattice.extent[axis],
+                                             PERIOD_RECORD_KEYED_LIMBS,
+                                             built.key_offset,
+                                             PERIOD_RECORD_KEY_BITS,
+                                             order,
+                                             &error};
+        period_record_most(&most, held + cycle_record_sort_bytes(&sort));
+        period_record_most(&most, held + cycle_record_run_bytes(built.place.layout.out_limbs, voxels));
+        period_record_most(&most, held + cycle_record_run_bytes(built.gather.layout.out_limbs, voxels));
+    }
+    for (unsigned int at = 0u; at < 4u; at += 1u)
+    {
+        period_program_release(programs[at]);
+    }
+    return (ok != 0) ? most : 0ULL;
 }
 
 extern "C" void period_record_release(void)
@@ -435,7 +528,7 @@ static int period_record_open(const PeriodRequest *request, PeriodLattice *latti
         return 0;
     }
     PeriodRecordResident *const resident = &g_period_record;
-    int ok = period_record_make(error) && period_record_reserve(*voxels, error);
+    int ok = period_record_reserve(*voxels, error);
     if (ok != 0)
     {
         const unsigned long long needed = (*voxels + PERIOD_THREADS - 1ULL) / PERIOD_THREADS;

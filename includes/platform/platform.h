@@ -119,6 +119,10 @@ unsigned long long platform_line_out_put(const char *bytes, unsigned long long l
 // cannot meet the bytes [RETURNS OWNERSHIP]
 void *platform_cell_taken(unsigned long long bytes, unsigned int place, int ephemeral);
 
+// The bytes of a pool that a cell of `bytes` takes. That is its header word and its owner word, then its payload
+// rounded up to a word, with one word for a cell of 0. The host pool and the pool of the device both count so
+unsigned long long platform_cell_bytes(unsigned long long bytes);
+
 // a cell given back to the pool by the owner that took it. Nothing goes back where the cell is NULL or after
 // platform_close [TAKES OWNERSHIP]
 void platform_cell_released(void *cell, unsigned int place);

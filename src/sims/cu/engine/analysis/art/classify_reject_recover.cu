@@ -315,7 +315,15 @@ int program_main(int argc, char **argv)
     {
         return sim_close(&results, "classify reject recover");
     }
-    if (!sim_job_submit(&results, "classify_reject_recover", 0, NULL, sizeof(ClassifyWork)))
+    // the most that one call holds on the device: a recover of every period to the frame, the means of the frame's
+    // period, or the consensus of the frame's phases
+    const unsigned long long recover = energy_recover_bytes(CLASSIFY_LENGTH, CLASSIFY_FRAME);
+    const unsigned long long welford = energy_welford_bytes(CLASSIFY_LENGTH, CLASSIFY_FRAME);
+    const unsigned long long consensus = platform_cell_bytes(CLASSIFY_LENGTH * sizeof(long long)) +
+                                         (2ULL * platform_cell_bytes(CLASSIFY_FRAME * sizeof(long long)));
+    unsigned long long declared = (recover > welford) ? recover : welford;
+    declared = (consensus > declared) ? consensus : declared;
+    if (!sim_job_submit(&results, "classify_reject_recover", 0, NULL, declared))
     {
         platform_cell_released(work, (unsigned int)platform_place_g_program_owner);
         return sim_close(&results, "classify reject recover");

@@ -21,6 +21,7 @@ extern void test_a_cell_is_allocated_from_a_pool_emptied_for_a_request(void);
 extern void test_the_pool_is_not_emptied_while_a_cell_is_allocated(void);
 extern void test_the_pool_is_emptied_once_the_cell_is_released(void);
 extern void test_the_owner_table_holds_every_owner_declared_at_its_place(void);
+extern void test_a_cell_takes_from_the_pool_the_bytes_that_platform_cell_bytes_counts(void);
 extern void test_a_take_is_counted_to_its_owner(void);
 extern void test_the_audit_lists_the_owner_with_its_bytes(void);
 extern void test_a_released_cell_comes_off_its_owner(void);
@@ -113,6 +114,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_owner_table_holds_every_owner_declared_at_its_place");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_cell_takes_from_the_pool_the_bytes_that_platform_cell_bytes_counts");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_take_is_counted_to_its_owner");
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_audit_lists_the_owner_with_its_bytes");
@@ -147,17 +150,18 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_pool_is_not_emptied_while_a_cell_is_allocated, "test_the_pool_is_not_emptied_while_a_cell_is_allocated", 87);
   run_test(test_the_pool_is_emptied_once_the_cell_is_released, "test_the_pool_is_emptied_once_the_cell_is_released", 95);
   run_test(test_the_owner_table_holds_every_owner_declared_at_its_place, "test_the_owner_table_holds_every_owner_declared_at_its_place", 102);
-  run_test(test_a_take_is_counted_to_its_owner, "test_a_take_is_counted_to_its_owner", 111);
-  run_test(test_the_audit_lists_the_owner_with_its_bytes, "test_the_audit_lists_the_owner_with_its_bytes", 120);
-  run_test(test_a_released_cell_comes_off_its_owner, "test_a_released_cell_comes_off_its_owner", 133);
-  run_test(test_a_cell_answers_the_owner_it_counts_to, "test_a_cell_answers_the_owner_it_counts_to", 140);
-  run_test(test_a_take_past_the_pool_is_refused_and_counts_nothing, "test_a_take_past_the_pool_is_refused_and_counts_nothing", 148);
-  run_test(test_a_grown_line_holds_a_long_text_whole, "test_a_grown_line_holds_a_long_text_whole", 155);
-  run_test(test_a_grown_line_fills_at_the_max_it_is_given, "test_a_grown_line_fills_at_the_max_it_is_given", 186);
-  run_test(test_a_grown_line_begun_over_again_holds_its_cell_at_the_size_it_grew_to, "test_a_grown_line_begun_over_again_holds_its_cell_at_the_size_it_grew_to", 206);
-  run_test(test_an_owners_usage_is_the_pools_bytes_its_peak_and_a_zero_and_the_reports_run_outside_a_run, "test_an_owners_usage_is_the_pools_bytes_its_peak_and_a_zero_and_the_reports_run_outside_a_run", 222);
-  run_test(test_a_span_of_a_text_reads_and_takes_new_bytes_in_its_cell_and_its_stage_with_no_copy_of_the_whole, "test_a_span_of_a_text_reads_and_takes_new_bytes_in_its_cell_and_its_stage_with_no_copy_of_the_whole", 247);
-  run_test(test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes, "test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes", 297);
+  run_test(test_a_cell_takes_from_the_pool_the_bytes_that_platform_cell_bytes_counts, "test_a_cell_takes_from_the_pool_the_bytes_that_platform_cell_bytes_counts", 111);
+  run_test(test_a_take_is_counted_to_its_owner, "test_a_take_is_counted_to_its_owner", 127);
+  run_test(test_the_audit_lists_the_owner_with_its_bytes, "test_the_audit_lists_the_owner_with_its_bytes", 136);
+  run_test(test_a_released_cell_comes_off_its_owner, "test_a_released_cell_comes_off_its_owner", 149);
+  run_test(test_a_cell_answers_the_owner_it_counts_to, "test_a_cell_answers_the_owner_it_counts_to", 156);
+  run_test(test_a_take_past_the_pool_is_refused_and_counts_nothing, "test_a_take_past_the_pool_is_refused_and_counts_nothing", 164);
+  run_test(test_a_grown_line_holds_a_long_text_whole, "test_a_grown_line_holds_a_long_text_whole", 171);
+  run_test(test_a_grown_line_fills_at_the_max_it_is_given, "test_a_grown_line_fills_at_the_max_it_is_given", 202);
+  run_test(test_a_grown_line_begun_over_again_holds_its_cell_at_the_size_it_grew_to, "test_a_grown_line_begun_over_again_holds_its_cell_at_the_size_it_grew_to", 222);
+  run_test(test_an_owners_usage_is_the_pools_bytes_its_peak_and_a_zero_and_the_reports_run_outside_a_run, "test_an_owners_usage_is_the_pools_bytes_its_peak_and_a_zero_and_the_reports_run_outside_a_run", 238);
+  run_test(test_a_span_of_a_text_reads_and_takes_new_bytes_in_its_cell_and_its_stage_with_no_copy_of_the_whole, "test_a_span_of_a_text_reads_and_takes_new_bytes_in_its_cell_and_its_stage_with_no_copy_of_the_whole", 263);
+  run_test(test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes, "test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes", 313);
 
   return UNITY_END();
 }

@@ -516,7 +516,6 @@ int program_main(int count, char **arguments)
     sim_open(&results, line_buffer);
     mmgr_line_put(&results.line, "  the two towers as record floors focused from a ruleset, read against tower_lift and"
                                  " tower_lower's kernels and a host oracle\n");
-    int ok = sim_job_submit(&results, "record_tower_test", count, arguments, TOWER_TEST_DECLARED);
     unsigned long long max = 1ULL;
     for (unsigned int block = 0u; block < TOWER_TEST_BLOCKS; block += 1u)
     {
@@ -524,6 +523,21 @@ int program_main(int count, char **arguments)
         const unsigned long long lanes = extent[0] * extent[1] * extent[2] * extent[3];
         max = (lanes > max) ? lanes : max;
     }
+    // The count pass runs the blocks on the host first, and the job declares the most that the device holds at once.
+    // Its line has no buffer, so it writes nothing, and its checks stay apart from the run's
+    SimResults counting = results;
+    counting.line = mmgr_line_over(NULL, 0u);
+    tower_test_counting_set(1, max * sizeof(unsigned short), max);
+    for (unsigned int block = 0u; block < TOWER_TEST_BLOCKS; block += 1u)
+    {
+        tower_test_block(&counting, s_tower_test_extent[block], NULL);
+    }
+    tower_test_counting_set(0, 0ULL, 0ULL);
+    int ok = sim_job_submit(&results, "record_tower_test", count, arguments, tower_test_counted());
+    // the tower's cells, taken once for the largest block before the blocks run
+    EngineError reserve_error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &reserve_error, .bytes = sizeof(reserve_error), .val = 0);
+    ok = ok && tower_reserve(max, 0u, &reserve_error);
     unsigned short *device_volume = NULL;
     ok = ok && sim_status_check(&results,
                                 !platform_device_room_taken((size_t)max * sizeof(unsigned short),

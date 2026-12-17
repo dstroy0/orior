@@ -148,9 +148,6 @@ extern "C" long noise_crosstalk_volume(const unsigned short *volume, const unsig
     return 0L;
 }
 
-// the charge pass's sums over one series: sum I over the voxel-frames, then sum d^2 over the frame differences
-#define NOISE_CHARGE_SUMS 2u
-
 // One thread a voxel: its frames summed, and its frame differences squared and summed.
 PLATFORM_DEVICE_KERNEL(noise_charge_kernel, const unsigned short *lanes, unsigned long long frames,
                        unsigned long long voxels, unsigned long long *sums)

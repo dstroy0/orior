@@ -82,7 +82,11 @@ void root_program_draw(RootProgram *program, unsigned int floors, unsigned long 
 void root_program_place(RootProgram *program, unsigned int bits, unsigned int first, unsigned int last,
                         unsigned long long key);
 
-int root_volume_open(SimResults *results, RootVolume *volume, const unsigned long long extent[4]);
+// the scene, the lanes and the floors of a volume of `extent`, which take no cell
+void root_volume_shaped(RootVolume *volume, const unsigned long long extent[4]);
+
+// the host lanes and the device lanes of a volume that root_volume_shaped shaped
+int root_volume_open(SimResults *results, RootVolume *volume);
 
 void root_volume_close(RootVolume *volume);
 

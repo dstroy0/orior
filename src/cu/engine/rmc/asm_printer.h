@@ -124,6 +124,9 @@ struct AsmPrinterRuleset
     unsigned int hash_word;
     unsigned int header_part;
     unsigned int target_numbers[4];
+    // the steps that the core met the build with, after the capacities before it filled. The device build takes the
+    // same capacities, and its count of bytes comes from this
+    unsigned int step_capacity;
 };
 
 // the same, as the layout of the records reads it, with its lists where the layout runs. They are in host memory for
@@ -350,5 +353,11 @@ AsmPrinterLists asm_printer_lists(const AsmPrinterRuleset *text_rules);
 // it ran, with its text on `text`, else 0 with the reason on `error_message`
 int asm_printer_host(const AsmPrinterRuleset *text_rules, const MachineInstr *items, unsigned long long count,
                      PlatformText *text, VerbaLinea *error_message);
+
+// the records that the host oracle arranges from the `count` items at `items`, into `*records`, and the sum of their
+// lanes, into `*lanes`. The device arranges the same records, and the count of its memory comes from these. The return
+// is 1, else 0 with the reason on `error_message`
+int asm_printer_counted(const AsmPrinterRuleset *text_rules, const MachineInstr *items, unsigned long long count,
+                        unsigned long long *records, unsigned long long *lanes, VerbaLinea *error_message);
 
 #endif

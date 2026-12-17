@@ -46,6 +46,31 @@ extern "C"
 
     long engine_record_sweep(const EngineRecordSweep *request);
 
+    // The device bytes of a record of a program before it loads, each cell as platform_cell_bytes counts it. They come
+    // from the encode and the layout of the host for the same program:
+    //
+    // - `held`: the persistent cells that the record holds from its load to its release (cycle_record_bytes).
+    // - `encode`: the most bytes that engine_record_encode holds at once, the cells of the record among them. That is
+    //   the layout of the device, then the record with the lane that its load writes on the device.
+    // - `out_limbs`, `members`, `in_limbs`: the sizes of the record, which engine_record_sweep_bytes reads.
+    typedef struct
+    {
+        unsigned long long held;
+        unsigned long long encode;
+        unsigned int out_limbs;
+        unsigned int members;
+        unsigned int in_limbs[ENGINE_RECORD_MEMBERS_MAX];
+    } EngineRecordBytes;
+
+    // the device bytes of a record of `request` into `bytes`. ENGINE_ERROR where the host does not encode or lay out
+    // the program, as engine_record_encode would refuse it
+    long engine_record_bytes(const EngineRecordRequest *request, EngineRecordBytes *bytes, EngineError *error);
+
+    // The device bytes of a sweep of `request` over a record of `record`, each cell as platform_cell_bytes counts it.
+    // They are the records, each member that no member before it shares, the index, and the cells of the run. The call
+    // does not read request->record
+    unsigned long long engine_record_sweep_bytes(const EngineRecordBytes *record, const EngineRecordSweep *request);
+
     long engine_record_host(const EngineRecordRequest *request, const EngineRecordSweep *sweep);
 
     long engine_residual(const EngineResidualRequest *request, const unsigned int **device_residual);
@@ -58,14 +83,19 @@ extern "C"
     // request. Then the check where the engine proves it, and the planes of the unit sweep where the sweep runs
     unsigned long long engine_residual_bytes(const EngineResidualRequest *request);
 
+    // The lanes, the residual and the check of engine_residual_bytes, taken once for the request. engine_residual takes
+    // them at its own request where nothing holds them. A job of several requests calls this first, with its widest
+    // request. A later request that needs more than the cells contain is refused, and nothing is taken again. 0, or
+    // ENGINE_ERROR with request->error set
+    long engine_residual_reserve(const EngineResidualRequest *request);
+
     // frees what the engine allocates on the device between calls:
     //
     // - the lanes, residual and key of the residual, and the residual of the planes
     // - the planes of the unit sweep, and the buffers of the max tree
-    // - the pools of the tower and of compression, and the run and sum scratch of the cycle
+    // - the pools of the tower and of compression
     //
-    // A job calls it before it releases, with body_overlap_release where it ran an overlap. It allocates no device
-    // bytes of its own after
+    // A job calls it before it releases. It allocates no device bytes of its own after
     void engine_resident_release(void);
 
     typedef struct

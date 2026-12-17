@@ -761,3 +761,102 @@ int cycle_record_compile(const EngineRecordLayout *layout, CycleRecord *record, 
     record->places = source_places;
     return 1;
 }
+
+// The most bytes of the pool that cycle_codegen_on_device holds at once for the lane of `layout` in the ruleset `file`,
+// under `header` for `target`. The host builds what the device builds: the lane, its forms, and the assembly printer
+// with its records. 0 where the host does not write the lane, or the device wrote it before in this process
+static unsigned long long cycle_codegen_bytes(const char *file, const TargetInfo *target, const char *header,
+                                              const EngineRecordLayout *layout)
+{
+    CodeGenerator *const generator = code_generator(file);
+    const Ruleset *const rules = (generator != NULL) ? generator->ruleset(0) : NULL;
+    if ((rules == NULL) || (header[0] == '\0'))
+    {
+        return 0ULL;
+    }
+    unsigned int places = 0u;
+    unsigned int live = 0u;
+    PlatformText text;
+    platform_text_begun(&text, CYCLE_LANE_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    const int wrote = generator->program(layout, target, header, &text, &places, &live);
+    const int before =
+        (wrote != 0) && cycle_codegen_written_before(platform_text_bytes(&text), platform_text_size(&text));
+    platform_text_ended(&text);
+    if ((wrote == 0) || (before != 0))
+    {
+        return 0ULL;
+    }
+    // the forms of the lane as program() wrote them, and their counts in the parts that the device takes them by
+    PlatformArray items;
+    platform_array_begun(&items, sizeof(MachineInstr), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    const ScheduleModel *const model = generator->program_schedule_model();
+    ScheduleReport schedule_report{};
+    const int decided = (model != NULL)
+                            ? generator->decided(layout, *model, &schedule_report, &places, &items)
+                            : generator->decided(layout, &places, &items);
+    const CodegenCounts counts = generator->lane_counts();
+    // the assembly printer as the host builds it, and the records of the forms
+    AsmPrinterRuleset text_rules;
+    char error_text[RULESET_ERROR_BYTES];
+    VerbaLinea error = mmgr_line_over(error_text, sizeof(error_text));
+    const int built = (decided != 0) && asm_printer_ruleset_build(rules, target, header, &text_rules, &error);
+    unsigned long long records = 0ULL;
+    unsigned long long lanes = 0ULL;
+    const int counted = (built != 0) && asm_printer_counted(&text_rules, (const MachineInstr *)items.cell,
+                                                            items.count, &records, &lanes, &error);
+    (void)mmgr_line_finish(&error);
+    platform_array_ended(&items);
+    // the read of the ruleset, the build of the assembly printer and the lane, each in arenas of their own
+    unsigned long long bytes = ruleset_read_device_bytes(rules, rules->path);
+    if (built != 0)
+    {
+        const unsigned long long printer = asm_printer_ruleset_device_bytes(rules, target, header, &text_rules);
+        bytes = (printer > bytes) ? printer : bytes;
+    }
+    if (counted != 0)
+    {
+        // the device loads the program of the assembly printer one depth down, as cycle_codegen_on_device does. Its
+        // record runs compiled above the depth of the printer's own lane, and on the interpreter at that depth
+        const EngineRecordLayout *const printer = &text_rules.program.layout;
+        s_cycle_codegen_depth += 1;
+        const unsigned long long printer_load = cycle_record_load_bytes(printer);
+        const unsigned long long printer_run = (s_cycle_codegen_depth < CYCLE_CODEGEN_OWN_LANE)
+                                                   ? cycle_record_run_bytes(printer->out_limbs, lanes)
+                                                   : 0ULL;
+        s_cycle_codegen_depth -= 1;
+        const unsigned long long lane = codegen_device_lane_bytes(layout, &text_rules, &counts,
+                                                                  (model != NULL) ? 1 : 0, records, lanes,
+                                                                  printer_load, printer_run);
+        bytes = (lane > bytes) ? lane : bytes;
+    }
+    if (built != 0)
+    {
+        asm_printer_ruleset_release(&text_rules);
+    }
+    return bytes;
+}
+
+extern "C" unsigned long long cycle_record_compile_bytes(const EngineRecordLayout *layout)
+{
+    // the route of cycle_record_compile, for a program that the device does not write in its own lane
+    const int lto = cycle_environment_set("CYCLE_RECORD_LTO");
+    PlatformDeviceFacts facts;
+    const int known = platform_device_facts_read(&facts);
+    if ((cycle_environment_set("CYCLE_RECORD_INTERPRET") != 0) || (s_cycle_codegen_depth >= CYCLE_CODEGEN_OWN_LANE) ||
+        (platform_device_compiler_opened() == NULL) || (platform_device_linker_opened() == NULL) || (known == 0))
+    {
+        return 0ULL;
+    }
+    const int major = (int)facts.major;
+    const int minor = (int)facts.minor;
+    const TargetInfo target = cycle_target_info(cycle_target(major, minor, lto, 0));
+    // the PTX first, then the C source, which the device writes as well where the PTX does not load
+    const int host = cycle_environment_set("CYCLE_RECORD_HOST_C");
+    unsigned long long bytes = 0ULL;
+    if ((lto == 0) && (host == 0) && (cycle_environment_set("CYCLE_RECORD_NVRTC") == 0))
+    {
+        bytes = cycle_codegen_bytes("ptx.krs", &target, cycle_ptx_header(major, minor, 0), layout);
+    }
+    const unsigned long long source = cycle_codegen_bytes("c.krs", &target, target.prelude, layout);
+    return (source > bytes) ? source : bytes;
+}

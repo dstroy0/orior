@@ -246,6 +246,18 @@ static inline int sim_render(SimResults *results, const SimScene *scene, const S
     return ok;
 }
 
+// The bytes of the pool of the device that sim_render takes for `scene`, each cell as platform_cell_bytes counts it.
+// `truth` is 1 where the call takes a `host_truth`. The cells stay until the render returns
+static inline unsigned long long sim_render_bytes(const SimScene *scene, int truth)
+{
+    const unsigned long long truth_words = scene->frames * scene->bodies * SIM_TRUTH_FIELDS;
+    unsigned long long bytes = platform_cell_bytes(sizeof(unsigned long long));
+    bytes += (scene->bodies != 0u) ? platform_cell_bytes(scene->bodies * sizeof(SimBody)) : 0ULL;
+    bytes += ((truth != 0) && (truth_words != 0ULL)) ? platform_cell_bytes(truth_words * sizeof(unsigned long long))
+                                                     : 0ULL;
+    return bytes;
+}
+
 static inline void sim_truth_host(const SimScene *scene, unsigned long long *truth)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = truth,

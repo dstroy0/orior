@@ -278,37 +278,32 @@ static void period_slices(unsigned long long voxels, unsigned long long entries,
     bytes[2] = voxels * sizeof(unsigned short);
 }
 
-// The cells grown to contain `voxels` and `entries`. Cells that already contain both stay as they are. Grown cells
-// contain the max of each that a call asks so far. Extents that take turns thus grow them once. The cells are
-// persistent cells of the pool of the device, which the process holds to its end
-int period_reserve(unsigned long long voxels, unsigned long long entries, EngineError *error)
+// The cells taken once to contain `voxels` and `entries`. Cells that already contain both stay as they are. Cells that
+// contain less refuse the call, and nothing is taken again. The cells are persistent cells of the pool of the device,
+// which the process holds to its end
+extern "C" int period_reserve(unsigned long long voxels, unsigned long long entries, EngineError *error)
 {
     PeriodResident *const resident = &g_period_resident;
     if ((voxels <= resident->voxels) && (entries <= resident->entries))
     {
         return 1;
     }
-    const unsigned long long max_voxels = (voxels > resident->voxels) ? voxels : resident->voxels;
-    const unsigned long long max_entries = (entries > resident->entries) ? entries : resident->entries;
+    if (!PERIOD_CHECK(resident->voxels == 0ULL, &resident->voxels, error, ENGINE_ERROR_RESOURCE))
+    {
+        return 0;
+    }
     void **const cells[PERIOD_SLICES] = {(void **)&resident->histogram, (void **)&resident->agreement,
                                          (void **)&resident->shuffled};
-    for (unsigned int at = PERIOD_SLICES; at > 0u; at -= 1u)
-    {
-        tessera_job_given(*cells[at - 1u], PERIOD_PLACE);
-        *cells[at - 1u] = NULL;
-    }
-    resident->voxels = 0ULL;
-    resident->entries = 0ULL;
     unsigned long long bytes[PERIOD_SLICES];
-    period_slices(max_voxels, max_entries, bytes);
+    period_slices(voxels, entries, bytes);
     int ok = 1;
     for (unsigned int at = 0u; (ok != 0) && (at < PERIOD_SLICES); at += 1u)
     {
         ok = PERIOD_CHECK(tessera_job_persistent_taken(bytes[at], PERIOD_PLACE, cells[at]), cells[at], error,
                           ENGINE_ERROR_RESOURCE);
     }
-    resident->voxels = (ok != 0) ? max_voxels : 0ULL;
-    resident->entries = (ok != 0) ? max_entries : 0ULL;
+    resident->voxels = (ok != 0) ? voxels : 0ULL;
+    resident->entries = (ok != 0) ? entries : 0ULL;
     return ok;
 }
 
@@ -321,10 +316,11 @@ extern "C" unsigned long long period_reserve_bytes(unsigned long long voxels, un
     // the agreement's slice contains one entry at the least, as the calls size it
     unsigned long long bytes[PERIOD_SLICES];
     period_slices(voxels, (entries != 0ULL) ? entries : 1ULL, bytes);
+    // each slice is a cell with its header and its owner word
     unsigned long long sum = 0ULL;
     for (unsigned int at = 0u; at < PERIOD_SLICES; at += 1u)
     {
-        sum += bytes[at];
+        sum += platform_cell_bytes(bytes[at]);
     }
     return sum;
 }

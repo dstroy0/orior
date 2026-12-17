@@ -152,6 +152,10 @@ void ruleset_store(const RulesetCoreRead *read, const char *text, Ruleset *rules
 // 1, or 0 where the pool cannot meet the bytes
 int ruleset_flat_constructs(const Ruleset *rules, RulesetFlatConstructs *flat);
 
+// the counts of `flat` and the bytes of its one cell for `rules`, as ruleset_flat_constructs sizes them, with no cell
+// taken
+void ruleset_flat_constructs_counted(const Ruleset *rules, RulesetFlatConstructs *flat);
+
 // the lists of `flat` pointed at by `arranged` at the same offsets from `base`, a cell of `flat->bytes`
 void ruleset_flat_constructs_at(const RulesetFlatConstructs *flat, unsigned char *base, RulesetCoreScratch *arranged);
 

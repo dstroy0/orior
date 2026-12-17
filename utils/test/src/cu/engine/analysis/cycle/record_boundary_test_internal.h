@@ -74,10 +74,6 @@
 
 #define BOUNDARY_TEST_COUNT_RANGE 3u
 
-// the max the test puts on the device at once: the counted tower's 2^20 lanes at w = 2, under 8 words a lane
-#define BOUNDARY_TEST_DECLARED                                                                                         \
-    ((1ULL << (BOUNDARY_TEST_COUNT_SAMPLES * (2u + BOUNDARY_TEST_COUNT_RANGE))) * 8ULL * sizeof(unsigned int))
-
 // the identity by null permutation: lanes drawn for each class, and the keyed shuffles drawn of each
 #define BOUNDARY_TEST_IDENTITY_BASES 256u
 
@@ -152,6 +148,12 @@ int boundary_row_range(const long long (*matrix)[BOUNDARY_TEST_SAMPLES], unsigne
 
 int boundary_encode(const BoundaryProgram *program, unsigned int count, unsigned int fields, EngineRecordKey *key,
                     EngineError *error);
+
+// Sets the count pass of the test. In the count pass the loads and the runs on the device take no cell, and the test
+// declares boundary_counted, the most bytes that one of them would hold at once
+void boundary_counting_set(int counting);
+
+unsigned long long boundary_counted(void);
 
 int boundary_load(const BoundaryProgram *program, unsigned int fields, BoundaryLoaded *loaded);
 

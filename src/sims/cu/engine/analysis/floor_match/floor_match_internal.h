@@ -62,14 +62,6 @@ static_assert((MATCH_FLOOR_VALUES % MATCH_WORD_BITS) == 0ULL, "floor 2 fills who
 
 static_assert((MATCH_FLOOR_VALUES % MATCH_THREADS) == 0ULL, "the plane kernel's blocks are whole warps");
 
-// what the sim puts on the device at once: the frame, the two kept coefficient arrays of the tower, floor 2, and the
-// planes. Then the queries, and the match word and reads of each query for every plane word
-#define MATCH_DECLARED                                                                                                 \
-    ((MATCH_SAMPLES * sizeof(unsigned short)) + (2ULL * MATCH_SAMPLES * sizeof(int)) +                                 \
-     (MATCH_FLOOR_VALUES * sizeof(unsigned short)) + (MATCH_BITS * MATCH_WORDS * sizeof(unsigned int)) +               \
-     (MATCH_QUERIES * sizeof(unsigned int)) +                                                                          \
-     ((unsigned long long)MATCH_QUERIES * MATCH_WORDS * (sizeof(unsigned int) + sizeof(unsigned char))))
-
 void match_floor_host(const unsigned short *lanes, long long *work, long long *before, long long *floor_values);
 
 int match_floor_engine(SimResults *results, const unsigned short *device_lanes, int *crystal, int *corner,

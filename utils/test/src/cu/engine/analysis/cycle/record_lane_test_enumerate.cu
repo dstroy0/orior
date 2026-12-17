@@ -418,6 +418,66 @@ static void lane_indexed(LaneResults *results)
 // the pool of the test. The scale search checks 2^24 lanes, and each record array of the check takes 64 MiB
 extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 30u;
 
+static void lane_most(unsigned long long *most, unsigned long long bytes)
+{
+    *most = (bytes > *most) ? bytes : *most;
+}
+
+// The most bytes that the four parts hold on the device at once, counted from the layouts of the host. Each part gives
+// back all it took before the next begins. The return is 0 where a program does not arrange
+static unsigned long long lane_declared(void)
+{
+    LaneProgram program;
+    LaneSearch search;
+    LaneLoaded all;
+    LaneLoaded hit;
+    lane_search_build(&program, 1, &search);
+    if (lane_arranged(&program, &all) == 0)
+    {
+        return 0ULL;
+    }
+    lane_search_build(&program, 0, &search);
+    if (lane_arranged(&program, &hit) == 0)
+    {
+        lane_arranged_release(&all);
+        return 0ULL;
+    }
+    const unsigned long long shared = platform_cell_bytes(LANE_TEST_SHARED_LIMBS * sizeof(unsigned int));
+    const unsigned long long all_record = cycle_record_bytes(&all.layout);
+    const unsigned int all_limbs = all.layout.out_limbs;
+    unsigned long long most = 0ULL;
+    // the enumeration: the interpreted load, the compiled load beside it, and then both records with the shared
+    // record and two arrays of records while a sweep or a latch runs
+    lane_most(&most, lane_load_bytes(&all, 1));
+    lane_most(&most, all_record + lane_load_bytes(&all, 0));
+    const unsigned long long enumerated =
+        (2ULL * all_record) + shared + (2ULL * platform_cell_bytes(LANE_TEST_LANES * all_limbs * sizeof(unsigned int)));
+    lane_most(&most, enumerated + cycle_record_run_bytes(all_limbs, LANE_TEST_LANES));
+    lane_most(&most, enumerated + cycle_record_latch_bytes());
+    // the scale: the load, and then the record with the shared record and the records of every lane
+    lane_most(&most, lane_load_bytes(&hit, 0));
+    const unsigned long long scaled =
+        cycle_record_bytes(&hit.layout) + shared +
+        platform_cell_bytes(LANE_TEST_SCALE_LANES * hit.layout.out_limbs * sizeof(unsigned int));
+    lane_most(&most, scaled + cycle_record_run_bytes(hit.layout.out_limbs, LANE_TEST_SCALE_LANES));
+    lane_most(&most, scaled + cycle_record_latch_bytes());
+    // the edges: the records and a latch
+    lane_most(&most, platform_cell_bytes(LANE_TEST_EDGE_LANES * LANE_TEST_EDGE_LIMBS * sizeof(unsigned int)) +
+                         cycle_record_latch_bytes());
+    // the indexed run: the load, and then the record with the members, the index and the records
+    lane_most(&most, lane_load_bytes(&all, 0));
+    const unsigned long long indexed =
+        all_record +
+        platform_cell_bytes((unsigned long long)LANE_TEST_INDEXED_LANES * LANE_TEST_SHARED_LIMBS *
+                            sizeof(unsigned int)) +
+        platform_cell_bytes((unsigned long long)LANE_TEST_INDEXED_LANES * sizeof(unsigned int)) +
+        platform_cell_bytes((unsigned long long)LANE_TEST_INDEXED_LANES * all_limbs * sizeof(unsigned int));
+    lane_most(&most, indexed + cycle_record_run_bytes(all_limbs, LANE_TEST_INDEXED_LANES));
+    lane_arranged_release(&hit);
+    lane_arranged_release(&all);
+    return most;
+}
+
 int program_main(int count, char **arguments)
 {
     LaneResults results;
@@ -433,7 +493,8 @@ int program_main(int count, char **arguments)
     char job_capacity[SIM_LINE_CAPACITY];
     SimResults job;
     sim_open(&job, job_capacity);
-    const int admitted = sim_job_submit(&job, "record_lane_test", count, arguments, LANE_TEST_DECLARED);
+    const unsigned long long declared = lane_declared();
+    const int admitted = (declared != 0ULL) && sim_job_submit(&job, "record_lane_test", count, arguments, declared);
     if (admitted != 0)
     {
         lane_enumerate(&results);

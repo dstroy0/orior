@@ -365,6 +365,7 @@ static unsigned long long knee_file_bytes(const char *path)
     return (end > 0LL) ? (unsigned long long)end : 0ULL;
 }
 
+static unsigned long long knee_allocation_bytes(unsigned long long bytes);
 
 // a series' crystal, lowered and proved against its seal, as one job. The job allocates the pools of the tower and the
 // coder, the coder's stream, and the seal's chunk offsets, stream and leaves. The stream is at max the
@@ -380,9 +381,9 @@ static unsigned short *knee_load(const KneeSeries *series, EngineSignum *root, E
     // the stream is at max the bits of the file, and each chunk of the seal is COMPRESSION_CONTEXT_CHUNK_BITS of it
     const unsigned long long chunks =
         ((file_bytes * 8ULL) + COMPRESSION_CONTEXT_CHUNK_BITS - 1ULL) / COMPRESSION_CONTEXT_CHUNK_BITS;
-    const unsigned long long stream = (file_bytes + sizeof(unsigned int));
-    const unsigned long long seal = (chunks * sizeof(unsigned long long)) + stream +
-                                    (chunks * sizeof(EngineSignum));
+    const unsigned long long stream = knee_allocation_bytes(file_bytes + sizeof(unsigned int));
+    const unsigned long long seal = knee_allocation_bytes(chunks * sizeof(unsigned long long)) + stream +
+                                    knee_allocation_bytes(chunks * sizeof(EngineSignum));
     if (file_bytes == 0ULL)
     {
         {
@@ -438,11 +439,17 @@ static unsigned short *knee_load(const KneeSeries *series, EngineSignum *root, E
     return volume;
 }
 
-// the device bytes of one period call on this shape: the cell of the lanes, and the cells of the period for them
+static unsigned long long knee_allocation_bytes(unsigned long long bytes)
+{
+    return platform_cell_bytes(bytes);
+}
+
+// the device bytes of one period call on this shape. The lanes have a cell of their own. The pool of the period holds
+// that many voxels and lags
 static unsigned long long knee_period_bytes(const unsigned long long shape[KNEE_RANK])
 {
     const unsigned long long voxels = shape[0] * shape[1] * shape[2];
-    return (voxels * sizeof(unsigned short)) +
+    return knee_allocation_bytes(voxels * sizeof(unsigned short)) +
            period_reserve_bytes(voxels, period_agreement_entries(KNEE_RANK, shape));
 }
 
@@ -888,7 +895,7 @@ static int knee_ingest(int argc, char **argv)
         const unsigned long long started_at = knee_now_microseconds();
         const int read = good;
         good = good && knee_job_submit("knee ingest", shape,
-                                       (lanes * sizeof(unsigned short)) +
+                                       knee_allocation_bytes(lanes * sizeof(unsigned short)) +
                                            tower_reserve_bytes(lanes),
                                        &job);
         // the device's daemon takes no job from a later series either. The ingest stops, and a rerun resumes from the
@@ -1272,7 +1279,7 @@ static int knee_flatten(int argc, char **argv)
     const unsigned long long shape[KNEE_RANK] = {largest, 0ULL, 0ULL};
     KneeJob job;
     if (!knee_job_submit("knee flatten", shape,
-                         (largest * sizeof(unsigned short)) + tower_reserve_bytes(largest),
+                         knee_allocation_bytes(largest * sizeof(unsigned short)) + tower_reserve_bytes(largest),
                          &job))
     {
         return 1;
@@ -2742,8 +2749,9 @@ static int knee_ladder_write(const char *dir, const char *name, const MaxTreeLay
 #define KNEE_LADDER_ROOM_BODIES 20ULL
 #define KNEE_LADDER_ROOM_RUNS 450ULL
 
-// the bytes that the residual's key and a verdict program occupy on the device: eight pages of 2 MiB
-#define KNEE_LADDER_PROGRAM_BYTES (8ULL * (2ULL << 20u))
+// the cells the residual's key and a verdict program occupy on the device at most, and the payload of each at most
+#define KNEE_LADDER_PROGRAM_CELLS 8ULL
+#define KNEE_LADDER_PROGRAM_CELL_BYTES (2ULL << 20u)
 
 // the series that a ladder leaves for the slabs to cut: its ladder occupies more device bytes whole than a series may
 // take
@@ -2776,23 +2784,37 @@ static unsigned long long knee_ladder_bytes(const EngineResidualRequest *widest,
     {
         return 0ULL;
     }
-    const unsigned long long packed = ((room->bodies + 1ULL) * limbs * sizeof(unsigned int));
+    const unsigned long long packed = knee_allocation_bytes((room->bodies + 1ULL) * limbs * sizeof(unsigned int));
     const unsigned long long tree = max_tree_objects_bytes((size_t)voxels, (size_t)room->bodies);
     const unsigned long long verdicts =
         packed + (KNEE_LADDER_MEMBERS * packed) +
-        (room->bodies * KNEE_LADDER_MEMBERS * sizeof(unsigned int));
-    const unsigned long long overlap = body_overlap_bytes(voxels, room->runs);
+        knee_allocation_bytes(room->bodies * KNEE_LADDER_MEMBERS * sizeof(unsigned int));
+    // the link of two rungs gives the overlap no lags
+    const unsigned long long overlap = body_overlap_bytes(voxels, room->runs, 0ULL);
     return (tree == 0ULL) ? 0ULL
                           : (engine_residual_bytes(widest) + tree + packed + verdicts + overlap +
-                             KNEE_LADDER_PROGRAM_BYTES);
+                             (KNEE_LADDER_PROGRAM_CELLS * platform_cell_bytes(KNEE_LADDER_PROGRAM_CELL_BYTES)));
 }
 
-// the engine's buffers and the overlap's go with the job: the process allocates nothing on the device between jobs
+// the engine's buffers go with the job: the process allocates nothing on the device between jobs. The overlap holds
+// no cell past its call
 static int knee_ladder_release(unsigned long long declared, KneeJob *job)
 {
     engine_resident_release();
-    body_overlap_release();
     return (declared == 0ULL) || knee_job_release("knee ladder", job);
+}
+
+// The engine's lanes, residual and check for the widest rung, and the max tree's cells for the room's bodies, each
+// taken once right after the job is taken. A rung that counts more than the room is refused, and the ladder requests
+// again. The overlap takes its cells in each call. 1, or 0 where the pool cannot meet them
+static int knee_ladder_reserve(const EngineResidualRequest *widest, unsigned long long voxels, const KneeRoom *room)
+{
+    EngineError error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EngineResidualRequest reserved = *widest;
+    reserved.error = &error;
+    return (engine_residual_reserve(&reserved) == 0L) &&
+           max_tree_objects_reserve((size_t)voxels, (size_t)room->bodies, &error);
 }
 
 // rung k smooths and takes the background at n = 2^(k + 1) on the finest axis (knee_rung_orders). It is a difference of
@@ -2870,6 +2892,12 @@ static int knee_ladder_series(const KneeSeries *series, const KneeSpacing *spaci
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &job, .bytes = sizeof(job), .val = 0);
     if ((declared != 0ULL) && !knee_job_submit("knee ladder", shape, declared, &job))
     {
+        platform_cell_released(volume, platform_place_g_program_owner);
+        return 0;
+    }
+    if ((declared != 0ULL) && !knee_ladder_reserve(&widest, voxels, &room))
+    {
+        (void)knee_ladder_release(declared, &job);
         platform_cell_released(volume, platform_place_g_program_owner);
         return 0;
     }
@@ -2958,6 +2986,14 @@ static int knee_ladder_series(const KneeSeries *series, const KneeSpacing *spaci
             if (!series_ok)
             {
                 ended = left_whole ? "the room it counted is past what a series may take" : "its job was not taken";
+                ok = 0;
+                break;
+            }
+            if (!knee_ladder_reserve(&widest, voxels, &room))
+            {
+                (void)knee_ladder_release(declared, &job);
+                declared = 0ULL;
+                ended = "the engine's cells were not taken";
                 ok = 0;
                 break;
             }

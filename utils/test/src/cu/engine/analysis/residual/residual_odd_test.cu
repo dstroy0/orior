@@ -40,11 +40,6 @@
 
 #define ODD_TEST_TYPES 4ULL
 
-// the max the test puts on the device at once: the volume, the key's lanes, the sweep's lanes, the sweep's narrow and
-// wide planes and the key's scratch, each at max ENGINE_RESIDUAL_LIMBS a voxel
-#define ODD_TEST_DECLARED                                                                                              \
-    ((unsigned long long)ODD_TEST_VOXELS_MAX * ((6ULL * ENGINE_RESIDUAL_LIMBS) + 1ULL) * sizeof(unsigned int))
-
 static const unsigned int ODD_TEST_EXTENT[ODD_TEST_EXTENTS][ENGINE_AXES] = {
     {1u, 1u, 1u}, {3u, 1u, 7u}, {5u, 9u, 11u}, {4u, 6u, 5u}, {2u, 8u, 3u}};
 
@@ -119,6 +114,31 @@ typedef struct
     unsigned int *key_out;
     unsigned int *sweep_out;
 } OddTestDevice;
+
+// The count pass. While it is set, the crossings, the key runs and the unit sweeps take no cell of the device. They
+// add what the device would take to the most bytes. The pass reads no answer, so the runs and the sweeps give none
+static int s_odd_counting = 0;
+static unsigned long long s_odd_counted = 0ULL;
+
+// the bytes that the test holds on the device beside a run: the volume and the two arrays of lanes
+static unsigned long long odd_test_held(void)
+{
+    const unsigned long long lane_words = (unsigned long long)ODD_TEST_VOXELS_MAX * ENGINE_RESIDUAL_LIMBS;
+    return platform_cell_bytes((unsigned long long)ODD_TEST_VOXELS_MAX * sizeof(unsigned short)) +
+           (2ULL * platform_cell_bytes(lane_words * sizeof(unsigned int)));
+}
+
+static void odd_test_count(unsigned long long bytes)
+{
+    s_odd_counted = (bytes > s_odd_counted) ? bytes : s_odd_counted;
+}
+
+// the host's volume of `voxels` crossed into the device's. 1 in the count pass, which crosses nothing
+static int odd_test_placed(const OddTestDevice *device, const unsigned short *volume, unsigned int voxels)
+{
+    return (s_odd_counting != 0) ||
+           platform_device_crossed_into(device->volume, volume, (size_t)voxels * sizeof(unsigned short));
+}
 
 typedef struct
 {
@@ -338,15 +358,25 @@ static int odd_test_key(const unsigned int *extent, const OddTestOrders *orders,
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &layout, .bytes = sizeof(layout), .val = 0);
     ok = ok && (key_schedule_layout(&math, &layout, &error) != KEY_SCHEDULE_ERROR);
     keymath_key_release(&math);
-    CycleKey *key = NULL;
-    ok = ok && (cycle_key_load(&layout, &key, &error) != CYCLE_ERROR);
-    key_schedule_release(&layout);
     Atom atom;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &atom, .bytes = sizeof(atom), .val = 0);
     atom.lanes = device->volume;
     atom.depth = extent[0];
     atom.height = extent[1];
     atom.width = extent[2];
+    if (s_odd_counting != 0)
+    {
+        // the key held while its run takes its own cells
+        if (ok != 0)
+        {
+            odd_test_count(odd_test_held() + cycle_key_bytes(&layout) + cycle_run_bytes(&layout, &atom, 1ULL));
+        }
+        key_schedule_release(&layout);
+        return 0;
+    }
+    CycleKey *key = NULL;
+    ok = ok && (cycle_key_load(&layout, &key, &error) != CYCLE_ERROR);
+    key_schedule_release(&layout);
     const CycleRunRequest run = {key, &atom, 1ULL, ENGINE_RESIDUAL_LIMBS, device->key_out, &error};
     ok = ok && (cycle_run(&run) == 1L) && odd_test_read(device->key_out, extent[0] * extent[1] * extent[2], host);
     cycle_key_release(key);
@@ -374,6 +404,11 @@ static int odd_test_sweep(const unsigned int *extent, const OddTestOrders *order
     request.limbs = ENGINE_RESIDUAL_LIMBS;
     request.device_out = device->sweep_out;
     request.error = &error;
+    if (s_odd_counting != 0)
+    {
+        odd_test_count(odd_test_held() + unit_sweep_bytes(&request));
+        return 0;
+    }
     return (unit_sweep_residual(&request) == 0L) &&
            odd_test_read(device->sweep_out, extent[0] * extent[1] * extent[2], host);
 }
@@ -400,8 +435,7 @@ static void odd_test_case(SimResults *results, const unsigned int *extent, unsig
         counts->nonzero += (host->expected[voxel] != 0LL) ? 1ULL : 0ULL;
     }
     counts->lanes += voxels;
-    const int placed =
-        (platform_device_crossed_into(device->volume, host->volume, (size_t)voxels * sizeof(unsigned short)));
+    const int placed = odd_test_placed(device, host->volume, voxels);
     const int keyed = placed && odd_test_key(extent, &set, device, host);
     sim_check(results, keyed, "the key is encoded from the residual's program and run");
     const unsigned long long key_differ = keyed ? odd_test_differ(host, voxels) : voxels;
@@ -500,8 +534,7 @@ static void odd_test_period(SimResults *results, const OddTestDevice *device, Od
             // a value of at max 16 bits narrows to unsigned short exactly
             host->volume[voxel] = (unsigned short)PERIOD_TEST_VALUES[voxel % period];
         }
-        const int placed =
-            (platform_device_crossed_into(device->volume, host->volume, (size_t)extent[2] * sizeof(unsigned short)));
+        const int placed = odd_test_placed(device, host->volume, extent[2]);
         const unsigned int combed[ENGINE_AXES] = {0u, 0u, period};
         const unsigned int bare[ENGINE_AXES] = {0u, 0u, 0u};
         const unsigned int taps = period + background[2];
@@ -591,16 +624,44 @@ static void odd_test_errors(SimResults *results, const OddTestDevice *device)
               "an odd background order errors on the unit sweeps, a request error from unit_sweep");
 }
 
+// every order set over every extent, and then the period
+static void odd_test_cases(SimResults *results, const OddTestDevice *device, OddTestHost *host)
+{
+    for (unsigned int orders = 0u; orders < ODD_TEST_ORDER_SETS; orders += 1u)
+    {
+        OddTestResults counts;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &counts, .bytes = sizeof(counts), .val = 0);
+        for (unsigned int extent = 0u; extent < ODD_TEST_EXTENTS; extent += 1u)
+        {
+            const unsigned long long key = 0x0DD5ULL + ((unsigned long long)orders * ODD_TEST_EXTENTS) + extent;
+            odd_test_case(results, ODD_TEST_EXTENT[extent], orders, key, device, host, &counts);
+        }
+        sim_check(results, counts.nonzero != 0ULL, "the residuals compared are not all zero");
+        odd_test_report(results, orders, &counts);
+    }
+    odd_test_period(results, device, host);
+}
+
 int program_main(int count, char **arguments)
 {
     char line_buffer[SIM_LINE_CAPACITY];
     SimResults results;
     sim_open(&results, line_buffer);
-    const int admitted = sim_job_submit(&results, "residual_odd_test", count, arguments, ODD_TEST_DECLARED);
     OddTestHost *const host =
         (OddTestHost *)platform_cell_taken(sizeof(OddTestHost), platform_place_g_program_owner, 0);
     OddTestDevice device;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &device, .bytes = sizeof(device), .val = 0);
+    // The count pass runs the orders and the period on the host first, and the job declares the most that the device
+    // holds at once. Its line has no buffer, so it writes nothing, and its checks stay apart from the run's
+    SimResults counting = results;
+    counting.line = mmgr_line_over(NULL, 0u);
+    s_odd_counting = 1;
+    if (host != NULL)
+    {
+        odd_test_cases(&counting, &device, host);
+    }
+    s_odd_counting = 0;
+    const int admitted = sim_job_submit(&results, "residual_odd_test", count, arguments, s_odd_counted);
     const size_t lane_words = (size_t)ODD_TEST_VOXELS_MAX * ENGINE_RESIDUAL_LIMBS;
     const int passed = (admitted != 0) && (host != NULL) &&
                        (platform_device_room_taken((size_t)ODD_TEST_VOXELS_MAX * sizeof(unsigned short),
@@ -613,21 +674,9 @@ int program_main(int count, char **arguments)
     {
         sim_check(&results, passed, "the test's buffers are allocated on the host and the device");
     }
-    for (unsigned int orders = 0u; passed && (orders < ODD_TEST_ORDER_SETS); orders += 1u)
-    {
-        OddTestResults counts;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &counts, .bytes = sizeof(counts), .val = 0);
-        for (unsigned int extent = 0u; extent < ODD_TEST_EXTENTS; extent += 1u)
-        {
-            const unsigned long long key = 0x0DD5ULL + ((unsigned long long)orders * ODD_TEST_EXTENTS) + extent;
-            odd_test_case(&results, ODD_TEST_EXTENT[extent], orders, key, &device, host, &counts);
-        }
-        sim_check(&results, counts.nonzero != 0ULL, "the residuals compared are not all zero");
-        odd_test_report(&results, orders, &counts);
-    }
     if (passed)
     {
-        odd_test_period(&results, &device, host);
+        odd_test_cases(&results, &device, host);
         odd_test_errors(&results, &device);
     }
     if (admitted != 0)

@@ -254,10 +254,9 @@ int program_main(int argc, char **argv)
     sim_check(&results, omega_fate_of("01000101101010000101101010", 1000000u, 4096u) == OMEGA_DIVERGES,
               "(x x x)(x x x) is proven to grow forever: it returns at its own head");
 
-    // a run on the device is one tessera job. The kernel's run declares the count table it copies there, and the
-    // engine's run its first round's pool. The daemon measures the buffers each grows to and records that peak under
-    // the run's arguments
-    const unsigned long long declared = (on_engine != 0) ? omega_engine_declared(&counts) : sizeof(counts.count);
+    // a run on the device is one tessera job. The kernel's run declares what it holds at once, and the engine's run its
+    // first round's pool
+    const unsigned long long declared = (on_engine != 0) ? omega_engine_declared(&counts) : omega_device_bytes(&counts);
     if (((on_engine != 0) || (on_device != 0)) && !sim_job_submit(&results, "chaitin_omega", argc, argv, declared))
     {
         return sim_close(&results, "chaitin_omega");

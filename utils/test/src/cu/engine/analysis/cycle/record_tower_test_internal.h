@@ -37,9 +37,6 @@
 
 #define TOWER_TEST_SAMPLE_BITS 16u
 
-// the device stores one volume for the kernels and one program's records at a time, far below this
-#define TOWER_TEST_DECLARED (16ULL << 20u)
-
 // the 5/3 as tower.h states it: the highs less floor((x_2j + x_(2j+2)) / 2), the lows plus floor((d_(j-1) + d_j + 2) /
 // 4)
 static const TowerLiftingStep s_tower_test_five_three[2] = {{TOWER_BAND_HIGH, -1, 2u, {0, 1}, {1, 1}, 0u, 1u},
@@ -93,6 +90,14 @@ static inline unsigned int *tower_test_words(unsigned long long count)
 
 void tower_test_oracle(const unsigned long long extent[4], const TowerLiftingStep *rules, unsigned int rule_count,
                        long long *values, int inverse);
+
+// The count pass on or off. `volume` is the bytes of the room of the kernels' volume, and `lanes` the lanes that the
+// test reserves the tower's cells for. The call sets the draws back to their seed, so that the pass and the run draw
+// the same values
+void tower_test_counting_set(int counting, unsigned long long volume, unsigned long long lanes);
+
+// the most bytes that the count pass found the test holds on the device at once
+unsigned long long tower_test_counted(void);
 
 int tower_test_load(const TowerTestSteps *steps, const unsigned int *outputs, unsigned int output_count,
                     const unsigned int *field_bits, unsigned int fields, TowerTestLoaded *loaded);

@@ -121,6 +121,9 @@ extern "C"
         EngineRecordTable *table;
         unsigned int *table_values;
         unsigned long long table_word_count;
+        // the terms of the arena of the encode that met the program, after the arenas before it filled. The device
+        // encode takes the same arenas, and its count of bytes comes from this
+        unsigned long long arena_capacity;
     } EngineRecordKey;
 
     typedef struct

@@ -145,15 +145,19 @@ int program_main(int count, char **arguments)
     char line_buffer[SIM_LINE_CAPACITY];
     SimResults results;
     sim_open(&results, line_buffer);
-    // the max the test places on the device at once: the lanes of one volume, beside the cells of the period for the
-    // largest volume and the max agreement entries
-    const unsigned long long declared =
-        (TEST_VOXELS_MAX * sizeof(unsigned short)) + period_reserve_bytes(TEST_VOXELS_MAX, TEST_ENTRIES_MAX);
+    // The max the test places on the device at once: the period pool, taken once for the largest volume and the max
+    // agreement entries, and beside it the lanes of the largest volume. The lanes of the error cases are fewer
+    const unsigned long long declared = platform_cell_bytes(TEST_VOXELS_MAX * sizeof(unsigned short)) +
+                                        period_reserve_bytes(TEST_VOXELS_MAX, TEST_ENTRIES_MAX);
     const int admitted = sim_job_submit(&results, "period_test", count, arguments, declared);
     if (admitted == 0)
     {
         return sim_close(&results, "period test");
     }
+    EngineError reserve_error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &reserve_error, .bytes = sizeof(reserve_error), .val = 0);
+    sim_check(&results, period_reserve(TEST_VOXELS_MAX, TEST_ENTRIES_MAX, &reserve_error),
+              "the test reserves the period pool once, at its largest volume");
 
     static unsigned short line_volume[4096];
     for (unsigned int at = 0u; at < 4096u; at += 1u)
@@ -329,7 +333,9 @@ int program_main(int count, char **arguments)
     sim_check(&results, period_reserve_bytes(0ULL, 1ULL) == 0ULL, "a pool for no voxels is 0 bytes");
     sim_check(&results, period_reserve_bytes(0x100000000ULL, 1ULL) == 0ULL,
               "a pool for 2^32 voxels, which the calls error, is 0 bytes");
-    sim_check(&results, period_reserve_bytes(TEST_VOXELS_MAX, TEST_ENTRIES_MAX) == (528ULL << 10u),
-              "the test's largest cells are 528 KiB");
+    // the three cells: the values of 256 KiB, the agreement of 16 KiB and the lanes of 256 KiB, each with 16 bytes of
+    // header and owner word
+    sim_check(&results, period_reserve_bytes(TEST_VOXELS_MAX, TEST_ENTRIES_MAX) == ((528ULL << 10u) + 48ULL),
+              "the test's largest pool is its three cells of 528 KiB and their 48 bytes of headers");
     return sim_close(&results, "period test");
 }

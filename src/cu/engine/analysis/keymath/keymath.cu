@@ -521,6 +521,7 @@ extern "C" long keymath_record_encode(const KeymathRecordRequest *request)
         encoding.arena.terms = (KeymathCoreTerm *)arena.cell;
         encoding.arena.capacity = capacity;
         ok = room && keymath_core_record_encode(&encoding);
+        request->key->arena_capacity = capacity;
         capacity *= 2ULL;
     } while (room && (ok == 0) && (encoding.end == KEYMATH_CORE_FULL));
     platform_array_ended(&arena);

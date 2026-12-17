@@ -71,17 +71,6 @@
 
 #define LANE_TEST_THRESHOLDS 6u
 
-// the small allocations beside the records, each on its own page of the device's allocator: a shared record, the
-// latch's word, and each loaded program's steps, error count, block and counters. The first run's peak passed the
-// records alone by one 2 MiB page
-#define LANE_TEST_SMALL_BYTES (8ULL << 20u)
-
-// the max the test puts on the device at once: the scale run's records, a limb a lane, with the edge records and the
-// small allocations beside
-#define LANE_TEST_DECLARED                                                                                             \
-    ((LANE_TEST_SCALE_LANES * sizeof(unsigned int)) +                                                                  \
-     (LANE_TEST_EDGE_LANES * LANE_TEST_EDGE_LIMBS * sizeof(unsigned int)) + LANE_TEST_SMALL_BYTES)
-
 typedef struct
 {
     unsigned long long checks;
@@ -123,6 +112,16 @@ void lane_print(LaneResults *results, unsigned long long lane);
 void lane_search_build(LaneProgram *program, int write_all, LaneSearch *search);
 
 int lane_load(const LaneProgram *program, int interpret, LaneLoaded *loaded);
+
+// the program encoded and arranged on the host as lane_load does it, with no load. The return is 1 where both pass.
+// lane_arranged_release gives back the key and the layout
+int lane_arranged(const LaneProgram *program, LaneLoaded *loaded);
+
+void lane_arranged_release(LaneLoaded *loaded);
+
+// the bytes of the pool of the device that lane_load holds at once for the arranged program, on the interpreter where
+// `interpret`, as cycle_record_load_bytes counts them
+unsigned long long lane_load_bytes(const LaneLoaded *loaded, int interpret);
 
 void lane_free(LaneLoaded *loaded);
 

@@ -432,7 +432,8 @@ static const RulesetSchema *code_generator_schema(const char *file)
 #define CODE_GENERATOR_CLAIM_BYTES (1ULL << 30u)
 
 CodeGenerator::CodeGenerator(const char *file)
-    : Target(code_generator_schema(file)), clocked_model(NULL), register_file(0u), unit_written(1)
+    : Target(code_generator_schema(file)), clocked_model(NULL), register_file(0u), unit_written(1),
+      decided_counts{0ULL, 0ULL, 0ULL, 0ULL, 0u}
 {
     platform_text_begun(&claim_lines, CODE_GENERATOR_CLAIM_BYTES, platform_place_g_program_owner,
                         PLATFORM_TIER_MOVABLE);
@@ -722,6 +723,8 @@ int CodeGenerator::decide(const EngineRecordLayout *layout, const ScheduleModel 
         // a 64-bit temporary takes two words
         decision.step_words[at] = lane.temps + (2u * lane.wides);
     }
+    // the loops that the steps wrote, which the device counts by a scan of the loops of each step
+    const unsigned int step_loops = lane.loops;
     // the lane calls nothing; it uses places in shared memory only where its ruleset gives shared 1
     *places =
         (code_generator_text_order(rules->shared, "1", PLATFORM_TEXT_TO_TERMINATOR) == 0) ? layout->file_limbs : 0u;
@@ -780,6 +783,15 @@ int CodeGenerator::decide(const EngineRecordLayout *layout, const ScheduleModel 
         ok = code_generator_appended(items, &decision.parts[parts[part]]);
     }
     *live = (ok != 0) ? code_generator_live_max(&program, decision.step_words, decision.atom_last, atoms) : 0u;
+    decided_counts.head = decision.parts[CODE_GENERATOR_NOTED].count + 1ULL +
+                          decision.parts[CODE_GENERATOR_OPENING_LANE].count +
+                          decision.parts[CODE_GENERATOR_DECLARATIONS].count;
+    decided_counts.body = decision.parts[CODE_GENERATOR_OPENED].count + decision.parts[CODE_GENERATOR_STEPPED].count +
+                          decision.parts[CODE_GENERATOR_CLOSED].count;
+    decided_counts.scheduled = (model != NULL) ? decision.parts[CODE_GENERATOR_BODY].count : 0ULL;
+    decided_counts.last =
+        decision.parts[CODE_GENERATOR_BODY_OPEN].count + decision.parts[CODE_GENERATOR_ENDING].count;
+    decided_counts.loops = step_loops;
     code_generator_decision_ended(&decision);
     return ((ok != 0) && (*live != 0u)) ? 1 : 0;
 }
@@ -886,6 +898,11 @@ int CodeGenerator::lane(const EngineRecordLayout *layout, const TargetInfo *targ
 const char *CodeGenerator::register_claims(void)
 {
     return platform_text_bytes(&claim_lines);
+}
+
+CodegenCounts CodeGenerator::lane_counts(void) const
+{
+    return decided_counts;
 }
 
 // each form's cost by its name in the model, and the model's cost for a form it does not name

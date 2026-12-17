@@ -179,15 +179,17 @@ extern "C" void tower_resident_release(void)
     resident->edge_entries = 0u;
 }
 
-// the edge table, a persistent cell of the pool of the device that grows to the most entries that a call puts
+// The edge table, a persistent cell of the pool of the device, taken once to contain `entries`. A table that contains
+// less refuses the call, and nothing is taken again
 int tower_edge_reserve(unsigned int entries, EngineError *error)
 {
     TowerResident *const resident = &g_tower_resident;
     if ((size_t)entries > resident->edge_entries)
     {
-        tessera_job_given(resident->edge_table, TOWER_PLACE);
-        resident->edge_table = NULL;
-        resident->edge_entries = 0u;
+        if (!TOWER_CHECK(resident->edge_entries == 0u, &resident->edge_entries, error, ENGINE_ERROR_RESOURCE))
+        {
+            return 0;
+        }
         void *cell = NULL;
         if (TOWER_CHECK(
                 tessera_job_persistent_taken((unsigned long long)entries * sizeof(unsigned int), TOWER_PLACE, &cell),

@@ -207,6 +207,50 @@ int ruleset_read_device(Ruleset *rules, const char *path, VerbaLinea *error)
     return 1;
 }
 
+unsigned long long ruleset_read_device_bytes(const Ruleset *rules, const char *path)
+{
+    // the file as the read reads it, for its count of characters
+    PlatformText file_text;
+    ruleset_text_begun(&file_text);
+    char error_text[RULESET_ERROR_BYTES];
+    VerbaLinea error = mmgr_line_over(error_text, sizeof(error_text));
+    const int read_whole = ruleset_text(rules->schema, path, &file_text, &error);
+    (void)mmgr_line_finish(&error);
+    // ruleset_text holds a ruleset below RULESET_FILE_MAX characters
+    const unsigned int text_length = (unsigned int)platform_text_size(&file_text);
+    platform_text_ended(&file_text);
+    if (read_whole == 0)
+    {
+        return 0ULL;
+    }
+    // the takes of ruleset_read_device, in its order, each held until the call gives the arena back: the schema, the
+    // file, the memory of the read and the read
+    RulesetCoreRead sized{};
+    RulesetCellPlan schema_plan = {NULL, 0ULL};
+    ruleset_flat_layout(rules->schema, &schema_plan, &sized.schema);
+    sized.text_length = text_length;
+    ruleset_capacities(text_length, &sized);
+    RulesetCellPlan memory_plan = {NULL, 0ULL};
+    ruleset_memory_layout(&memory_plan, &sized);
+    return codegen_device_take_bytes<unsigned char>(schema_plan.used) +
+           codegen_device_take_bytes<unsigned char>(text_length) +
+           codegen_device_take_bytes<unsigned char>(memory_plan.used) + codegen_device_take_bytes<RulesetCoreRead>(1ULL);
+}
+
+unsigned long long ruleset_scratch_device_bytes(const Ruleset *rules)
+{
+    // the takes of ruleset_scratch_device, in its order, each held until the call gives the arena back
+    const unsigned long long forms = rules->schema->form_count;
+    RulesetFlatConstructs flat;
+    ruleset_flat_constructs_counted(rules, &flat);
+    return codegen_device_take_bytes<unsigned char>(flat.bytes) +
+           codegen_device_take_bytes<unsigned int>((4ULL * forms) + 1ULL) +
+           codegen_device_take_bytes<unsigned char>(forms + 1ULL) +
+           codegen_device_take_bytes<RulesetCoreFrame>(forms + 1ULL) +
+           (2ULL * codegen_device_take_bytes<unsigned int>((unsigned long long)flat.argument_count + 1ULL)) +
+           codegen_device_take_bytes<RulesetCoreScratch>(1ULL);
+}
+
 int ruleset_scratch_device(const Ruleset *rules, const unsigned int *banks, AsmPrinterWords *scratch, VerbaLinea *error)
 {
     const unsigned int forms = rules->schema->form_count;
@@ -280,6 +324,19 @@ int ruleset_scratch_device(const Ruleset *rules, const unsigned int *banks, AsmP
     scratch->count = 0ULL;
     mmgr_line_put(error, "the build has no device");
     return 0;
+}
+
+unsigned long long ruleset_read_device_bytes(const Ruleset *rules, const char *path)
+{
+    (void)rules;
+    (void)path;
+    return 0ULL;
+}
+
+unsigned long long ruleset_scratch_device_bytes(const Ruleset *rules)
+{
+    (void)rules;
+    return 0ULL;
 }
 
 #endif

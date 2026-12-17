@@ -34,12 +34,6 @@
 
 #define PLANES_TEST_TYPES 4ULL
 
-// the max the test puts on the device at once: the sweep's narrow and wide planes, the residual, the input planes
-// and the 16-bit volume
-#define PLANES_TEST_DECLARED                                                                                           \
-    ((unsigned long long)PLANES_TEST_VOXELS_MAX *                                                                      \
-     ((3ULL * PLANES_TEST_LIMBS_MAX) + PLANES_TEST_INPUT_LIMBS_MAX + 1ULL) * sizeof(unsigned int))
-
 typedef struct
 {
     unsigned int input_bits;
@@ -428,6 +422,52 @@ static void planes_test_widths(SimResults *results, const PlanesTestDevice *devi
     }
 }
 
+// The most that the test puts on the device at once. The 16-bit volume, the input planes and the residual stay for the
+// whole test. Beside them, each sweep takes its narrow and wide planes, from a volume or from input planes, for every
+// case that planes_test_widths runs
+static unsigned long long planes_test_declared(void)
+{
+    const unsigned long long held =
+        platform_cell_bytes((unsigned long long)PLANES_TEST_VOXELS_MAX * sizeof(unsigned short)) +
+        platform_cell_bytes((unsigned long long)PLANES_TEST_VOXELS_MAX * PLANES_TEST_INPUT_LIMBS_MAX *
+                            sizeof(unsigned int)) +
+        platform_cell_bytes((unsigned long long)PLANES_TEST_VOXELS_MAX * PLANES_TEST_LIMBS_MAX * sizeof(unsigned int));
+    PlanesTestDevice device;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &device, .bytes = sizeof(device), .val = 0);
+    // the count reads only whether the request names planes, and so a stand-in that is not NULL names them
+    unsigned int stand_in = 0u;
+    unsigned long long most = 0ULL;
+    for (unsigned int orders = 0u; orders < PLANES_TEST_ORDER_SETS; orders += 1u)
+    {
+        for (unsigned int width = 0u; width < PLANES_TEST_WIDTHS; width += 1u)
+        {
+            for (unsigned int extent = 0u; extent < PLANES_TEST_EXTENTS; extent += 1u)
+            {
+                PlanesTestCase test_case;
+                EMBED_CALL(memor.set, MemoriaCfg, .dst = &test_case, .bytes = sizeof(test_case), .val = 0);
+                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = test_case.extent, .src = PLANES_TEST_EXTENT[extent],
+                           .bytes = sizeof(test_case.extent));
+                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = test_case.smooth, .src = PLANES_TEST_SMOOTH[orders],
+                           .bytes = sizeof(test_case.smooth));
+                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = test_case.background, .src = PLANES_TEST_BACKGROUND[orders],
+                           .bytes = sizeof(test_case.background));
+                test_case.input_bits = PLANES_TEST_WIDTH[width].input_bits;
+                test_case.limbs = planes_test_limbs(&test_case);
+                EngineError error;
+                UnitSweepRequest request;
+                planes_test_request(&test_case, &device, &request, &error);
+                const unsigned long long volume = unit_sweep_bytes(&request);
+                request.device_planes = &stand_in;
+                request.input_bits = test_case.input_bits;
+                const unsigned long long planes = unit_sweep_bytes(&request);
+                most = (volume > most) ? volume : most;
+                most = (planes > most) ? planes : most;
+            }
+        }
+    }
+    return held + most;
+}
+
 static int planes_test_error(const UnitSweepRequest *request, const EngineError *error)
 {
     return (unit_sweep_residual(request) == UNIT_SWEEP_ERROR) && (error->type == ENGINE_ERROR_REQUEST) &&
@@ -496,7 +536,7 @@ int program_main(int count, char **arguments)
     char line_buffer[SIM_LINE_CAPACITY];
     SimResults results;
     sim_open(&results, line_buffer);
-    const int admitted = sim_job_submit(&results, "unit_sweep_planes_test", count, arguments, PLANES_TEST_DECLARED);
+    const int admitted = sim_job_submit(&results, "unit_sweep_planes_test", count, arguments, planes_test_declared());
     PlanesTestDevice device;
     PlanesTestHost host;
     const int passed = (admitted != 0) && planes_test_reserve(&device, &host);

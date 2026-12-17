@@ -227,17 +227,27 @@ int pi_tower_bbp_plan(PiTowerBbp *bbp, const PiWide &position, unsigned long lon
     return 1;
 }
 
-// The device bytes that a run occupies: the inputs of its lanes, two buffers of sums, the index of the pair program and
-// the total. Also the step tables and lookup tables of the three programs
+// The most device bytes that pi_tower_bbp_sum holds at once, in the order of its takes. Each load holds the records
+// before it. Then the inputs of the lanes, two buffers of sums, the index of the pair program and the total stay beside
+// the three records. A run of the most lanes goes beside them
 unsigned long long pi_tower_bbp_bytes(const PiTowerBbp *bbp)
 {
-    const unsigned long long buffer_words = (bbp->lanes + 1ULL) * bbp->out_limbs;
-    const unsigned long long steps =
-        (unsigned long long)bbp->term.layout.steps + bbp->tail.layout.steps + bbp->pair.layout.steps;
-    const unsigned long long tables = bbp->term.layout.table_word_count + bbp->tail.layout.table_word_count;
-    return (((bbp->lanes * bbp->in_limbs) + (2ULL * buffer_words) + (bbp->lanes + 1ULL) + bbp->out_limbs + tables) *
-            sizeof(unsigned int)) +
-           (steps * sizeof(DeviceRecordStep));
+    unsigned long long held = 0ULL;
+    unsigned long long most = 0ULL;
+    const EngineRecordLayout *const layouts[3] = {&bbp->term.layout, &bbp->tail.layout, &bbp->pair.layout};
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        const unsigned long long load = held + cycle_record_load_bytes(layouts[at]);
+        most = (load > most) ? load : most;
+        held += cycle_record_bytes(layouts[at]);
+    }
+    const unsigned long long sum_bytes = bbp->out_limbs * sizeof(unsigned int);
+    held += platform_cell_bytes(bbp->lanes * bbp->in_limbs * sizeof(unsigned int)) +
+            (2ULL * platform_cell_bytes((bbp->lanes + 1ULL) * sum_bytes)) +
+            platform_cell_bytes((bbp->lanes + 1ULL) * sizeof(unsigned int)) + platform_cell_bytes(sum_bytes);
+    const unsigned long long lanes = (bbp->tail_terms > bbp->lanes) ? bbp->tail_terms : bbp->lanes;
+    const unsigned long long run = held + cycle_record_run_bytes(bbp->out_limbs, lanes);
+    return (run > most) ? run : most;
 }
 
 // every lane's integer, first + lane, in limbs of 32 bits from the low

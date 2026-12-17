@@ -367,16 +367,6 @@ int program_main(int argc, char **argv)
         (unsigned long long)(FLOOR_STREAMS * sizeof(unsigned int)), (unsigned int)platform_place_g_program_owner, 0);
     int ok = (streams != NULL) && (lengths != NULL) && (regenerated != NULL);
     sim_check(&results, ok, "stream buffers");
-    // the streams on the device, and the camera-law scene below: 24 frames of 20 x 96 x 96 lanes
-    ok = ok && sim_job_submit(&results, "noise_floor", 0, NULL,
-                              (FLOOR_STREAMS * (sizeof(FloorStream) + (2u * sizeof(unsigned int)))) +
-                                  (24ULL * 20ULL * 96ULL * 96ULL * sizeof(unsigned short)));
-    if (ok)
-    {
-        floor_mock(&results, streams, lengths, regenerated);
-        floor_random(&results, streams, lengths, regenerated);
-    }
-    sim_flush(&results);
 
     SimBody body[FLOOR_FOUNDERS];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = body, .bytes = sizeof(body), .val = 0);
@@ -403,7 +393,27 @@ int program_main(int argc, char **argv)
     camera.pattern_range = 8ULL;
     camera.shot = 1ULL;
 
+    // The streams on the device, then the camera-law scene of 24 frames of 20 x 96 x 96 lanes. The scene's lanes and
+    // signal stay beside a render, the bit planes' streams, or the transfer's bins and coherence
     const unsigned long long lanes_count = scene.frames * sim_scene_voxels(&scene);
+    const unsigned long long scene_held = platform_cell_bytes(lanes_count * sizeof(unsigned short)) +
+                                          platform_cell_bytes(lanes_count * sizeof(unsigned int));
+    const unsigned long long bins = platform_cell_bytes(FLOOR_LEVELS * sizeof(unsigned long long));
+    const unsigned long long transfer = (FLOOR_ROUTES * 2ULL * bins) + platform_cell_bytes(sizeof(FloorCoherence));
+    const unsigned long long planes = floor_massey_bytes(floor_plane_streams(lanes_count));
+    unsigned long long most = sim_render_bytes(&scene, 0);
+    most = (planes > most) ? planes : most;
+    most = (transfer > most) ? transfer : most;
+    const unsigned long long streams_bytes = floor_massey_bytes(FLOOR_STREAMS);
+    const unsigned long long declared = ((scene_held + most) > streams_bytes) ? (scene_held + most) : streams_bytes;
+    ok = ok && sim_job_submit(&results, "noise_floor", 0, NULL, declared);
+    if (ok)
+    {
+        floor_mock(&results, streams, lengths, regenerated);
+        floor_random(&results, streams, lengths, regenerated);
+    }
+    sim_flush(&results);
+
     unsigned short *const lanes =
         (unsigned short *)platform_cell_taken((unsigned long long)((size_t)lanes_count * sizeof(unsigned short)),
                                               (unsigned int)platform_place_g_program_owner, 0);

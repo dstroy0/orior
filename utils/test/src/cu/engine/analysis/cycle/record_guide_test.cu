@@ -132,9 +132,22 @@ int program_main(int count, char **arguments)
     const KeyScheduleRecordRequest layout_request = {&key, field_offset, 3u, in_limbs, 1, &layout, &error};
     ok = ok && (key_schedule_record_layout(&layout_request) != KEY_SCHEDULE_ERROR);
     guide_check(&results, ok, "the example program arranges");
-    // the program arranged on the device as well, checked against the host's layout, and the device's loaded
+    // The job declares the most that the test holds on the device at once. That is the arrangement on the device, or
+    // the load, or the record with the bodies, the time step, the index, the records and the cells of the run
     const LayoutRequest device_request = {full,     7u,           field_bits, field_offset, 3u, 2u,
                                           in_limbs, full_outputs, 2u,         NULL,         0u, 1};
+    const unsigned long long member_bytes = (unsigned long long)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int);
+    const unsigned long long arranged = (ok != 0) ? layout_device_bytes(&device_request, key.arena_capacity) : 0ULL;
+    const unsigned long long loaded = (ok != 0) ? cycle_record_load_bytes(&layout) : 0ULL;
+    const unsigned long long swept =
+        (ok != 0) ? (cycle_record_bytes(&layout) + (3ULL * platform_cell_bytes(member_bytes)) +
+                     platform_cell_bytes(sizeof(unsigned int)) +
+                     cycle_record_run_bytes(layout.out_limbs, GUIDE_TEST_BODIES))
+                  : 0ULL;
+    unsigned long long declared = (arranged > loaded) ? arranged : loaded;
+    declared = (swept > declared) ? swept : declared;
+    ok = ok && sim_job_submit(&job, "record_guide_test", count, arguments, declared);
+    // the program arranged on the device as well, checked against the host's layout, and the device's loaded
     ok = ok && (layout_device_agrees(&device_request, &layout, 1) != 0);
     guide_check(&results, ok, "the device arranges the example program word for word the host's");
     // outputs are packed in the order named, each one bit wider than its register for the sign
@@ -144,10 +157,6 @@ int program_main(int count, char **arguments)
                     (layout.out_limbs == 2u),
                 "the outputs pack as x' in bits 0..33 and the side in bits 34..35 of a 2-limb record");
     CycleRecord *record = NULL;
-    // the job declares what the test puts on the device: the bodies, the time step, the index and the records
-    const unsigned long long declared = ((unsigned long long)GUIDE_TEST_BODIES * 6ULL * sizeof(unsigned int)) +
-                                        sizeof(unsigned int) + (7ULL * sizeof(DeviceRecordStep));
-    ok = ok && sim_job_submit(&job, "record_guide_test", count, arguments, declared);
     ok = ok && (cycle_record_load(&layout, &record, &error) != CYCLE_ERROR);
     guide_check(&results, ok, "the example program loads");
 
@@ -255,7 +264,7 @@ int program_main(int count, char **arguments)
     keymath_record_release(&key);
     sim_job_release(&job);
     sim_flush(&job);
-    guide_check(&results, (job.checks == 2ULL) && (job.failures == 0ULL),
+    guide_check(&results, (job.checks == 3ULL) && (job.failures == 0ULL),
                 "tessera: the device's daemon admits the test's job and it releases");
     mmgr_line_put(&results.line, "  record guide test: ");
     mmgr_line_decimal(&results.line, results.checks, 1u);

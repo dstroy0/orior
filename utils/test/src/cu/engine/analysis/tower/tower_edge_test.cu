@@ -205,6 +205,12 @@ int program_main(int word_count, char **words)
         return 1;
     }
     (void)platform_device_crossed_into(rig.device_lanes, rig.host, (size_t)rig.lanes * sizeof(unsigned short));
+    // the tower's pool and edge table, taken once for the lattice and the widest edge before the trips run
+    EngineError reserve_error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &reserve_error, .bytes = sizeof(reserve_error), .val = 0);
+    const unsigned int widest_edge = (EDGE_BITS > BENNETT_BITS) ? (1u << EDGE_BITS) : (1u << BENNETT_BITS);
+    check("the tower reserves its cells once, for the widest edge",
+          tower_reserve(rig.lanes, widest_edge, &reserve_error));
 
     unsigned int affine_a[EDGE_SIZE];
     unsigned int affine_b[EDGE_SIZE];

@@ -140,7 +140,11 @@ int program_main(int argc, char **argv)
     {
         return sim_close(&results, "fixed pattern");
     }
-    if (!sim_job_submit(&results, "fixed_pattern", 0, NULL, sizeof(PatternWork)))
+    // the most that one call holds on the device: a recover of every period to the frame, or the means of the frame's
+    // period. No call asks for a period past the frame
+    const unsigned long long recover = energy_recover_bytes(PATTERN_LENGTH, PATTERN_FRAME);
+    const unsigned long long welford = energy_welford_bytes(PATTERN_LENGTH, PATTERN_FRAME);
+    if (!sim_job_submit(&results, "fixed_pattern", 0, NULL, (recover > welford) ? recover : welford))
     {
         platform_cell_released(work, (unsigned int)platform_place_g_program_owner);
         return sim_close(&results, "fixed pattern");

@@ -163,15 +163,6 @@ typedef struct
     unsigned int *reads;
 } TrackDevice;
 
-// what the sim puts on the device at once: the frames of the longest scene, and the two kept coefficient arrays of the
-// tower. Then floor 2 and its planes for every frame, the queries, and the candidate word and reads of each query for
-// every word
-#define TRACK_DECLARED                                                                                                 \
-    ((TRACK_FRAMES_MAX * TRACK_SAMPLES * sizeof(unsigned short)) + (2ULL * TRACK_SAMPLES * sizeof(int)) +              \
-     (TRACK_FRAMES_MAX * TRACK_FLOOR_VALUES * sizeof(unsigned short)) +                                                \
-     (TRACK_FRAMES_MAX * TRACK_BITS * TRACK_WORDS * sizeof(unsigned int)) + (TRACK_QUERIES_MAX * sizeof(TrackQuery)) + \
-     (2ULL * TRACK_QUERIES_MAX * TRACK_WORDS * sizeof(unsigned int)))
-
 void track_floor_host(const unsigned short *lanes, long long *work, long long *before, long long *floor_values);
 
 int track_floor_engine(const unsigned short *device_lanes, int *crystal, int *corner, unsigned short *floor_values);

@@ -92,6 +92,7 @@ int asm_printer_ruleset_build(const Ruleset *rules, const TargetInfo *target, co
         step_capacity *= 2u;
     }
     const int stored = asm_printer_store(&build, text_rules);
+    text_rules->step_capacity = step_capacity;
     asm_printer_memory_ended(&memory);
     asm_printer_flat_ended(&flat);
     if (stored == 0)
@@ -176,6 +177,78 @@ static void *asm_printer_host_cell(unsigned long long count, unsigned long long 
     return platform_cell_cleared((count != 0ULL) ? count : 1ULL, size, platform_place_g_program_owner, 1);
 }
 
+// The first half of the host oracle, in the order of the device: the records of each item, counted and arranged into
+// the cells of `run`, with their count in `*record_count` and the sum of their lanes in `*lanes`. 1, or 0 with the
+// reason on `error_message` and the cells of `run` given back
+static int asm_printer_host_records(const AsmPrinterLists *forms, const MachineInstr *items, unsigned long long count,
+                                    AsmPrinterHostRun *run, unsigned long long *record_count, unsigned long long *lanes,
+                                    VerbaLinea *error_message)
+{
+    run->record_first = (unsigned long long *)asm_printer_host_cell(count, sizeof(unsigned long long));
+    if (run->record_first == NULL)
+    {
+        mmgr_line_put(error_message, "the pool cannot meet the host oracle");
+        return 0;
+    }
+    *record_count = 0ULL;
+    for (unsigned long long at = 0ULL; at < count; at += 1ULL)
+    {
+        if (!asm_printer_formed(&items[at]))
+        {
+            mmgr_line_put(error_message, "a form breaks the lane");
+            asm_printer_host_ended(run);
+            return 0;
+        }
+        run->record_first[at] = *record_count;
+        *record_count += asm_printer_record_count(forms, &items[at]);
+    }
+    if (*record_count >= ASM_PRINTER_LANES_MAX)
+    {
+        mmgr_line_put(error_message, "the text contains more records than the assembly printer supports");
+        asm_printer_host_ended(run);
+        return 0;
+    }
+    run->records =
+        (unsigned int *)asm_printer_host_cell(*record_count * ASM_PRINTER_RECORD_LIMBS, sizeof(unsigned int));
+    run->record_lanes = (unsigned long long *)asm_printer_host_cell(*record_count, sizeof(unsigned long long));
+    if ((run->records == NULL) || (run->record_lanes == NULL))
+    {
+        mmgr_line_put(error_message, "the pool cannot meet the host oracle");
+        asm_printer_host_ended(run);
+        return 0;
+    }
+    for (unsigned long long at = 0ULL; at < count; at += 1ULL)
+    {
+        asm_printer_records(forms, &items[at], run->record_first[at], run->records, run->record_lanes);
+    }
+    *lanes = 0ULL;
+    for (unsigned long long record = 0ULL; record < *record_count; record += 1ULL)
+    {
+        *lanes += run->record_lanes[record];
+    }
+    if ((*lanes >= ASM_PRINTER_LANES_MAX) || (*lanes == 0ULL))
+    {
+        mmgr_line_put(error_message, "the text contains more lanes than the assembly printer supports");
+        asm_printer_host_ended(run);
+        return 0;
+    }
+    return 1;
+}
+
+int asm_printer_counted(const AsmPrinterRuleset *text_rules, const MachineInstr *items, unsigned long long count,
+                        unsigned long long *records, unsigned long long *lanes, VerbaLinea *error_message)
+{
+    const AsmPrinterLists forms = asm_printer_lists(text_rules);
+    AsmPrinterHostRun run;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &run, .bytes = sizeof(run), .val = 0);
+    if (asm_printer_host_records(&forms, items, count, &run, records, lanes, error_message) == 0)
+    {
+        return 0;
+    }
+    asm_printer_host_ended(&run);
+    return 1;
+}
+
 // the host oracle, in the order of the device:
 //
 // - the records of each item, counted and arranged
@@ -187,51 +260,10 @@ int asm_printer_host(const AsmPrinterRuleset *text_rules, const MachineInstr *it
     const AsmPrinterLists forms = asm_printer_lists(text_rules);
     AsmPrinterHostRun run;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &run, .bytes = sizeof(run), .val = 0);
-    run.record_first = (unsigned long long *)asm_printer_host_cell(count, sizeof(unsigned long long));
-    if (run.record_first == NULL)
-    {
-        mmgr_line_put(error_message, "the pool cannot meet the host oracle");
-        return 0;
-    }
     unsigned long long record_count = 0ULL;
-    for (unsigned long long at = 0ULL; at < count; at += 1ULL)
-    {
-        if (!asm_printer_formed(&items[at]))
-        {
-            mmgr_line_put(error_message, "a form breaks the lane");
-            asm_printer_host_ended(&run);
-            return 0;
-        }
-        run.record_first[at] = record_count;
-        record_count += asm_printer_record_count(&forms, &items[at]);
-    }
-    if (record_count >= ASM_PRINTER_LANES_MAX)
-    {
-        mmgr_line_put(error_message, "the text contains more records than the assembly printer supports");
-        asm_printer_host_ended(&run);
-        return 0;
-    }
-    run.records = (unsigned int *)asm_printer_host_cell(record_count * ASM_PRINTER_RECORD_LIMBS, sizeof(unsigned int));
-    run.record_lanes = (unsigned long long *)asm_printer_host_cell(record_count, sizeof(unsigned long long));
-    if ((run.records == NULL) || (run.record_lanes == NULL))
-    {
-        mmgr_line_put(error_message, "the pool cannot meet the host oracle");
-        asm_printer_host_ended(&run);
-        return 0;
-    }
-    for (unsigned long long at = 0ULL; at < count; at += 1ULL)
-    {
-        asm_printer_records(&forms, &items[at], run.record_first[at], run.records, run.record_lanes);
-    }
     unsigned long long lanes = 0ULL;
-    for (unsigned long long record = 0ULL; record < record_count; record += 1ULL)
+    if (asm_printer_host_records(&forms, items, count, &run, &record_count, &lanes, error_message) == 0)
     {
-        lanes += run.record_lanes[record];
-    }
-    if ((lanes >= ASM_PRINTER_LANES_MAX) || (lanes == 0ULL))
-    {
-        mmgr_line_put(error_message, "the text contains more lanes than the assembly printer supports");
-        asm_printer_host_ended(&run);
         return 0;
     }
     const unsigned int out_limbs = text_rules->program.layout.out_limbs;

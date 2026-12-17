@@ -223,31 +223,40 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
         resident->host_chunks[chunk] = (unsigned int)bodies;
         bodies += (unsigned long long)here;
     }
-    ok = ok && max_tree_grow_bodies((size_t)bodies, error);
+    ok = ok && max_tree_bodies_reserve((size_t)bodies, error);
+    // The kernels write the bodies into a temporary cell of the call, every byte 0 at the take. The call copies them
+    // into the movable cell of the resident, and gives the cell back before it returns
+    const unsigned long long body_bytes = (bodies + 1ULL) * sizeof(EngineBody);
+    void *body_cell = NULL;
+    ok = ok && MAX_TREE_CHECK(tessera_job_cell_taken(body_bytes, MAX_TREE_PLACE, &body_cell), &resident->bodies, error,
+                              ENGINE_ERROR_RESOURCE);
+    // Explicit cast reads the cell as the bodies that it holds
+    EngineBody *const working = (EngineBody *)body_cell;
     ok = ok && MAX_TREE_CHECK(tessera_job_crossed_into(resident->at_chunk, resident->host_chunks,
-                                                       (unsigned long long)chunks * sizeof(unsigned int)) &&
-                                  tessera_job_cleared(resident->bodies, (bodies + 1ULL) * sizeof(EngineBody)),
-                              resident->bodies, error, ENGINE_ERROR_RESOURCE);
+                                                       (unsigned long long)chunks * sizeof(unsigned int)),
+                              resident->at_chunk, error, ENGINE_ERROR_RESOURCE);
     if (ok != 0)
     {
         PLATFORM_DEVICE_LAUNCH(max_tree_mark_kernel, chunk_spread, MAX_TREE_BLOCK, 0u, residual, limb_count,
                                resident->code, resident->ranges, resident->label, resident->best, count, 1u,
-                               resident->at_chunk, resident->partner, resident->bodies);
-        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), resident->bodies, error);
+                               resident->at_chunk, resident->partner, working);
+        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), working, error);
     }
     max_tree_stage(5u, &stage_mark);
     if (ok != 0)
     {
         PLATFORM_DEVICE_LAUNCH(max_tree_object_census_kernel, spread, MAX_TREE_BLOCK, 0u, resident->ranges,
-                               resident->label, resident->best, resident->partner, depth, height, width,
-                               resident->bodies, resident->belongs);
+                               resident->label, resident->best, resident->partner, depth, height, width, working,
+                               resident->belongs);
         if (request->positive_words != NULL)
         {
             PLATFORM_DEVICE_LAUNCH(max_tree_pack_kernel, (words + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK, MAX_TREE_BLOCK,
                                    0u, residual, limb_count, count, words, resident->packed);
         }
-        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), resident->bodies, error);
+        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), working, error);
     }
+    ok = ok && MAX_TREE_CHECK(tessera_job_movable_copied_in(resident->bodies, working, body_bytes), &resident->bodies,
+                              error, ENGINE_ERROR_RESOURCE);
     max_tree_stage(6u, &stage_mark);
     ok = ok && MAX_TREE_CHECK(((long long)found == (long long)expected) && ((unsigned long long)found == bodies),
                               resident->roots, error, ENGINE_ERROR_LOGIC);
@@ -261,8 +270,12 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
                                                        (unsigned long long)words * sizeof(unsigned long long)),
                                request->positive_words, error, ENGINE_ERROR_RESOURCE));
     ok = ok && ((request->bodies == NULL) || (bodies == 0ULL) ||
-                MAX_TREE_CHECK(tessera_job_crossed_out(request->bodies, resident->bodies, bodies * sizeof(EngineBody)),
+                MAX_TREE_CHECK(tessera_job_crossed_out(request->bodies, working, bodies * sizeof(EngineBody)),
                                request->bodies, error, ENGINE_ERROR_RESOURCE));
+    if (body_cell != NULL)
+    {
+        tessera_job_given(body_cell, MAX_TREE_PLACE);
+    }
     max_tree_stage(7u, &stage_mark);
     const unsigned int frame_place = resident->frame_current ^ 1u;
     if ((ok != 0) && (resident->retaining_frames != 0))

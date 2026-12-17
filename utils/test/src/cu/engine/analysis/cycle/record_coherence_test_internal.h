@@ -46,9 +46,6 @@
 
 #define COHERENCE_TEST_LANES 4096u
 
-// the max the test puts on the device at once: a program's atoms and records, under 32 words a lane
-#define COHERENCE_TEST_DECLARED ((unsigned long long)COHERENCE_TEST_LANES * 32ULL * sizeof(unsigned int))
-
 static const unsigned int s_coherence_widths[COHERENCE_TEST_WIDTHS] = {5u, 8u, 13u, 16u, 31u, 32u};
 
 typedef struct
@@ -92,6 +89,12 @@ unsigned int coherence_append(CoherenceProgram *program, EngineRecordOperation o
                               unsigned int right);
 
 void coherence_output(CoherenceProgram *program, unsigned int step);
+
+// Sets the count pass of the test, and starts the draws again. In the count pass the loads and the runs on the device
+// take no cell, and the test declares coherence_counted, the most bytes that one of them would hold at once
+void coherence_counting_set(int counting);
+
+unsigned long long coherence_counted(void);
 
 int coherence_load(const CoherenceProgram *program, unsigned int fields, CoherenceLoaded *loaded);
 

@@ -66,15 +66,42 @@ struct LayoutRequest
 int codegen_device(const EngineRecordLayout *layout, const AsmPrinterRuleset *text_rules, unsigned int places,
                    const ScheduleCosts *costs, PlatformText *text, VerbaLinea *error);
 
+// The most bytes of the pool that codegen_device holds at once for the lane of `layout`, each cell as
+// platform_cell_bytes counts it. The counts come from the host's own build of the same lane:
+//
+// - `counts`: the lane_counts of the generator, after its program() wrote the lane.
+// - `scheduled`: 1 where the call takes `costs`, for a language whose program() splits the lane.
+// - `records`, `lanes`: the asm_printer_counted of the items of the lane.
+// - `printer_load`: the cycle_record_load_bytes of the program of the assembly printer, at the depth of its load.
+// - `printer_run`: the cycle_record_run_bytes of its run over `lanes`, where its record runs compiled. It is 0 where the
+//   record runs on the interpreter.
+//
+// 0 where the build has no device
+unsigned long long codegen_device_lane_bytes(const EngineRecordLayout *layout, const AsmPrinterRuleset *text_rules,
+                                             const CodegenCounts *counts, int scheduled, unsigned long long records,
+                                             unsigned long long lanes, unsigned long long printer_load,
+                                             unsigned long long printer_run);
+
 // the program of `request`, arranged by the device and read back into `layout`, as key_schedule_record_layout arranges
 // it and key_schedule_record_release releases it. The return is 1 where the device arranged it. It is 0, with the
 // reason on `error`, where keymath or key_schedule fails on it, a device call failed, or the build has no device
 int layout_device(const LayoutRequest *request, EngineRecordLayout *layout, VerbaLinea *error);
 
+// The bytes of the pool that layout_device takes for `request`, each cell as platform_cell_bytes counts it. The cells
+// stay until the call ends. `arena_capacity` is the arena_capacity of the key of keymath_record_encode for the same
+// program: the device encode takes each arena up to it. 0 where the build has no device
+unsigned long long layout_device_bytes(const LayoutRequest *request, unsigned long long arena_capacity);
+
 // the lane of the program of `request`, written by the device from the step table that the device arranged. The host
 // reads none of it back. The device arranges it as layout_device does, and writes it as codegen_device does
 int codegen_device_steps(const LayoutRequest *request, const AsmPrinterRuleset *text_rules, unsigned int places,
                          const ScheduleCosts *costs, PlatformText *text, VerbaLinea *error);
+
+// The most bytes of the pool that codegen_device_steps holds at once for `request`, each cell as platform_cell_bytes
+// counts it. `arena_capacity` is as layout_device_bytes takes it. `lane_bytes` is the codegen_device_lane_bytes of the
+// layout of `request` with the same arguments. 0 where the build has no device
+unsigned long long codegen_device_steps_bytes(const LayoutRequest *request, unsigned long long arena_capacity,
+                                              unsigned long long lane_bytes);
 
 // The forms of the lane of `layout` as the device decides them, in the order of the text. Each construct takes its
 // scratch from `scratch`, `scratch_count` words (ruleset_scratch). The call reads them back into `items`, the
@@ -87,6 +114,12 @@ int codegen_device_steps(const LayoutRequest *request, const AsmPrinterRuleset *
 int codegen_device_instrs(const EngineRecordLayout *layout, const unsigned int *scratch,
                           unsigned long long scratch_count, unsigned int places, const ScheduleCosts *costs,
                           ScheduleReport *report, PlatformArray *items, VerbaLinea *error);
+
+// The most bytes of the pool that codegen_device_instrs holds at once for the lane of `layout`, each cell as
+// platform_cell_bytes counts it. `counts` is the lane_counts of the generator after its decided() gave the same forms,
+// and `scheduled` is 1 where the call takes `costs`. 0 where the build has no device
+unsigned long long codegen_device_instrs_bytes(const EngineRecordLayout *layout, unsigned long long scratch_count,
+                                               const CodegenCounts *counts, int scheduled);
 
 // 1 where two layouts are the same word for word: their sizes, step tables and tables' values
 int layout_same(const EngineRecordLayout *left, const EngineRecordLayout *right);
@@ -105,6 +138,12 @@ int layout_device_agrees(const LayoutRequest *request, EngineRecordLayout *layou
 int asm_printer_ruleset_device(const Ruleset *rules, const TargetInfo *target, const char *header,
                                AsmPrinterRuleset *text_rules, VerbaLinea *error);
 
+// The most bytes of the pool that asm_printer_ruleset_device holds at once for the same arguments, each cell as
+// platform_cell_bytes counts it. `text_rules` is the asm_printer_ruleset_build of the host for them, whose capacity and
+// program the device meets the same. 0 where the build has no device
+unsigned long long asm_printer_ruleset_device_bytes(const Ruleset *rules, const TargetInfo *target,
+                                                    const char *header, const AsmPrinterRuleset *text_rules);
+
 // 1 where two builds of a ruleset are the same word for word. That covers their scratch and lists, the steps, fields,
 // tables and output of the program, and its layout
 int asm_printer_ruleset_same(const AsmPrinterRuleset *left, const AsmPrinterRuleset *right);
@@ -120,6 +159,14 @@ int ruleset_read_device(Ruleset *rules, const char *path, VerbaLinea *error);
 // no device. The caller gives the cell of `scratch` back
 int ruleset_scratch_device(const Ruleset *rules, const unsigned int *banks, AsmPrinterWords *scratch,
                            VerbaLinea *error);
+
+// The bytes of the pool that ruleset_read_device and ruleset_scratch_device take for `rules`, each cell as
+// platform_cell_bytes counts it. The cells stay until the call ends. The read reads the file at `path` against
+// rules->schema, and the count reads the same file on the host. 0 where the build has no device, or the file does not
+// open
+unsigned long long ruleset_read_device_bytes(const Ruleset *rules, const char *path);
+
+unsigned long long ruleset_scratch_device_bytes(const Ruleset *rules);
 
 // 1 where two rulesets are the same as read: their schema, path, reason, names, banks, registers, forms and
 // constructs. They must also agree on which of these the file gave, and on the construct that the reader is on, with

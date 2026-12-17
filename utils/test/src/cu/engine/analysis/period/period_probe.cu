@@ -88,10 +88,12 @@ static int probe_skip(PlatformFile *file, unsigned long long bytes)
     return 1;
 }
 
-// The bytes the job declares: the device lanes the largest record copies, beside
+// The bytes the job declares: the cell of the device lanes that the largest record copies, beside
 // period_reserve_bytes for the max voxels and the max agreement entries of the records it can contain (a job over
-// several extents declares the pool for the max of each). 0 when a record is malformed.
-static unsigned long long probe_declared(PlatformFile *file)
+// several extents declares the pool for the max of each). The max voxels and entries go into `voxels_most` and
+// `entries_most`, at which the probe reserves the pool once. 0 when a record is malformed.
+static unsigned long long probe_declared(PlatformFile *file, unsigned long long *voxels_most,
+                                         unsigned long long *entries_most)
 {
     unsigned long long lane_bytes_max = sizeof(unsigned short);
     unsigned long long voxels_max = 0ULL;
@@ -125,7 +127,10 @@ static unsigned long long probe_declared(PlatformFile *file)
             entries_max = (entries > entries_max) ? entries : entries_max;
         }
     }
-    return lane_bytes_max + period_reserve_bytes(voxels_max, entries_max);
+    // the lanes are a cell of their own
+    *voxels_most = voxels_max;
+    *entries_most = entries_max;
+    return platform_cell_bytes(lane_bytes_max) + period_reserve_bytes(voxels_max, entries_max);
 }
 
 static void probe_margin(const char *name, const PeriodMargin *margin)
@@ -382,7 +387,9 @@ int program_main(int count, char **arguments)
         }
         return 2;
     }
-    const unsigned long long declared = probe_declared(file);
+    unsigned long long voxels_most = 0ULL;
+    unsigned long long entries_most = 0ULL;
+    const unsigned long long declared = probe_declared(file, &voxels_most, &entries_most);
     (void)platform_file_seek(file, 0LL, PLATFORM_FILE_FROM_START);
     if (declared == 0ULL)
     {
@@ -405,7 +412,11 @@ int program_main(int count, char **arguments)
         platform_file_close(file);
         return sim_close(&results, "period probe");
     }
-    int ok = 1;
+    // a probe with no record that the pool covers reserves nothing
+    EngineError reserve_error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &reserve_error, .bytes = sizeof(reserve_error), .val = 0);
+    int ok = (voxels_most == 0ULL) || period_reserve(voxels_most, entries_most, &reserve_error);
+    sim_check(&results, ok, "the probe reserves the period pool once, at its most voxels and entries");
     unsigned long long number = 0ULL;
     for (;;)
     {

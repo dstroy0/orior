@@ -21,10 +21,6 @@
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 
-// the max the test puts on the device at once: a lane's forms, records and bytes, and the assembly printer, each a
-// few megabytes at max for these programs. The first run peaked 8 MB over its process's CUDA context
-#define DEVICE_TEST_DECLARED (64ULL << 20u)
-
 // the schedule model each lane is split by: every form a cost of 1, four to a state, one write a state
 #define DEVICE_TEST_BUDGET 4u
 
@@ -606,13 +602,192 @@ static void device_bootstrap(DeviceResults *results, CodeGenerator *generator, c
     asm_printer_ruleset_release(&text_rules);
 }
 
+static void device_most(unsigned long long *most, unsigned long long bytes)
+{
+    *most = (bytes > *most) ? bytes : *most;
+}
+
+// The most bytes that codegen_device and codegen_device_steps hold at once for the lane of `layout`, from the host's
+// own build of the lane as the language's program() splits it. The steps arrange `request` beside the lane
+static unsigned long long device_written_bytes(CodeGenerator *generator, const EngineRecordLayout *layout,
+                                               const LayoutRequest *request, unsigned long long arena_capacity,
+                                               const AsmPrinterRuleset *text_rules, PlatformArray *items)
+{
+    const ScheduleModel *const model = generator->program_schedule_model();
+    ScheduleReport report = {0u, 0u, 0u};
+    unsigned int places = 0u;
+    const int decided = (model != NULL) ? generator->decided(layout, *model, &report, &places, items)
+                                        : generator->decided(layout, &places, items);
+    const CodegenCounts counts = generator->lane_counts();
+    char why_text[DEVICE_TEST_WHY_BYTES];
+    VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
+    unsigned long long records = 0ULL;
+    unsigned long long lanes = 0ULL;
+    if ((decided == 0) ||
+        (asm_printer_counted(text_rules, (const MachineInstr *)items->cell, items->count, &records, &lanes, &why) == 0))
+    {
+        return 0ULL;
+    }
+    const EngineRecordLayout *const printer = &text_rules->program.layout;
+    const unsigned long long lane =
+        codegen_device_lane_bytes(layout, text_rules, &counts, (model != NULL) ? 1 : 0, records, lanes,
+                                  cycle_record_load_bytes(printer), cycle_record_run_bytes(printer->out_limbs, lanes));
+    const unsigned long long steps = codegen_device_steps_bytes(request, arena_capacity, lane);
+    return (steps > lane) ? steps : lane;
+}
+
+// the most bytes that device_language holds on the device at once for one language's lane of a program
+static unsigned long long device_language_bytes(CodeGenerator *generator, const EngineRecordLayout *layout,
+                                                const LayoutRequest *request, unsigned long long arena_capacity)
+{
+    const Ruleset *const rules = (generator != NULL) ? generator->ruleset(1) : NULL;
+    if (rules == NULL)
+    {
+        return 0ULL;
+    }
+    const unsigned long long scratch_count = 4u * generator->schema()->form_count;
+    unsigned long long most = 0ULL;
+    PlatformArray items;
+    platform_array_begun(&items, sizeof(MachineInstr), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int places = 0u;
+    if (generator->decided(layout, &places, &items) == 0)
+    {
+        platform_array_ended(&items);
+        return 0ULL;
+    }
+    // the forms as program() splits them, then as the test's model splits them
+    const ScheduleModel *const written_model = generator->program_schedule_model();
+    ScheduleReport report = {0u, 0u, 0u};
+    unsigned int written_places = 0u;
+    const int written = (written_model == NULL) ||
+                        generator->decided(layout, *written_model, &report, &written_places, &items);
+    CodegenCounts counts = generator->lane_counts();
+    if (written != 0)
+    {
+        const int scheduled = (written_model != NULL) ? 1 : 0;
+        device_most(&most, codegen_device_instrs_bytes(layout, scratch_count, &counts, scheduled));
+    }
+    const ScheduleModel model = {NULL, 0u, 1u, DEVICE_TEST_BUDGET, 1u};
+    unsigned int scheduled_places = 0u;
+    if (generator->decided(layout, model, &report, &scheduled_places, &items) != 0)
+    {
+        counts = generator->lane_counts();
+        device_most(&most, codegen_device_instrs_bytes(layout, scratch_count, &counts, 1));
+    }
+    // the read of the ruleset, the build of the assembly printer, and the lane on both routes
+    const TargetInfo target = {0ULL, 0, 0, 0, 0, ""};
+    AsmPrinterRuleset text_rules;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &text_rules, .bytes = sizeof(text_rules), .val = 0);
+    char why_text[DEVICE_TEST_WHY_BYTES];
+    VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
+    if (asm_printer_ruleset_build(rules, &target, s_device_header, &text_rules, &why) != 0)
+    {
+        device_most(&most, ruleset_read_device_bytes(rules, rules->path));
+        device_most(&most, asm_printer_ruleset_device_bytes(rules, &target, s_device_header, &text_rules));
+        device_most(&most, device_written_bytes(generator, layout, request, arena_capacity, &text_rules, &items));
+        asm_printer_ruleset_release(&text_rules);
+    }
+    platform_array_ended(&items);
+    return most;
+}
+
+// device_run's count: the layout of the program on the device, then each language's lane of it
+static void device_count_run(void *context, const HostProgram *program, int reuse, unsigned int *const *atoms,
+                             const unsigned long long *bodies, const unsigned int *index, int errors)
+{
+    (void)atoms;
+    (void)bodies;
+    (void)index;
+    (void)errors;
+    unsigned long long *const most = (unsigned long long *)context;
+    HostLoaded loaded;
+    if (host_load(program, reuse, &loaded) == 0)
+    {
+        return;
+    }
+    LayoutRequest request{};
+    request.steps = program->steps;
+    request.count = program->count;
+    request.field_bits = program->field_bits;
+    request.field_offset = program->field_offset;
+    request.fields = program->fields;
+    request.members = program->members;
+    request.in_limbs = program->in_limbs;
+    request.outputs = program->outputs;
+    request.output_count = program->output_count;
+    request.tables = (program->table_count != 0u) ? program->tables : NULL;
+    request.table_count = program->table_count;
+    request.reuse = reuse;
+    const unsigned long long arena_capacity = loaded.key.arena_capacity;
+    device_most(most, layout_device_bytes(&request, arena_capacity));
+    CodeGenerator *const generators[DEVICE_TEST_LANGUAGES] = {code_generator("ptx.krs"), code_generator("c.krs"),
+                                                              code_generator("vhdl.krs")};
+    for (unsigned int language = 0u; language < DEVICE_TEST_LANGUAGES; language += 1u)
+    {
+        device_most(most, device_language_bytes(generators[language], &loaded.layout, &request, arena_capacity));
+    }
+    host_free(&loaded);
+}
+
+// device_bootstrap's count: the assembly printer's own lane in a language, written from the steps
+static unsigned long long device_bootstrap_bytes(CodeGenerator *generator)
+{
+    const Ruleset *const rules = (generator != NULL) ? generator->ruleset(1) : NULL;
+    const TargetInfo target = {0ULL, 0, 0, 0, 0, ""};
+    AsmPrinterRuleset text_rules;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &text_rules, .bytes = sizeof(text_rules), .val = 0);
+    char why_text[DEVICE_TEST_WHY_BYTES];
+    VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
+    if ((rules == NULL) || (asm_printer_ruleset_build(rules, &target, s_device_header, &text_rules, &why) == 0))
+    {
+        return 0ULL;
+    }
+    const AsmPrinterProgram &program = text_rules.program;
+    const unsigned int in_limbs[ENGINE_RECORD_MEMBERS_MAX] = {ASM_PRINTER_RECORD_LIMBS, 0u, 0u};
+    LayoutRequest request{};
+    request.steps = program.steps;
+    request.count = program.step_count;
+    request.field_bits = program.field_bits;
+    request.field_offset = program.field_offset;
+    request.fields = ASM_PRINTER_FIELDS;
+    request.members = 1u;
+    request.in_limbs = in_limbs;
+    request.outputs = &program.output;
+    request.output_count = 1u;
+    request.tables = program.tables;
+    request.table_count = ASM_PRINTER_PROGRAM_TABLES;
+    request.reuse = 1;
+    PlatformArray items;
+    platform_array_begun(&items, sizeof(MachineInstr), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    const unsigned long long bytes = device_written_bytes(generator, &program.layout, &request,
+                                                          program.key.arena_capacity, &text_rules, &items);
+    platform_array_ended(&items);
+    asm_printer_ruleset_release(&text_rules);
+    return bytes;
+}
+
+// the most bytes that the test holds on the device at once, from the host's own build of each call
+static unsigned long long device_declared(void)
+{
+    unsigned long long most = 0ULL;
+    record_image_programs(&most, device_count_run);
+    const char *const files[DEVICE_TEST_LANGUAGES] = {"ptx.krs", "c.krs", "vhdl.krs"};
+    for (unsigned int language = 0u; language < DEVICE_TEST_LANGUAGES; language += 1u)
+    {
+        device_most(&most, device_bootstrap_bytes(code_generator(files[language])));
+    }
+    return most;
+}
+
 int program_main(int count, char **arguments)
 {
     DeviceResults results = {0u, 0u, 0u};
     char job_capacity[SIM_LINE_CAPACITY];
     SimResults job;
     sim_open(&job, job_capacity);
-    const int admitted = sim_job_submit(&job, "codegen_device_test", count, arguments, DEVICE_TEST_DECLARED);
+    const unsigned long long declared = device_declared();
+    const int admitted =
+        (declared != 0ULL) && sim_job_submit(&job, "codegen_device_test", count, arguments, declared);
     if (admitted != 0)
     {
         record_image_programs(&results, device_run);

@@ -206,8 +206,15 @@ extern "C"
     long max_tree_objects(const MaxTreeObjectsRequest *request);
 
     // the device bytes that max_tree_objects allocates over `voxels` lanes with no frames kept, and the room of its
-    // bodies for `bodies` with them. It is 0 where the caller gives no workspace for the sort
+    // bodies for `bodies` with them. Each cell counts as platform_cell_bytes counts it. It is 0 where the caller gives
+    // no workspace for the sort
     unsigned long long max_tree_objects_bytes(size_t voxels, size_t bodies);
+
+    // The cells of max_tree_objects_bytes, taken once for `voxels` lanes and a room of `bodies` bodies. A call of
+    // max_tree_objects takes each at its own count where nothing holds it. A job over several lattices or body counts
+    // calls this first, with the largest of each. A call over more lanes than the cells contain is refused, and nothing
+    // is taken again. The bodies are in a movable cell, and a call with more bodies grows it. 1, or 0 with `error` set
+    int max_tree_objects_reserve(size_t voxels, size_t bodies, EngineError *error);
 
     // frees the buffers max_tree_objects allocates between calls
     void max_tree_resident_release(void);

@@ -152,6 +152,90 @@ extern "C" long engine_record_encode(const EngineRecordRequest *request, CycleRe
     return (bits == CYCLE_ERROR) ? ENGINE_ERROR : bits;
 }
 
+extern "C" long engine_record_bytes(const EngineRecordRequest *request, EngineRecordBytes *bytes, EngineError *error)
+{
+    if (error == NULL)
+    {
+        return ENGINE_ERROR;
+    }
+    if (!ENGINE_CHECK((request != NULL) && (bytes != NULL), request, error, ENGINE_ERROR_REQUEST))
+    {
+        return ENGINE_ERROR;
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = bytes, .bytes = sizeof(*bytes), .val = 0);
+    // the encode and the layout of the host, as engine_record_encode runs them
+    EngineRecordKey math;
+    const KeymathRecordRequest encode_request = {request->steps,
+                                                 request->count,
+                                                 request->field_bits,
+                                                 request->fields,
+                                                 request->members,
+                                                 request->outputs,
+                                                 request->output_count,
+                                                 request->tables,
+                                                 request->table_count,
+                                                 &math,
+                                                 error};
+    if (!ENGINE_CHECK(keymath_record_encode(&encode_request) != KEYMATH_ERROR, request->steps, error,
+                      ENGINE_ERROR_REQUEST))
+    {
+        return ENGINE_ERROR;
+    }
+    const unsigned long long arena_capacity = math.arena_capacity;
+    EngineRecordLayout layout;
+    const KeyScheduleRecordRequest layout_request = {
+        &math, request->field_offset, request->fields, request->in_limbs, request->reuse, &layout, error};
+    const long layout_status = key_schedule_record_layout(&layout_request);
+    keymath_record_release(&math);
+    if (!ENGINE_CHECK(layout_status != KEY_SCHEDULE_ERROR, request->steps, error, ENGINE_ERROR_REQUEST))
+    {
+        return ENGINE_ERROR;
+    }
+    const LayoutRequest device_request = {request->steps,        request->count,       request->field_bits,
+                                          request->field_offset, request->fields,      request->members,
+                                          request->in_limbs,     request->outputs,     request->output_count,
+                                          request->tables,       request->table_count, request->reuse};
+    // the layout of the device, which gives its cells back before the record loads; then the record, with the lane
+    // that its load writes on the device beside it
+    const unsigned long long arranged = layout_device_bytes(&device_request, arena_capacity);
+    bytes->held = cycle_record_bytes(&layout);
+    const unsigned long long loaded = cycle_record_load_bytes(&layout);
+    bytes->encode = (arranged > loaded) ? arranged : loaded;
+    bytes->out_limbs = layout.out_limbs;
+    bytes->members = layout.members;
+    for (unsigned int member = 0u; member < ENGINE_RECORD_MEMBERS_MAX; member += 1u)
+    {
+        bytes->in_limbs[member] = layout.in_limbs[member];
+    }
+    key_schedule_record_release(&layout);
+    return 0L;
+}
+
+extern "C" unsigned long long engine_record_sweep_bytes(const EngineRecordBytes *record,
+                                                       const EngineRecordSweep *request)
+{
+    // the takes of engine_record_sweep, in its order: the records, each member that no member before it shares, and
+    // the index. The run takes its own cells while they are held
+    unsigned long long bytes = platform_cell_bytes(request->count * record->out_limbs * sizeof(unsigned int));
+    for (unsigned int member = 0u; member < record->members; member += 1u)
+    {
+        int shared = 0;
+        for (unsigned int earlier = 0u; earlier < member; earlier += 1u)
+        {
+            shared = shared || ((request->magnitudes[earlier] == request->magnitudes[member]) &&
+                                (request->bodies[earlier] == request->bodies[member]) &&
+                                (record->in_limbs[earlier] == record->in_limbs[member]));
+        }
+        bytes += (shared != 0) ? 0ULL
+                               : platform_cell_bytes(request->bodies[member] * record->in_limbs[member] *
+                                                     sizeof(unsigned int));
+    }
+    bytes += (request->index != NULL)
+                 ? platform_cell_bytes(request->count * record->members * sizeof(unsigned int))
+                 : 0ULL;
+    return bytes + cycle_record_run_bytes(record->out_limbs, request->count);
+}
+
 extern "C" long engine_record_host(const EngineRecordRequest *request, const EngineRecordSweep *sweep)
 {
     if ((sweep == NULL) || (sweep->error == NULL))

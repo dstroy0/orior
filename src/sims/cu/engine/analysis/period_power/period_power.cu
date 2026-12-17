@@ -91,7 +91,11 @@ int program_main(int argc, char **argv)
     PeriodMargin band[19ULL * SIM_AXES];
     unsigned short *device_lanes = NULL;
     int ok = lanes != NULL;
-    ok = ok && sim_job_submit(&results, "period_power", 0, NULL, voxels * sizeof(unsigned short));
+    // the lanes, the pool of period_read that its first read grows and keeps, and a render beside them
+    const unsigned long long declared =
+        platform_cell_bytes(voxels * sizeof(unsigned short)) +
+        period_reserve_bytes(voxels, period_agreement_entries(SIM_AXES, scene.extent)) + sim_render_bytes(&scene, 0);
+    ok = ok && sim_job_submit(&results, "period_power", 0, NULL, declared);
     ok = ok && sim_status_check(&results,
                                 !platform_device_room_taken(voxels * sizeof(unsigned short),
                                                             platform_place_g_program_owner, 1, (void **)&device_lanes),

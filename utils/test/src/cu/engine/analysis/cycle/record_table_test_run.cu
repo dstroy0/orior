@@ -8,6 +8,27 @@
 
 static unsigned long long s_table_state = 0xD1CE5EEDF00DCAFEULL;
 
+// The count pass. While it is set, a load or a run on the device takes no cell. It adds what the device would take to
+// the most bytes, and a run on the device gives the records of the host
+static int s_table_counting = 0;
+static unsigned long long s_table_counted = 0ULL;
+
+void table_counting_set(int counting)
+{
+    s_table_counting = counting;
+    s_table_state = 0xD1CE5EEDF00DCAFEULL;
+}
+
+unsigned long long table_counted(void)
+{
+    return s_table_counted;
+}
+
+static void table_count(unsigned long long bytes)
+{
+    s_table_counted = (bytes > s_table_counted) ? bytes : s_table_counted;
+}
+
 unsigned int table_random(void)
 {
     s_table_state ^= s_table_state << 13u;
@@ -76,6 +97,12 @@ static long table_load(TableProgram *program, EngineRecordKey *key, EngineRecord
         keymath_record_release(key);
         return -1L;
     }
+    if (s_table_counting != 0)
+    {
+        table_count(cycle_record_load_bytes(layout));
+        *record = NULL;
+        return file_limbs;
+    }
     if (cycle_record_load(layout, record, error) == CYCLE_ERROR)
     {
         keymath_record_release(key);
@@ -123,6 +150,19 @@ int table_run_device(TableProgram *program, const unsigned int *atoms, unsigned 
     if (table_load(program, &key, &layout, &record, &error) < 0L)
     {
         return 0;
+    }
+    if (s_table_counting != 0)
+    {
+        // the record, the atoms and the records of the run, and the cells of the run
+        table_count(cycle_record_bytes(&layout) + platform_cell_bytes(count * sizeof(unsigned int)) +
+                    platform_cell_bytes(count * layout.out_limbs * sizeof(unsigned int)) +
+                    cycle_record_run_bytes(layout.out_limbs, count));
+        *out_limbs = layout.out_limbs;
+        const CycleRecordHostRequest host = {&layout, {atoms, NULL, NULL}, {count, 0ULL, 0ULL}, NULL, count, out,
+                                             &error};
+        const int counted = cycle_record_run_host(&host) != CYCLE_ERROR;
+        table_free(&key, &layout, record);
+        return counted;
     }
     *out_limbs = cycle_record_out_limbs(record);
     unsigned int *device_atoms = NULL;

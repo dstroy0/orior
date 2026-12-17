@@ -254,6 +254,35 @@ static void table_errors(TableResults *results)
     platform_cell_released(values, platform_place_g_program_owner);
 }
 
+static void table_cases(TableResults *results)
+{
+    // the square, the whole 32-bit product through the table
+    TableProgram square;
+    table_program_init(&square);
+    table_step(&square, ENGINE_RECORD_FIELD, 0u, 0u);
+    table_step(&square, ENGINE_RECORD_PRODUCT, 0u, 0u);
+    square.outputs[0] = 1u;
+    square.output_count = 1u;
+    table_case(results, "x squared", &square, 32u);
+
+    // an absolute difference plus a constant, exercising constant, difference, absolute and sum
+    TableProgram deviate;
+    table_program_init(&deviate);
+    table_step(&deviate, ENGINE_RECORD_FIELD, 0u, 0u);
+    table_step(&deviate, ENGINE_RECORD_CONSTANT, 30000u, 0u);
+    table_step(&deviate, ENGINE_RECORD_DIFFERENCE, 0u, 1u);
+    table_step(&deviate, ENGINE_RECORD_ABSOLUTE, 2u, 0u);
+    table_step(&deviate, ENGINE_RECORD_CONSTANT, 100u, 0u);
+    table_step(&deviate, ENGINE_RECORD_SUM, 3u, 4u);
+    deviate.outputs[0] = 5u;
+    deviate.output_count = 1u;
+    table_case(results, "the absolute deviation plus 100", &deviate, 18u);
+
+    table_compose(results);
+    table_reuse(results);
+    table_errors(results);
+}
+
 int program_main(int count, char **arguments)
 {
     TableResults results;
@@ -266,37 +295,20 @@ int program_main(int count, char **arguments)
     {
         return 2;
     }
+    // the count pass runs the cases on the host first, and the job declares the most that the device holds at once.
+    // Its checks and its text go back with it
+    TableResults counting = results;
+    table_counting_set(1);
+    table_cases(&counting);
+    table_counting_set(0);
+    results.line.at = 0ULL;
     char job_capacity[SIM_LINE_CAPACITY];
     SimResults job;
     sim_open(&job, job_capacity);
-    const int admitted = sim_job_submit(&job, "record_table_test", count, arguments, TABLE_TEST_DECLARED);
+    const int admitted = sim_job_submit(&job, "record_table_test", count, arguments, table_counted());
     if (admitted != 0)
     {
-        // the square, the whole 32-bit product through the table
-        TableProgram square;
-        table_program_init(&square);
-        table_step(&square, ENGINE_RECORD_FIELD, 0u, 0u);
-        table_step(&square, ENGINE_RECORD_PRODUCT, 0u, 0u);
-        square.outputs[0] = 1u;
-        square.output_count = 1u;
-        table_case(&results, "x squared", &square, 32u);
-
-        // an absolute difference plus a constant, exercising constant, difference, absolute and sum
-        TableProgram deviate;
-        table_program_init(&deviate);
-        table_step(&deviate, ENGINE_RECORD_FIELD, 0u, 0u);
-        table_step(&deviate, ENGINE_RECORD_CONSTANT, 30000u, 0u);
-        table_step(&deviate, ENGINE_RECORD_DIFFERENCE, 0u, 1u);
-        table_step(&deviate, ENGINE_RECORD_ABSOLUTE, 2u, 0u);
-        table_step(&deviate, ENGINE_RECORD_CONSTANT, 100u, 0u);
-        table_step(&deviate, ENGINE_RECORD_SUM, 3u, 4u);
-        deviate.outputs[0] = 5u;
-        deviate.output_count = 1u;
-        table_case(&results, "the absolute deviation plus 100", &deviate, 18u);
-
-        table_compose(&results);
-        table_reuse(&results);
-        table_errors(&results);
+        table_cases(&results);
     }
     sim_job_release(&job);
     sim_flush(&job);

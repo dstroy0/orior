@@ -125,26 +125,10 @@ int program_main(int count, char **arguments)
     const KeyScheduleRecordRequest layout_request = {
         &math, program.field_offset, program.fields, program.in_limbs, program.reuse, &layout, &error};
     ok = ok && (key_schedule_record_layout(&layout_request) != KEY_SCHEDULE_ERROR);
+    // the arena of the key, which the device encode takes as it arranges the program
+    const unsigned long long arena_capacity = (ok != 0) ? math.arena_capacity : 0ULL;
     keymath_record_release(&math);
     double_fields_test_check(&results, ok, "the program arranges");
-    const LayoutRequest device_request = {program.steps,        program.count,       program.field_bits,
-                                          program.field_offset, program.fields,      program.members,
-                                          program.in_limbs,     program.outputs,     program.output_count,
-                                          program.tables,       program.table_count, program.reuse};
-    ok = ok && (layout_device_agrees(&device_request, &layout, 0) != 0);
-    double_fields_test_check(&results, ok, "the program arranged on the device is the host's layout, word for word");
-    unsigned int out_offset[DOUBLE_FIELDS_RECORD_OUTPUTS] = {0u, 0u, 0u, 0u};
-    unsigned int out_bits[DOUBLE_FIELDS_RECORD_OUTPUTS] = {0u, 0u, 0u, 0u};
-    for (unsigned int output = 0u; ok && (output < DOUBLE_FIELDS_RECORD_OUTPUTS); output += 1u)
-    {
-        out_offset[output] = layout.step_table[program.outputs[output]].out_offset;
-        out_bits[output] = layout.step_table[program.outputs[output]].out_bits;
-    }
-    CycleRecord *record = NULL;
-    ok = ok && (cycle_record_load(&layout, &record, &error) != CYCLE_ERROR);
-    double_fields_test_check(&results, ok, "the program loads");
-    ok = ok && (sim_job_submit(&job, "double_fields_test", count, arguments,
-                               (unsigned long long)DOUBLE_FIELDS_TEST_LANES * 6ULL * sizeof(unsigned int)) != 0);
 
     // the lanes: member 0 a double's low and high words, member 1 a merge's sign, exponent and mantissa words
     static const unsigned long long s_edges[DOUBLE_FIELDS_TEST_EDGES] = {
@@ -191,6 +175,38 @@ int program_main(int count, char **arguments)
         index[lane * 2u] = lane;
         index[lane * 2u + 1u] = lane;
     }
+
+    // The job declares the most that the test holds on the device at once. That is the arrangement on the device, or
+    // the load, or the record with the members, the index, the records and the cells of the run
+    const LayoutRequest device_request = {program.steps,        program.count,       program.field_bits,
+                                          program.field_offset, program.fields,      program.members,
+                                          program.in_limbs,     program.outputs,     program.output_count,
+                                          program.tables,       program.table_count, program.reuse};
+    const unsigned long long lanes = DOUBLE_FIELDS_TEST_LANES;
+    const unsigned long long arranged = (ok != 0) ? layout_device_bytes(&device_request, arena_capacity) : 0ULL;
+    const unsigned long long loaded = (ok != 0) ? cycle_record_load_bytes(&layout) : 0ULL;
+    const unsigned long long swept =
+        (ok != 0) ? (cycle_record_bytes(&layout) + platform_cell_bytes(lanes * 2u * sizeof(unsigned int)) +
+                     platform_cell_bytes(lanes * 4u * sizeof(unsigned int)) +
+                     platform_cell_bytes(lanes * 2u * sizeof(unsigned int)) +
+                     platform_cell_bytes(lanes * out_limbs * sizeof(unsigned int)) +
+                     cycle_record_run_bytes(out_limbs, lanes))
+                  : 0ULL;
+    unsigned long long declared = (arranged > loaded) ? arranged : loaded;
+    declared = (swept > declared) ? swept : declared;
+    ok = ok && (sim_job_submit(&job, "double_fields_test", count, arguments, declared) != 0);
+    ok = ok && (layout_device_agrees(&device_request, &layout, 0) != 0);
+    double_fields_test_check(&results, ok, "the program arranged on the device is the host's layout, word for word");
+    unsigned int out_offset[DOUBLE_FIELDS_RECORD_OUTPUTS] = {0u, 0u, 0u, 0u};
+    unsigned int out_bits[DOUBLE_FIELDS_RECORD_OUTPUTS] = {0u, 0u, 0u, 0u};
+    for (unsigned int output = 0u; ok && (output < DOUBLE_FIELDS_RECORD_OUTPUTS); output += 1u)
+    {
+        out_offset[output] = layout.step_table[program.outputs[output]].out_offset;
+        out_bits[output] = layout.step_table[program.outputs[output]].out_bits;
+    }
+    CycleRecord *record = NULL;
+    ok = ok && (cycle_record_load(&layout, &record, &error) != CYCLE_ERROR);
+    double_fields_test_check(&results, ok, "the program loads");
 
     unsigned int *device_bits = NULL;
     unsigned int *device_merges = NULL;
@@ -285,7 +301,7 @@ int program_main(int count, char **arguments)
     key_schedule_record_release(&layout);
     sim_job_release(&job);
     sim_flush(&job);
-    double_fields_test_check(&results, (job.checks == 2ULL) && (job.failures == 0ULL),
+    double_fields_test_check(&results, (job.checks == 3ULL) && (job.failures == 0ULL),
                              "tessera: the device's daemon admits the test's job and it releases");
     mmgr_line_put(&results.line, "  double fields test: ");
     mmgr_line_decimal(&results.line, results.checks, 1u);

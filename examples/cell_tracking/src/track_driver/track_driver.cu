@@ -113,12 +113,13 @@ typedef struct
     unsigned long long total;
 } RunJob;
 
-// The cells of a part on the device for its largest lattice of `lanes`. The lattice is one cell of 16-bit lanes, where
-// the part keeps it there (`lattice`). The cells of the tower come where the part lifts or lowers its lattices
-// (`tower`), for the largest lattice of the job. The peak that the daemon tracks holds the stream and the seal.
+// The cells of a part on the device for its largest lattice of `lanes`. The lattice is one cell of 16-bit lanes with
+// its header and its owner word, where the part keeps it there (`lattice`). The cells of the tower come where the part
+// lifts or lowers its lattices (`tower`), for the largest lattice of the job. The peak that the daemon tracks holds the
+// stream and the seal.
 static unsigned long long run_job_lattice_bytes(unsigned long long lanes, int lattice, int tower)
 {
-    const unsigned long long kept = (lattice != 0) ? (lanes * sizeof(unsigned short)) : 0ULL;
+    const unsigned long long kept = (lattice != 0) ? platform_cell_bytes(lanes * sizeof(unsigned short)) : 0ULL;
     const unsigned long long lowered = (tower != 0) ? tower_reserve_bytes(lanes) : 0ULL;
     return kept + lowered;
 }

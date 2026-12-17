@@ -335,6 +335,39 @@ static int cycle_sort_radix(const CycleRecordSortRequest *request, EngineError *
     return ok;
 }
 
+// the width of the network for a run of the request, its group padded to a power of two
+static unsigned long long cycle_sort_width(const CycleRecordSortRequest *request)
+{
+    unsigned long long width = 1ULL;
+    while (width < request->group)
+    {
+        width *= 2ULL;
+    }
+    return width;
+}
+
+// The shared bytes of the network: the keys and places of a run at its width. The network runs where they fit the
+// shared bytes of any block, which need no attribute of the kernel. A wider run sorts by its radix
+static unsigned long long cycle_sort_shared_bytes(const CycleRecordSortRequest *request)
+{
+    const unsigned long long limbs = (request->bits + 31ULL) / 32ULL;
+    return cycle_sort_width(request) * (limbs + 1ULL) * sizeof(unsigned int);
+}
+
+extern "C" unsigned long long cycle_record_sort_bytes(const CycleRecordSortRequest *request)
+{
+    if ((cycle_record_sort_valid(request) == 0) ||
+        (cycle_sort_shared_bytes(request) <= (unsigned long long)PLATFORM_DEVICE_SHARED_BLOCK_BYTES))
+    {
+        return 0ULL;
+    }
+    // the spare order, and the counts of each digit in each run of the radix
+    const unsigned long long threads =
+        (request->count < CYCLE_SORT_THREADS_MAX) ? request->count : CYCLE_SORT_THREADS_MAX;
+    return platform_cell_bytes(request->count * sizeof(unsigned int)) +
+           platform_cell_bytes(CYCLE_SORT_DIGITS * threads * sizeof(unsigned int));
+}
+
 extern "C" long cycle_record_sort(const CycleRecordSortRequest *request)
 {
     if ((request == NULL) || (request->error == NULL))
@@ -348,16 +381,9 @@ extern "C" long cycle_record_sort(const CycleRecordSortRequest *request)
     }
     const unsigned long long runs = request->count / request->group;
     const unsigned int limbs = (request->bits + 31u) / 32u;
-    unsigned long long width = 1ULL;
-    while (width < request->group)
-    {
-        width *= 2ULL;
-    }
+    const unsigned long long width = cycle_sort_width(request);
     int ok = 1;
-    // the network's keys and places for a run padded to a power of two
-    const unsigned long long shared_bytes = width * ((unsigned long long)limbs + 1ULL) * sizeof(unsigned int);
-    // The network runs where its shared bytes fit the shared bytes of any block, which need no attribute of the
-    // kernel. A wider run sorts by its radix
+    const unsigned long long shared_bytes = cycle_sort_shared_bytes(request);
     if (shared_bytes <= (unsigned long long)PLATFORM_DEVICE_SHARED_BLOCK_BYTES)
     {
         const unsigned int threads =

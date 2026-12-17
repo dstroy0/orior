@@ -139,12 +139,6 @@ extern "C"
 
     long cycle_record_sum_host(const CycleRecordSumRequest *request);
 
-    // cycle_record_sum retains its device scratch between calls, grown to the max a sum requested; this gives it
-    // back
-    void cycle_record_sum_release(void);
-
-    // cycle_run retains its scratch, its lanes' table and its folds on the device between calls; this gives them back
-    void cycle_resident_release(void);
 
     // The sort, within each run of `group` consecutive records of `count`. The lanes go in the order of their output at
     // bit `offset`, `bits` wide, read as a magnitude, least first. Records whose outputs are equal go in the order of
@@ -175,6 +169,43 @@ extern "C"
     int cycle_record_sort_valid(const CycleRecordSortRequest *request);
 
     long cycle_record_sort_host(const CycleRecordSortRequest *request);
+
+    // The device bytes of the pool that the calls above take, each cell as platform_cell_bytes counts it. The host
+    // finds each count from what it builds before the job submits, and the job declares their sum.
+    //
+    // - cycle_key_bytes: the persistent cells that a key of `layout` holds from its load to its release.
+    // - cycle_run_bytes: the temporary cells of a run of `count` atoms of the extent of `extent`, under a key of
+    //   `layout`.
+    // - cycle_record_bytes: the persistent cells that a record of `layout` holds from its load to its release. The
+    //   compile of its program takes temporary cells beside them, which this count leaves out.
+    // - cycle_record_compile_bytes: the most temporary cells that the load of a record of `layout` holds at once while
+    //   the device writes the lane of its program. The host writes the same lane to count them, by the route of the
+    //   load. The count covers the C source as well, which the device writes where the PTX does not load. It is 0
+    //   where the load writes no lane on the device.
+    // - cycle_record_load_bytes: the most cells that cycle_record_load holds at once. That is the record with the
+    //   compile beside it.
+    // - cycle_record_run_bytes: the temporary cell of a run of `count` lanes of a record of `out_limbs` limbs. Only the
+    //   check of a compiled program (CYCLE_RECORD_CHECK=1) takes it, and the count is 0 in other cases.
+    // - cycle_record_sum_bytes, cycle_record_sort_bytes: the temporary cells of the request. The count is 0 for a
+    //   request that is not whole, and for a sort whose runs fit the network.
+    // - cycle_record_latch_bytes: the temporary cell of a latch.
+    unsigned long long cycle_key_bytes(const EngineKeyLayout *layout);
+
+    unsigned long long cycle_run_bytes(const EngineKeyLayout *layout, const Atom *extent, unsigned long long count);
+
+    unsigned long long cycle_record_bytes(const EngineRecordLayout *layout);
+
+    unsigned long long cycle_record_compile_bytes(const EngineRecordLayout *layout);
+
+    unsigned long long cycle_record_load_bytes(const EngineRecordLayout *layout);
+
+    unsigned long long cycle_record_run_bytes(unsigned int out_limbs, unsigned long long count);
+
+    unsigned long long cycle_record_sum_bytes(const CycleRecordSumRequest *request);
+
+    unsigned long long cycle_record_sort_bytes(const CycleRecordSortRequest *request);
+
+    unsigned long long cycle_record_latch_bytes(void);
 
 #ifdef __cplusplus
 }

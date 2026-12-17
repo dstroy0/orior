@@ -59,6 +59,22 @@ struct ScheduleCosts
     unsigned int ports;
 };
 
+// The counts of the forms of a lane in the parts that the device takes its memory by (codegen_device_decide):
+//
+// - `head`: the note, the header, the first form of the lane and the declarations.
+// - `body`: the body as it runs, its opening, the steps and its close.
+// - `scheduled`: the body split into states, 0 where the lane is not split.
+// - `last`: the opening of the body and the end.
+// - `loops`: the loops that the steps write.
+struct CodegenCounts
+{
+    unsigned long long head;
+    unsigned long long body;
+    unsigned long long scheduled;
+    unsigned long long last;
+    unsigned int loops;
+};
+
 class CodeGenerator : public Target
 {
   public:
@@ -118,6 +134,10 @@ class CodeGenerator : public Target
     // the items that claim and release it, by their place in the lane from 1 and their form (codegen_claims)
     const char *register_claims(void);
 
+    // the counts of the forms of the lane that the last call above decided, in its parts. The device decides the
+    // same lane in the same parts, and the count of its memory comes from these
+    CodegenCounts lane_counts(void) const;
+
   protected:
     // The facts of the language that the three calls above give. The base has no clocked model and no limit to its
     // registers, and writes its own resident. A language with other facts sets them in its constructor
@@ -130,6 +150,8 @@ class CodeGenerator : public Target
                unsigned int *places, unsigned int *live, PlatformArray *items);
 
     PlatformText claim_lines;
+
+    CodegenCounts decided_counts;
 
     int lane(const EngineRecordLayout *layout, const TargetInfo *target, const char *header, PlatformText *text,
              unsigned int *places, unsigned int *live, const ScheduleModel *model, ScheduleReport *report);

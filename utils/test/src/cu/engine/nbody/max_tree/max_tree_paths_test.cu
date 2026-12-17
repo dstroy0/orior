@@ -350,6 +350,11 @@ int program_main(int argc, char **argv)
     unsigned long long words[PATHS_TEST_PATHS] = {0ULL, 0ULL, 0ULL, 0ULL, 0ULL};
 
     unsigned int failed = paths_test_check(max_tree_retain_frames() == 1, "the max tree retains its frames");
+    // the cells of the tree, taken once for the lattice and a body at most at each voxel, before the frames run
+    EngineError reserve_error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &reserve_error, .bytes = sizeof(reserve_error), .val = 0);
+    failed += paths_test_check(max_tree_objects_reserve(PATHS_TEST_VOXELS, PATHS_TEST_VOXELS, &reserve_error),
+                               "the max tree reserves its cells once");
     const long first_found = paths_test_objects(first, bodies);
     failed += paths_test_check(first_found > 0L, "the objects of the first frame are found");
     failed += paths_test_check(paths_test_frame(first),

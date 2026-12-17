@@ -6,7 +6,8 @@ set -u
 SIMS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SIMS_CU="$SIMS/cu"
 TOP="$(cd "$SIMS/.." && pwd)"
-SIM="${1:-}"
+# the sim is the first word, or SIM_NAME where a suite of the harness names it
+SIM="${1:-${SIM_NAME:-}}"
 shift || true
 case "$SIM" in
     nbody_lattice|knf_identity|noise_floor|noise_terms|noise_root|period_power|root_universal|povm_state|ka_psi|chaitin_omega|goodstein|pi_tower|pi_plane|omega_computer|floor_match|floor_track|fixed_pattern|classify_reject_recover) ;;

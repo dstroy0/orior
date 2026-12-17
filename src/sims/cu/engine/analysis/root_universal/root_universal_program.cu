@@ -91,7 +91,7 @@ void root_program_place(RootProgram *program, unsigned int bits, unsigned int fi
     }
 }
 
-int root_volume_open(SimResults *results, RootVolume *volume, const unsigned long long extent[4])
+void root_volume_shaped(RootVolume *volume, const unsigned long long extent[4])
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &volume->scene, .bytes = sizeof(volume->scene), .val = 0);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = volume->extent, .src = extent, .bytes = sizeof(volume->extent));
@@ -104,6 +104,10 @@ int root_volume_open(SimResults *results, RootVolume *volume, const unsigned lon
     volume->scene.bodies = ROOT_FOUNDERS;
     volume->lanes = extent[0] * extent[1] * extent[2] * extent[3];
     volume->floors = root_floors(extent);
+}
+
+int root_volume_open(SimResults *results, RootVolume *volume)
+{
     volume->host = (unsigned short *)platform_cell_taken((size_t)volume->lanes * sizeof(unsigned short),
                                                          platform_place_g_program_owner, 0);
     volume->rebuilt = (unsigned short *)platform_cell_taken((size_t)volume->lanes * sizeof(unsigned short),

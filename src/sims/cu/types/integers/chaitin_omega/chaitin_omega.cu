@@ -18,6 +18,28 @@ static EMBED_HOST_DEVICE size_t omega_buffers_bytes(unsigned int tokens, unsigne
     return (2u * shorts) + token_bytes + ends + stored_ends + stack;
 }
 
+// the blocks of a launch: OMEGA_THREADS_PER_SM threads on each processor of the device
+static size_t omega_device_blocks(const PlatformDeviceFacts *facts)
+{
+    return ((size_t)facts->processors * OMEGA_THREADS_PER_SM) / OMEGA_BLOCK;
+}
+
+// The device bytes that omega_device holds at once: the count table, the buffers of every thread of a launch, the
+// passed back hand and the batch. 0 where the device has no facts
+unsigned long long omega_device_bytes(const OmegaCounts *counts)
+{
+    PlatformDeviceFacts facts;
+    if (!platform_device_facts_read(&facts))
+    {
+        return 0ULL;
+    }
+    const unsigned int tokens = (counts->tokens < OMEGA_DEVICE_TOKENS) ? counts->tokens : OMEGA_DEVICE_TOKENS;
+    const unsigned long long scratch =
+        (unsigned long long)omega_device_blocks(&facts) * OMEGA_BLOCK * omega_buffers_bytes(tokens, 2u * tokens);
+    return platform_cell_bytes(sizeof(counts->count)) + platform_cell_bytes(scratch) +
+           platform_cell_bytes(OMEGA_BATCH_MAX * sizeof(unsigned long long)) + platform_cell_bytes(sizeof(OmegaBatch));
+}
+
 PLATFORM_DEVICE_KERNEL(omega_kernel, OmegaBatch *batch, const unsigned long long *PLATFORM_DEVICE_RESTRICT counts,
                        unsigned int length, unsigned long long from, unsigned long long total, unsigned int steps,
                        unsigned int tokens, int steps_short, int tokens_short, unsigned int buffer,
@@ -309,20 +331,8 @@ int omega_device(SimResults *results, const OmegaCounts *counts, unsigned int wo
     {
         return 0;
     }
-    // the free bytes of the pool of the device
-    unsigned long long free_pool = 0ULL;
-    ok = sim_status_check(results, !platform_device_free_read(&free_pool), "device: free bytes");
-    if (ok == 0)
-    {
-        return 0;
-    }
-    const size_t free_bytes = (size_t)free_pool;
     const size_t buffers_bytes = omega_buffers_bytes(tokens, token_capacity);
-    size_t blocks = ((size_t)facts.processors * OMEGA_THREADS_PER_SM) / OMEGA_BLOCK;
-    while ((blocks > 1u) && ((blocks * OMEGA_BLOCK * buffers_bytes) > (free_bytes / 2u)))
-    {
-        blocks -= 1u;
-    }
+    const size_t blocks = omega_device_blocks(&facts);
     *threads_used = (unsigned int)(blocks * OMEGA_BLOCK);
     unsigned char *scratch = NULL;
     unsigned long long *hand = NULL;

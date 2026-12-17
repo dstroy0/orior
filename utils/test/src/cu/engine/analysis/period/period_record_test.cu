@@ -30,19 +30,70 @@
 
 #define RECORD_TEST_TIMED_YX 640ULL
 
-// the max the test puts on the device at once: the timed lattice's lanes, both routes' pools, and 8 MiB for the
-// record programs' compiled modules beside them. It stays under the job's recorded peak, which the daemon checks a
-// declaration to
-#define RECORD_TEST_DECLARED(voxels_, entries_)                                                                        \
-    (((voxels_) * sizeof(unsigned short)) + period_reserve_bytes((voxels_), (entries_)) +                              \
-     period_record_reserve_bytes(voxels_) + (8ULL << 20u))
-
 typedef struct
 {
     unsigned long long extent[3];
     unsigned int planted_axis;
     unsigned long long planted_period;
 } RecordShape;
+
+static const RecordShape s_record_shapes[RECORD_TEST_SHAPES] = {
+    {{24ULL, 64ULL, 80ULL}, 2u, 5ULL}, {{7ULL, 33ULL, 129ULL}, 1u, 3ULL}, {{1ULL, 50ULL, 50ULL}, 2u, 0ULL},
+    {{12ULL, 9ULL, 31ULL}, 0u, 2ULL},  {{9ULL, 40ULL, 41ULL}, 0u, 0ULL},  {{1ULL, 2ULL, 20000ULL}, 2u, 7ULL}};
+
+static const RecordShape s_record_timed = {{RECORD_TEST_TIMED_Z, RECORD_TEST_TIMED_YX, RECORD_TEST_TIMED_YX}, 2u, 4ULL};
+
+// the request of a shape for a count, which names its extent alone
+static void record_shape_request(const RecordShape *shape, PeriodRequest *request)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = request, .bytes = sizeof(*request), .val = 0);
+    request->rank = 3u;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->extent, .src = shape->extent, .bytes = sizeof(shape->extent));
+}
+
+// The most voxels and agreement entries of the shapes and the timed lattice, which the test reserves once after its
+// submit
+static void record_most(unsigned long long *voxels_most, unsigned long long *entries_most)
+{
+    *voxels_most = 0ULL;
+    *entries_most = 0ULL;
+    for (unsigned int at = 0u; at <= RECORD_TEST_SHAPES; at += 1u)
+    {
+        const RecordShape *const shape = (at < RECORD_TEST_SHAPES) ? &s_record_shapes[at] : &s_record_timed;
+        const unsigned long long voxels = shape->extent[0] * shape->extent[1] * shape->extent[2];
+        const unsigned long long entries = period_agreement_entries(3u, shape->extent);
+        *voxels_most = (voxels > *voxels_most) ? voxels : *voxels_most;
+        *entries_most = (entries > *entries_most) ? entries : *entries_most;
+    }
+}
+
+// The most bytes that the test holds on the device at once. The pool of period_read comes first, at the most voxels
+// and entries. Beside it, period_record_reserve loads the four programs and takes its cells at the most voxels. Then
+// each shape, and the timed lattice, holds its lanes beside them with each run of period_record_read. The return is 0
+// where a lattice does not count
+static unsigned long long record_declared(void)
+{
+    unsigned long long voxels_most = 0ULL;
+    unsigned long long entries_most = 0ULL;
+    record_most(&voxels_most, &entries_most);
+    const unsigned long long kernel = period_reserve_bytes(voxels_most, entries_most);
+    PeriodRequest request;
+    record_shape_request(&s_record_shapes[0], &request);
+    const unsigned long long loads = period_record_bytes(&request, 0ULL);
+    int counted = (kernel != 0ULL) && (loads != 0ULL);
+    unsigned long long most = kernel + loads;
+    for (unsigned int at = 0u; (counted != 0) && (at <= RECORD_TEST_SHAPES); at += 1u)
+    {
+        const RecordShape *const shape = (at < RECORD_TEST_SHAPES) ? &s_record_shapes[at] : &s_record_timed;
+        const unsigned long long voxels = shape->extent[0] * shape->extent[1] * shape->extent[2];
+        record_shape_request(shape, &request);
+        const unsigned long long record = period_record_bytes(&request, voxels_most);
+        const unsigned long long held = platform_cell_bytes(voxels * sizeof(unsigned short)) + kernel + record;
+        counted = record != 0ULL;
+        most = (held > most) ? held : most;
+    }
+    return (counted != 0) ? most : 0ULL;
+}
 
 static unsigned int ref_round(unsigned int half, unsigned int key)
 {
@@ -423,7 +474,7 @@ static void record_shape(SimResults *results, const RecordShape *shape)
 // the reading and one draw on each route over a lattice of 30 x 640 x 640, in microseconds
 static void record_timed(SimResults *results)
 {
-    const RecordShape shape = {{RECORD_TEST_TIMED_Z, RECORD_TEST_TIMED_YX, RECORD_TEST_TIMED_YX}, 2u, 4ULL};
+    const RecordShape shape = s_record_timed;
     const unsigned long long voxels = shape.extent[0] * shape.extent[1] * shape.extent[2];
     unsigned short *const lanes = (unsigned short *)platform_cell_taken((size_t)voxels * sizeof(unsigned short),
                                                                         platform_place_g_program_owner, 0);
@@ -484,20 +535,22 @@ int program_main(int count, char **arguments)
     char line_buffer[SIM_LINE_CAPACITY];
     SimResults results;
     sim_open(&results, line_buffer);
-    const unsigned long long timed = RECORD_TEST_TIMED_Z * RECORD_TEST_TIMED_YX * RECORD_TEST_TIMED_YX;
-    const unsigned long long timed_extent[3] = {RECORD_TEST_TIMED_Z, RECORD_TEST_TIMED_YX, RECORD_TEST_TIMED_YX};
-    const unsigned long long timed_entries = period_agreement_entries(3u, timed_extent);
-    // The pool of the device holds the cells of both routes over the timed lattice, about 370 MB. It also holds the
-    // scratch of the record machine. The test declares 1 GiB, under the 2 GiB that one cellblock holds at max
-    (void)platform_device_pool_declared(1ULL << 30u);
-    int ok =
-        sim_job_submit(&results, "period_record_test", count, arguments, RECORD_TEST_DECLARED(timed, timed_entries));
-    const RecordShape shapes[RECORD_TEST_SHAPES] = {
-        {{24ULL, 64ULL, 80ULL}, 2u, 5ULL}, {{7ULL, 33ULL, 129ULL}, 1u, 3ULL}, {{1ULL, 50ULL, 50ULL}, 2u, 0ULL},
-        {{12ULL, 9ULL, 31ULL}, 0u, 2ULL},  {{9ULL, 40ULL, 41ULL}, 0u, 0ULL},  {{1ULL, 2ULL, 20000ULL}, 2u, 7ULL}};
+    const unsigned long long declared = record_declared();
+    sim_check(&results, declared != 0ULL, "the test counts the bytes of each lattice on the device");
+    int ok = (declared != 0ULL) && sim_job_submit(&results, "period_record_test", count, arguments, declared);
+    if (ok != 0)
+    {
+        unsigned long long voxels_most = 0ULL;
+        unsigned long long entries_most = 0ULL;
+        record_most(&voxels_most, &entries_most);
+        EngineError error;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        ok = period_reserve(voxels_most, entries_most, &error) && period_record_reserve(voxels_most, &error);
+        sim_check(&results, ok, "the test reserves the cells of both periods once, at its most voxels");
+    }
     for (unsigned int shape = 0u; (ok != 0) && (shape < RECORD_TEST_SHAPES); shape += 1u)
     {
-        record_shape(&results, &shapes[shape]);
+        record_shape(&results, &s_record_shapes[shape]);
         sim_flush(&results);
     }
     // a lattice past 2^31 voxels is refused before its lanes are read

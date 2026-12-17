@@ -89,6 +89,51 @@ static void codegen_rules_memory(DeviceArena *memory, AsmPrinterCoreBuild *build
     }
 }
 
+// the bytes of the pool that codegen_rules_memory takes for `build`, and the copy of `build` beside them
+static unsigned long long codegen_rules_memory_bytes(const AsmPrinterCoreBuild *build)
+{
+    unsigned long long bytes =
+        (2ULL * codegen_device_take_bytes<unsigned int>((unsigned long long)build->word_capacity + 1ULL)) +
+        codegen_device_take_bytes<unsigned char>((unsigned long long)build->character_capacity + 1ULL) +
+        codegen_device_take_bytes<unsigned int>(((unsigned long long)build->part_capacity * ASM_PRINTER_PIECES) +
+                                                1ULL) +
+        codegen_device_take_bytes<unsigned int>((unsigned long long)build->part_capacity + 1ULL) +
+        codegen_device_take_bytes<unsigned int>((unsigned long long)build->form_part_capacity + 1ULL) +
+        codegen_device_take_bytes<unsigned int>((unsigned long long)build->placeholder_capacity + 1ULL) +
+        codegen_device_take_bytes<EngineRecordStep>(build->step_capacity) +
+        codegen_device_take_bytes<AsmPrinterCoreBuild>(1ULL);
+    for (unsigned int table = 0u; table < ASM_PRINTER_TABLES; table += 1u)
+    {
+        bytes += codegen_device_take_bytes<unsigned int>(build->table_capacity[table]);
+    }
+    return bytes;
+}
+
+unsigned long long asm_printer_ruleset_device_bytes(const Ruleset *rules, const TargetInfo *target,
+                                                    const char *header, const AsmPrinterRuleset *text_rules)
+{
+    // the scratch first, in an arena of its own
+    unsigned long long peak = ruleset_scratch_device_bytes(rules);
+    AsmPrinterFlat flat;
+    if (asm_printer_flatten(rules, target, header, &flat) == 0)
+    {
+        return peak;
+    }
+    // the flattened rules, held while the build at the capacity that met it runs
+    AsmPrinterCoreBuild build{};
+    build.rules = flat.rules;
+    asm_printer_capacities(&flat, text_rules->step_capacity, &build);
+    const unsigned long long built = codegen_device_copy_bytes(flat.rules.characters, flat.character_count) +
+                                     codegen_device_copy_bytes(flat.rules.texts, flat.text_count) +
+                                     codegen_device_copy_bytes(flat.rules.placeholders, flat.placeholder_count) +
+                                     codegen_rules_memory_bytes(&build);
+    asm_printer_flat_ended(&flat);
+    codegen_device_peak(&peak, built);
+    // the program, arranged after the build gives its memory back
+    codegen_device_peak(&peak, asm_printer_program_bytes(&text_rules->program));
+    return peak;
+}
+
 // what the device's build arranged, read back into `memory`, and `host` pointed at it with the build's counts
 static void codegen_rules_read(DeviceArena *device_arena, const AsmPrinterCoreBuild *ended, AsmPrinterMemory *memory,
                                AsmPrinterCoreBuild *host)
@@ -184,6 +229,8 @@ int asm_printer_ruleset_device(const Ruleset *rules, const TargetInfo *target, c
     codegen_device_release(&rules_arena);
     asm_printer_flat_ended(&flat);
     const int stored = (ok != 0) && asm_printer_store(&host, text_rules);
+    // the capacity of the build that met it, which the loop doubled past
+    text_rules->step_capacity = step_capacity / 2u;
     asm_printer_memory_ended(&memory);
     if (ok == 0)
     {
@@ -211,6 +258,16 @@ int asm_printer_ruleset_device(const Ruleset *rules, const TargetInfo *target, c
     EMBED_CALL(memor.set, MemoriaCfg, .dst = text_rules, .bytes = sizeof(*text_rules), .val = 0);
     mmgr_line_put(error, "the build has no device");
     return 0;
+}
+
+unsigned long long asm_printer_ruleset_device_bytes(const Ruleset *rules, const TargetInfo *target,
+                                                    const char *header, const AsmPrinterRuleset *text_rules)
+{
+    (void)rules;
+    (void)target;
+    (void)header;
+    (void)text_rules;
+    return 0ULL;
 }
 
 #endif

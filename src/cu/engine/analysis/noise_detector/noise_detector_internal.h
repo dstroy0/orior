@@ -337,6 +337,9 @@ typedef struct
 
 #define NOISE_CROSSTALK_CELLS (NOISE_CROSSTALK_AXES * NOISE_CROSSTALK_SUMS)
 
+// the charge pass's sums over one series: sum I over the voxel-frames, then sum d^2 over the frame differences
+#define NOISE_CHARGE_SUMS 2u
+
 // the structure pass's level bins: the pair's mean level over the frames, in bins of 8, over the summary's 40 to 199
 #define NOISE_STRUCTURE_BINS (NOISE_SUMMARY_LAST_BIN - NOISE_SUMMARY_FIRST_BIN + 1u)
 

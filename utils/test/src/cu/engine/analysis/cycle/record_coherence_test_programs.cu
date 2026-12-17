@@ -8,6 +8,27 @@
 
 static unsigned long long s_coherence_state = 0x2AD1C0DE5EED0001ULL;
 
+// The count pass. While it is set, a load or a run on the device takes no cell. It adds what the device would take to
+// the most bytes, and a run on the device gives the records of the host
+static int s_coherence_counting = 0;
+static unsigned long long s_coherence_counted = 0ULL;
+
+void coherence_counting_set(int counting)
+{
+    s_coherence_counting = counting;
+    s_coherence_state = 0x2AD1C0DE5EED0001ULL;
+}
+
+unsigned long long coherence_counted(void)
+{
+    return s_coherence_counted;
+}
+
+static void coherence_count(unsigned long long bytes)
+{
+    s_coherence_counted = (bytes > s_coherence_counted) ? bytes : s_coherence_counted;
+}
+
 unsigned int coherence_random(void)
 {
     s_coherence_state ^= s_coherence_state << 13u;
@@ -67,6 +88,12 @@ int coherence_load(const CoherenceProgram *program, unsigned int fields, Coheren
         keymath_record_release(&loaded->key);
         return 0;
     }
+    if (s_coherence_counting != 0)
+    {
+        coherence_count(cycle_record_load_bytes(&loaded->layout));
+        loaded->record = NULL;
+        return 1;
+    }
     if (cycle_record_load(&loaded->layout, &loaded->record, &loaded->error) == CYCLE_ERROR)
     {
         key_schedule_record_release(&loaded->layout);
@@ -93,6 +120,21 @@ void coherence_run(CoherenceLoaded *loaded, const unsigned int *atoms, unsigned 
     const CycleRecordHostRequest host = {&loaded->layout, {atoms, NULL, NULL}, {count, 0ULL, 0ULL}, NULL, count,
                                          host_out,        &loaded->error};
     *host_ran = cycle_record_run_host(&host) != CYCLE_ERROR;
+    if (s_coherence_counting != 0)
+    {
+        // the record, the atoms and the records of the run, and the cells of the run
+        coherence_count(cycle_record_bytes(&loaded->layout) +
+                        platform_cell_bytes((unsigned long long)count * in_limbs * sizeof(unsigned int)) +
+                        platform_cell_bytes((unsigned long long)count * out_limbs * sizeof(unsigned int)) +
+                        cycle_record_run_bytes(out_limbs, count));
+        if (*host_ran != 0)
+        {
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = device_out, .src = host_out,
+                       .bytes = (size_t)count * out_limbs * sizeof(unsigned int));
+        }
+        *device_ran = *host_ran;
+        return;
+    }
     unsigned int *device_atoms = NULL;
     unsigned int *device_record = NULL;
     int ok = (platform_device_room_taken((size_t)count * in_limbs * sizeof(unsigned int),

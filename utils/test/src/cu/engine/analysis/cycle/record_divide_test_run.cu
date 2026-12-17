@@ -9,6 +9,27 @@
 
 static unsigned long long s_divide_state = 0x5EED0F0D1D1DEULL;
 
+// The count pass. While it is set, a load or a run on the device takes no cell. It adds what the device would take to
+// the most bytes, and a run on the device gives the records of the host
+static int s_divide_counting = 0;
+static unsigned long long s_divide_counted = 0ULL;
+
+void divide_counting_set(int counting)
+{
+    s_divide_counting = counting;
+    s_divide_state = 0x5EED0F0D1D1DEULL;
+}
+
+unsigned long long divide_counted(void)
+{
+    return s_divide_counted;
+}
+
+static void divide_count(unsigned long long bytes)
+{
+    s_divide_counted = (bytes > s_divide_counted) ? bytes : s_divide_counted;
+}
+
 unsigned int divide_random(void)
 {
     s_divide_state ^= s_divide_state << 13u;
@@ -64,6 +85,12 @@ int divide_load(DivideProgram *program, DivideLoaded *loaded)
         keymath_record_release(&loaded->key);
         return 0;
     }
+    if (s_divide_counting != 0)
+    {
+        divide_count(cycle_record_load_bytes(&loaded->layout));
+        loaded->record = NULL;
+        return 1;
+    }
     if (cycle_record_load(&loaded->layout, &loaded->record, &loaded->error) == CYCLE_ERROR)
     {
         key_schedule_record_release(&loaded->layout);
@@ -90,6 +117,21 @@ void divide_run(DivideLoaded *loaded, const unsigned int *atoms, unsigned int co
     const CycleRecordHostRequest host = {&loaded->layout, {atoms, NULL, NULL}, {count, 0ULL, 0ULL}, NULL, count,
                                          host_out,        &loaded->error};
     *host_ran = cycle_record_run_host(&host) != CYCLE_ERROR;
+    if (s_divide_counting != 0)
+    {
+        // the record, the atoms and the records of the run, and the cells of the run
+        divide_count(cycle_record_bytes(&loaded->layout) +
+                     platform_cell_bytes((unsigned long long)count * in_limbs * sizeof(unsigned int)) +
+                     platform_cell_bytes((unsigned long long)count * out_limbs * sizeof(unsigned int)) +
+                     cycle_record_run_bytes(out_limbs, count));
+        if (*host_ran != 0)
+        {
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = device_out, .src = host_out,
+                       .bytes = (size_t)count * out_limbs * sizeof(unsigned int));
+        }
+        *device_ran = *host_ran;
+        return;
+    }
     unsigned int *device_atoms = NULL;
     unsigned int *device_record = NULL;
     int ok = (platform_device_room_taken((size_t)count * in_limbs * sizeof(unsigned int),

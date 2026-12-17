@@ -51,6 +51,25 @@ extern "C"
     // the cell given back to the pool of the device by the owner at `place`, the newest cell of the job first
     void tessera_job_given(void *cell, unsigned int place);
 
+    // A movable cell of the pool of the device grown to `count` bytes, for state that a caller holds across many jobs
+    // and that grows. Where `*cell` is NULL, it is a new cell, every byte 0. Else the grown cell keeps the first
+    // `held` bytes, and the bytes past them are 0. The handle goes in `*cell`. A kernel does not index the cell: a
+    // job copies its bytes into a cell of the job and back. 1, or 0 where the pool cannot meet the bytes. The cell
+    // then stays as it was
+    int tessera_job_movable_grown(const void **cell, unsigned long long held, unsigned long long count,
+                                  unsigned int place);
+
+    // `count` bytes of the movable cell copied on the device into the cell `into` of the job: 1, or 0 where the copy
+    // errors
+    int tessera_job_movable_copied_out(void *into, const void *cell, unsigned long long count);
+
+    // `count` bytes of the cell `from` of the job copied on the device into the movable cell: 1, or 0 where the copy
+    // errors
+    int tessera_job_movable_copied_in(const void *cell, const void *from, unsigned long long count);
+
+    // the movable cell given back to the pool of the device by the owner at `place`. Nothing goes back where it is NULL
+    void tessera_job_movable_given(const void *cell, unsigned int place);
+
 // the cells that one call of a job holds at max
 #define TESSERA_JOB_CELLS_MAX 96u
 

@@ -9,8 +9,9 @@
 // bytes than the pool holds. Each answer goes into the record, and the host crosses the record out once and agrees
 // with it.
 //
-// Then the host crosses a pattern of three rounds in, fills a span, copies a span on the device, and crosses
-// it out.
+// Then the copy engines carry a pattern in, a grid fills a span and copies a span on the device, and the copy engines
+// carry it out. It then takes a movable cell, crosses the pattern into it, fills a span, grows the cell, crosses it out and
+// gives it back.
 //
 // At the close, a hook of the test reads the primary context of the device from the driver. The device's own hook ran
 // before it, and the pool of the host is still there. The context must be inactive. The device then holds no page of
@@ -32,8 +33,8 @@
 // the owner that the cells count to
 #define DEVICE_TEST_PLACE 3u
 
-// The bytes of the crossing case: past two rounds of the staging region, so that the crossing takes three rounds. The
-// span that the fill sets, and the span that the device copy moves, from the start to the second half
+// The bytes of the crossing case. The span that the fill sets, and the span that the device copy moves, from the start
+// to the second half
 #define DEVICE_TEST_CROSSING_BYTES (40ULL << 20u)
 #define DEVICE_TEST_FILL_AT 1000ULL
 #define DEVICE_TEST_FILL_BYTES 4099ULL
@@ -41,11 +42,14 @@
 #define DEVICE_TEST_COPY_BYTES (3ULL << 20u)
 #define DEVICE_TEST_COPY_INTO (DEVICE_TEST_CROSSING_BYTES / 2u)
 
+// the bytes that the movable crossing case grows its cell by past the bytes of the crossing
+#define DEVICE_TEST_GROWTH_BYTES (1ULL << 20u)
+
 // The pool of the device that the program defines, twice the default. The process declares more before the first take,
 // and the persistent tier must then offer more than this holds
 extern "C" const unsigned long long g_device_pool_bytes = 2ULL * PLATFORM_DEVICE_POOL_BYTES;
 
-// the pool of the host: the two host copies of the crossing case and the staging region, with room beside them
+// the pool of the host: the two host copies of the crossing case, with room beside them
 extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 28u;
 
 // What the kernels found, which the host crosses out after the last of them ends, and the state that they share
@@ -202,6 +206,68 @@ static unsigned int device_test_crossing(unsigned int *crossed)
     return agree;
 }
 
+// The movable crossing case: a movable cell taken from the host, the pattern crossed in, a span filled, and the cell
+// grown past the crossing. The whole grown cell then crosses out. Each byte must be the byte that the host predicts,
+// with 0 past the bytes that the growth kept. A crossing past the end of the cell must be refused. 1 where all of it
+// holds, and `crossed` is 1 where each call answered 1. `working_agrees` is 1 where a copy out of the cell into a cell
+// of the device and a copy back in agree with the host
+static unsigned int device_test_movable_crossing(unsigned int *crossed, unsigned int *working_agrees)
+{
+    *working_agrees = 0u;
+    const unsigned long long grown_bytes = DEVICE_TEST_CROSSING_BYTES + DEVICE_TEST_GROWTH_BYTES;
+    unsigned char *const sent = (unsigned char *)platform_cell_taken(grown_bytes, platform_place_g_program_owner, 1);
+    unsigned char *const back = (unsigned char *)platform_cell_taken(grown_bytes, platform_place_g_program_owner, 1);
+    const void *cell = NULL;
+    *crossed = 0u;
+    if ((sent == NULL) || (back == NULL) ||
+        !platform_device_movable_room_taken(DEVICE_TEST_CROSSING_BYTES, DEVICE_TEST_PLACE, &cell))
+    {
+        platform_cell_released(back, platform_place_g_program_owner);
+        platform_cell_released(sent, platform_place_g_program_owner);
+        return 0u;
+    }
+    for (unsigned long long at = 0ULL; at < DEVICE_TEST_CROSSING_BYTES; at++)
+    {
+        sent[at] = device_test_pattern(at);
+    }
+    int ran =
+        platform_device_movable_crossed_into(cell, 0ULL, sent, DEVICE_TEST_CROSSING_BYTES, DEVICE_TEST_PLACE) &&
+        platform_device_movable_filled(cell, DEVICE_TEST_FILL_AT, DEVICE_TEST_FILL_VALUE, DEVICE_TEST_FILL_BYTES);
+    const void *const grown =
+        (ran != 0) ? platform_device_movable_grown(cell, DEVICE_TEST_CROSSING_BYTES, grown_bytes, DEVICE_TEST_PLACE)
+                   : NULL;
+    cell = (grown != NULL) ? grown : cell;
+    ran = (grown != NULL) && platform_device_movable_crossed_out(back, cell, 0ULL, grown_bytes, DEVICE_TEST_PLACE);
+    *crossed = (unsigned int)ran;
+    // the bytes that the host predicts: the pattern, the fill over it, then 0 past the crossing
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = sent + DEVICE_TEST_FILL_AT, .bytes = DEVICE_TEST_FILL_BYTES,
+               .val = DEVICE_TEST_FILL_VALUE);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = sent + DEVICE_TEST_CROSSING_BYTES, .bytes = DEVICE_TEST_GROWTH_BYTES,
+               .val = 0);
+    const int agree = (ran != 0) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = back, .other = sent,
+                                                .bytes = grown_bytes) == 0);
+    // a crossing of one byte past the end of the grown cell, which the cell refuses
+    const int past_refused =
+        (platform_device_movable_crossed_out(back, cell, grown_bytes, 1ULL, DEVICE_TEST_PLACE) == 0);
+    // The working copy: the grown cell copied on the device into a temporary cell, and the start of the temporary cell
+    // copied back over the second half of the movable cell. The whole movable cell then crosses out
+    void *working = NULL;
+    const int copied =
+        (agree != 0) && platform_device_room_taken(grown_bytes, DEVICE_TEST_PLACE, 1, &working) &&
+        platform_device_movable_copied_out(working, cell, 0ULL, grown_bytes) &&
+        platform_device_movable_copied_in(cell, DEVICE_TEST_COPY_INTO, working, DEVICE_TEST_COPY_BYTES) &&
+        platform_device_movable_crossed_out(back, cell, 0ULL, grown_bytes, DEVICE_TEST_PLACE);
+    platform_device_given(working, DEVICE_TEST_PLACE);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sent + DEVICE_TEST_COPY_INTO, .src = sent,
+               .bytes = DEVICE_TEST_COPY_BYTES);
+    *working_agrees = (unsigned int)((copied != 0) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = back, .other = sent,
+                                                                  .bytes = grown_bytes) == 0));
+    platform_device_movable_given(cell, DEVICE_TEST_PLACE);
+    platform_cell_released(back, platform_place_g_program_owner);
+    platform_cell_released(sent, platform_place_g_program_owner);
+    return (unsigned int)(agree && past_refused);
+}
+
 // The entry points of the driver that the hook of the close reads: the device of an ordinal, and the state of its
 // primary context. A status of 0 is success
 typedef int (*DeviceTestDeviceGet)(int *, int);
@@ -271,6 +337,9 @@ int program_main(int argc, char **argv)
     }
     unsigned int crossed = 0u;
     const unsigned int crossing_agrees = device_test_crossing(&crossed);
+    unsigned int movable_crossed = 0u;
+    unsigned int working_agrees = 0u;
+    const unsigned int movable_crossing_agrees = device_test_movable_crossing(&movable_crossed, &working_agrees);
     // a take from the host past every byte of the pool, which the platform refuses and notes on the error stream
     void *past = NULL;
     const unsigned int past_refused =
@@ -294,9 +363,16 @@ int program_main(int argc, char **argv)
     failed += device_test_check(record.refused, "a take past the bytes of the pool is refused");
     failed += device_test_check(crossed, "40 MiB cross in, a fill and a device copy run, and 40 MiB cross out");
     failed += device_test_check(crossing_agrees, "every byte that crosses out is the byte that the host predicts");
+    failed += device_test_check(movable_crossed,
+                                "40 MiB cross into a movable cell, a fill runs, the cell grows, and it crosses out");
+    failed += device_test_check(movable_crossing_agrees,
+                                "the grown movable cell keeps every byte, holds 0 past them, and refuses a span past "
+                                "its end");
+    failed += device_test_check(working_agrees,
+                                "a movable cell copies out into a cell of the device, and a span copies back in");
     failed += device_test_check(past_refused, "a take from the host past the bytes of the pool is refused");
     VerbaLinea *const output_line = platform_line_out();
-    mmgr_line_put(output_line, "  platform device test: 18 checks before the close, ");
+    mmgr_line_put(output_line, "  platform device test: 21 checks before the close, ");
     mmgr_line_decimal(output_line, failed, 1u);
     mmgr_line_put(output_line, " failed\n");
     platform_line_out_ended();

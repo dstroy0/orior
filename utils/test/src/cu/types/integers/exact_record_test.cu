@@ -32,9 +32,6 @@
 
 #define RECORD_TEST_OUTPUTS 8u
 
-// the max the test puts on the device at once: a sweep's atoms and its records, each well under a kilobyte a lane
-#define RECORD_TEST_DECLARED ((unsigned long long)RECORD_TEST_LANES * 1024ULL)
-
 typedef struct
 {
     unsigned long long checks;
@@ -50,6 +47,16 @@ typedef struct
 } RecordValue;
 
 static unsigned long long s_record_state = 0x0E8AC7F00DD0C5EEULL;
+
+// The count pass. While it is set, the loads and the runs on the device take no cell. They add what the device would
+// take to the most bytes, and the device's route gives the records of the host
+static int s_record_counting = 0;
+static unsigned long long s_record_counted = 0ULL;
+
+static void record_count(unsigned long long bytes)
+{
+    s_record_counted = (bytes > s_record_counted) ? bytes : s_record_counted;
+}
 
 static unsigned int record_random(void)
 {
@@ -176,6 +183,11 @@ static int record_load(ExactRecordProgram *program, const unsigned int *outputs,
         keymath_record_release(&loaded->key);
         return 0;
     }
+    if (s_record_counting != 0)
+    {
+        record_count(cycle_record_load_bytes(&loaded->layout));
+        return 1;
+    }
     if (cycle_record_load(&loaded->layout, &loaded->record, error) == CYCLE_ERROR)
     {
         key_schedule_record_release(&loaded->layout);
@@ -225,13 +237,22 @@ static int record_run(RecordResults *results, ExactRecordProgram *program, const
                                                 &error};
         ok = cycle_record_run_host(&request) != CYCLE_ERROR;
     }
-    ok = ok &&
-         (platform_device_room_taken(RECORD_TEST_LANES * sizeof(unsigned int), platform_place_g_program_owner, 1,
-                                     (void **)&device_atoms)) &&
-         (platform_device_room_taken(words * sizeof(unsigned int), platform_place_g_program_owner, 1,
-                                     (void **)&device_out)) &&
-         (platform_device_crossed_into(device_atoms, atoms, RECORD_TEST_LANES * sizeof(unsigned int)));
-    if (ok != 0)
+    if ((ok != 0) && (s_record_counting != 0))
+    {
+        // the record, the atoms, the records and the cells of the run. The host's records stand in for the device's
+        record_count(cycle_record_bytes(&loaded.layout) +
+                     platform_cell_bytes(RECORD_TEST_LANES * sizeof(unsigned int)) +
+                     platform_cell_bytes(words * sizeof(unsigned int)) +
+                     cycle_record_run_bytes(out_limbs, RECORD_TEST_LANES));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = device, .src = host, .bytes = words * sizeof(unsigned int));
+    }
+    ok = ok && ((s_record_counting != 0) ||
+                ((platform_device_room_taken(RECORD_TEST_LANES * sizeof(unsigned int), platform_place_g_program_owner,
+                                             1, (void **)&device_atoms)) &&
+                 (platform_device_room_taken(words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                             (void **)&device_out)) &&
+                 (platform_device_crossed_into(device_atoms, atoms, RECORD_TEST_LANES * sizeof(unsigned int)))));
+    if ((ok != 0) && (s_record_counting == 0))
     {
         const CycleRecordRunRequest run = {loaded.record, {device_atoms, NULL, NULL}, {RECORD_TEST_LANES, 0ULL, 0ULL},
                                            NULL,          RECORD_TEST_LANES,          device_out,
@@ -533,6 +554,18 @@ static void record_exact_ends_case(RecordResults *results)
                  "orior_exact_shift_left: 1 by the width less 1 is the top bit, by the width a refusal, 0 stays 0");
 }
 
+// the cases that run on the device
+static void record_device_cases(RecordResults *results)
+{
+    record_power_case(results);
+    record_power_of_case(results, 2u, 8u, "2^e by the nibble table, e below 2^8, device = host = the limbs' power");
+    record_power_of_case(results, 3u, 6u, "3^e by the nibble table, e below 2^6, device = host = the limbs' power");
+    record_power_of_case(results, 0u, 8u, "2^e by its bits, e below 2^8, device = host = the limbs' power");
+    record_bracket_case(results);
+    record_compare_case(results);
+    record_shift_case(results);
+}
+
 int program_main(int count, char **arguments)
 {
     RecordResults results;
@@ -548,18 +581,18 @@ int program_main(int count, char **arguments)
     char job_capacity[SIM_LINE_CAPACITY];
     SimResults job;
     sim_open(&job, job_capacity);
-    const int admitted = sim_job_submit(&job, "exact_record_test", count, arguments, RECORD_TEST_DECLARED);
+    // the count pass runs the cases on the host first, and the job declares the most that the device holds at once.
+    // Its checks and its text go back with it, and the draws start again after it
+    RecordResults counting = results;
+    s_record_counting = 1;
+    record_device_cases(&counting);
+    s_record_counting = 0;
+    s_record_state = 0x0E8AC7F00DD0C5EEULL;
+    results.line.at = 0ULL;
+    const int admitted = sim_job_submit(&job, "exact_record_test", count, arguments, s_record_counted);
     if (admitted != 0)
     {
-        record_power_case(&results);
-        record_power_of_case(&results, 2u, 8u,
-                             "2^e by the nibble table, e below 2^8, device = host = the limbs' power");
-        record_power_of_case(&results, 3u, 6u,
-                             "3^e by the nibble table, e below 2^6, device = host = the limbs' power");
-        record_power_of_case(&results, 0u, 8u, "2^e by its bits, e below 2^8, device = host = the limbs' power");
-        record_bracket_case(&results);
-        record_compare_case(&results);
-        record_shift_case(&results);
+        record_device_cases(&results);
     }
     record_exact_ends_case(&results);
     sim_job_release(&job);

@@ -97,6 +97,32 @@ void lane_search_build(LaneProgram *program, int write_all, LaneSearch *search)
 // where `interpret`, else compiled where the process finds NVRTC and nvJitLink
 int lane_load(const LaneProgram *program, int interpret, LaneLoaded *loaded)
 {
+    if (lane_arranged(program, loaded) == 0)
+    {
+        return 0;
+    }
+    lane_interpret(interpret);
+    const long bits = cycle_record_load(&loaded->layout, &loaded->record, &loaded->error);
+    lane_interpret(0);
+    if (bits == CYCLE_ERROR)
+    {
+        key_schedule_record_release(&loaded->layout);
+        keymath_record_release(&loaded->key);
+        return 0;
+    }
+    return 1;
+}
+
+unsigned long long lane_load_bytes(const LaneLoaded *loaded, int interpret)
+{
+    lane_interpret(interpret);
+    const unsigned long long bytes = cycle_record_load_bytes(&loaded->layout);
+    lane_interpret(0);
+    return bytes;
+}
+
+int lane_arranged(const LaneProgram *program, LaneLoaded *loaded)
+{
     EMBED_CALL(memor.set, MemoriaCfg, .dst = loaded, .bytes = sizeof(*loaded), .val = 0);
     const unsigned int field_bits[2] = {LANE_TEST_BASE_BITS, LANE_TEST_THRESHOLD_BITS};
     const unsigned int field_offset[2] = {0u, LANE_TEST_THRESHOLD_OFFSET};
@@ -115,16 +141,13 @@ int lane_load(const LaneProgram *program, int interpret, LaneLoaded *loaded)
         keymath_record_release(&loaded->key);
         return 0;
     }
-    lane_interpret(interpret);
-    const long bits = cycle_record_load(&loaded->layout, &loaded->record, &loaded->error);
-    lane_interpret(0);
-    if (bits == CYCLE_ERROR)
-    {
-        key_schedule_record_release(&loaded->layout);
-        keymath_record_release(&loaded->key);
-        return 0;
-    }
     return 1;
+}
+
+void lane_arranged_release(LaneLoaded *loaded)
+{
+    key_schedule_record_release(&loaded->layout);
+    keymath_record_release(&loaded->key);
 }
 
 void lane_free(LaneLoaded *loaded)

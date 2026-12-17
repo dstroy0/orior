@@ -108,6 +108,22 @@ void test_the_owner_table_holds_every_owner_declared_at_its_place(void)
     TEST_ASSERT_FALSE(mmgr_owner_listed(NULL));
 }
 
+void test_a_cell_takes_from_the_pool_the_bytes_that_platform_cell_bytes_counts(void)
+{
+    static const unsigned long long s_payloads[] = {0ULL, 1ULL, 7ULL, 8ULL, 9ULL, 1000ULL};
+    // Explicit cast takes the pool's record to read its free bytes, which the read does not change
+    SeriesCellularum *const series = (SeriesCellularum *)platform_pool_series();
+    for (unsigned int at = 0u; at < (unsigned int)(sizeof(s_payloads) / sizeof(s_payloads[0])); at += 1u)
+    {
+        const unsigned long long before = (unsigned long long)mmgr_buf_available(series);
+        void *const cell = g_platform_guard->persistent_buf_alloc((size_t)s_payloads[at], g_checks_owner);
+        TEST_ASSERT_NOT_NULL(cell);
+        const unsigned long long after = (unsigned long long)mmgr_buf_available(series);
+        g_platform_guard->buf_release(cell, g_checks_owner);
+        TEST_ASSERT_EQUAL_UINT64(platform_cell_bytes(s_payloads[at]), before - after);
+    }
+}
+
 void test_a_take_is_counted_to_its_owner(void)
 {
     void *const counted = g_platform_guard->persistent_buf_alloc(1000ULL, g_checks_owner);

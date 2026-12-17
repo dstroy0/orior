@@ -57,7 +57,6 @@ int program_main(int count, char **arguments)
              (before != NULL) && (floor_host != NULL) && (planes != NULL) && (queries != NULL) && (matches != NULL) &&
              (reads != NULL) && (present != NULL) && (expected != NULL);
     sim_check(&results, ok, "the host buffers are allocated");
-    ok = ok && sim_job_submit(&results, "floor_match", count, arguments, MATCH_DECLARED);
 
     SimScene scene;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &scene, .bytes = sizeof(scene), .val = 0);
@@ -82,6 +81,18 @@ int program_main(int count, char **arguments)
     draws.counter = 0ULL;
     sim_founders_draw(&draws, &scene, body, MATCH_FOUNDERS);
     scene.body = body;
+    // The frame's lanes stay to the end. Beside them goes the render, or the tower's pool for the frame with the floor,
+    // the planes, the queries, the matches and the reads
+    const unsigned long long render = sim_render_bytes(&scene, 0);
+    const unsigned long long matched =
+        tower_reserve_bytes(MATCH_SAMPLES) + platform_cell_bytes(MATCH_FLOOR_VALUES * sizeof(unsigned short)) +
+        platform_cell_bytes(MATCH_BITS * MATCH_WORDS * sizeof(unsigned int)) +
+        platform_cell_bytes(MATCH_QUERIES * sizeof(unsigned int)) +
+        platform_cell_bytes(MATCH_QUERIES * MATCH_WORDS * sizeof(unsigned int)) +
+        platform_cell_bytes(MATCH_QUERIES * MATCH_WORDS * sizeof(unsigned char));
+    ok = ok && sim_job_submit(&results, "floor_match", count, arguments,
+                              platform_cell_bytes(MATCH_SAMPLES * sizeof(unsigned short)) +
+                                  ((render > matched) ? render : matched));
 
     unsigned short *device_lanes = NULL;
     unsigned short *device_floor = NULL;

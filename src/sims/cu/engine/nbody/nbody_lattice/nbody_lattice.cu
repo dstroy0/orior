@@ -331,8 +331,11 @@ int program_main(int count, char **arguments)
     unsigned int *device_signal = NULL;
     int ok = (lanes != NULL) && (again != NULL) && (signal != NULL) && (truth != NULL) && (reference != NULL);
     sim_check(&results, ok, "host buffers");
+    // the lanes and the signal, beside a render. The first render takes the truth and so the most cells
     ok = ok && sim_job_submit(&results, "nbody_lattice", count, arguments,
-                              lanes_count * (sizeof(unsigned short) + sizeof(unsigned int)));
+                              platform_cell_bytes(lanes_count * sizeof(unsigned short)) +
+                                  platform_cell_bytes(lanes_count * sizeof(unsigned int)) +
+                                  sim_render_bytes(&scene, 1));
     ok = ok && sim_status_check(&results,
                                 !platform_device_room_taken(lanes_count * sizeof(unsigned short),
                                                             platform_place_g_program_owner, 1, (void **)&device_lanes),

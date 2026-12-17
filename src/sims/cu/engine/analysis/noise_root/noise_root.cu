@@ -215,25 +215,6 @@ int program_main(int argc, char **argv)
         box[axis] = ROOT_HIGH[axis] - ROOT_LOW[axis];
     }
     const unsigned long long voxels = box[0] * box[1] * box[2] * box[3];
-    // the scene's lanes, a priced lattice's copy, and the tower's pool for the box. The crystal's code takes no room
-    // of the device
-    const unsigned long long declared = lane_bytes + (voxels * sizeof(int)) + tower_reserve_bytes(voxels);
-    int ok = sim_job_submit(&results, "noise_root", 0, NULL, declared);
-    unsigned short *const lanes =
-        (unsigned short *)platform_cell_taken((size_t)lane_bytes, platform_place_g_program_owner, 0);
-    int *const values = (int *)platform_cell_taken((unsigned long long)((size_t)voxels * sizeof(int)),
-                                                   (unsigned int)platform_place_g_program_owner, 0);
-    int *const residual = (int *)platform_cell_taken((size_t)voxels * sizeof(int), platform_place_g_program_owner, 0);
-    int *const pattern = (int *)platform_cell_taken((size_t)voxels * sizeof(int), platform_place_g_program_owner, 0);
-    int *const returned = (int *)platform_cell_taken((size_t)voxels * sizeof(int), platform_place_g_program_owner, 0);
-    unsigned short *device_lanes = NULL;
-    ok = ok && (lanes != NULL) && (values != NULL) && (residual != NULL) && (pattern != NULL) && (returned != NULL) &&
-         sim_status_check(
-             &results,
-             !platform_device_room_taken((size_t)lane_bytes, platform_place_g_program_owner, 1, (void **)&device_lanes),
-             "lanes");
-    sim_check(&results, ok, "the scene's buffers");
-
     SimBody body;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &body, .bytes = sizeof(body), .val = 0);
     body.center[0] = 8LL;
@@ -254,6 +235,34 @@ int program_main(int argc, char **argv)
     scene.background = ROOT_BACKGROUND;
     scene.bodies = 1u;
     scene.body = &body;
+    // The scene's lanes and the tower's pool for the box, the largest lattice that the tower lifts. Beside them goes a
+    // render, or a priced lattice's copy. The crystal's code takes no room of the device
+    const unsigned long long render = sim_render_bytes(&scene, 0);
+    const unsigned long long priced = platform_cell_bytes(voxels * sizeof(int));
+    const unsigned long long declared = platform_cell_bytes(lane_bytes) + tower_reserve_bytes(voxels) +
+                                        ((render > priced) ? render : priced);
+    int ok = sim_job_submit(&results, "noise_root", 0, NULL, declared);
+    if (ok != 0)
+    {
+        EngineError reserve_error;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &reserve_error, .bytes = sizeof(reserve_error), .val = 0);
+        ok = tower_reserve(voxels, 0u, &reserve_error);
+        sim_check(&results, ok, "the tower's pool is reserved once, for the box");
+    }
+    unsigned short *const lanes =
+        (unsigned short *)platform_cell_taken((size_t)lane_bytes, platform_place_g_program_owner, 0);
+    int *const values = (int *)platform_cell_taken((unsigned long long)((size_t)voxels * sizeof(int)),
+                                                   (unsigned int)platform_place_g_program_owner, 0);
+    int *const residual = (int *)platform_cell_taken((size_t)voxels * sizeof(int), platform_place_g_program_owner, 0);
+    int *const pattern = (int *)platform_cell_taken((size_t)voxels * sizeof(int), platform_place_g_program_owner, 0);
+    int *const returned = (int *)platform_cell_taken((size_t)voxels * sizeof(int), platform_place_g_program_owner, 0);
+    unsigned short *device_lanes = NULL;
+    ok = ok && (lanes != NULL) && (values != NULL) && (residual != NULL) && (pattern != NULL) && (returned != NULL) &&
+         sim_status_check(
+             &results,
+             !platform_device_room_taken((size_t)lane_bytes, platform_place_g_program_owner, 1, (void **)&device_lanes),
+             "lanes");
+    sim_check(&results, ok, "the scene's buffers");
 
     mmgr_line_put(line,
                   "  the root noise of an object's box: 16 frames x z 2 to 13 x y 16 to 47 x x 16 to 47 around one"

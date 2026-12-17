@@ -41,11 +41,11 @@ extern "C"
     // pool already holds its memory and the call changes nothing
     PLATFORM_DEVICE_EXPORT int platform_device_pool_declared(unsigned long long bytes);
 
-    // The host calls of the device. theory/crossing models each of them. A cell comes from the take and the give of
-    // MMgr on the device. The bytes of a program cross through the staging region, a cell of the host pool that the
-    // device sees, in rounds. A grid copies each round with memor.cpy, or fills it with memor.set. The host waits for
-    // each crossing on the done word, which the last block of the grid stores. A call that waits returns 0 where the
-    // wait passes g_device_wait_ns, an hour where the program declares none.
+    // The host calls of the device. A cell comes from the take and the give of MMgr on the device. The copy engines
+    // carry the bytes of a program between the host and the device, and the host waits for the mark at the end of each
+    // carry. A grid copies the bytes on the device with memor.cpy, or fills them with memor.set, and the host waits for
+    // each grid on the done word, which the last block of the grid stores. A call that waits returns 0 where the wait
+    // passes g_device_wait_ns, an hour where the program declares none.
 
     // A cell of `bytes` from the pool of the device, every byte 0, counted to the owner at `place`. An ephemeral cell
     // is on the temporary tier, and any other cell is on the persistent tier. The address goes in `*cell`. 1, or 0
@@ -57,10 +57,63 @@ extern "C"
     // Nothing goes back where the cell is NULL [TAKES OWNERSHIP]
     PLATFORM_DEVICE_EXPORT void platform_device_given(void *cell, unsigned int place);
 
-    // `count` bytes of `bytes` on the host copied to the device at `into`: 1, or 0 where a wait passes its bound
+    // A movable cell of `bytes` from the pool of the device, every byte 0, counted to the owner at `place`. A move of
+    // the pool can move it. A kernel reaches its bytes through platform_device_movable_read and
+    // platform_device_movable_written by its handle alone, and the host through the movable crossings below. The
+    // handle goes in `*cell`. 1, or 0 where the pool cannot meet the bytes [RETURNS OWNERSHIP]
+    PLATFORM_DEVICE_EXPORT int platform_device_movable_room_taken(unsigned long long bytes, unsigned int place,
+                                                                  const void **cell);
+
+    // A movable cell given back to the pool of the device by the owner at `place`. The give runs after every launch
+    // before it. Nothing goes back where the cell is NULL [TAKES OWNERSHIP]
+    PLATFORM_DEVICE_EXPORT void platform_device_movable_given(const void *cell, unsigned int place);
+
+    // A movable cell grown to `bytes`. A new movable cell takes the first `held` bytes of the old cell, and the bytes
+    // past them are 0. The held bytes go through a temporary cell of `held` bytes on the device, which the call gives
+    // back. The old cell then goes back. The handle of the new cell, or NULL where `bytes` is 0 or the pool cannot meet
+    // the new cell or the temporary cell, and the old cell then stays [TAKES OWNERSHIP] [RETURNS OWNERSHIP]
+    PLATFORM_DEVICE_EXPORT const void *platform_device_movable_grown(const void *cell, unsigned long long held,
+                                                                     unsigned long long bytes, unsigned int place);
+
+    // `count` bytes of `bytes` on the host copied into the movable cell at `offset`. The copy engines carry them into
+    // a temporary cell of `count` bytes, and the span grid copies that cell into the movable cell. The owner at
+    // `place` takes the temporary cell and gives it back before the call returns. 1, or 0 where the pool cannot meet
+    // the temporary cell, the span passes the cell, or a wait passes its bound
+    PLATFORM_DEVICE_EXPORT int platform_device_movable_crossed_into(const void *cell, unsigned long long offset,
+                                                                    const void *bytes, unsigned long long count,
+                                                                    unsigned int place);
+
+    // `count` bytes of the movable cell at `offset` copied into `bytes` on the host. The span grid copies them into a
+    // temporary cell of `count` bytes, and the copy engines carry that cell out. The owner at `place` takes the
+    // temporary cell and gives it back before the call returns. 1, or 0 where the pool cannot meet the temporary
+    // cell, the span passes the cell, or a wait passes its bound
+    PLATFORM_DEVICE_EXPORT int platform_device_movable_crossed_out(void *bytes, const void *cell,
+                                                                   unsigned long long offset, unsigned long long count,
+                                                                   unsigned int place);
+
+    // `count` bytes of the movable cell at `offset` copied on the device into `into`, a cell of the device that a kernel
+    // indexes: 1, or 0 where the span passes the cell or the wait passes its bound
+    PLATFORM_DEVICE_EXPORT int platform_device_movable_copied_out(void *into, const void *cell,
+                                                                  unsigned long long offset, unsigned long long count);
+
+    // `count` bytes of the device at `from` copied on the device into the movable cell at `offset`: 1, or 0 where the
+    // span passes the cell or the wait passes its bound
+    PLATFORM_DEVICE_EXPORT int platform_device_movable_copied_in(const void *cell, unsigned long long offset,
+                                                                 const void *from, unsigned long long count);
+
+    // every one of `count` bytes of the movable cell at `offset` set to `value`: 1, or 0 where the span passes the cell
+    // or the wait passes its bound
+    PLATFORM_DEVICE_EXPORT int platform_device_movable_filled(const void *cell, unsigned long long offset,
+                                                              unsigned char value, unsigned long long count);
+
+    // `count` bytes of `bytes` on the host copied to the device at `into` by the copy engines. The copy starts after
+    // every launch before the call, and the host waits for its end. 1, or 0 where the driver refuses the copy or the
+    // wait passes its bound
     PLATFORM_DEVICE_EXPORT int platform_device_crossed_into(void *into, const void *bytes, unsigned long long count);
 
-    // `count` bytes of the device at `from` copied into `bytes` on the host: 1, or 0 where a wait passes its bound
+    // `count` bytes of the device at `from` copied into `bytes` on the host by the copy engines. The copy starts after
+    // every launch before the call, and the host waits for its end. 1, or 0 where the driver refuses the copy or the
+    // wait passes its bound
     PLATFORM_DEVICE_EXPORT int platform_device_crossed_out(void *bytes, const void *from, unsigned long long count);
 
     // every one of `count` bytes of the device at `into` set to `value`: 1, or 0 where the wait passes its bound
@@ -166,9 +219,9 @@ extern "C"
 #define PLATFORM_DEVICE_JOB(threads_) __launch_bounds__((threads_))
 #endif
 
-    // The facts of the device. The device measures the processors and its architecture once, at the take of the pool.
-    // The limits of a processor are those of the table for that architecture. The pool is the pool of MMgr on the
-    // device
+    // The facts of the device. The device measures the processors and its architecture once, before the take of the
+    // pool. The limits of a processor are those of the table for that architecture. The pool is the pool of MMgr on the
+    // device, 0 until the take of the pool
     typedef struct
     {
         unsigned int processors;
@@ -286,8 +339,8 @@ extern "C"
 
     // Where a program's job runs, as its words choose: --host, or --device, which is also the choice of no word. The
     // word goes out of `words`, and `*count` drops by one for it. `*on_host` is 1 for the host. A program that chooses
-    // the device on a machine with none gets the line that says to run with --host, and the call gives 0. 1 for a
-    // choice it can run
+    // the device on a machine with none gets the line that says to run with --host, and the call gives 0. The call
+    // opens the driver and does not take the pool. 1 for a choice it can run
     PLATFORM_DEVICE_EXPORT int platform_device_chosen(int *count, char **words, int *on_host);
 
     // The choice of platform_device_chosen, for a program that measures the device and has no work on the host. It
@@ -295,18 +348,23 @@ extern "C"
     // device alone. 1 where the words choose the device and the machine has one
     PLATFORM_DEVICE_EXPORT int platform_device_required(int *count, char **words);
 
-// The tiles of a prefix sum at max, and the bytes of the temporary cell of their sums at max. A caller counts those
-// bytes in the pool that it needs
+// The tiles of a prefix sum at max. A prefix sum takes a temporary cell of the sums of its tiles
 #define PLATFORM_DEVICE_SCAN_TILES_MOST 1024ULL
-#define PLATFORM_DEVICE_SCAN_CELL_BYTES (PLATFORM_DEVICE_SCAN_TILES_MOST * 8ULL)
 
 // The runs of a pass of the radix sort, one a thread, and the digits of a pass (theory/crossing, Crossing/Sort.lean).
-// A sort takes a temporary cell of the counts of each digit in each run, and the prefix sum of those counts. A caller
-// counts those bytes in the pool that it needs
+// A sort takes a temporary cell of the counts of each digit in each run, and the prefix sum of those counts
 #define PLATFORM_DEVICE_SORT_RUNS 4096u
 #define PLATFORM_DEVICE_SORT_DIGITS 256u
-#define PLATFORM_DEVICE_SORT_CELL_BYTES                                                                                \
-    ((4ULL * PLATFORM_DEVICE_SORT_RUNS * PLATFORM_DEVICE_SORT_DIGITS) + PLATFORM_DEVICE_SCAN_CELL_BYTES)
+
+    // The bytes of the pool that each call below takes for its temporary cells while it runs, each cell with its
+    // header and its owner word, as platform_cell_bytes counts it. A caller adds them to the cells that it holds
+    // across the call. 0 where the call takes no cell. `word_bytes` is 4 for the scan of 32-bit words, and 8 for
+    // 64-bit words
+    PLATFORM_DEVICE_EXPORT unsigned long long platform_device_scanned_bytes(unsigned long long count,
+                                                                            unsigned long long word_bytes);
+    PLATFORM_DEVICE_EXPORT unsigned long long platform_device_selected_bytes(unsigned long long count);
+    PLATFORM_DEVICE_EXPORT unsigned long long platform_device_sorted_bytes(unsigned long long count);
+    PLATFORM_DEVICE_EXPORT unsigned long long platform_device_most_bytes(unsigned long long count);
 
     // The prefix sum of `count` words of the device at `in` into `out`, in the word of the call (theory/crossing,
     // Crossing/Scan.lean). Each word of `out` is the sum of the words of `in` before it, or to it where `inclusive` is
@@ -416,8 +474,8 @@ extern "C"
     // program that bounds its host pool counts them against its budget. The call takes no memory
     PLATFORM_DEVICE_EXPORT unsigned long long platform_device_stage_held(void);
 
-    // The facts of the device written into `facts`, which the take of the pool measured. No kernel runs. 1, or 0 where
-    // the pool refuses
+    // The facts of the device written into `facts`, which the probe measured before the take of the pool. The call does
+    // not take the pool. A kernel runs only at the first read. 1, or 0 where the device cannot run the probe
     PLATFORM_DEVICE_EXPORT int platform_device_facts_read(PlatformDeviceFacts *facts);
 
     // The bytes of the pool of the device that the program declares, or 0 for PLATFORM_DEVICE_POOL_BYTES. The platform

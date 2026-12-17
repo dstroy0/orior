@@ -183,10 +183,20 @@ int program_main(int count, char **arguments)
     }
     sim_check(&results, ok, "the three programs encode and arrange");
 
-    // the job declares what the test puts on the device at once: one program's lanes, its records and its steps
-    const unsigned long long declared = ((unsigned long long)SPEED_TEST_LANES * in_limbs_max * sizeof(unsigned int)) +
-                                        ((unsigned long long)SPEED_TEST_LANES * out_limbs_max * sizeof(unsigned int)) +
-                                        ((unsigned long long)SPEED_TEST_STEPS_MAX * sizeof(DeviceRecordStep));
+    // the job declares the most that the test holds on the device at once. That is the lanes' fields and records, and
+    // beside them the load of one program, or its record and the cells of its run
+    const unsigned long long held =
+        platform_cell_bytes((unsigned long long)SPEED_TEST_LANES * in_limbs_max * sizeof(unsigned int)) +
+        platform_cell_bytes((unsigned long long)SPEED_TEST_LANES * out_limbs_max * sizeof(unsigned int));
+    unsigned long long declared = held;
+    for (unsigned int at = 0u; (ok != 0) && (at < SPEED_TEST_PROGRAMS); at += 1u)
+    {
+        const unsigned long long load = held + cycle_record_load_bytes(&layouts[at]);
+        const unsigned long long run = held + cycle_record_bytes(&layouts[at]) +
+                                       cycle_record_run_bytes(layouts[at].out_limbs, SPEED_TEST_LANES);
+        declared = (load > declared) ? load : declared;
+        declared = (run > declared) ? run : declared;
+    }
     ok = ok && sim_job_submit(&results, "record_speed_test", count, arguments, declared);
 
     unsigned int *const atoms = (unsigned int *)platform_cell_cleared(

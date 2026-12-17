@@ -38,10 +38,12 @@ int sim_job_submit(SimResults *results, const char *name, int count, char *const
     }
     unsigned char *const request = (unsigned char *)platform_cell_taken(
         (unsigned long long)((size_t)bytes), (unsigned int)platform_place_g_program_owner, 0);
-    // the call makes the context before the job requests. The daemon measures it with the process, and counts it beside
-    // the declaration
-    int ok = (request != NULL) && (declared != 0ULL) &&
-             platform_device_identity_read(&properties) && (platform_device_storage_taken());
+    // The declaration sizes the pool of the device, and the call takes the pool and the context before the job
+    // requests. The daemon measures them with the process, so the process holds all that the job needs as it requests
+    const int sized = (declared != 0ULL) && platform_device_pool_declared(declared);
+    sim_check(results, sized, "the device's pool is sized from the sim's declaration before its first take");
+    int ok = (request != NULL) && sized && platform_device_identity_read(&properties) &&
+             (platform_device_storage_taken());
     if (ok)
     {
         unsigned long long at_byte = 0ULL;
@@ -74,46 +76,14 @@ int sim_job_submit(SimResults *results, const char *name, int count, char *const
 #if defined(_WIN32)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &submit.luid, .src = properties.luid, .bytes = sizeof(submit.luid));
 #endif
-    submit.declared = declared;
+    // the process already holds its pool, so the job asks for no bytes past what the daemon measures
+    submit.declared = 0ULL;
     submit.grace_microseconds = SIM_JOB_RUNNING_MICROSECONDS;
     submit.sweep_microseconds = SIM_JOB_SWEEP_MICROSECONDS;
-    char override_text[PLATFORM_ENVIRONMENT_BYTES];
-    submit.override_budget =
-        (platform_environment("TESSERA_OVERRIDE", override_text, sizeof(override_text)) != 0ULL) ? 1u : 0u;
     submit.error = &error;
     TesseraTicket ticket;
     TesseraClient *client = NULL;
     ok = tessera_job_submit(&submit, &client, &ticket) == 0L;
-    if (ok && (ticket.over_budget != 0u))
-    {
-        {
-            VerbaLinea *const output_line = platform_line_out();
-            mmgr_line_put(output_line, "  tessera: ");
-            mmgr_line_put(output_line, name);
-            mmgr_line_put(output_line, " declares ");
-            mmgr_line_decimal(output_line, declared, 1u);
-            mmgr_line_put(output_line, " bytes. With what its process holds, that is over its recorded peak of ");
-            mmgr_line_decimal(output_line, ticket.last_peak, 1u);
-            mmgr_line_put(output_line, "; TESSERA_OVERRIDE=1 admits it");
-            mmgr_line_ch(output_line, '\n');
-            platform_line_out_ended();
-        }
-        ok = (tessera_job_wait(client, &ticket, &error) == 0L) && (ticket.lost == 0u);
-        if (!ok && (ticket.lost != 0u))
-        {
-            {
-                VerbaLinea *const output_line = platform_line_out();
-                mmgr_line_put(output_line, "  tessera: ");
-                mmgr_line_put(output_line, name);
-                mmgr_line_put(output_line, " was reserved past its grace time and lost (ticket in ");
-                mmgr_line_put(output_line, ticket.lost_path);
-                mmgr_line_put(output_line, ")");
-                mmgr_line_ch(output_line, '\n');
-                platform_line_out_ended();
-            }
-            tessera_job_precalc_saved(client, &error);
-        }
-    }
     sim_check(results, ok, "tessera: the device's daemon admits the sim's job");
     if (!ok)
     {
@@ -137,16 +107,16 @@ int sim_job_submit(SimResults *results, const char *name, int count, char *const
         mmgr_line_put(output_line, name);
         mmgr_line_put(output_line, " admitted, ");
         mmgr_line_decimal(output_line, ticket.granted, 1u);
-        mmgr_line_put(output_line, " bytes reserved; it declared ");
+        mmgr_line_put(output_line, " bytes reserved; its pool of ");
         mmgr_line_decimal(output_line, declared, 1u);
-        mmgr_line_put(output_line, " over the ");
+        mmgr_line_put(output_line, " bytes is in the ");
         mmgr_line_decimal(output_line, ticket.located, 1u);
         mmgr_line_put(output_line, " its process occupied as it requested");
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
     results->job = client;
-    results->job_declared = declared + ticket.located;
+    results->job_declared = ticket.located;
     return 1;
 }
 
@@ -169,7 +139,7 @@ void sim_job_release(SimResults *results)
         mmgr_line_put(output_line, "  tessera: released, peak ");
         mmgr_line_decimal(output_line, ticket.last_peak, 1u);
         mmgr_line_put(output_line, " bytes");
-        mmgr_line_put(output_line, (ticket.last_peak > results->job_declared) ? ", more than it declared" : "");
+        mmgr_line_put(output_line, (ticket.last_peak > results->job_declared) ? ", more than it held as it requested" : "");
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }

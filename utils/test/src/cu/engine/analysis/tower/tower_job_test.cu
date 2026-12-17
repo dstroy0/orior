@@ -251,6 +251,13 @@ int program_main(int argc, char **argv)
     }
     job_test_permutation(tables);
     job_test_permutation(tables + JOB_TEST_EDGE_SIZE);
+    // the tower's pool and edge table, taken once for the widest lattice and the widest edge before the cases run
+    EngineError reserve_error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &reserve_error, .bytes = sizeof(reserve_error), .val = 0);
+    if (tower_reserve(JOB_TEST_LANES_MAX, JOB_TEST_EDGE_SIZE, &reserve_error) == 0)
+    {
+        return 1;
+    }
 
     const unsigned long long cube[4] = {1ULL, 8ULL, 8ULL, 8ULL};
     const unsigned long long wide[4] = {1ULL, 4ULL, 32ULL, 48ULL};

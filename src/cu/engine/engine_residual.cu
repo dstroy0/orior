@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // engine_residual.cu: the residual: keys, planes and their growth
+#include "../../../includes/platform/platform.h"
 #include "../../../includes/platform/platform_device.h"
 #include "engine_internal.h"
 #include "memoria_operor/memoria_operor.h"
@@ -77,18 +78,20 @@ static void engine_residual_free(void)
     resident->check_words = 0u;
 }
 
-// A buffer of `wanted` units on the device, kept while it is large enough. Where a request needs more, the old cell
-// goes back and a persistent cell of the pool of the device takes its place. The cell is persistent because the caller
-// reads the residual after the call returns, until the next call or the release
-static int engine_residual_grow(void **buffer, size_t *buffer_size, size_t wanted, size_t unit, EngineError *error)
+// A buffer of `wanted` units on the device, a persistent cell of the pool of the device taken once. The cell is
+// persistent because the caller reads the residual after the call returns, until the next call or the release. A
+// buffer that contains `wanted` stays as it is. A buffer that contains less refuses the call, and nothing is taken again
+static int engine_residual_cell_reserve(void **buffer, size_t *buffer_size, size_t wanted, size_t unit,
+                                        EngineError *error)
 {
     if (wanted <= *buffer_size)
     {
         return 1;
     }
-    tessera_job_given(*buffer, platform_place_g_engine_owner);
-    *buffer = NULL;
-    *buffer_size = 0u;
+    if (!ENGINE_CHECK(*buffer_size == 0u, buffer, error, ENGINE_ERROR_RESOURCE))
+    {
+        return 0;
+    }
     const int ok = ENGINE_CHECK(
         tessera_job_persistent_taken((unsigned long long)wanted * unit, platform_place_g_engine_owner, buffer), buffer,
         error, ENGINE_ERROR_RESOURCE);
@@ -97,21 +100,16 @@ static int engine_residual_grow(void **buffer, size_t *buffer_size, size_t wante
 }
 
 // the lanes, the residual in `limbs` limbs a lane, and the check where the call proves the residual
-static int engine_residual_reserve(size_t voxels, unsigned int limbs, int proving, EngineError *error)
+static int engine_residual_cells_reserve(size_t voxels, unsigned int limbs, int proving, EngineError *error)
 {
     EngineResidualResident *const resident = &s_residual_resident;
     const size_t words = voxels * limbs;
-    const int ok = engine_residual_grow((void **)&resident->volume, &resident->volume_voxels, voxels,
+    return engine_residual_cell_reserve((void **)&resident->volume, &resident->volume_voxels, voxels,
                                         sizeof(unsigned short), error) &&
-                   engine_residual_grow((void **)&resident->residual, &resident->residual_words, words,
+           engine_residual_cell_reserve((void **)&resident->residual, &resident->residual_words, words,
                                         sizeof(unsigned int), error) &&
-                   ((proving == 0) || engine_residual_grow((void **)&resident->check, &resident->check_words, words,
+           ((proving == 0) || engine_residual_cell_reserve((void **)&resident->check, &resident->check_words, words,
                                                            sizeof(unsigned int), error));
-    if (ok == 0)
-    {
-        engine_residual_free();
-    }
-    return ok;
 }
 
 // the unit sweep's request for a residual request, its lanes not yet on the device
@@ -143,14 +141,33 @@ extern "C" unsigned long long engine_residual_bytes(const EngineResidualRequest 
 {
     const unsigned long long voxels = (unsigned long long)request->depth * request->height * request->width;
     const unsigned long long limbs = (request->limbs != 0u) ? request->limbs : ENGINE_RESIDUAL_LIMBS;
-    const unsigned long long lanes = voxels * sizeof(unsigned short);
-    const unsigned long long residual = voxels * limbs * sizeof(unsigned int);
+    // each a cell of the device pool
+    const unsigned long long lanes = platform_cell_bytes(voxels * sizeof(unsigned short));
+    const unsigned long long residual = platform_cell_bytes(voxels * limbs * sizeof(unsigned int));
     UnitSweepRequest sweep;
     engine_residual_sweep_of(request, &sweep);
     const int proving = (request->unit_sweep == ENGINE_RESIDUAL_BOTH_PROVED) ? 1 : 0;
     const int sweep_runs = (request->unit_sweep != ENGINE_RESIDUAL_BY_KEY) ? 1 : 0;
     return lanes + residual + ((proving != 0) ? residual : 0ULL) +
            ((sweep_runs != 0) ? unit_sweep_bytes(&sweep) : 0ULL);
+}
+
+extern "C" long engine_residual_reserve(const EngineResidualRequest *request)
+{
+    if ((request == NULL) || (request->error == NULL))
+    {
+        return ENGINE_ERROR;
+    }
+    EngineError *const error = request->error;
+    const unsigned long long plane_voxels = (unsigned long long)request->height * request->width;
+    const unsigned long long voxels = (plane_voxels <= 0xFFFFFFFFULL) ? (plane_voxels * request->depth) : 0ULL;
+    const unsigned int limbs = (request->limbs != 0u) ? request->limbs : ENGINE_RESIDUAL_LIMBS;
+    const int proving = (request->unit_sweep == ENGINE_RESIDUAL_BOTH_PROVED) ? 1 : 0;
+    const int reserved = ENGINE_CHECK((voxels != 0ULL) && (voxels <= (0xFFFFFFFFULL / ENGINE_RESIDUAL_LIMBS)),
+                                      &request->depth, error, ENGINE_ERROR_REQUEST) &&
+                         ENGINE_CHECK(limbs <= ENGINE_RESIDUAL_LIMBS, &request->limbs, error, ENGINE_ERROR_REQUEST) &&
+                         engine_residual_cells_reserve((size_t)voxels, limbs, proving, error);
+    return (reserved != 0) ? 0L : ENGINE_ERROR;
 }
 
 extern "C" void engine_resident_release(void)
@@ -167,8 +184,6 @@ extern "C" void engine_resident_release(void)
     max_tree_resident_release();
     tower_resident_release();
     entry_spans_released();
-    cycle_resident_release();
-    cycle_record_sum_release();
 }
 
 // the parity of the half voxels both terms move along an axis: the smooth order's, and a comb of n's n - 1
@@ -248,7 +263,7 @@ extern "C" long engine_residual(const EngineResidualRequest *request, const unsi
     }
     EngineResidualResident *const resident = &s_residual_resident;
     int steps_succeeded =
-        engine_residual_reserve((size_t)voxels, limbs, proving, error) &&
+        engine_residual_cells_reserve((size_t)voxels, limbs, proving, error) &&
         ENGINE_CHECK(tessera_job_crossed_into(resident->volume, request->volume, voxels * sizeof(unsigned short)),
                      resident->volume, error, ENGINE_ERROR_RESOURCE);
     Atom atom;
@@ -312,11 +327,11 @@ extern "C" long engine_residual(const EngineResidualRequest *request, const unsi
     return 0L;
 }
 
-// the words of the planes, or of their residual, grown as engine_residual_grow grows a buffer
+// the words of the planes, or of their residual, grown as engine_residual_cell_reserve takes a buffer
 static int engine_residual_planes_grow(unsigned int **words, size_t *capacity, size_t wanted, EngineError *error)
 {
     void *cell = *words;
-    const int ok = engine_residual_grow(&cell, capacity, wanted, sizeof(unsigned int), error);
+    const int ok = engine_residual_cell_reserve(&cell, capacity, wanted, sizeof(unsigned int), error);
     // Explicit cast reads the cell as the words that it holds
     *words = (unsigned int *)cell;
     return ok;

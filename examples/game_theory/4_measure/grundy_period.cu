@@ -493,7 +493,6 @@ int program_main(int argc, char **argv)
     platform_device_given(device.values, platform_place_g_program_owner);
     subtraction_close(&heaps);
     game_release(&lag);
-    cycle_record_sum_release();
     platform_cell_released(masks, platform_place_g_program_owner);
     platform_cell_released(host_index, platform_place_g_program_owner);
     platform_cell_released(period, platform_place_g_program_owner);

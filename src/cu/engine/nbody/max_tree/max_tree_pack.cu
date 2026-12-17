@@ -139,23 +139,33 @@ extern "C" long max_tree_pack(const MaxTreePackRequest *request)
         return MAX_TREE_ERROR;
     }
     const unsigned int bodies = (unsigned int)resident->last_bodies;
-    // the count of the fields that the pack loses, a temporary cell of the pool of the device, 0 at the take
-    void *cell = NULL;
-    int ok = MAX_TREE_CHECK(tessera_job_cell_taken(sizeof(unsigned long long), MAX_TREE_PLACE, &cell), request, error,
+    // Temporary cells of the pool of the device, 0 at the take, given back last first before the call returns: the
+    // count of the fields that the pack loses, and a copy of the bodies of the last grade from their movable cell
+    TesseraJobCells cells;
+    tessera_job_cells_begun(&cells, MAX_TREE_PLACE);
+    void *lost_cell = NULL;
+    void *body_cell = NULL;
+    const unsigned long long body_bytes = (unsigned long long)bodies * sizeof(EngineBody);
+    int ok = MAX_TREE_CHECK(tessera_job_cells_room(&cells, sizeof(unsigned long long), &lost_cell), request, error,
                             ENGINE_ERROR_RESOURCE);
-    // Explicit cast reads the cell as the count that it holds
-    unsigned long long *const device_lost = (unsigned long long *)cell;
+    ok = ok && ((bodies == 0u) ||
+                MAX_TREE_CHECK(tessera_job_cells_room(&cells, body_bytes, &body_cell) &&
+                                   tessera_job_movable_copied_out(body_cell, resident->bodies, body_bytes),
+                               &resident->bodies, error, ENGINE_ERROR_RESOURCE));
+    // Explicit casts read the cells as the count and the bodies that they hold
+    unsigned long long *const device_lost = (unsigned long long *)lost_cell;
+    const EngineBody *const working = (const EngineBody *)body_cell;
     if ((ok != 0) && (bodies != 0u))
     {
         PLATFORM_DEVICE_LAUNCH(max_tree_pack_bodies_kernel, (bodies + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK,
-                               MAX_TREE_BLOCK, 0u, resident->bodies, bodies, *request->layout, request->sample,
-                               request->frame, request->device_magnitudes, device_lost);
+                               MAX_TREE_BLOCK, 0u, working, bodies, *request->layout, request->sample, request->frame,
+                               request->device_magnitudes, device_lost);
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), request->device_magnitudes, error);
     }
     unsigned long long lost = 0ULL;
     ok = ok && MAX_TREE_CHECK(tessera_job_crossed_out(&lost, device_lost, sizeof(unsigned long long)), device_lost,
                               error, ENGINE_ERROR_RESOURCE);
-    tessera_job_given(cell, MAX_TREE_PLACE);
+    tessera_job_cells_given(&cells);
     *request->mismatches = lost;
     ok = ok && MAX_TREE_CHECK(lost == 0ULL, request->device_magnitudes, error, ENGINE_ERROR_LOGIC);
     return (ok != 0) ? (long)bodies : MAX_TREE_ERROR;

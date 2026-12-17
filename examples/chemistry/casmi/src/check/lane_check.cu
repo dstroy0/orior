@@ -1676,6 +1676,11 @@ int program_main(int count, char **arguments)
     {
         return sim_close(&results, "lane check");
     }
+    // the tower's pool, taken once for the widest column before the columns run
+    EngineError reserve_error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &reserve_error, .bytes = sizeof(reserve_error), .val = 0);
+    sim_check(&results, tower_reserve(widest_lanes, 0u, &reserve_error),
+              "the tower reserves its pool once, for the widest column");
     for (unsigned int each = 0u; each < LANE_CHECK_COLUMNS; each += 1u)
     {
         if ((s_column < LANE_CHECK_COLUMNS) && (each != s_column))

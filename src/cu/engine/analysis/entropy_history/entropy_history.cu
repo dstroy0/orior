@@ -138,6 +138,25 @@ extern "C" long entropy_history_windows(const unsigned long long extent[4], Engi
     return ENTROPY_HISTORY_CHECK(bounded, extent, error, ENGINE_ERROR_REQUEST) ? (long)windows : ENTROPY_HISTORY_ERROR;
 }
 
+extern "C" unsigned long long entropy_history_project_bytes(const unsigned long long extent[4])
+{
+    EngineError error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    const long counted = entropy_history_windows(extent, &error);
+    if (counted == ENTROPY_HISTORY_ERROR)
+    {
+        return 0ULL;
+    }
+    const unsigned long long windows = (unsigned long long)counted;
+    const unsigned long long voxels = extent[1] * extent[2] * extent[3];
+    // the lanes, the history, the count of the breaks and the cloud, in the order that entropy_history_project takes
+    // them
+    return platform_cell_bytes(extent[0] * voxels * sizeof(unsigned short)) +
+           platform_cell_bytes(windows * voxels * sizeof(unsigned long long)) +
+           platform_cell_bytes(sizeof(unsigned long long)) +
+           platform_cell_bytes(windows * windows * sizeof(unsigned long long));
+}
+
 extern "C" long entropy_history_project(const EntropyHistoryProjectRequest *request, unsigned long long *broken)
 {
     if ((request == NULL) || (request->error == NULL))

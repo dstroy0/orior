@@ -129,7 +129,8 @@ int program_main(int count, char **arguments)
     unsigned char *device_bits = NULL;
     unsigned int *device_longest = NULL;
     ok = ok && sim_job_submit(&results, "pi_plane", count, arguments,
-                              (unsigned long long)bits_count * (1ULL + sizeof(unsigned int)));
+                              platform_cell_bytes(bits_count) +
+                                  platform_cell_bytes((unsigned long long)bits_count * sizeof(unsigned int)));
     ok = ok &&
          sim_status_check(
              &results,

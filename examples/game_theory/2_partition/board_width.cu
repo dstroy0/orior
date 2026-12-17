@@ -480,7 +480,6 @@ int program_main(int argc, char **argv)
     platform_device_given(detector.values, platform_place_g_program_owner);
     platform_device_given(detector.index, platform_place_g_program_owner);
     platform_device_given(detector.out, platform_place_g_program_owner);
-    cycle_record_sum_release();
     platform_cell_released(detector.host_index, platform_place_g_program_owner);
     platform_cell_released(detector.sums, platform_place_g_program_owner);
     platform_cell_released(values, platform_place_g_program_owner);

@@ -7,22 +7,21 @@
 
 static_assert(sizeof(size_t) == sizeof(unsigned long long), "tower_reserve_bytes gives a count of lanes to a size_t");
 
-static int tower_reserve(size_t lanes, EngineError *error)
+// The cells taken once to contain `lanes`. Cells that already contain them stay as they are. Cells that contain less
+// refuse the call, and nothing is taken again
+static int tower_lanes_reserve(size_t lanes, EngineError *error)
 {
     TowerResident *const resident = &g_tower_resident;
     if (lanes <= resident->lanes)
     {
         return 1;
     }
-    // the cells given back, the newest first, then taken again at the new count of lanes
+    if (!TOWER_CHECK(resident->lanes == 0u, &resident->lanes, error, ENGINE_ERROR_RESOURCE))
+    {
+        return 0;
+    }
     void **cells[TOWER_SLICES];
     tower_cells(resident, cells);
-    for (unsigned int at = TOWER_SLICES; at > 0u; at -= 1u)
-    {
-        tessera_job_given(*cells[at - 1u], TOWER_PLACE);
-        *cells[at - 1u] = NULL;
-    }
-    resident->lanes = 0u;
     unsigned long long bytes[TOWER_SLICES];
     tower_slices(lanes, bytes);
     int ok = 1;
@@ -43,14 +42,22 @@ extern "C" unsigned long long tower_reserve_bytes(unsigned long long lanes)
         return 0ULL;
     }
     unsigned long long bytes[TOWER_SLICES];
-    // Explicit cast takes the lane count as a size_t. The device build holds 64 bits in a size_t, and the cast is exact
+    // a size_t holds 64 bits, as the assert at the top of this file proves. The lane count converts exactly
     tower_slices((size_t)lanes, bytes);
+    // each slice is a cell with its header and its owner word
     unsigned long long sum = 0ULL;
     for (unsigned int at = 0u; at < TOWER_SLICES; at += 1u)
     {
-        sum += bytes[at];
+        sum += platform_cell_bytes(bytes[at]);
     }
     return sum;
+}
+
+extern "C" int tower_reserve(unsigned long long lanes, unsigned int edge_entries, EngineError *error)
+{
+    // a size_t holds 64 bits, as the assert at the top of this file proves. The lane count converts exactly
+    return tower_lanes_reserve((size_t)lanes, error) &&
+           ((edge_entries == 0u) || tower_edge_reserve(edge_entries, error));
 }
 
 unsigned long long tower_lanes(const unsigned long long *extent)
@@ -175,7 +182,7 @@ extern "C" long tower_lift(const TowerLiftRequest *request)
     const unsigned long long lanes = tower_lanes(request->extent);
     TowerResident *const resident = &g_tower_resident;
     if (!TOWER_CHECK(lanes != 0ULL, request->extent, error, ENGINE_ERROR_REQUEST) ||
-        (tower_reserve((size_t)lanes, error) == 0))
+        (tower_lanes_reserve((size_t)lanes, error) == 0))
     {
         return TOWER_ERROR;
     }
@@ -247,7 +254,8 @@ extern "C" long tower_capacity(const unsigned long long extent[4], int **coeffic
         return TOWER_ERROR;
     }
     const unsigned long long lanes = tower_lanes(extent);
-    if (!TOWER_CHECK(lanes != 0ULL, extent, error, ENGINE_ERROR_REQUEST) || (tower_reserve((size_t)lanes, error) == 0))
+    if (!TOWER_CHECK(lanes != 0ULL, extent, error, ENGINE_ERROR_REQUEST) ||
+        (tower_lanes_reserve((size_t)lanes, error) == 0))
     {
         return TOWER_ERROR;
     }

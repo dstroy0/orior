@@ -28,11 +28,6 @@
 // The widest output record any program here writes, in 32-bit words.
 #define ORIOR_RECORD_OUT_WORDS 4u
 
-// the max the test puts on the device at once: two tables over the alphabet, and a sweep's atoms and records
-#define TABLE_TEST_DECLARED                                                                                            \
-    ((2ULL * TABLE_TEST_ALPHABET * sizeof(unsigned int)) +                                                             \
-     ((unsigned long long)TABLE_TEST_LANES * (1ULL + ORIOR_RECORD_OUT_WORDS) * sizeof(unsigned int)))
-
 typedef struct
 {
     unsigned long long checks;
@@ -57,6 +52,12 @@ typedef struct
 } TableProgram;
 
 unsigned int table_random(void);
+
+// Sets the count pass of the test, and starts the draws of the atoms again. In the count pass the loads and the runs on
+// the device take no cell, and the test declares table_counted, the most bytes that one of them would hold at once
+void table_counting_set(int counting);
+
+unsigned long long table_counted(void);
 
 void table_check(TableResults *results, int passed, const char *what);
 

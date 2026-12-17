@@ -66,7 +66,7 @@ static void bitwise_stack(BitwiseResults *results)
         &loaded.key, field_offset, BITWISE_TEST_STACK_WORDS, in_limbs, 1, &loaded.layout, &loaded.error};
     int loads = keymath_record_encode(&encode_request) != KEYMATH_ERROR;
     loads = loads && (key_schedule_record_layout(&layout_request) != KEY_SCHEDULE_ERROR);
-    loads = loads && (cycle_record_load(&loaded.layout, &loaded.record, &loaded.error) != CYCLE_ERROR);
+    loads = loads && bitwise_record_loaded(&loaded);
     bitwise_check(results, loads, "a stack of 4204 steps encodes, arranges with reuse and loads");
     if (loads == 0)
     {
@@ -294,7 +294,7 @@ static void bitwise_lifting(BitwiseResults *results)
                                                      1,           &loaded.layout, &loaded.error};
     int loads = keymath_record_encode(&encode_request) != KEYMATH_ERROR;
     loads = loads && (key_schedule_record_layout(&layout_request) != KEY_SCHEDULE_ERROR);
-    loads = loads && (cycle_record_load(&loaded.layout, &loaded.record, &loaded.error) != CYCLE_ERROR);
+    loads = loads && bitwise_record_loaded(&loaded);
     bitwise_check(results, loads, "one 5/3 lifting level and its inverse encode as one stack");
     if (loads == 0)
     {
@@ -401,6 +401,17 @@ static void bitwise_lifting(BitwiseResults *results)
     bitwise_free(&loaded);
 }
 
+static void bitwise_cases(BitwiseResults *results)
+{
+    bitwise_known(results);
+    bitwise_narrow(results);
+    bitwise_narrowed(results);
+    bitwise_wide(results);
+    bitwise_error(results);
+    bitwise_stack(results);
+    bitwise_lifting(results);
+}
+
 int program_main(int count, char **arguments)
 {
     BitwiseResults results;
@@ -413,19 +424,19 @@ int program_main(int count, char **arguments)
     {
         return 2;
     }
+    // the count pass runs the cases on the host first, and the job declares the most that the device holds at once.
+    // Its checks and its text go back with it
+    BitwiseResults counting = results;
+    bitwise_counting_set(1);
+    bitwise_cases(&counting);
+    bitwise_counting_set(0);
     char job_capacity[SIM_LINE_CAPACITY];
     SimResults job;
     sim_open(&job, job_capacity);
-    const int admitted = sim_job_submit(&job, "record_bitwise_test", count, arguments, BITWISE_TEST_DECLARED);
+    const int admitted = sim_job_submit(&job, "record_bitwise_test", count, arguments, bitwise_counted());
     if (admitted != 0)
     {
-        bitwise_known(&results);
-        bitwise_narrow(&results);
-        bitwise_narrowed(&results);
-        bitwise_wide(&results);
-        bitwise_error(&results);
-        bitwise_stack(&results);
-        bitwise_lifting(&results);
+        bitwise_cases(&results);
     }
     sim_job_release(&job);
     sim_flush(&job);

@@ -335,10 +335,17 @@ int program_main(int count, char **arguments)
     {
         return 2;
     }
+    // the count pass runs the cases on the host first, and the job declares the most that the device holds at once.
+    // Its checks and its text go back with it
+    OrderResults counting = results;
+    order_counting_set(1);
+    order_both_ways(&counting);
+    order_omega(&counting);
+    order_counting_set(0);
     char job_capacity[SIM_LINE_CAPACITY];
     SimResults job;
     sim_open(&job, job_capacity);
-    const int admitted = sim_job_submit(&job, "record_order_test", count, arguments, ORDER_TEST_DECLARED);
+    const int admitted = sim_job_submit(&job, "record_order_test", count, arguments, order_counted());
     if (admitted != 0)
     {
         order_both_ways(&results);

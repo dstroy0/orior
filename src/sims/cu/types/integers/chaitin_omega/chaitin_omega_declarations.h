@@ -288,6 +288,10 @@ int omega_device(SimResults *results, const OmegaCounts *counts, unsigned int wo
                  unsigned int *threads_used, unsigned long long *host_runs, unsigned long long *jobs_run,
                  unsigned long long *jobs_retained, OmegaResults *fates);
 
+// the device bytes that omega_device holds at once, from the device's facts and the counts. 0 where the device has no
+// facts
+unsigned long long omega_device_bytes(const OmegaCounts *counts);
+
 // The run by the engine. Every normal order step of every live term is one sweep of the engine's record machine, and
 // nothing bounds it but the machine. A term is as many records as it has tokens. It grows as it adds records, and no
 // register or field contains a whole term. The live terms stay on the device from admission to their fate.

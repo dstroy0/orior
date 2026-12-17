@@ -56,8 +56,21 @@ int program_main(int argc, char **argv)
                                  "\n");
     const unsigned long long count = TERMS_FRAMES * TERMS_DEPTH * TERMS_HEIGHT * TERMS_WIDTH;
     const unsigned long long lane_bytes = count * sizeof(unsigned short);
-    // the sim's lanes, the detector's copy of them, and the detector's line sums and mask
-    int ok = sim_job_submit(&results, "noise_terms", 0, NULL, (2ULL * lane_bytes) + (64ULL << 20u));
+    SimScene scene;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &scene, .bytes = sizeof(scene), .val = 0);
+    scene.frames = TERMS_FRAMES;
+    scene.extent[0] = TERMS_DEPTH;
+    scene.extent[1] = TERMS_HEIGHT;
+    scene.extent[2] = TERMS_WIDTH;
+    scene.background = TERMS_BACKGROUND;
+    // the sim's lanes, beside a render or the largest read of the detector, each of which gives its cells back
+    unsigned long long most = sim_render_bytes(&scene, 0);
+    for (unsigned int read = NOISE_READ_FLICKER; read <= NOISE_READ_HALVES; read += 1u)
+    {
+        const unsigned long long bytes = noise_read_bytes((NoiseRead)read, TERMS_EXTENT);
+        most = (bytes > most) ? bytes : most;
+    }
+    int ok = sim_job_submit(&results, "noise_terms", 0, NULL, platform_cell_bytes(lane_bytes) + most);
     unsigned short *const lanes = (unsigned short *)platform_cell_taken(
         (unsigned long long)((size_t)lane_bytes), (unsigned int)platform_place_g_program_owner, 0);
     unsigned short *device_lanes = NULL;
@@ -67,13 +80,6 @@ int program_main(int argc, char **argv)
              !platform_device_room_taken((size_t)lane_bytes, platform_place_g_program_owner, 1, (void **)&device_lanes),
              "lanes");
     sim_check(&results, ok, "the scene's buffers");
-    SimScene scene;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &scene, .bytes = sizeof(scene), .val = 0);
-    scene.frames = TERMS_FRAMES;
-    scene.extent[0] = TERMS_DEPTH;
-    scene.extent[1] = TERMS_HEIGHT;
-    scene.extent[2] = TERMS_WIDTH;
-    scene.background = TERMS_BACKGROUND;
     SimCamera camera;
 
     if (ok)

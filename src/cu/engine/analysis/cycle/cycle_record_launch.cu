@@ -534,10 +534,31 @@ static void cycle_sum_subtract(unsigned int *sum, unsigned int limbs, unsigned i
     }
 }
 
-// The sum takes its totals and its negative counts on the device as temporary cells for each call, and gives them back
-// before it returns. The sum keeps nothing between calls, and the release has nothing to give back
-extern "C" void cycle_record_sum_release(void)
+extern "C" unsigned long long cycle_record_run_bytes(unsigned int out_limbs, unsigned long long count)
 {
+    // the records of the interpreter, which only the check of a compiled program takes
+    const int check = (cycle_environment_set("CYCLE_RECORD_CHECK") != 0) &&
+                      (cycle_environment_set("CYCLE_RECORD_INTERPRET") == 0);
+    return (check != 0) ? platform_cell_bytes(count * out_limbs * sizeof(unsigned int)) : 0ULL;
+}
+
+extern "C" unsigned long long cycle_record_sum_bytes(const CycleRecordSumRequest *request)
+{
+    if (cycle_record_sum_valid(request) == 0)
+    {
+        return 0ULL;
+    }
+    // the totals of each limb of each run, and the negative count of each run
+    const unsigned long long runs = request->count / request->group;
+    const unsigned long long field_limbs = (request->bits + 31ULL) / 32ULL;
+    return platform_cell_bytes(runs * field_limbs * sizeof(unsigned long long)) +
+           platform_cell_bytes(runs * sizeof(unsigned long long));
+}
+
+extern "C" unsigned long long cycle_record_latch_bytes(void)
+{
+    // the first lane
+    return platform_cell_bytes(sizeof(unsigned long long));
 }
 
 extern "C" long cycle_record_sum(const CycleRecordSumRequest *request)

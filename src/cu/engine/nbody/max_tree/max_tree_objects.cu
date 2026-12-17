@@ -206,7 +206,7 @@ void max_tree_release_resident(MaxTreeResident *resident)
         max_tree_cell_given(resident->frame_values[body_at - 1u]);
         max_tree_cell_given(resident->frame_code[body_at - 1u]);
     }
-    max_tree_cell_given(resident->bodies);
+    tessera_job_movable_given(resident->bodies, MAX_TREE_PLACE);
     max_tree_cell_given(resident->packed);
     platform_cell_released(resident->host_chunks, platform_place_g_program_owner);
     max_tree_cell_given(resident->at_chunk);
@@ -236,16 +236,21 @@ void max_tree_release_resident(MaxTreeResident *resident)
 int max_tree_reserve(size_t voxels, EngineError *error)
 {
     MaxTreeResident *const resident = &g_max_tree_resident;
-    if ((resident->voxels == voxels) && (voxels != 0u))
+    if ((voxels != 0u) && (voxels <= resident->voxel_capacity))
     {
+        resident->voxels = voxels;
         return 1;
     }
-    max_tree_release_resident(resident);
+    // cells that contain fewer voxels refuse the call, and nothing is taken again
+    if (!MAX_TREE_CHECK(resident->voxel_capacity == 0u, &resident->voxel_capacity, error, ENGINE_ERROR_RESOURCE))
+    {
+        return 0;
+    }
     const size_t chunks = (voxels + MAX_TREE_CHUNK - 1u) / MAX_TREE_CHUNK;
     const size_t words = (voxels + 63u) / 64u;
     int ok = 1;
-    // Each buffer is a persistent cell of the pool of the device, which the max tree holds while the voxels stay the
-    // same, across calls. Explicit casts give the address of each pointer as the place of its cell
+    // Each buffer is a persistent cell of the pool of the device, taken once, which the max tree holds across calls of
+    // the same voxels or fewer. Explicit casts give the address of each pointer as the place of its cell
     const unsigned long long lanes = (unsigned long long)voxels;
     ok = ok && max_tree_cell_taken((void **)&resident->code, lanes * sizeof(unsigned int), error) &&
          max_tree_cell_taken((void **)&resident->order[0], lanes * sizeof(unsigned int), error) &&
@@ -282,12 +287,19 @@ int max_tree_reserve(size_t voxels, EngineError *error)
         return 0;
     }
     resident->voxels = voxels;
+    resident->voxel_capacity = voxels;
     return 1;
 }
 
 extern "C" void max_tree_resident_release(void)
 {
     max_tree_release_resident(&g_max_tree_resident);
+}
+
+// a cell's bytes in the device pool, with its header and its owner word
+static unsigned long long max_tree_cell_bytes(unsigned long long bytes)
+{
+    return platform_cell_bytes(bytes);
 }
 
 extern "C" unsigned long long max_tree_objects_bytes(size_t voxels, size_t bodies)
@@ -298,37 +310,49 @@ extern "C" unsigned long long max_tree_objects_bytes(size_t voxels, size_t bodie
     {
         return 0ULL;
     }
-    // the temporary cell of the radix sort of the platform at its most, which holds those of its prefix sum and its
-    // maximum too
-    const unsigned long long scratch = PLATFORM_DEVICE_SORT_CELL_BYTES;
+    // the temporary cells of the radix sort of the platform, or of its maximum, the larger of the two. Neither runs
+    // while the other holds its cells
+    const unsigned long long sorted = platform_device_sorted_bytes((unsigned long long)voxels);
+    const unsigned long long most = platform_device_most_bytes((unsigned long long)voxels);
+    const unsigned long long scratch = (sorted > most) ? sorted : most;
     const unsigned long long lanes = (unsigned long long)voxels;
     const unsigned long long words4 = lanes * sizeof(unsigned int);
-    // the four small cells: the max, the level, the three moved counts and the roots
-    const unsigned long long small = sizeof(int) + sizeof(unsigned int) + (3ULL * sizeof(unsigned int)) +
-                                     sizeof(unsigned int);
-    const unsigned long long capacity =
-        ((unsigned long long)bodies + 1ULL) + (((unsigned long long)bodies + 1ULL) / 2ULL);
-    // max_tree_reserve's buffers in its order, then the bodies max_tree_grow_bodies allocates for `bodies`
-    return words4 + (4ULL * words4) + scratch + lanes + words4 + (lanes * sizeof(unsigned long long)) + words4 +
-           (lanes * 3ULL) + lanes + words4 + (2ULL * (lanes + 2ULL) * sizeof(int)) + small +
-           ((unsigned long long)chunks * sizeof(unsigned int)) +
-           ((unsigned long long)words * sizeof(unsigned long long)) + (capacity * sizeof(EngineBody));
+    // max_tree_reserve's buffers in its order, then the bodies max_tree_bodies_reserve takes for `bodies`
+    unsigned long long bytes =
+        max_tree_cell_bytes(words4) + (4ULL * max_tree_cell_bytes(words4)) + scratch +
+        max_tree_cell_bytes(lanes) + max_tree_cell_bytes(words4) +
+        max_tree_cell_bytes(lanes * sizeof(unsigned long long)) + max_tree_cell_bytes(words4) +
+        max_tree_cell_bytes(lanes * 3ULL) + max_tree_cell_bytes(lanes) + max_tree_cell_bytes(words4) +
+        (2ULL * max_tree_cell_bytes((lanes + 2ULL) * sizeof(int))) + max_tree_cell_bytes(sizeof(int)) +
+        max_tree_cell_bytes(sizeof(unsigned int)) + max_tree_cell_bytes(3ULL * sizeof(unsigned int)) +
+        max_tree_cell_bytes(sizeof(unsigned int)) +
+        max_tree_cell_bytes((unsigned long long)chunks * sizeof(unsigned int)) +
+        max_tree_cell_bytes((unsigned long long)words * sizeof(unsigned long long));
+    // the movable cell of the bodies, and the cell of a call that holds a copy of them
+    bytes += 2ULL * max_tree_cell_bytes(((unsigned long long)bodies + 1ULL) * sizeof(EngineBody));
+    return bytes;
 }
 
-int max_tree_grow_bodies(size_t bodies, EngineError *error)
+extern "C" int max_tree_objects_reserve(size_t voxels, size_t bodies, EngineError *error)
+{
+    return max_tree_reserve(voxels, error) && max_tree_bodies_reserve(bodies, error);
+}
+
+int max_tree_bodies_reserve(size_t bodies, EngineError *error)
 {
     MaxTreeResident *const resident = &g_max_tree_resident;
     if ((bodies + 1u) <= resident->body_capacity)
     {
         return 1;
     }
-    const size_t capacity = (bodies + 1u) + ((bodies + 1u) / 2u);
-    max_tree_cell_given(resident->bodies);
-    resident->bodies = NULL;
-    // Explicit cast gives the address of the pointer as the place of its cell
-    const int ok =
-        max_tree_cell_taken((void **)&resident->bodies, (unsigned long long)capacity * sizeof(EngineBody), error);
-    resident->body_capacity = (ok != 0) ? capacity : 0u;
+    // The movable cell grows to `bodies` and one more. A grade writes every body again, and so the growth keeps no
+    // byte of the cell
+    const size_t capacity = bodies + 1u;
+    const int ok = MAX_TREE_CHECK(tessera_job_movable_grown(&resident->bodies, 0ULL,
+                                                            (unsigned long long)capacity * sizeof(EngineBody),
+                                                            MAX_TREE_PLACE),
+                                  &resident->body_capacity, error, ENGINE_ERROR_RESOURCE);
+    resident->body_capacity = (ok != 0) ? capacity : resident->body_capacity;
     return ok;
 }
 

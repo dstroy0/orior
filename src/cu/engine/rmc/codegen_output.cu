@@ -354,6 +354,85 @@ int codegen_device(const EngineRecordLayout *layout, const AsmPrinterRuleset *te
     return written;
 }
 
+// the forms of the text that codegen_device_decide gives: the head, the body or its states, and the last forms
+static unsigned long long codegen_device_decided_total(const CodegenCounts *counts, int scheduled)
+{
+    return counts->head + counts->last + ((scheduled != 0) ? counts->scheduled : counts->body);
+}
+
+// The cells that the copy of the step table and codegen_device_decide hold when the decide ends, for the lane of
+// `layout`. The scans that the decide runs go on `peak`
+static unsigned long long codegen_device_decided_held(const EngineRecordLayout *layout,
+                                                      unsigned long long scratch_count, const CodegenCounts *counts,
+                                                      int scheduled, unsigned long long *peak)
+{
+    const unsigned long long steps = layout->steps;
+    unsigned long long atoms = 0ULL;
+    for (unsigned int member = 0u; member < layout->members; member += 1u)
+    {
+        atoms += layout->in_limbs[member];
+    }
+    unsigned long long held = codegen_device_take_bytes<DeviceRecordStep>(steps);
+    held += codegen_device_take_bytes<unsigned int>(scratch_count);
+    held += (2ULL * codegen_device_take_bytes<unsigned int>(layout->out_limbs)) +
+            codegen_device_take_bytes<unsigned int>(atoms) + (2ULL * codegen_device_take_bytes<unsigned int>(steps)) +
+            (2ULL * codegen_device_take_bytes<unsigned long long>(steps)) +
+            codegen_device_take_bytes<unsigned int>(steps);
+    held += codegen_device_take_bytes<unsigned int>(CODEGEN_SUMMARY) + codegen_device_take_bytes<CodegenParts>(1ULL) +
+            codegen_device_take_bytes<MachineFunction>(1ULL);
+    codegen_device_peak(peak, held + platform_device_scanned_bytes(steps, sizeof(unsigned int)));
+    codegen_device_peak(peak, held + platform_device_scanned_bytes(steps, sizeof(unsigned long long)));
+    held += codegen_device_take_bytes<MachineInstr>(counts->head + counts->body);
+    if (scheduled != 0)
+    {
+        held += codegen_device_take_bytes<unsigned int>(OPCODE_COUNT) +
+                codegen_device_take_bytes<MachineOperand>(steps + 1ULL) +
+                codegen_device_take_bytes<unsigned int>(steps + 1ULL) +
+                codegen_device_take_bytes<unsigned int>((unsigned long long)counts->loops + 1ULL) +
+                codegen_device_take_bytes<ScheduleEnd>(1ULL) +
+                codegen_device_take_bytes<MachineInstr>(counts->scheduled);
+    }
+    held += codegen_device_take_bytes<MachineInstr>(counts->last);
+    held += codegen_device_take_bytes<MachineInstr>(codegen_device_decided_total(counts, scheduled));
+    return held;
+}
+
+unsigned long long codegen_device_lane_bytes(const EngineRecordLayout *layout, const AsmPrinterRuleset *text_rules,
+                                             const CodegenCounts *counts, int scheduled, unsigned long long records,
+                                             unsigned long long lanes, unsigned long long printer_load,
+                                             unsigned long long printer_run)
+{
+    // The takes of codegen_device, in its order, each held until the call gives the memory back. A scan, the
+    // arrangement of the assembly printer, its record and the gather of its bytes each take cells of their own while
+    // they run
+    unsigned long long peak = 0ULL;
+    unsigned long long held = codegen_device_decided_held(layout, text_rules->scratch.count, counts, scheduled, &peak);
+    const unsigned long long total = codegen_device_decided_total(counts, scheduled);
+    // the takes of codegen_device_written
+    held += codegen_device_take_bytes<unsigned int>(CODEGEN_SUMMARY);
+    held += codegen_device_take_bytes<unsigned int>(text_rules->word_lengths.count) +
+            codegen_device_take_bytes<unsigned int>(text_rules->part_lanes.count) +
+            codegen_device_take_bytes<unsigned int>(text_rules->form_part_first.count) +
+            codegen_device_take_bytes<unsigned int>(text_rules->form_parts.count) +
+            codegen_device_take_bytes<unsigned int>(text_rules->form_placeholder_first.count) +
+            codegen_device_take_bytes<unsigned int>(text_rules->placeholder_parameters.count);
+    held += 2ULL * codegen_device_take_bytes<unsigned long long>(total);
+    codegen_device_peak(&peak, held + platform_device_scanned_bytes(total, sizeof(unsigned long long)));
+    held += codegen_device_take_bytes<unsigned int>(records * ASM_PRINTER_RECORD_LIMBS) +
+            (2ULL * codegen_device_take_bytes<unsigned long long>(records));
+    codegen_device_peak(&peak, held + platform_device_scanned_bytes(records, sizeof(unsigned long long)));
+    held += codegen_device_take_bytes<unsigned int>(lanes);
+    codegen_device_peak(&peak, held + asm_printer_program_bytes(&text_rules->program));
+    // the load of the record of the assembly printer, then its run with its records. The record is held from its load
+    // to its release
+    codegen_device_peak(&peak, held + printer_load);
+    held += codegen_device_take_bytes<unsigned int>(lanes * text_rules->program.layout.out_limbs);
+    codegen_device_peak(&peak, held + cycle_record_bytes(&text_rules->program.layout) + printer_run);
+    held += 2ULL * codegen_device_take_bytes<unsigned char>(lanes);
+    codegen_device_peak(&peak, held + platform_device_selected_bytes(lanes));
+    return peak;
+}
+
 int layout_device(const LayoutRequest *request, EngineRecordLayout *layout, VerbaLinea *error)
 {
     DeviceArena memory{};
@@ -392,6 +471,60 @@ int layout_device(const LayoutRequest *request, EngineRecordLayout *layout, Verb
     codegen_device_release(&memory);
     *layout = device_layout;
     return ok;
+}
+
+unsigned long long layout_device_bytes(const LayoutRequest *request, unsigned long long arena_capacity)
+{
+    // the takes of layout_steps, in its order, each held until layout_device gives the memory back
+    const unsigned long long count = request->count;
+    unsigned long long words = 0ULL;
+    for (unsigned int table = 0u; table < request->table_count; table += 1u)
+    {
+        const EngineRecordTable *const given = &request->tables[table];
+        words += (1ULL << given->index_bits) * (unsigned long long)((given->out_bits + 31u) / 32u);
+    }
+    unsigned long long bytes = codegen_device_take_bytes<unsigned int>(words);
+    bytes += (request->tables != NULL) ? codegen_device_take_bytes<EngineRecordTable>(request->table_count) : 0ULL;
+    bytes += codegen_device_take_bytes<EngineRecordStep>(count);
+    bytes += (request->field_bits != NULL) ? codegen_device_take_bytes<unsigned int>(request->fields) : 0ULL;
+    bytes += (request->field_offset != NULL) ? codegen_device_take_bytes<unsigned int>(request->fields) : 0ULL;
+    bytes += codegen_device_take_bytes<unsigned int>(request->members);
+    bytes += codegen_device_take_bytes<unsigned int>(request->output_count);
+    bytes += codegen_device_take_bytes<LayoutEnd>(1ULL);
+    bytes += codegen_device_take_bytes<EngineRecordTerm>(count) + codegen_device_take_bytes<unsigned char>(count) +
+             codegen_device_take_bytes<KeymathCoreAffine>(count) +
+             codegen_device_take_bytes<unsigned int>(KEYMATH_BOUND_LIMBS);
+    // each arena of the encode, from the first to the one that met the program, which each doubles
+    unsigned long long capacity = count * KEYMATH_ARENA_PER_STEP;
+    bytes += codegen_device_take_bytes<KeymathCoreTerm>(capacity);
+    while (capacity < arena_capacity)
+    {
+        capacity *= 2ULL;
+        bytes += codegen_device_take_bytes<KeymathCoreTerm>(capacity);
+    }
+    bytes += codegen_device_take_bytes<DeviceRecordStep>(count) + codegen_device_take_bytes<unsigned int>(count) +
+             codegen_device_take_bytes<unsigned int>(count + 1ULL) + codegen_device_take_bytes<unsigned int>(count) +
+             codegen_device_take_bytes<KeyScheduleBlock>(count + 1ULL) +
+             codegen_device_take_bytes<unsigned long long>((unsigned long long)request->table_count + 1ULL);
+    return bytes;
+}
+
+unsigned long long codegen_device_steps_bytes(const LayoutRequest *request, unsigned long long arena_capacity,
+                                              unsigned long long lane_bytes)
+{
+    // the takes of layout_steps stay while the lane is written, from the step table that they arranged. The lane thus
+    // takes no copy of the step table
+    const unsigned long long copy = codegen_device_take_bytes<DeviceRecordStep>(request->count);
+    return (lane_bytes > copy) ? (layout_device_bytes(request, arena_capacity) + lane_bytes - copy) : 0ULL;
+}
+
+unsigned long long codegen_device_instrs_bytes(const EngineRecordLayout *layout, unsigned long long scratch_count,
+                                               const CodegenCounts *counts, int scheduled)
+{
+    unsigned long long peak = 0ULL;
+    const unsigned long long held = codegen_device_decided_held(layout, scratch_count, counts, scheduled, &peak);
+    codegen_device_peak(&peak, held);
+    return peak;
 }
 
 int codegen_device_steps(const LayoutRequest *request, const AsmPrinterRuleset *text_rules, unsigned int places,
@@ -453,6 +586,48 @@ int layout_device(const LayoutRequest *request, EngineRecordLayout *layout, Verb
     (void)layout;
     mmgr_line_put(error, "the build has no device");
     return 0;
+}
+
+unsigned long long layout_device_bytes(const LayoutRequest *request, unsigned long long arena_capacity)
+{
+    (void)request;
+    (void)arena_capacity;
+    return 0ULL;
+}
+
+unsigned long long codegen_device_lane_bytes(const EngineRecordLayout *layout, const AsmPrinterRuleset *text_rules,
+                                             const CodegenCounts *counts, int scheduled, unsigned long long records,
+                                             unsigned long long lanes, unsigned long long printer_load,
+                                             unsigned long long printer_run)
+{
+    (void)layout;
+    (void)text_rules;
+    (void)counts;
+    (void)scheduled;
+    (void)records;
+    (void)lanes;
+    (void)printer_load;
+    (void)printer_run;
+    return 0ULL;
+}
+
+unsigned long long codegen_device_steps_bytes(const LayoutRequest *request, unsigned long long arena_capacity,
+                                              unsigned long long lane_bytes)
+{
+    (void)request;
+    (void)arena_capacity;
+    (void)lane_bytes;
+    return 0ULL;
+}
+
+unsigned long long codegen_device_instrs_bytes(const EngineRecordLayout *layout, unsigned long long scratch_count,
+                                               const CodegenCounts *counts, int scheduled)
+{
+    (void)layout;
+    (void)scratch_count;
+    (void)counts;
+    (void)scheduled;
+    return 0ULL;
 }
 
 int codegen_device_steps(const LayoutRequest *request, const AsmPrinterRuleset *text_rules, unsigned int places,

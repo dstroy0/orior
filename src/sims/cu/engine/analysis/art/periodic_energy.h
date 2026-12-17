@@ -202,6 +202,19 @@ static inline int energy_recover(SimResults *results, const long long *values, u
     return 1;
 }
 
+// The device bytes that energy_recover holds at once for `length` values and periods to `range`: the values and the sum
+// of each phase. 0 where the call starts no device work
+static inline unsigned long long energy_recover_bytes(unsigned long long length, unsigned long long range)
+{
+    if ((length < 4ULL) || (range < 2ULL))
+    {
+        return 0ULL;
+    }
+    const unsigned long long top = (range < (length - 1ULL)) ? range : (length - 1ULL);
+    return platform_cell_bytes(length * sizeof(long long)) +
+           platform_cell_bytes(energy_phase_base(top + 1ULL) * sizeof(long long));
+}
+
 static inline void energy_shuffle(const long long *values, long long *shuffled, unsigned long long length,
                                   unsigned long long key)
 {
@@ -362,6 +375,14 @@ static inline int energy_welford(SimResults *results, const long long *values, u
     platform_device_given(device_numerators, platform_place_g_program_owner);
     platform_device_given(device_values, platform_place_g_program_owner);
     return ok;
+}
+
+// the device bytes that energy_welford holds at once for `length` values at `period`: the values, the means and their
+// denominators
+static inline unsigned long long energy_welford_bytes(unsigned long long length, unsigned long long period)
+{
+    return platform_cell_bytes(length * sizeof(long long)) + platform_cell_bytes(period * sizeof(long long)) +
+           platform_cell_bytes(period * sizeof(unsigned long long));
 }
 
 static inline int energy_reduction(const long long *noisy, const long long *target, unsigned long long length,

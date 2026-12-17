@@ -258,6 +258,34 @@ extern "C" long noise_clips_volume(const unsigned short *volume, const unsigned 
     return (ok != 0) ? 0L : NOISE_DETECTOR_ERROR;
 }
 
+extern "C" unsigned long long noise_read_bytes(NoiseRead read, const unsigned long long extent[4])
+{
+    const unsigned long long frames = extent[0];
+    const unsigned long long voxels = extent[1] * extent[2] * extent[3];
+    const unsigned long long lanes = platform_cell_bytes(frames * voxels * sizeof(unsigned short));
+    const unsigned long long word = sizeof(unsigned long long);
+    if (read == NOISE_READ_LINES)
+    {
+        // the lanes and the mask cross in, beside the seven sums of the longer of the rows and the columns
+        const unsigned long long frame_pairs = (frames != 0ULL) ? (frames - 1ULL) : 0ULL;
+        const unsigned long long longer = (extent[2] > extent[3]) ? extent[2] : extent[3];
+        const unsigned long long line = platform_cell_bytes(frame_pairs * extent[1] * longer * word);
+        return lanes + platform_cell_bytes(voxels) + (7ULL * line);
+    }
+    if (read == NOISE_READ_CLIPS)
+    {
+        return lanes + platform_cell_bytes(NOISE_CLIPS_BOX * sizeof(unsigned int)) +
+               platform_cell_bytes(NOISE_CLIPS_COUNTS * word) + (2ULL * platform_cell_bytes(NOISE_VALUES * word)) +
+               platform_cell_bytes(NOISE_SPIKE_CELLS * word);
+    }
+    // the other reads cross the lanes in beside one cell of sums
+    const unsigned long long sums[NOISE_READ_HALVES + 1u] = {NOISE_FLICKER_CELLS,   0ULL,
+                                                             NOISE_NEIGHBORS_CELLS, 0ULL,
+                                                             NOISE_CROSSTALK_CELLS, NOISE_CHARGE_SUMS,
+                                                             NOISE_STRUCTURE_CELLS, NOISE_HALVES_SUMS};
+    return lanes + platform_cell_bytes(sums[read] * word);
+}
+
 // one bit an axis of a box, frames (0), z, y and x (3)
 #define NOISE_ROOT_AXIS(axis_) (1u << (axis_))
 

@@ -1,6 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // chaitin_omega_engine.cu: the engine
+//
+// The live terms stay between two rounds in movable cells of the device, which grow as the pool grows. Each round
+// takes its cells on the temporary tier and copies the live terms into them on the device. It admits its jobs there,
+// runs its kernels and the record machine on them, and copies its retained terms back into the movable cells. It then
+// gives its cells back, the last taken first
 #include "../../../../../../includes/platform/platform_device.h"
 #include "chaitin_omega_internal.h"
 #include "memoria_operor/memoria_operor.h"
@@ -14,13 +19,30 @@ static OmegaProgram s_programs[OMEGA_PROGRAMS_MAX];
 static unsigned long long s_program_keys[OMEGA_PROGRAMS_MAX];
 static size_t s_program_count = 0u;
 
+// The cells of the live terms of a round at `extent`, the first cells of the round's list. 1, or 0 where the pool
+// cannot meet a cell. The list then gives back the cells that it took, and is empty
+static int omega_round_live_room(OmegaBuffer *buffers, TesseraJobCells *round, const OmegaPoolExtent *extent)
+{
+    static const OmegaBufferName s_parts[OMEGA_LIVE_PARTS] = {OMEGA_BUFFER_TERMS, OMEGA_BUFFER_TOKENS,
+                                                              OMEGA_BUFFER_STORED, OMEGA_BUFFER_ENDS};
+    size_t bytes[OMEGA_LIVE_PARTS];
+    omega_extent_bytes(extent, bytes);
+    for (unsigned int part = 0u; part < OMEGA_LIVE_PARTS; part += 1u)
+    {
+        if (!omega_buffer_room(buffers, round, s_parts[part], bytes[part]))
+        {
+            tessera_job_cells_given(round);
+            return 0;
+        }
+    }
+    return 1;
+}
+
 int omega_engine(SimResults *results, const OmegaCounts *counts, const char *ledger, OmegaEngineReport *report,
                  OmegaCrossed *crossed, OmegaResults *fates)
 {
     omega_results_open(fates);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = report, .bytes = sizeof(*report), .val = 0);
-    OmegaEngineJob *retained = NULL;
-    const size_t retained_count = (ledger != NULL) ? omega_engine_ledger_read(ledger, &retained) : 0u;
     // The plan: each length in rank order, cut every OMEGA_ENGINE_JOB terms. The call counts the jobs first, then takes
     // one cell of the temporary tier at that count, and gives it back before it returns
     size_t job_room = 0u;
@@ -30,6 +52,9 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
         job_room += (size_t)((total + OMEGA_ENGINE_JOB - 1ULL) / OMEGA_ENGINE_JOB);
     }
     OmegaEngineJob *const jobs = (OmegaEngineJob *)omega_taken(job_room, sizeof(OmegaEngineJob), 1);
+    // the jobs of the ledger, on the temporary tier after the plan, given back before the cells after them
+    OmegaEngineJob *retained = NULL;
+    const size_t retained_count = (ledger != NULL) ? omega_engine_ledger_read(ledger, &retained) : 0u;
     size_t job_count = 0u;
     for (unsigned int length = 2u; length <= counts->length; length += 1u)
     {
@@ -63,17 +88,31 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
         }
     }
     omega_given(retained);
+    // the tokens of each job, which a round counts before it takes the cells that its admitted jobs fill
+    unsigned long long *const job_tokens =
+        (unsigned long long *)omega_taken(job_room, sizeof(unsigned long long), 1);
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     OmegaBuffer buffers[OMEGA_BUFFERS];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = buffers, .bytes = sizeof(buffers), .val = 0);
+    // The cells of the temporary tier of the device in three lists, each given back newest first. The engine's list
+    // lasts as long as the engine runs, the round's list a round, and the attempt's list one fit of the round's buffers
+    TesseraJobCells engine_cells;
+    TesseraJobCells round_cells;
+    TesseraJobCells attempt_cells;
+    tessera_job_cells_begun(&engine_cells, (unsigned int)platform_place_g_program_owner);
+    tessera_job_cells_begun(&round_cells, (unsigned int)platform_place_g_program_owner);
+    tessera_job_cells_begun(&attempt_cells, (unsigned int)platform_place_g_program_owner);
+    OmegaLive live;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &live, .bytes = sizeof(live), .val = 0);
     OmegaPoolExtent extent = {0ULL, 0ULL, 0ULL, 0ULL};
     // the tables of the settle's type check, for a program of OMEGA_LENGTH_MAX bits at max
     OmegaRewrite rewrite;
     omega_rewrite_taken(&rewrite, OMEGA_LENGTH_MAX, 1);
     const size_t word = sizeof(unsigned long long);
-    int ok = (omega_buffer_reserve(&buffers[OMEGA_BUFFER_COUNTS], sizeof(counts->count), 0) == 1) &&
-             (omega_buffer_reserve(&buffers[OMEGA_BUFFER_TOTALS], sizeof(OmegaRoundTotals), 0) == 1);
+    // the counts and the round's totals, which last as long as the engine runs
+    int ok = omega_buffer_room(buffers, &engine_cells, OMEGA_BUFFER_COUNTS, sizeof(counts->count)) &&
+             omega_buffer_room(buffers, &engine_cells, OMEGA_BUFFER_TOTALS, sizeof(OmegaRoundTotals));
     if (ok == 0)
     {
         sim_check(results, 0, "engine: the device stores the counts and the round's totals");
@@ -88,14 +127,47 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
     unsigned long long report_at = 1ULL;
     while ((ok != 0) && ((next_job < job_count) || (extent.live > 0ULL)))
     {
-        // jobs join while fewer than OMEGA_ENGINE_REFILL terms are live and the device fits them beside the rest
-        while ((ok != 0) && (next_job < job_count) && (extent.live < OMEGA_ENGINE_REFILL))
+        // Jobs join while fewer than OMEGA_ENGINE_REFILL terms are live. The round counts their tokens first, then
+        // takes the cells of the live terms with them. A job that the pool cannot meet waits for the pool to drain
+        OmegaPoolExtent planned = extent;
+        size_t admit_end = next_job;
+        while ((ok != 0) && (admit_end < job_count) && (planned.live < OMEGA_ENGINE_REFILL))
+        {
+            const int counted = omega_pool_job_tokens(results, buffers, &jobs[admit_end], &job_tokens[admit_end]);
+            ok = (counted != 0);
+            if (counted != 1)
+            {
+                break;
+            }
+            planned.live += jobs[admit_end].count;
+            planned.tokens += job_tokens[admit_end];
+            planned.stored += job_tokens[admit_end];
+            planned.ends += job_tokens[admit_end] + jobs[admit_end].count;
+            admit_end += 1u;
+        }
+        while ((ok != 0) && !omega_round_live_room(buffers, &round_cells, &planned))
+        {
+            if (admit_end == next_job)
+            {
+                sim_check(results, 0, "engine: the device stores the round's live terms");
+                ok = 0;
+                break;
+            }
+            admit_end -= 1u;
+            planned.live -= jobs[admit_end].count;
+            planned.tokens -= job_tokens[admit_end];
+            planned.stored -= job_tokens[admit_end];
+            planned.ends -= job_tokens[admit_end] + jobs[admit_end].count;
+        }
+        ok = ok && ((extent.live == 0ULL) || omega_live_copied_out(results, &live, buffers, &extent));
+        while ((ok != 0) && (next_job < admit_end))
         {
             const int admitted =
                 omega_pool_insert_job(results, buffers, &jobs[next_job], (unsigned int)next_job, &extent);
-            ok = (admitted != 0);
             if (admitted != 1)
             {
+                sim_check(results, 0, "engine: a counted job joins the round's live terms");
+                ok = 0;
                 break;
             }
             next_job += 1u;
@@ -108,10 +180,10 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
         const size_t live_bytes = (size_t)extent.live * word;
         if (ok != 0)
         {
-            ok = (omega_buffer_reserve(&buffers[OMEGA_BUFFER_FRAMES], (size_t)extent.tokens, 0) == 1) &&
-                 (omega_buffer_reserve(&buffers[OMEGA_BUFFER_INNER_FRAMES], (size_t)extent.tokens, 0) == 1) &&
-                 (omega_buffer_reserve(&buffers[OMEGA_BUFFER_OUT_SIZES], live_bytes, 0) == 1) &&
-                 (omega_buffer_reserve(&buffers[OMEGA_BUFFER_OUT_BASES], live_bytes, 0) == 1);
+            ok = omega_buffer_room(buffers, &round_cells, OMEGA_BUFFER_FRAMES, (size_t)extent.tokens) &&
+                 omega_buffer_room(buffers, &round_cells, OMEGA_BUFFER_INNER_FRAMES, (size_t)extent.tokens) &&
+                 omega_buffer_room(buffers, &round_cells, OMEGA_BUFFER_OUT_SIZES, live_bytes) &&
+                 omega_buffer_room(buffers, &round_cells, OMEGA_BUFFER_OUT_BASES, live_bytes);
             if (ok == 0)
             {
                 sim_check(results, 0, "engine: the device stores the round's survey");
@@ -177,8 +249,9 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
         }
         const OmegaProgram *const program = &s_programs[found_program];
         const unsigned int out_limbs = program->layout.out_limbs;
-        // The round's buffers. While the device cannot fit them, the run parks the stepping term with the largest
-        // reduct as outgrown and arranges the reducts again without it
+        // The round's buffers, and the movable cells of the live terms grown to hold the retained terms at max. While
+        // the device cannot fit them, the run gives back the cells of the attempt. It then parks the stepping term with
+        // the largest reduct as outgrown, and arranges the reducts again without it
         const OmegaBufferName round_buffers[19] = {OMEGA_BUFFER_PACKED,          OMEGA_BUFFER_PLANS,
                                                    OMEGA_BUFFER_INDEX,           OMEGA_BUFFER_OUT,
                                                    OMEGA_BUFFER_REDUCTS,         OMEGA_BUFFER_REDUCT_ENDS,
@@ -214,24 +287,17 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
                                       live_bytes,
                                       live_bytes};
             reserved = 1;
-            for (unsigned int buffer = 0u; buffer < 19u; buffer += 1u)
+            for (unsigned int buffer = 0u; (reserved != 0) && (buffer < 19u); buffer += 1u)
             {
-                const int one = omega_buffer_reserve(&buffers[round_buffers[buffer]], bytes[buffer], 0);
-                if (one < 0)
-                {
-                    sim_check(results, 0, "engine: a round's buffer is allocated");
-                    ok = 0;
-                }
-                if (one != 1)
-                {
-                    reserved = 0;
-                    break;
-                }
+                reserved = omega_buffer_room(buffers, &attempt_cells, round_buffers[buffer], bytes[buffer]);
             }
-            if ((ok == 0) || (reserved != 0))
+            const size_t retained_bytes[OMEGA_LIVE_PARTS] = {bytes[6], bytes[7], bytes[8], bytes[9]};
+            reserved = reserved && omega_live_room(&live, retained_bytes);
+            if (reserved != 0)
             {
                 continue;
             }
+            tessera_job_cells_given(&attempt_cells);
             // the reduct sizes of the live terms, in a cell of the temporary tier at their count
             unsigned long long *const out_sizes =
                 (unsigned long long *)omega_taken(extent.live, sizeof(unsigned long long), 1);
@@ -360,7 +426,7 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
             }
         }
         omega_given(settled);
-        // the retained terms move into the other buffer of each pair, in pool order
+        // the retained terms move into the retained buffers, in pool order
         unsigned long long *const places = OMEGA_BUFFER(buffers, OMEGA_BUFFER_PLACES, unsigned long long);
         unsigned long long *const token_sizes = OMEGA_BUFFER(buffers, OMEGA_BUFFER_TOKEN_SIZES, unsigned long long);
         unsigned long long *const stored_sizes = OMEGA_BUFFER(buffers, OMEGA_BUFFER_STORED_SIZES, unsigned long long);
@@ -392,11 +458,10 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
                                OMEGA_BUFFER(buffers, OMEGA_BUFFER_RETAINED_STORED, OmegaToken),
                                OMEGA_BUFFER(buffers, OMEGA_BUFFER_RETAINED_ENDS, unsigned long long));
         ok = sim_status_check(results, !platform_device_waited(), "engine: retain") &&
-             sim_status_check(results, !platform_device_waited(), "engine: retain");
-        omega_buffer_swap(&buffers[OMEGA_BUFFER_TERMS], &buffers[OMEGA_BUFFER_RETAINED_TERMS]);
-        omega_buffer_swap(&buffers[OMEGA_BUFFER_TOKENS], &buffers[OMEGA_BUFFER_RETAINED_TOKENS]);
-        omega_buffer_swap(&buffers[OMEGA_BUFFER_STORED], &buffers[OMEGA_BUFFER_RETAINED_STORED]);
-        omega_buffer_swap(&buffers[OMEGA_BUFFER_ENDS], &buffers[OMEGA_BUFFER_RETAINED_ENDS]);
+             omega_live_copied_in(results, &live, buffers, &retained_extent);
+        // the cells of the round go back, the last taken first, and the live terms wait in their movable cells
+        tessera_job_cells_given(&attempt_cells);
+        tessera_job_cells_given(&round_cells);
         extent = retained_extent;
         if (report->rounds == report_at)
         {
@@ -426,11 +491,12 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
         omega_program_free(&s_programs[at - 1u]);
     }
     s_program_count = 0u;
-    for (unsigned int buffer = 0u; buffer < (unsigned int)OMEGA_BUFFERS; buffer += 1u)
-    {
-        omega_buffer_release(&buffers[buffer]);
-    }
+    tessera_job_cells_given(&attempt_cells);
+    tessera_job_cells_given(&round_cells);
+    tessera_job_cells_given(&engine_cells);
+    omega_live_given(&live);
     omega_rewrite_given(&rewrite);
+    omega_given(job_tokens);
     omega_given(jobs);
     return ok;
 }

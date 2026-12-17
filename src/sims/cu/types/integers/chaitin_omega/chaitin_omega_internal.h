@@ -5,6 +5,7 @@
 #define CHAITIN_OMEGA_INTERNAL_H
 
 #include "../../../../../../includes/platform/platform_device.h"
+#include "../../../../../cu/engine/runtime/daemon/tessera_job.h"
 #include "chaitin_omega_declarations.h"
 
 // the engine's index is 32 bits. Every token a round reads must sit below this in the pool
@@ -163,20 +164,12 @@ typedef struct
 void omega_engine_settle(const OmegaCounts *counts, OmegaEngineJob *job, const OmegaSettled *settled,
                          OmegaRewrite *rewrite, OmegaCrossed *crossed);
 
-// A device buffer that only grows. 0 where the device cannot allocate `bytes`. The call then clears the failed
-// allocation's error and leaves the buffer as it was. -1 where a copy into the larger buffer fails. `preserve` carries
-// the buffer's bytes over.
+// a cell of the temporary tier of the device that a kernel indexes, and its bytes
 typedef struct
 {
     void *data;
     size_t bytes;
 } OmegaBuffer;
-
-int omega_buffer_reserve(OmegaBuffer *buffer, size_t bytes, int preserve);
-
-void omega_buffer_release(OmegaBuffer *buffer);
-
-void omega_buffer_swap(OmegaBuffer *one, OmegaBuffer *other);
 
 int omega_buffer_scan(SimResults *results, const unsigned long long *values, unsigned long long *sums,
                       unsigned long long count, unsigned long long *total);
@@ -218,6 +211,8 @@ typedef enum
 
 #define OMEGA_BUFFER(buffers_, name_, type_) ((type_ *)(buffers_)[(name_)].data)
 
+int omega_buffer_room(OmegaBuffer *buffers, TesseraJobCells *cells, OmegaBufferName name, size_t bytes);
+
 // how much of the pool's buffers the live terms fill
 typedef struct
 {
@@ -227,11 +222,37 @@ typedef struct
     unsigned long long ends;
 } OmegaPoolExtent;
 
+// The four parts of the live terms: the terms, their tokens, the stored copies and the spine ends
+#define OMEGA_LIVE_PARTS 4u
+
+// The live terms between two rounds. Each part is in a movable cell of the device, which grows as the pool grows,
+// with the bytes that the cell holds. A round copies them into its own cells, and its retained terms back
+typedef struct
+{
+    const void *cell[OMEGA_LIVE_PARTS];
+    unsigned long long capacity[OMEGA_LIVE_PARTS];
+} OmegaLive;
+
+void omega_extent_bytes(const OmegaPoolExtent *extent, size_t bytes[OMEGA_LIVE_PARTS]);
+
+int omega_live_room(OmegaLive *live, const size_t bytes[OMEGA_LIVE_PARTS]);
+
+int omega_live_copied_out(SimResults *results, const OmegaLive *live, OmegaBuffer *buffers,
+                          const OmegaPoolExtent *extent);
+
+int omega_live_copied_in(SimResults *results, const OmegaLive *live, OmegaBuffer *buffers,
+                         const OmegaPoolExtent *retained);
+
+void omega_live_given(OmegaLive *live);
+
 #define OMEGA_POOL_BLOCK 256u
 
 #define OMEGA_POOL_GRID_MAX 65536ULL
 
 unsigned int omega_pool_grid(unsigned long long count);
+
+int omega_pool_job_tokens(SimResults *results, OmegaBuffer *buffers, const OmegaEngineJob *job,
+                          unsigned long long *total);
 
 int omega_pool_insert_job(SimResults *results, OmegaBuffer *buffers, const OmegaEngineJob *job, unsigned int job_at,
                           OmegaPoolExtent *extent);

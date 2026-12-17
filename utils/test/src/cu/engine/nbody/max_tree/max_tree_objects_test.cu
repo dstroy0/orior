@@ -221,7 +221,12 @@ int program_main(int argc, char **argv)
     {
         return 1;
     }
-    unsigned int failed = 0u;
+    // the cells of the tree, taken once for the largest case and a body at most at each voxel, before the cases run
+    EngineError reserve_error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &reserve_error, .bytes = sizeof(reserve_error), .val = 0);
+    unsigned int failed = objects_test_check(
+        max_tree_objects_reserve(OBJECTS_TEST_VOXELS_MAX, OBJECTS_TEST_VOXELS_MAX, &reserve_error),
+        "the max tree reserves its cells once");
     for (unsigned int at = 0u; at < OBJECTS_TEST_CASES; at++)
     {
         const ObjectsTestCase *const test_case = &CASES[at];

@@ -6,6 +6,40 @@
 
 static unsigned long long s_tower_test_state = 0x243F6A8885A308D3ULL;
 
+// The count pass. While it is set, the kernels, the loads and the runs take no cell of the device. They add what the
+// device would take to the most bytes. The pass reads no answer, so the kernels and the runs give none.
+// s_tower_test_volume is the bytes of the room of the kernels' volume, and s_tower_test_lanes the lanes that the test
+// reserves the tower's cells for, once, before the blocks
+static int s_tower_test_counting = 0;
+static unsigned long long s_tower_test_counted = 0ULL;
+static unsigned long long s_tower_test_volume = 0ULL;
+static unsigned long long s_tower_test_lanes = 0ULL;
+
+void tower_test_counting_set(int counting, unsigned long long volume, unsigned long long lanes)
+{
+    s_tower_test_counting = counting;
+    s_tower_test_volume = volume;
+    s_tower_test_lanes = lanes;
+    s_tower_test_state = 0x243F6A8885A308D3ULL;
+}
+
+unsigned long long tower_test_counted(void)
+{
+    return s_tower_test_counted;
+}
+
+// the bytes that the test holds on the device beside a load or a run: the kernels' volume and the cells of the tower
+static unsigned long long tower_test_held(void)
+{
+    return platform_cell_bytes(s_tower_test_volume) +
+           ((s_tower_test_lanes != 0ULL) ? tower_reserve_bytes(s_tower_test_lanes) : 0ULL);
+}
+
+static void tower_test_count(unsigned long long bytes)
+{
+    s_tower_test_counted = (bytes > s_tower_test_counted) ? bytes : s_tower_test_counted;
+}
+
 unsigned int tower_test_random(void)
 {
     s_tower_test_state ^= s_tower_test_state << 13u;
@@ -202,6 +236,12 @@ int tower_test_load(const TowerTestSteps *steps, const unsigned int *outputs, un
         keymath_record_release(&loaded->key);
         return 0;
     }
+    if (s_tower_test_counting != 0)
+    {
+        tower_test_count(tower_test_held() + cycle_record_load_bytes(&loaded->layout));
+        loaded->record = NULL;
+        return 1;
+    }
     if (cycle_record_load(&loaded->layout, &loaded->record, &loaded->error) == CYCLE_ERROR)
     {
         key_schedule_record_release(&loaded->layout);
@@ -228,6 +268,15 @@ int tower_test_run(TowerTestLoaded *loaded, const unsigned int *atoms, unsigned 
 {
     const unsigned int in_limbs = loaded->layout.in_limbs[0];
     const unsigned int out_limbs = loaded->layout.out_limbs;
+    if (s_tower_test_counting != 0)
+    {
+        // the record, the volumes' fields and records, and the cells of the run
+        tower_test_count(tower_test_held() + cycle_record_bytes(&loaded->layout) +
+                         platform_cell_bytes((unsigned long long)volumes * in_limbs * sizeof(unsigned int)) +
+                         platform_cell_bytes((unsigned long long)volumes * out_limbs * sizeof(unsigned int)) +
+                         cycle_record_run_bytes(out_limbs, volumes));
+        return 1;
+    }
     // the host's records are ephemeral, on the temporary tier, and go back before the call returns
     unsigned int *const host_out = tower_test_words((unsigned long long)volumes * out_limbs);
     if (host_out == NULL)
@@ -266,6 +315,11 @@ int tower_test_run(TowerTestLoaded *loaded, const unsigned int *atoms, unsigned 
 int tower_test_kernels(const unsigned long long extent[4], const unsigned short *source, unsigned short *device_volume,
                        int *crystal, unsigned short *rebuilt, unsigned int lanes)
 {
+    if (s_tower_test_counting != 0)
+    {
+        tower_test_count(tower_test_held());
+        return 1;
+    }
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     const int *coefficients = NULL;

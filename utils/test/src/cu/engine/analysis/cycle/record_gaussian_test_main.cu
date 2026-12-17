@@ -13,6 +13,43 @@ static const long long s_gaussian_power_real[GAUSSIAN_TEST_FLOORS + 1u] = {1LL, 
 static const long long s_gaussian_power_imaginary[GAUSSIAN_TEST_FLOORS + 1u] = {0LL,  1LL,  2LL,  2LL, 0LL,
                                                                                 -4LL, -8LL, -8LL, 0LL};
 
+// The most bytes that the test holds on the device at once, for the forward program `layout` and the inverse programs.
+// The loads come in order, each beside the records before it. Then the forward run holds every record, and its
+// lanes' fields and records stay while the inverse programs run over the lanes and over one pair
+static unsigned long long gaussian_declared(const EngineRecordLayout *layout, const GaussianLoaded *inverse)
+{
+    unsigned long long most = cycle_record_load_bytes(layout);
+    unsigned long long records = cycle_record_bytes(layout);
+    for (unsigned int floors = 1u; floors <= GAUSSIAN_TEST_FLOORS; floors += 1u)
+    {
+        const unsigned long long load = records + cycle_record_load_bytes(&inverse[floors].layout);
+        most = (load > most) ? load : most;
+        records += cycle_record_bytes(&inverse[floors].layout);
+    }
+    const unsigned long long atoms =
+        platform_cell_bytes((unsigned long long)GAUSSIAN_TEST_LANES * 2u * sizeof(unsigned int));
+    const unsigned long long held =
+        records + atoms +
+        platform_cell_bytes((unsigned long long)GAUSSIAN_TEST_LANES * layout->out_limbs * sizeof(unsigned int));
+    const unsigned long long forward = held + cycle_record_run_bytes(layout->out_limbs, GAUSSIAN_TEST_LANES);
+    most = (forward > most) ? forward : most;
+    const unsigned int eight_limbs = inverse[GAUSSIAN_TEST_FLOORS].layout.out_limbs;
+    const unsigned long long eight =
+        held + atoms +
+        platform_cell_bytes((unsigned long long)GAUSSIAN_TEST_LANES * eight_limbs * sizeof(unsigned int)) +
+        cycle_record_run_bytes(eight_limbs, GAUSSIAN_TEST_LANES);
+    most = (eight > most) ? eight : most;
+    for (unsigned int floors = 1u; floors <= GAUSSIAN_TEST_FLOORS; floors += 1u)
+    {
+        const unsigned int limbs = inverse[floors].layout.out_limbs;
+        const unsigned long long pair = held + platform_cell_bytes(2ULL * sizeof(unsigned int)) +
+                                        platform_cell_bytes((unsigned long long)limbs * sizeof(unsigned int)) +
+                                        cycle_record_run_bytes(limbs, 1ULL);
+        most = (pair > most) ? pair : most;
+    }
+    return most;
+}
+
 int program_main(int count, char **arguments)
 {
     char line_buffer[SIM_LINE_CAPACITY];
@@ -56,15 +93,7 @@ int program_main(int count, char **arguments)
     {
         ok = ok && gaussian_inverse_build(floors, &inverse[floors], &error);
     }
-    // the job declares what the test puts on the device at once: the lanes' fields, their records and the step table,
-    // for the wider of the forward floors and the eight inverse floors
-    const unsigned int widest_out = (ok != 0) ? ((layout.out_limbs > inverse[GAUSSIAN_TEST_FLOORS].layout.out_limbs)
-                                                     ? layout.out_limbs
-                                                     : inverse[GAUSSIAN_TEST_FLOORS].layout.out_limbs)
-                                              : 0u;
-    const unsigned long long declared = ((unsigned long long)GAUSSIAN_TEST_LANES * 2ULL * sizeof(unsigned int)) +
-                                        ((unsigned long long)GAUSSIAN_TEST_LANES * widest_out * sizeof(unsigned int)) +
-                                        ((unsigned long long)GAUSSIAN_TEST_INVERSE_STEPS * sizeof(DeviceRecordStep));
+    const unsigned long long declared = (ok != 0) ? gaussian_declared(&layout, inverse) : 0ULL;
     ok = ok && sim_job_submit(&results, "record_gaussian_test", count, arguments, declared);
     ok = ok && (cycle_record_load(&layout, &record, &error) != CYCLE_ERROR);
     for (unsigned int floors = 1u; floors <= GAUSSIAN_TEST_FLOORS; floors += 1u)

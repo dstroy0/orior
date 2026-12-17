@@ -68,12 +68,12 @@ static int probe_header(PlatformFile *file, ProbeRecord *record)
     return ok ? 1 : -1;
 }
 
-// The bytes that the job declares. That is the max that any one call places on the device in its cells. The call
-// energy_phase_sums stores the values and the phase sums. The call energy_welford stores the values and two arrays of
-// one entry for each phase. Each gives them back before it returns. 0 where a record breaks the format.
+// The bytes that the job declares. That is the max that any one call places on the device, as energy_recover_bytes
+// and energy_welford_bytes count it. Each call gives its cells back before it returns. 0 where a record breaks the
+// format.
 static unsigned long long probe_declared(PlatformFile *file)
 {
-    unsigned long long bytes_max = 0ULL;
+    unsigned long long bytes_max = platform_cell_bytes(0ULL);
     for (;;)
     {
         ProbeRecord record;
@@ -95,20 +95,12 @@ static unsigned long long probe_declared(PlatformFile *file)
                 return 0ULL;
             }
         }
-        const unsigned long long value_bytes = record.length * sizeof(long long);
-        // energy_recover's own bound: a range below 2 or fewer than 4 values never reaches the device
-        if ((record.length >= 4ULL) && (record.reach >= 2ULL))
-        {
-            const unsigned long long top =
-                (record.reach < (record.length - 1ULL)) ? record.reach : (record.length - 1ULL);
-            const unsigned long long phase_count = energy_phase_base(top + 1ULL);
-            const unsigned long long bytes = value_bytes + (phase_count * sizeof(long long));
-            bytes_max = (bytes > bytes_max) ? bytes : bytes_max;
-        }
+        const unsigned long long recover = energy_recover_bytes(record.length, record.reach);
+        bytes_max = (recover > bytes_max) ? recover : bytes_max;
         if ((record.period != 0ULL) && (record.length != 0ULL))
         {
-            const unsigned long long bytes = value_bytes + (2ULL * record.period * sizeof(long long));
-            bytes_max = (bytes > bytes_max) ? bytes : bytes_max;
+            const unsigned long long welford = energy_welford_bytes(record.length, record.period);
+            bytes_max = (welford > bytes_max) ? welford : bytes_max;
         }
     }
     return bytes_max;

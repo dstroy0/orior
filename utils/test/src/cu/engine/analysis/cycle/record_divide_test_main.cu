@@ -276,6 +276,13 @@ static void divide_constant(DivideResults *results)
     divide_free(&loaded);
 }
 
+static void divide_cases(DivideResults *results)
+{
+    divide_narrow(results);
+    divide_wide(results);
+    divide_constant(results);
+}
+
 int program_main(int count, char **arguments)
 {
     DivideResults results;
@@ -288,15 +295,19 @@ int program_main(int count, char **arguments)
     {
         return 2;
     }
+    // the count pass runs the cases on the host first, and the job declares the most that the device holds at once.
+    // Its checks and its text go back with it
+    DivideResults counting = results;
+    divide_counting_set(1);
+    divide_cases(&counting);
+    divide_counting_set(0);
     char job_capacity[SIM_LINE_CAPACITY];
     SimResults job;
     sim_open(&job, job_capacity);
-    const int admitted = sim_job_submit(&job, "record_divide_test", count, arguments, DIVIDE_TEST_DECLARED);
+    const int admitted = sim_job_submit(&job, "record_divide_test", count, arguments, divide_counted());
     if (admitted != 0)
     {
-        divide_narrow(&results);
-        divide_wide(&results);
-        divide_constant(&results);
+        divide_cases(&results);
     }
     sim_job_release(&job);
     sim_flush(&job);

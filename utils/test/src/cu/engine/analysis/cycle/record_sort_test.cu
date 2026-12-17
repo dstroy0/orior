@@ -34,11 +34,6 @@
 
 #define SORT_TEST_GROUPS 5u
 
-// the max the test puts on the device at once: the records, the order, the swept records, and room beside for the
-// sort's spare order and counts and the index program's compiled module
-#define SORT_TEST_DECLARED                                                                                             \
-    ((SORT_TEST_RECORDS * (SORT_TEST_RECORD_LIMBS + 4ULL) * sizeof(unsigned int)) + (96ULL << 20u))
-
 typedef struct
 {
     unsigned long long checks;
@@ -68,11 +63,77 @@ static void sort_check(SortResults *results, int passed, const char *what)
     }
 }
 
+// The count pass. While it is set, the rooms, the loads, the runs and the sorts on the device take no cell. They add
+// what the device would take to the most bytes. A host cell stands in for each room, and the device's route gives the
+// answers of the host. s_sort_held is the bytes that the test holds on the device now
+static int s_sort_counting = 0;
+static unsigned long long s_sort_counted = 0ULL;
+static unsigned long long s_sort_held = 0ULL;
+
+static void sort_count(unsigned long long bytes)
+{
+    s_sort_counted = (bytes > s_sort_counted) ? bytes : s_sort_counted;
+}
+
+// a room of `bytes` on the device, or in the count pass the host cell `host` in its place
+static int sort_room(unsigned long long bytes, void *host, void **cell)
+{
+    if (s_sort_counting != 0)
+    {
+        s_sort_held += platform_cell_bytes(bytes);
+        sort_count(s_sort_held);
+        *cell = host;
+        return 1;
+    }
+    return platform_device_room_taken(bytes, platform_place_g_program_owner, 1, cell);
+}
+
+static void sort_given(void *cell, unsigned long long bytes)
+{
+    if (s_sort_counting != 0)
+    {
+        s_sort_held -= (cell != NULL) ? platform_cell_bytes(bytes) : 0ULL;
+        return;
+    }
+    platform_device_given(cell, platform_place_g_program_owner);
+}
+
+static int sort_into(void *into, const void *from, unsigned long long bytes)
+{
+    if (s_sort_counting != 0)
+    {
+        if (into != from)
+        {
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = into, .src = from, .bytes = (size_t)bytes);
+        }
+        return 1;
+    }
+    return platform_device_crossed_into(into, from, bytes);
+}
+
+static int sort_out(void *into, const void *from, unsigned long long bytes)
+{
+    if (s_sort_counting != 0)
+    {
+        if (into != from)
+        {
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = into, .src = from, .bytes = (size_t)bytes);
+        }
+        return 1;
+    }
+    return platform_device_crossed_out(into, from, bytes);
+}
+
 static long sort_run(int device, const unsigned int *records, unsigned long long count, unsigned long long group,
                      unsigned int out_limbs, unsigned int offset, unsigned int bits, unsigned int *order,
                      EngineError *error)
 {
     const CycleRecordSortRequest request = {records, count, group, out_limbs, offset, bits, order, error};
+    if ((device != 0) && (s_sort_counting != 0))
+    {
+        sort_count(s_sort_held + cycle_record_sort_bytes(&request));
+        return cycle_record_sort_host(&request);
+    }
     return (device != 0) ? cycle_record_sort(&request) : cycle_record_sort_host(&request);
 }
 
@@ -134,8 +195,8 @@ static void sort_records(SortResults *results, unsigned int *records, unsigned i
         (unsigned char *)platform_cell_taken((size_t)SORT_TEST_RECORDS, platform_place_g_program_owner, 0);
     unsigned int *order_on_device = NULL;
     int ok = (device_order != NULL) && (host_order != NULL) && (seen != NULL) &&
-             (platform_device_room_taken((size_t)SORT_TEST_RECORDS * sizeof(unsigned int),
-                                         platform_place_g_program_owner, 1, (void **)&order_on_device));
+             (sort_room((unsigned long long)SORT_TEST_RECORDS * sizeof(unsigned int), device_order,
+                        (void **)&order_on_device));
     sort_check(results, ok, "the orders are allocated on the host and the device");
     const unsigned int offsets[SORT_TEST_FIELDS] = {0u, 30u, 32u, 7u, 7u, 0u};
     const unsigned int bits[SORT_TEST_FIELDS] = {1u, 4u, 32u, 37u, 200u, 32u * SORT_TEST_RECORD_LIMBS};
@@ -146,15 +207,15 @@ static void sort_records(SortResults *results, unsigned int *records, unsigned i
         {
             records[word] = (unsigned int)sort_random();
         }
-        ok = platform_device_crossed_into(device_records, records, words * sizeof(unsigned int));
+        ok = sort_into(device_records, records, words * sizeof(unsigned int));
         for (unsigned int g = 0u; (ok != 0) && (g < SORT_TEST_GROUPS); g += 1u)
         {
             EngineError error;
             EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
             const int both = (sort_run(1, device_records, SORT_TEST_RECORDS, groups[g], SORT_TEST_RECORD_LIMBS,
                                        offsets[field], bits[field], order_on_device, &error) != CYCLE_ERROR) &&
-                             (platform_device_crossed_out(device_order, order_on_device,
-                                                          (size_t)SORT_TEST_RECORDS * sizeof(unsigned int))) &&
+                             (sort_out(device_order, order_on_device,
+                                       (unsigned long long)SORT_TEST_RECORDS * sizeof(unsigned int))) &&
                              (sort_run(0, records, SORT_TEST_RECORDS, groups[g], SORT_TEST_RECORD_LIMBS, offsets[field],
                                        bits[field], host_order, &error) != CYCLE_ERROR);
             const int same = both && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device_order, .other = host_order,
@@ -212,7 +273,7 @@ static void sort_records(SortResults *results, unsigned int *records, unsigned i
                    (device != 0) ? "the device refuses a field that passes its record"
                                  : "the host refuses a field that passes its record");
     }
-    platform_device_given(order_on_device, platform_place_g_program_owner);
+    sort_given(order_on_device, (unsigned long long)SORT_TEST_RECORDS * sizeof(unsigned int));
     platform_cell_released(device_order, platform_place_g_program_owner);
     platform_cell_released(host_order, platform_place_g_program_owner);
     platform_cell_released(seen, platform_place_g_program_owner);
@@ -243,8 +304,19 @@ static void sort_index(SortResults *results, unsigned int *records, unsigned int
     const KeymathRecordRequest encode = {steps, 1u, field_bits, 1u, 1u, outputs, 1u, NULL, 0u, &key, &error};
     const KeyScheduleRecordRequest position = {&key, field_offset, 1u, in_limbs, 1, &layout, &error};
     int ok = (keymath_record_encode(&encode) != KEYMATH_ERROR) &&
-             (key_schedule_record_layout(&position) != KEY_SCHEDULE_ERROR) &&
-             (cycle_record_load(&layout, &record, &error) != CYCLE_ERROR);
+             (key_schedule_record_layout(&position) != KEY_SCHEDULE_ERROR);
+    unsigned long long record_held = 0ULL;
+    if ((ok != 0) && (s_sort_counting != 0))
+    {
+        // the load beside what the test holds, and then the record held until its release
+        sort_count(s_sort_held + cycle_record_load_bytes(&layout));
+        record_held = cycle_record_bytes(&layout);
+        s_sort_held += record_held;
+    }
+    else
+    {
+        ok = ok && (cycle_record_load(&layout, &record, &error) != CYCLE_ERROR);
+    }
     sort_check(results, ok, "the index program is encoded, arranged and loaded");
     const unsigned int out_limbs = layout.out_limbs;
     unsigned int *const order = (unsigned int *)platform_cell_taken((size_t)SORT_TEST_RECORDS * sizeof(unsigned int),
@@ -253,12 +325,11 @@ static void sort_index(SortResults *results, unsigned int *records, unsigned int
         (size_t)SORT_TEST_RECORDS * out_limbs * sizeof(unsigned int), platform_place_g_program_owner, 0);
     unsigned int *device_order = NULL;
     unsigned int *device_out = NULL;
-    ok = ok && (order != NULL) && (out != NULL) &&
-         (platform_device_crossed_into(device_records, records, words * sizeof(unsigned int))) &&
-         (platform_device_room_taken((size_t)SORT_TEST_RECORDS * sizeof(unsigned int), platform_place_g_program_owner,
-                                     1, (void **)&device_order)) &&
-         (platform_device_room_taken((size_t)SORT_TEST_RECORDS * out_limbs * sizeof(unsigned int),
-                                     platform_place_g_program_owner, 1, (void **)&device_out)) &&
+    const unsigned long long order_bytes = (unsigned long long)SORT_TEST_RECORDS * sizeof(unsigned int);
+    const unsigned long long out_bytes = (unsigned long long)SORT_TEST_RECORDS * out_limbs * sizeof(unsigned int);
+    ok = ok && (order != NULL) && (out != NULL) && (sort_into(device_records, records, words * sizeof(unsigned int))) &&
+         (sort_room(order_bytes, order, (void **)&device_order)) &&
+         (sort_room(out_bytes, out, (void **)&device_out)) &&
          (sort_run(1, device_records, SORT_TEST_RECORDS, group, SORT_TEST_RECORD_LIMBS, 32u, 32u, device_order,
                    &error) != CYCLE_ERROR);
     CycleRecordRunRequest sweep;
@@ -270,9 +341,20 @@ static void sort_index(SortResults *results, unsigned int *records, unsigned int
     sweep.count = SORT_TEST_RECORDS;
     sweep.device_out = device_out;
     sweep.error = &error;
-    ok = ok && (cycle_record_run(&sweep) != CYCLE_ERROR) &&
-         (platform_device_crossed_out(out, device_out, (size_t)SORT_TEST_RECORDS * out_limbs * sizeof(unsigned int))) &&
-         (platform_device_crossed_out(order, device_order, (size_t)SORT_TEST_RECORDS * sizeof(unsigned int)));
+    if (s_sort_counting != 0)
+    {
+        // the cells of the run beside what the test holds. The host's sweep gives the records
+        sort_count(s_sort_held + cycle_record_run_bytes(out_limbs, SORT_TEST_RECORDS));
+        const CycleRecordHostRequest host = {&layout, {records, NULL, NULL}, {SORT_TEST_RECORDS, 0ULL, 0ULL},
+                                             order,   SORT_TEST_RECORDS,     out,
+                                             &error};
+        ok = ok && (cycle_record_run_host(&host) != CYCLE_ERROR);
+    }
+    else
+    {
+        ok = ok && (cycle_record_run(&sweep) != CYCLE_ERROR);
+    }
+    ok = ok && (sort_out(out, device_out, out_bytes)) && (sort_out(order, device_order, order_bytes));
     sort_check(results, ok, "the program sweeps the records through the order as its index");
     int rising = ok;
     int matching = ok;
@@ -302,8 +384,9 @@ static void sort_index(SortResults *results, unsigned int *records, unsigned int
     }
     sort_check(results, matching, "each swept output is the field of the lane the order names");
     sort_check(results, rising, "each run of 1024 swept outputs rises");
-    platform_device_given(device_order, platform_place_g_program_owner);
-    platform_device_given(device_out, platform_place_g_program_owner);
+    sort_given(device_order, order_bytes);
+    sort_given(device_out, out_bytes);
+    s_sort_held -= record_held;
     platform_cell_released(order, platform_place_g_program_owner);
     platform_cell_released(out, platform_place_g_program_owner);
     if (record != NULL)
@@ -312,6 +395,25 @@ static void sort_index(SortResults *results, unsigned int *records, unsigned int
     }
     key_schedule_record_release(&layout);
     keymath_record_release(&key);
+}
+
+// the records on the host and the device, and the sorts and the index over them
+static void sort_cases(SortResults *results)
+{
+    const size_t words = (size_t)SORT_TEST_RECORDS * SORT_TEST_RECORD_LIMBS;
+    unsigned int *const records =
+        (unsigned int *)platform_cell_taken(words * sizeof(unsigned int), platform_place_g_program_owner, 0);
+    unsigned int *device_records = NULL;
+    const int opened =
+        (records != NULL) && (sort_room(words * sizeof(unsigned int), records, (void **)&device_records));
+    sort_check(results, opened, "the random records are allocated on the host and the device");
+    if (opened != 0)
+    {
+        sort_records(results, records, device_records);
+        sort_index(results, records, device_records);
+    }
+    sort_given(device_records, words * sizeof(unsigned int));
+    platform_cell_released(records, platform_place_g_program_owner);
 }
 
 int program_main(int count, char **arguments)
@@ -326,27 +428,20 @@ int program_main(int count, char **arguments)
     {
         return 2;
     }
+    // the count pass runs the cases on the host first, and the job declares the most that the device holds at once.
+    // Its checks and its text go back with it, and the draws start again after it
+    SortResults counting = results;
+    s_sort_counting = 1;
+    sort_cases(&counting);
+    s_sort_counting = 0;
+    s_sort_state = 0x5EED5027C0FFEE11ULL;
     char job_capacity[SIM_LINE_CAPACITY];
     SimResults job;
     sim_open(&job, job_capacity);
-    const int admitted = sim_job_submit(&job, "record_sort_test", count, arguments, SORT_TEST_DECLARED);
+    const int admitted = sim_job_submit(&job, "record_sort_test", count, arguments, s_sort_counted);
     if (admitted != 0)
     {
-        const size_t words = (size_t)SORT_TEST_RECORDS * SORT_TEST_RECORD_LIMBS;
-        unsigned int *const records =
-            (unsigned int *)platform_cell_taken(words * sizeof(unsigned int), platform_place_g_program_owner, 0);
-        unsigned int *device_records = NULL;
-        const int opened = (records != NULL) &&
-                           (platform_device_room_taken(words * sizeof(unsigned int), platform_place_g_program_owner, 1,
-                                                       (void **)&device_records));
-        sort_check(&results, opened, "the random records are allocated on the host and the device");
-        if (opened != 0)
-        {
-            sort_records(&results, records, device_records);
-            sort_index(&results, records, device_records);
-        }
-        platform_device_given(device_records, platform_place_g_program_owner);
-        platform_cell_released(records, platform_place_g_program_owner);
+        sort_cases(&results);
     }
     sim_job_release(&job);
     sim_flush(&job);

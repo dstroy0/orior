@@ -48,11 +48,16 @@ extern "C"
 
     long tower_capacity(const unsigned long long extent[4], int **coefficients, EngineError *error);
 
-    // The device bytes that the tower takes for a lattice of `lanes` values. That is its cells: the coefficients and
-    // the scratch as ints, the flag and the mismatch count. 0 for no lanes, or for a count past 2^60. The tower keeps
-    // its cells at the most lanes that a call asked for. A job that lifts or lowers several lattices keeps them for the
-    // largest.
+    // The device bytes that the tower takes for a lattice of `lanes` values. That is its cells, each as
+    // platform_cell_bytes counts it: the coefficients and the scratch as ints, the flag and the mismatch count. 0 for
+    // no lanes, or for a count past 2^60. A job that lifts or lowers several lattices declares it for the largest.
     unsigned long long tower_reserve_bytes(unsigned long long lanes);
+
+    // The cells of tower_reserve_bytes, taken once for `lanes` values, and the edge table taken once for `edge_entries`
+    // entries where that is not 0. A lift or a lower takes each at its own count where nothing holds it. A job over
+    // several lattices or edge widths calls this first, with the largest of each. A call that needs more than the cells
+    // contain is refused, and nothing is taken again. 1, or 0 where the pool cannot meet them or they contain less
+    int tower_reserve(unsigned long long lanes, unsigned int edge_entries, EngineError *error);
 
     // gives back the cells and the edge table that the tower keeps between calls
     void tower_resident_release(void);

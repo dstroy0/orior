@@ -118,8 +118,6 @@ void period_strongest(const unsigned long long *same, PeriodAxis *axis);
 
 int period_fundamental(const unsigned long long *same, const PeriodMargin *top, PeriodAxis *axis);
 
-int period_reserve(unsigned long long voxels, unsigned long long entries, EngineError *error);
-
 int period_lattice_fill(const PeriodRequest *request, PeriodLattice *lattice, unsigned long long *voxels);
 
 int period_request_valid(const PeriodRequest *request, unsigned long long entries);

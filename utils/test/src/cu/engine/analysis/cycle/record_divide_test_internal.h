@@ -30,9 +30,6 @@
 
 #define DIVIDE_TEST_WIDE_LANES 512u
 
-// the max the test puts on the device at once: the wide sweep's 96-limb atoms and records of up to 256 limbs
-#define DIVIDE_TEST_DECLARED ((unsigned long long)DIVIDE_TEST_WIDE_LANES * (96ULL + 256ULL) * sizeof(unsigned int))
-
 typedef struct
 {
     unsigned long long checks;
@@ -65,6 +62,12 @@ unsigned int divide_random(void);
 void divide_check(DivideResults *results, int passed, const char *what);
 
 void divide_step(DivideProgram *program, EngineRecordOperation operation, unsigned int left, unsigned int right);
+
+// Sets the count pass of the test, and starts the draws again. In the count pass the loads and the runs on the device
+// take no cell, and the test declares divide_counted, the most bytes that one of them would hold at once
+void divide_counting_set(int counting);
+
+unsigned long long divide_counted(void);
 
 int divide_load(DivideProgram *program, DivideLoaded *loaded);
 

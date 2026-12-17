@@ -65,10 +65,15 @@ extern "C"
 
     // The bytes of the device pool that period_read and period_draw keep after they return, for `voxels` lanes and
     // `entries` agreement counts (period_agreement_entries). That is the histogram, the agreement, and a shuffled copy
-    // of the lanes. The pool grows to the max voxels and the max entries requested so far. A job over several extents
-    // declares it for the max of each. The return is 0 for no voxels, or for more than `2^32 - 1`, which the calls
-    // refuse with an error.
+    // of the lanes. A job over several extents declares it for the max of each. The return is 0 for no voxels, or for
+    // more than `2^32 - 1`, which the calls refuse with an error.
     unsigned long long period_reserve_bytes(unsigned long long voxels, unsigned long long entries);
+
+    // The cells of period_reserve_bytes, taken once for `voxels` lanes and `entries` agreement counts. A read or a draw
+    // takes them at its own counts where nothing holds them. A job over several extents calls this first, with the max
+    // of each. A call that needs more than the cells contain is refused, and nothing is taken again. 1, or 0 where the
+    // pool cannot meet them or the cells contain less
+    int period_reserve(unsigned long long voxels, unsigned long long entries, EngineError *error);
 
     long period_read(const PeriodRequest *request);
 
@@ -94,6 +99,20 @@ extern "C"
     // the order, the places that it gathers, and the histogram. The return is 0 for no voxels, or for more than
     // `2^31`.
     unsigned long long period_record_reserve_bytes(unsigned long long voxels);
+
+    // The cells of period_record_reserve_bytes, taken once for `voxels` lanes, with the four programs made where they
+    // are not. A read or a draw takes them at its own voxels where nothing holds them. A job over several extents calls
+    // this first, with the max. A call that needs more than the cells contain is refused, and nothing is taken again.
+    // 1, or 0 where a program does not load, the pool cannot meet the cells, or the cells contain less
+    int period_record_reserve(unsigned long long voxels, EngineError *error);
+
+    // The most bytes of the device pool that period_record_read and period_record_draw hold at once for the lattice of
+    // `request`, each cell as platform_cell_bytes counts it. `kept` is the most voxels of the reads before, or 0 for
+    // the first read of the process. The first read counts each load of the four programs. Each read counts their
+    // records and the cells of period_record_reserve_bytes for the greater of its voxels and `kept`, with each run, sum
+    // and sort beside them. The host builds the programs for the count and loads none. The return is 0 where the
+    // lattice is not whole or a program does not build
+    unsigned long long period_record_bytes(const PeriodRequest *request, unsigned long long kept);
 
     // the programs and the pool given back
     void period_record_release(void);

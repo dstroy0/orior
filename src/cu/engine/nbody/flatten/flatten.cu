@@ -335,6 +335,18 @@ int flatten_set(const FlattenSetRequest *request)
     size_t gathered_capacity = 0u;
     ok = FLATTEN_CHECK(engine_object_reserve(&gathered, &gathered_capacity, 1u, layout.limbs), &gathered, error,
                        ENGINE_ERROR_RESOURCE);
+    // the engine's lanes and residual, and the max tree's cells with the room of the request's bodies, each taken once
+    // for the largest view before the frames run
+    EngineResidualRequest widest;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &widest, .bytes = sizeof(widest), .val = 0);
+    widest.depth = largest[0];
+    widest.height = largest[1];
+    widest.width = largest[2];
+    widest.unit_sweep = ENGINE_RESIDUAL_BY_UNIT_SWEEP;
+    widest.error = error;
+    ok = ok && (engine_residual_reserve(&widest) == 0L);
+    const unsigned long long body_room = (request->body_room != 0ULL) ? request->body_room : max_voxels;
+    ok = ok && max_tree_objects_reserve(max_voxels, (size_t)body_room, error);
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  one frame at a time: the residual by the unit sweeps, stored in ");

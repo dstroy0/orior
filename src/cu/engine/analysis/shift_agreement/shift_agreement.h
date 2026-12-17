@@ -40,9 +40,9 @@ extern "C"
     SHIFT_AGREEMENT_EXPORT long shift_agreement_run(ShiftAgreementRequest *args);
 
     // The bytes that shift_agreement_run keeps on the device after it returns, for `axes` extents. That is the cells of
-    // the before and after words and the four transform volumes, and the negation and root tables. The process keeps
-    // the root tables from the lengths of earlier runs across runs, and the call does not count them. The return is 0
-    // for extents that the run refuses with an error.
+    // the before and after words and the four transform volumes, and the cells of the negation and root tables. Each
+    // cell counts as platform_cell_bytes counts it. The process keeps the root tables from the lengths of earlier runs
+    // across runs, and the call does not count them. The return is 0 for extents that the run refuses with an error.
     SHIFT_AGREEMENT_EXPORT unsigned long long shift_agreement_reserve_bytes(unsigned int axes,
                                                                             const unsigned int *extents);
 

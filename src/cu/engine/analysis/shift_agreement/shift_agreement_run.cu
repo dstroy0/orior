@@ -101,7 +101,7 @@ static VolumesResident s_volumes_resident;
 #define SHIFT_AGREEMENT_SLICES (2u + SHIFT_AGREEMENT_VOLUMES)
 
 // The bytes of the cells for `total` padded elements and `words` bit words: the before and after words, then the four
-// volumes
+// volumes. Each is a cell with its header and its owner word
 static unsigned long long volumes_bytes(size_t total, size_t words)
 {
     const unsigned long long bytes[SHIFT_AGREEMENT_SLICES] = {
@@ -111,7 +111,7 @@ static unsigned long long volumes_bytes(size_t total, size_t words)
     unsigned long long sum = 0ULL;
     for (unsigned int at = 0u; at < SHIFT_AGREEMENT_SLICES; at += 1u)
     {
-        sum += bytes[at];
+        sum += platform_cell_bytes(bytes[at]);
     }
     return sum;
 }
@@ -223,19 +223,23 @@ extern "C" unsigned long long shift_agreement_reserve_bytes(unsigned int axes, c
         return 0ULL;
     }
     const unsigned long long volumes = volumes_bytes((size_t)layout.total, ((size_t)layout.voxels + 63u) / 64u);
-    // the negation table, one entry past every padded coordinate, and each distinct length's two root tables
-    unsigned long long tables = 1ULL;
+    // The tables are cells beside the volumes. They are the two root tables of each distinct length, and the negation
+    // table, one entry past every padded coordinate
+    unsigned long long tables = 0ULL;
+    unsigned long long entries = 1ULL;
     for (unsigned int axis = 0u; axis < axes; axis += 1u)
     {
-        tables += layout.padded[axis];
+        entries += layout.padded[axis];
         unsigned int earlier = 0u;
         while ((earlier < axis) && (layout.padded[earlier] != layout.padded[axis]))
         {
             earlier += 1u;
         }
-        tables += ((earlier == axis) && (layout.padded[axis] >= 2u)) ? (2ULL * layout.padded[axis]) : 0ULL;
+        tables += ((earlier == axis) && (layout.padded[axis] >= 2u))
+                      ? (2ULL * platform_cell_bytes((unsigned long long)layout.padded[axis] * sizeof(unsigned int)))
+                      : 0ULL;
     }
-    return volumes + (tables * sizeof(unsigned int));
+    return volumes + tables + platform_cell_bytes(entries * sizeof(unsigned int));
 }
 
 extern "C" long shift_agreement_run(ShiftAgreementRequest *args)

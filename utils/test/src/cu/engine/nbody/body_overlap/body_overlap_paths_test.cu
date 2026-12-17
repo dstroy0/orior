@@ -357,7 +357,6 @@ int program_main(int argc, char **argv)
             }
         }
     }
-    body_overlap_release();
     const unsigned long long word = overlap_test_signum(signed_bytes, signed_count);
     {
         VerbaLinea *const output_line = platform_line_out();

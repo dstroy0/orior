@@ -71,6 +71,13 @@ void floor_random(SimResults *results, FloorStream *streams, unsigned int *lengt
 
 void floor_planes(SimResults *results, const unsigned short *lanes, unsigned long long lanes_count);
 
+// the bytes of the pool of the device that the Berlekamp-Massey pass takes for `count` streams, each cell as
+// platform_cell_bytes counts it
+unsigned long long floor_massey_bytes(unsigned int count);
+
+// the streams that floor_planes reads from `lanes_count` lanes, one stream a run of lanes in each bit plane
+unsigned int floor_plane_streams(unsigned long long lanes_count);
+
 PLATFORM_DEVICE_KERNEL(floor_transfer_kernel, unsigned short *lanes, const unsigned int *signal,
                        unsigned long long frames, unsigned long long voxels, unsigned long long columns,
                        FloorBins truth, FloorBins level, FloorBins coherent, FloorCoherence *coherence);

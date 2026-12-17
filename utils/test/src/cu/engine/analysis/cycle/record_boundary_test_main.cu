@@ -508,10 +508,23 @@ int program_main(int count, char **arguments)
     boundary_bands(&results);
     boundary_volume(&results);
     boundary_lines_out(&results);
+    // the count pass runs the chosen parts on the host first, and the job declares the most that the device holds at
+    // once. Its checks and its text go back with it
+    BoundaryResults counting = results;
+    boundary_counting_set(1);
+    for (unsigned int part = 0u; part < BOUNDARY_TEST_PARTS; part += 1u)
+    {
+        if ((chosen & (1u << part)) != 0u)
+        {
+            boundary_seed(part);
+            s_boundary_parts[part].run(&counting);
+        }
+    }
+    boundary_counting_set(0);
     char job_capacity[SIM_LINE_CAPACITY];
     SimResults job;
     sim_open(&job, job_capacity);
-    const int admitted = sim_job_submit(&job, "record_boundary_test", count, arguments, BOUNDARY_TEST_DECLARED);
+    const int admitted = sim_job_submit(&job, "record_boundary_test", count, arguments, boundary_counted());
     for (unsigned int part = 0u; (admitted != 0) && (part < BOUNDARY_TEST_PARTS); part += 1u)
     {
         if ((chosen & (1u << part)) != 0u)

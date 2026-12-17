@@ -318,6 +318,24 @@ extern "C"
     long noise_halves_volume(const unsigned short *volume, const unsigned long long extent[4],
                              NoiseHalvesMeasurement *measurement, EngineError *error);
 
+    // the reads above that take cells of the pool of the device. The ladder and the moments read on the host
+    typedef enum
+    {
+        NOISE_READ_FLICKER,
+        NOISE_READ_LINES,
+        NOISE_READ_NEIGHBORS,
+        NOISE_READ_CLIPS,
+        NOISE_READ_CROSSTALK,
+        NOISE_READ_CHARGE,
+        NOISE_READ_STRUCTURE,
+        NOISE_READ_HALVES
+    } NoiseRead;
+
+    // The bytes of the pool of the device that the read `read` takes for a volume of `extent`, each cell as
+    // platform_cell_bytes counts it. The cells stay until the read returns. The charge read takes the cells of one
+    // series, and then those of the other
+    unsigned long long noise_read_bytes(NoiseRead read, const unsigned long long extent[4]);
+
 // The root noise of a box: a span of frames and a place that the caller names, such as an object in the cell workbook.
 // Each term that the noise vector table names as shared is a pattern in fewer dimensions than the box. It has one value
 // for every place along the axes that keep it, and the same value along the axes that share it.

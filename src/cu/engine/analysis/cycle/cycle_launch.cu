@@ -80,10 +80,23 @@ extern "C" unsigned int cycle_key_scratch_limbs(const CycleKey *key)
     return (key != NULL) ? key->planes : 0u;
 }
 
-// A run takes its scratch, its table of lanes and its folds on the device as temporary cells, and gives them back
-// before it returns. The run keeps nothing between calls, and the release has nothing to give back
-extern "C" void cycle_resident_release(void)
+extern "C" unsigned long long cycle_key_bytes(const EngineKeyLayout *layout)
 {
+    // the terms, and the weights with the one word past their count
+    return platform_cell_bytes((unsigned long long)layout->terms * sizeof(DeviceTerm)) +
+           platform_cell_bytes((layout->weight_count + 1ULL) * sizeof(unsigned int));
+}
+
+extern "C" unsigned long long cycle_run_bytes(const EngineKeyLayout *layout, const Atom *extent,
+                                              unsigned long long count)
+{
+    // the scratch, the table of lanes, and the folds of the three axes
+    const unsigned long long total = count * extent->depth * extent->height * extent->width;
+    const unsigned long long folds = extent->depth + extent->height + extent->width +
+                                     (2ULL * ((unsigned long long)layout->range[0] + layout->range[1] + layout->range[2]));
+    return platform_cell_bytes(total * layout->planes * sizeof(unsigned int)) +
+           platform_cell_bytes(count * sizeof(const unsigned short *)) +
+           platform_cell_bytes(folds * sizeof(unsigned long long));
 }
 
 // The stack that a launch grew, given back once its work ends. A launch of a frame past the stack of the platform
