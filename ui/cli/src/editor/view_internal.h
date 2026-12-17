@@ -61,8 +61,8 @@ typedef struct
     const CarcerMovableEntry *after;
 } CliViewEditRetained;
 // A step: its first and last edits, how many, the type of edit it holds and the time of its last write. Then where
-// the cursor and the anchor were before it and after it. Last, where the view held more cursors, the cell of those
-// cursors before the step and then after it, with how many of each, NULL where it held one alone
+// the cursor and the anchor were before it and after it. Last come the cell of the other cursors before the step and
+// the cell after it, with the count of each. A cell is NULL where the view has one cursor alone
 typedef struct
 {
     const CarcerMovableEntry *first;
@@ -78,8 +78,8 @@ typedef struct
     unsigned int cursors_before;
     unsigned int cursors_after;
 } CliViewStep;
-// One cursor of a view: its place and its anchor, then the cells it keeps as it moves up and down, and whether it keeps
-// them
+// One cursor of a view: its place and its anchor. Then come the cells it keeps as it moves up and down, and whether it
+// keeps them
 typedef struct
 {
     CliPosition cursor;
@@ -87,8 +87,9 @@ typedef struct
     unsigned long long goal;
     int goal_saved;
 } CliViewCursor;
-// The cursors that an edit of the view carries while the view runs one input at each of its cursors: the list, how
-// many, and the edits written in the run. Last, whether the first of them began a step. NULL and 0 where no run is on
+// The cursors that an edit of the view carries while the view runs one input at each of its cursors. They are the
+// list, the count, and the edits written in the run. Last, whether the first of them began a step. NULL and 0 where no
+// run is on
 typedef struct
 {
     CliViewCursor *cursor;
@@ -246,8 +247,8 @@ typedef struct
     int folded;
 } CliView;
 // The rows a frame shows: their line numbers and, for a paged text's lines read, their texts, in one cell; and how
-// many. Where the view wraps its lines, each row's unit column of its line that it starts at, the cells before that,
-// and the unit column that it ends before. Those three are NULL where it does not
+// many. Where the view wraps its lines, three lists follow. They give the unit column where each row starts, the cells
+// before that, and the unit column that the row ends before. Those three are NULL where the view does not wrap
 typedef struct
 {
     unsigned long long *number;
@@ -257,8 +258,8 @@ typedef struct
     unsigned long long *skip;
     unsigned long long *to;
 } CliViewRows;
-// One row of a line that the view wraps: the unit column it starts at, the cells of the line before it, and the unit
-// column it ends before
+// One row of a line that the view wraps. It holds the unit column it starts at, the cells of the line before it, and
+// the unit column it ends before
 typedef struct
 {
     unsigned long long from;
@@ -307,6 +308,11 @@ typedef struct
 #define CLI_VIEW_TYPE_SPACE 2u
 #define CLI_VIEW_TYPE_DELETE 3u
 #define CLI_VIEW_TYPE_DELETE_FORWARD 4u
+// The first write of a drag begins a step of its own. Each later write of the same drag joins that step, with no
+// bound of time or of count. Thus one undo takes back the whole drag. The type 5 is the step of a served edit
+// (view_serve.c)
+#define CLI_VIEW_TYPE_DRAG 6u
+#define CLI_VIEW_TYPE_DRAGGED 7u
 
 // The cell position of a line scanned unit by unit: the cell index of the next unit, and the index of its table field.
 // Last, whether a quote is open, and the cell offset of the current field
@@ -500,7 +506,7 @@ unsigned int view_tab(const ViewCtx *args);
 unsigned long long view_column_width(const ViewCtx *args);
 unsigned long long view_cell_get(const ViewCtx *args);
 unsigned long long view_col_at(const ViewCtx *args);
-// Whether the view `view` wraps its lines: Word Wrap is on, the view knows its columns, and its text is not paged.
+// Whether the view `view` wraps its lines: Word Wrap is on, the view knows its columns, and its text has no pages.
 // Then the rows that the line `line` wraps to, into `wrap_out`, CLI_VIEW_WRAP_ROWS of them at max. A row ends after the
 // last blank that fits it, else before the first unit that does not fit. Where the view does not wrap, the one row is
 // the whole line. Returns how many, 1 at the least. Then the place among them of the row that holds the column `col`
@@ -535,9 +541,10 @@ void view_search(const ViewCtx *args);
 int view_matches_find(const ViewCtx *args);
 // The find command `name`: find opens the bar, or gives it the keys where it is open. Replace opens the bar with its
 // replace field. Next Match and Previous Match seek the query again, or open the bar where it has no query. Replace One
-// puts the replace text over the current match, where the selection is that match, and seeks the next. Replace All
-// puts it over every match as one step. Each returns 1, or 0 with why in `err_msg` where an edit fails. Then a key that
-// find's open bar takes: 1 where it was find's
+// puts the replace text over the current match, where the selection is that match, and seeks the next.
+//
+// Replace All puts it over every match as one step. Each returns 1, or 0 with why in `err_msg` where an edit fails.
+// Then a key that find's open bar takes: 1 where it was find's
 int view_find_run(const ViewCtx *args);
 int view_find_key(const ViewCtx *args);
 int view_fold(const ViewCtx *args);

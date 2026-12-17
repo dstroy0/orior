@@ -427,3 +427,11 @@ unsigned int gui_preview_press(const GuiPreviewCfg *args)
     return EMBED_CALL(cli_preview_mark.press, CliPreviewMarkCfg, .x = ((args->x - rect.x) * GUI_SCALE_ONE) / scale,
                       .y = ((args->y - rect.y) * GUI_SCALE_ONE) / scale, .open_out = args->open_out);
 }
+
+int gui_preview_drag(const GuiPreviewCfg *args)
+{
+    const GuiRect rect = args->frame->preview;
+    const int scale = (args->frame->scale > 0) ? args->frame->scale : GUI_SCALE_ONE;
+    return EMBED_CALL(cli_preview_mark.drag, CliPreviewMarkCfg, .x = ((args->x - rect.x) * GUI_SCALE_ONE) / scale,
+                      .y = ((args->y - rect.y) * GUI_SCALE_ONE) / scale);
+}

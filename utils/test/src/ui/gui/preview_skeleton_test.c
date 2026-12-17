@@ -12,9 +12,11 @@
 // The tool row stands over the frame with Rotate and Local lit. A press on a word picks it and lights it in place.
 //
 // A cursor on the statement of the bone lights the bone in place. A press beside the bone puts the cursor on its
-// statement, and a press far from it takes nothing. No frame of the setup pose is due. A cursor in an animation plays
-// it, and its next frame is due at the end of the duration of the frame. The preview is due at the earlier of that and
-// the next look. The step at that time moves the image and the bone.
+// statement, and a press far from it takes nothing. A drag of the bone with Translate writes its place into its
+// statement, and one undo takes back the drag. No frame of the setup pose is due.
+//
+// A cursor in an animation plays it, and its next frame is due at the end of the duration of the frame. The preview
+// is due at the earlier of that and the next look. The step at that time moves the image and the bone.
 //
 // A cursor in the block of another animation plays that animation. A text that the read refuses shows one run: the
 // path, the line and the reason. Its diagnostic is at its line
@@ -132,6 +134,42 @@ static void view_input(const char *key, const CliViewInput *input)
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     cli_check(EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = key, .input = input, .err_msg = &err_msg),
               "the view takes the input");
+}
+
+// the text of a view copied into the text of the context, cut at its room
+static void text_copied(const CliEachTextLengthCfg *args)
+{
+    char *const out = (char *)args->context;
+    const size_t bytes = (args->length < 1023ULL) ? (size_t)args->length : 1023u;
+    memor.cpy(&(MemoriaCfg){.dst = out, .src = args->text, .bytes = bytes});
+    out[bytes] = '\0';
+}
+
+// whether the text of the view `key` holds `line`
+static int view_holds(const char *key, const char *line)
+{
+    char text[1024];
+    text[0] = '\0';
+    (void)EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = key, .each = text_copied, .context = text);
+    return cellul.has(&(CatenaFinitaCfg){.src = text, .cap = sizeof(text), .other = line});
+}
+
+// The drag of the bone `bone` that its press holds, with Translate in the axes World. The frame `first` is the square
+// of eight units of the pose
+static void drag_checked(const char *key, CliPreviewItem bone, CliPreviewItem first)
+{
+    const int x = bone.x + (bone.width / 2);
+    cli_check(!EMBED_CALL(cli_preview_mark.drag, CliPreviewMarkCfg, .x = x, .y = bone.y + 2),
+              "a drag that does not move writes nothing");
+    cli_check(EMBED_CALL(cli_preview_mark.drag, CliPreviewMarkCfg, .x = x + (first.width / 2), .y = bone.y + 2) &&
+                  view_holds(key, "bone root length 4 x 4 y 0\n"),
+              "a drag with Translate writes the new place of the bone at the end of its statement");
+    cli_check(EMBED_CALL(cli_preview_mark.drag, CliPreviewMarkCfg, .x = x + first.width, .y = bone.y + 2) &&
+                  view_holds(key, "bone root length 4 x 8 y 0\n"),
+              "a later move writes each value again in its place");
+    const CliViewInput undo = {.type = CLI_VIEW_KEY, .name = "undo"};
+    view_input(key, &undo);
+    cli_check(view_holds(key, "bone root length 4\n"), "one undo takes back the whole drag");
 }
 
 static void drawn(GuiRaster *raster, GuiGlyphs *glyphs, const GuiPalette *palette, const GuiFrame *frame)
@@ -257,6 +295,7 @@ int program_main(int word_count, char **words)
     CliPosition cursor = {0ULL, 0ULL};
     (void)EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = key, .cursor = &cursor);
     cli_check((open.line == 5ULL) && (cursor.line == 5ULL), "the press puts the cursor on the statement of the bone");
+    drag_checked(key, bone, first);
     cli_check(EMBED_CALL(cli_preview_mark.press, CliPreviewMarkCfg, .x = bone.x + (bone.width / 2), .y = bone.y + 40,
                          .open_out = &open) == CLI_PREVIEW_OPEN_NONE,
               "a press far from every bone takes none");

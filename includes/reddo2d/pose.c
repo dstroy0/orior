@@ -231,35 +231,40 @@ static PoseMatrix pose_parent_inverse(PoseMatrix parent, const Reddo2dPoseValues
 
 void pose_bone_applied(Reddo2dPose *pose, unsigned int bone_at)
 {
-    Reddo2dPoseBone *const bone = &pose->bones[bone_at];
-    Reddo2dPoseValues *const value = &bone->applied;
-    const PoseMatrix parent = pose_parent(pose, bone_at);
-    if (pose->skeleton->bones[bone_at].parent == REDDO2D_NONE)
+    const Reddo2dPoseBone *const bone = &pose->bones[bone_at];
+    const PoseMatrix world = {
+        .a = bone->a, .b = bone->b, .c = bone->c, .d = bone->d, .x = bone->world_x, .y = bone->world_y};
+    pose_values_found(pose_parent(pose, bone_at), world, pose->skeleton->bones[bone_at].parent == REDDO2D_NONE,
+                      &pose->bones[bone_at].applied);
+}
+
+void pose_values_found(PoseMatrix parent, PoseMatrix bone, int root, Reddo2dPoseValues *value)
+{
+    if (root)
     {
-        value->x = bone->world_x - parent.x;
-        value->y = bone->world_y - parent.y;
-        value->rotation = arith_atan2_f32(bone->c, bone->a) * POSE_DEGREES;
-        value->scale_x = arith_hypot_f32(bone->a, bone->c);
-        value->scale_y = arith_hypot_f32(bone->b, bone->d);
+        value->x = bone.x - parent.x;
+        value->y = bone.y - parent.y;
+        value->rotation = arith_atan2_f32(bone.c, bone.a) * POSE_DEGREES;
+        value->scale_x = arith_hypot_f32(bone.a, bone.c);
+        value->scale_y = arith_hypot_f32(bone.b, bone.d);
         value->shear_x = 0.0f;
-        value->shear_y =
-            arith_atan2_f32((bone->a * bone->b) + (bone->c * bone->d), (bone->a * bone->d) - (bone->b * bone->c)) *
-            POSE_DEGREES;
+        value->shear_y = arith_atan2_f32((bone.a * bone.b) + (bone.c * bone.d), (bone.a * bone.d) - (bone.b * bone.c)) *
+                         POSE_DEGREES;
         return;
     }
     const float whole = 1.0f / ((parent.a * parent.d) - (parent.b * parent.c));
-    const float across = bone->world_x - parent.x;
-    const float down = bone->world_y - parent.y;
+    const float across = bone.x - parent.x;
+    const float down = bone.y - parent.y;
     value->x = ((across * parent.d) - (down * parent.b)) * whole;
     value->y = ((down * parent.a) - (across * parent.c)) * whole;
-    PoseMatrix relative = {.a = bone->a, .b = bone->b, .c = bone->c, .d = bone->d};
+    PoseMatrix relative = {.a = bone.a, .b = bone.b, .c = bone.c, .d = bone.d};
     if (value->inherit != REDDO2D_INHERIT_ONLY_TRANSLATION)
     {
         const PoseMatrix inverse = pose_parent_inverse(parent, value);
-        relative = (PoseMatrix){.a = (inverse.a * bone->a) - (inverse.b * bone->c),
-                                .b = (inverse.a * bone->b) - (inverse.b * bone->d),
-                                .c = (inverse.d * bone->c) - (inverse.c * bone->a),
-                                .d = (inverse.d * bone->d) - (inverse.c * bone->b)};
+        relative = (PoseMatrix){.a = (inverse.a * bone.a) - (inverse.b * bone.c),
+                                .b = (inverse.a * bone.b) - (inverse.b * bone.d),
+                                .c = (inverse.d * bone.c) - (inverse.c * bone.a),
+                                .d = (inverse.d * bone.d) - (inverse.c * bone.b)};
     }
     value->shear_x = 0.0f;
     value->scale_x = arith_hypot_f32(relative.a, relative.c);

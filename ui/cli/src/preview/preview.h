@@ -381,6 +381,9 @@ int cli_preview_mark_line(const CliPreviewMarkCfg *args);
 // bone, and answers its line. A press on a word of the tool row of a skeleton picks it. The target,
 // CLI_PREVIEW_OPEN_NONE where the press is on no link, bone or word
 unsigned int cli_preview_mark_press(const CliPreviewMarkCfg *args);
+// A move to `x`, `y` unscaled pixels from the preview's top left, while a press holds a bone of a skeleton. The bone
+// takes the tool of the tool row, and its statement in the view takes its new values. 1 where the text changed
+int cli_preview_mark_drag(const CliPreviewMarkCfg *args);
 struct CliPreviewMarkCfg
 {
     unsigned long long line;
@@ -393,11 +396,13 @@ typedef struct
 {
     int (*mark)(const CliPreviewMarkCfg *args);
     unsigned int (*press)(const CliPreviewMarkCfg *args);
+    int (*drag)(const CliPreviewMarkCfg *args);
 } CliPreviewMarkNs;
-EMBED_TABLE_LAYOUT(CliPreviewMarkNs, mark, press);
+EMBED_TABLE_LAYOUT(CliPreviewMarkNs, mark, press, drag);
 EMBED_TABLE_STORAGE CliPreviewMarkNs cli_preview_mark EMBED_UNUSED = {
     .mark = cli_preview_mark_line,
     .press = cli_preview_mark_press,
+    .drag = cli_preview_mark_drag,
 };
 
 #endif

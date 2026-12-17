@@ -4,7 +4,7 @@
 // one line. A word reads as a number, a truth, a color, a code of a table of words, or a name. Then the words after the
 // first read as the keys of a record, each through its row of the table of keys of the record.
 //
-// The sources of the two grammars alone include this (statement.c)
+// The sources of the two grammars alone include this, with the tools that write a statement (statement.c, edit.c)
 #ifndef REDDO2D_STATEMENT_H
 #define REDDO2D_STATEMENT_H
 #include "../platform/platform_pool.h"

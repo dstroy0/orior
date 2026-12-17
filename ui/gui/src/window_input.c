@@ -324,6 +324,7 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
         {
             EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0);
         }
+        window->bone_dragged = target == CLI_PREVIEW_OPEN_LINE;
         window->pending = 1;
         break;
     }
@@ -1260,6 +1261,17 @@ static void window_move(const GuiInputHandlerCfg *args)
         EMBED_CALL(window_preview_drag, GuiWindowCtx, .window = window, .x = args->input->x);
         return;
     }
+    // a bone that a press holds in the preview follows the pointer, and its statement in the view takes its new values
+    if (window->bone_dragged)
+    {
+        if (EMBED_CALL(gui_preview.drag, GuiPreviewCfg, .frame = &window->frame, .x = args->input->x,
+                       .y = args->input->y))
+        {
+            EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 1);
+            window->pending = 1;
+        }
+        return;
+    }
     // a drag that began in a terminal's pane goes on with its choice in it, the pointer clamped to its rows and columns
     if (window->terminal_dragged != 0u)
     {
@@ -1476,6 +1488,7 @@ static void window_release(const GuiInputHandlerCfg *args)
                .time_ms = cli_clock_milliseconds());
     window->buttons_moving = 1;
     window->terminal_gripped = 0;
+    window->bone_dragged = 0;
     // the window saves the share that the drag of the preview's edge left once, at the release
     if (window->preview_gripped)
     {

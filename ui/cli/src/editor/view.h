@@ -85,12 +85,19 @@ typedef struct CliViewSaveCfg CliViewSaveCfg;
 #define CLI_VIEW_WORD_LINES 0ULL
 
 // One input. It holds its type, a key's name and `length` bytes of text typed. Then the pointer's event, its row from
-// the view's top, its column in cells, its count of presses in a row, and Shift. Then a
-// scroll's top line, and the furthest line down a wheel takes the top to, CLI_VIEW_WHEEL_UNBOUND where the text's last
-// line alone bounds it. Then a size's rows and columns, and whether the pointer is in the gutter, where a press toggles
-// the fold at its row. Then a wheel's rows, positive down the text from the top. Last, whether Alt is down with a
-// press, which adds a cursor at it
+// the view's top, its column in cells, its count of presses in a row, and Shift. Then a scroll's top line, and the
+// furthest line down a wheel takes the top to, CLI_VIEW_WHEEL_UNBOUND where the text's last line alone bounds it.
+//
+// Then a size's rows and columns, and whether the pointer is in the gutter, where a press toggles the fold at its row.
+// Then a wheel's rows, positive down the text from the top. Then whether Alt is down with a press, which adds a cursor
+// at it.
+//
+// Last, the place of a replace in a drag. The first write of a drag begins a step, and each later write joins it.
+// Thus one undo takes back the whole drag
 #define CLI_VIEW_WHEEL_UNBOUND (~0ULL)
+#define CLI_VIEW_DRAG_NONE 0u
+#define CLI_VIEW_DRAG_BEGUN 1u
+#define CLI_VIEW_DRAG_MOVED 2u
 typedef struct
 {
     unsigned int type;
@@ -110,11 +117,12 @@ typedef struct
     CliPosition from;
     CliPosition to;
     int alt;
+    unsigned int drag;
 } CliViewInput;
 
 // A row of a frame: its line's number in the file, and where its UTF-8 starts among the frame's bytes. Then its
-// length, cut at the view's columns. Last, where the view wraps its lines, the unit column of the line that the row
-// starts at and the cells of the line before it. Both are 0 for the first row of a line
+// length, cut at the view's columns. Last, where the view wraps its lines, come the unit column where the row starts
+// and the cells of the line before it. Both are 0 for the first row of a line
 typedef struct
 {
     unsigned long long number;

@@ -1060,6 +1060,8 @@ unsigned int cli_preview_mark_press(const CliPreviewMarkCfg *args)
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
         (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = s_preview.key, .input = &placed,
                          .err_msg = &err_msg);
+        (void)EMBED_CALL(cli_preview_skeleton.grabbed, CliPreviewSkeletonCfg, .key = s_preview.key, .line = bone - 1ULL,
+                         .x = x, .y = y);
         open->line = bone - 1ULL;
         open->target = CLI_PREVIEW_OPEN_LINE;
         return CLI_PREVIEW_OPEN_LINE;
@@ -1092,4 +1094,17 @@ unsigned int cli_preview_mark_press(const CliPreviewMarkCfg *args)
         }
     }
     return CLI_PREVIEW_OPEN_NONE;
+}
+
+int cli_preview_mark_drag(const CliPreviewMarkCfg *args)
+{
+    if ((s_preview.type != CLI_PREVIEW_SKELETON) || !s_preview.bound)
+    {
+        return 0;
+    }
+    // the move in the items' unit, as a press takes it
+    const int pad = (s_preview.items.pages != 0u) ? CLI_PREVIEW_PAD : 0;
+    const int x = EMBED_CALL(pixels_units, PreviewCtx, .pixels = args->x - pad);
+    const int y = EMBED_CALL(pixels_units, PreviewCtx, .pixels = args->y) + s_preview.top_px;
+    return EMBED_CALL(cli_preview_skeleton.dragged, CliPreviewSkeletonCfg, .key = s_preview.key, .x = x, .y = y);
 }

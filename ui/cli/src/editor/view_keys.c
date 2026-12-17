@@ -563,19 +563,52 @@ EMBED_INLINE void view_selection_shrunk(const ViewCtx *args)
 
 // The names of the menus' commands that view_command_run takes, in byte order for a binary search. Each name here has
 // its branch there, and each branch there has its name here
-static const char *const s_view_commands[] = {
-    "all-occurrences",   "bracket",          "comment",          "copy",
-    "copy-line-down",    "copy-line-up",     "cursor-above",     "cursor-below",
-    "cut",               "delete-line",      "delete-word-end",  "delete-word-start",
-    "expand-line-selection", "expand-selection", "fill-paragraph", "find",
-    "fold",              "fold-all",         "indent-line",      "insert-line-above",
-    "insert-line-below", "join-lines",       "lower-case",       "move-line-down",
-    "move-line-up",      "next-match",       "next-occurrence",  "outdent-line",
-    "paste",             "previous-match",   "redo",             "replace",
-    "replace-all",       "replace-one",      "scroll-line-down", "scroll-line-up",
-    "select-all",        "shrink-selection", "sort-ascending",   "sort-descending",
-    "title-case",        "undo",             "unfold",           "unfold-all",
-    "unique-lines",      "upper-case"};
+static const char *const s_view_commands[] = {"all-occurrences",
+                                              "bracket",
+                                              "comment",
+                                              "copy",
+                                              "copy-line-down",
+                                              "copy-line-up",
+                                              "cursor-above",
+                                              "cursor-below",
+                                              "cut",
+                                              "delete-line",
+                                              "delete-word-end",
+                                              "delete-word-start",
+                                              "expand-line-selection",
+                                              "expand-selection",
+                                              "fill-paragraph",
+                                              "find",
+                                              "fold",
+                                              "fold-all",
+                                              "indent-line",
+                                              "insert-line-above",
+                                              "insert-line-below",
+                                              "join-lines",
+                                              "lower-case",
+                                              "move-line-down",
+                                              "move-line-up",
+                                              "next-match",
+                                              "next-occurrence",
+                                              "outdent-line",
+                                              "paste",
+                                              "previous-match",
+                                              "redo",
+                                              "replace",
+                                              "replace-all",
+                                              "replace-one",
+                                              "scroll-line-down",
+                                              "scroll-line-up",
+                                              "select-all",
+                                              "shrink-selection",
+                                              "sort-ascending",
+                                              "sort-descending",
+                                              "title-case",
+                                              "undo",
+                                              "unfold",
+                                              "unfold-all",
+                                              "unique-lines",
+                                              "upper-case"};
 
 int cli_view_command_known(const CliViewAtCfg *args)
 {
@@ -611,10 +644,11 @@ int cli_view_command_known(const CliViewAtCfg *args)
 // took it into `reserved`, or 0 where `name` is none of them
 EMBED_INLINE int view_edit_run(const ViewCtx *args);
 
-// The line commands by `name`: Delete Line, Indent Line, Outdent Line, Insert Line Below and Above, Delete to Word
-// Start and End, Scroll Line Up and Down, Fold and Unfold. Delete to Word Start acts as Backspace where text is chosen
-// or the cursor is at the line's start. Delete to Word End acts as Delete where text is chosen or the cursor is at the
-// line's end. Returns 1 with whether the view took it into `reserved`, or 0 where `name` is none of them
+// The line commands by `name`. They are Delete Line, Indent Line, Outdent Line, and Insert Line Below and Above. Then
+// come Delete to Word Start and End, Scroll Line Up and Down, Fold and Unfold. Delete to Word Start acts as Backspace
+// where the view has a selection or the cursor is at the line's start. Delete to Word End acts as Delete where the view
+// has a selection or the cursor is at the line's end. Returns 1 with whether the view took it into `reserved`, or 0
+// where `name` is none of them
 EMBED_INLINE int view_line_run(const ViewCtx *args);
 
 // `name` run where it names a line edit of the menus: 1 with whether the view took it into `reserved`, or 0 where it
@@ -975,10 +1009,6 @@ EMBED_INLINE void view_line_place(const CliStoredText *one, unsigned long long l
         .cell = one->lines.lengths, .offset = line * sizeof(*length), .dst = length, .bytes = sizeof(*length)});
 }
 
-// This function puts the selection on the system's clipboard. Where no selection is, it puts the cursor's line and
-// its line end. The clipboard reads each line's span from the text's cell, and puts its own line end between lines. It
-// writes the span it put into `from_pointer` and `to_pointer`. It gives 1, or 0 where the clipboard took nothing.
-// The read runs as a job of the store
 // The span that the cursor `one` copies: its selection, or where `lines` its whole line and its line end. The text's
 // last line has no line end
 EMBED_INLINE void view_copied_span(const CliStoredText *one, const CliViewCursor *cursor, int lines, CliPosition *from,
@@ -1103,6 +1133,10 @@ static void view_copied_job(void *context)
     call->answer = view_copied_read(call->args);
 }
 
+// This function puts the selection on the system's clipboard. Where no selection is, it puts the cursor's line and
+// its line end. The clipboard reads each line's span from the text's cell, and puts its own line end between lines. It
+// writes the span it put into `from_pointer` and `to_pointer`. It gives 1, or 0 where the clipboard took nothing.
+// The read runs as a job of the store
 EMBED_INLINE int view_copied(const ViewCtx *args)
 {
     ViewStoreCall call = {args, 0};
@@ -1144,8 +1178,8 @@ EMBED_INLINE int view_pasted(const ViewCtx *args)
                       .err_msg = args->err_msg);
 }
 
-// A cut at each cursor of a view that holds more than one: its cursors in order as they were before the cut, whether
-// each cuts its line, and the place among them of the next
+// A cut at each cursor of a view that holds more than one. It holds the cursors in order as they were before the cut,
+// whether each cuts its line, and the place among them of the next
 typedef struct
 {
     const CliViewCursor *ordered;
@@ -1205,8 +1239,8 @@ EMBED_INLINE int view_cut_each(const ViewCtx *args)
     return cut;
 }
 
-// A paste at each cursor of a view that holds more than one: the clipboard's text as UTF-8 and its bytes, where the
-// next line of it starts, and whether each cursor takes a line of it
+// A paste at each cursor of a view that holds more than one. It holds the clipboard's text as UTF-8 and its bytes.
+// Then come the place where the next line of it starts, and whether each cursor takes a line of it
 typedef struct
 {
     const char *text;
@@ -1239,8 +1273,9 @@ static int view_paste_one(const ViewCtx *args)
                       .type = CLI_VIEW_TYPE_NONE, .err_msg = args->err_msg);
 }
 
-// The clipboard's text put at each cursor as one step, as VS Code spreads it. Where its lines, a line end at its end
-// left out, are as many as the cursors, each cursor takes one line in the order of the text. Else each takes it all
+// The clipboard's text put at each cursor as one step, as VS Code spreads it. A line end at the end of the text does
+// not count. Where the lines are as many as the cursors, each cursor takes one line in the order of the text. Else each
+// takes it all
 EMBED_INLINE int view_pasted_each(const ViewCtx *args)
 {
     unsigned long long count = 0ULL;
@@ -1410,9 +1445,6 @@ EMBED_INLINE int view_on_key(const ViewCtx *args)
     return 1;
 }
 
-// The pointer taken. A press puts the cursor at its cell, a second press takes the word, and a third the line. A drag
-// grows the selection. A press in the gutter opens the fold closed on its row's line, or closes the one the text folds
-// there
 // The place under the row `row` and the cell `column` of the input, where the view wraps its lines. The rows count from
 // the top's first row, a row for each part of a line. A press past a row's end that its line goes on past is at the
 // row's last unit
@@ -1446,6 +1478,9 @@ EMBED_INLINE CliPosition view_point_wrapped(const ViewCtx *args)
     return (CliPosition){line, col};
 }
 
+// The pointer taken. A press puts the cursor at its cell, a second press takes the word, and a third the line. A drag
+// grows the selection. A press in the gutter opens the fold closed on the line of its row. Where the text folds at that
+// line, the press closes that fold
 EMBED_INLINE void view_point(const ViewCtx *args)
 {
     const unsigned long long down =
@@ -1647,8 +1682,8 @@ static int view_input_one(const ViewCtx *args)
                       .err_msg = args->err_msg);
 }
 
-// Whether the input `input` runs at each cursor of the view where it holds more than one, as VS Code runs it: text
-// typed, and a key that moves a cursor or edits at it. Find's bar takes its keys at the view's own cursor alone
+// Whether the input `input` runs at each cursor of the view where it holds more than one, as VS Code runs it. That is
+// text typed, and a key that moves a cursor or edits at it. Find's bar takes its keys at the view's own cursor alone
 EMBED_INLINE int view_input_each(const ViewCtx *args)
 {
     if (args->view_read->find_open && args->view_read->find_focus)
@@ -1777,9 +1812,14 @@ int view_input_taken(const ViewCtx *args)
         break;
     }
     case CLI_VIEW_REPLACE: {
-        // the text written over the span as one step of its own, as a rename writes a name
+        // The text written over the span as one step of its own, as a rename writes a name. A later write of a drag
+        // joins the step that the first write of its drag began
+        const unsigned int drag = args->input->drag;
+        const unsigned int type = (drag == CLI_VIEW_DRAG_MOVED)   ? CLI_VIEW_TYPE_DRAGGED
+                                  : (drag == CLI_VIEW_DRAG_BEGUN) ? CLI_VIEW_TYPE_DRAG
+                                                                  : CLI_VIEW_TYPE_NONE;
         reserved = EMBED_CALL(view_edit, ViewCtx, .view = view, .from = args->input->from, .to = args->input->to,
-                              .text = args->input->text, .length = args->input->length, .type = CLI_VIEW_TYPE_NONE,
+                              .text = args->input->text, .length = args->input->length, .type = type,
                               .err_msg = args->err_msg);
         break;
     }

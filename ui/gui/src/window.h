@@ -447,6 +447,8 @@ typedef struct GuiWindow
     unsigned int terminal_rows[2];
     int terminal_gripped;
     int preview_gripped;
+    // whether a press on a bone of the preview of a skeleton holds it: each move drags it, until the release
+    int bone_dragged;
     unsigned int terminal_height;
     GuiWindowHit moved;
     int dragging;

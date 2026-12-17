@@ -201,8 +201,9 @@ EMBED_INLINE int view_steps_room(const ViewCtx *args)
 }
 
 // The edit in its cell written to the text, `append_length` bytes at its `put`, and put on record in a step of `type`.
-// It joins the last step where it is of the same type and came within CLI_VIEW_JOINED milliseconds. The cursor and the
-// anchor go after the text written. Returns 1, or 0 with why given and the cell given back
+// It joins the last step where it is of the same type and came within CLI_VIEW_JOINED milliseconds. A later write of a
+// drag joins the step of its drag. The cursor and the anchor go after the text written. Returns 1, or 0 with why given
+// and the cell given back
 int view_edit_cell_write(const ViewCtx *args)
 {
     unsigned int type = args->type;
@@ -234,11 +235,13 @@ int view_edit_cell_write(const ViewCtx *args)
                                 .dst = &step,
                                 .bytes = sizeof(step)});
     }
-    // An edit after the first of one input run at each cursor joins the step of that input, whatever its type
-    const int joined =
-        (args->view->steps != 0u) &&
-        ((g_view_carried.edits != 0u) || ((type != CLI_VIEW_TYPE_NONE) && (step.type == type) &&
-                                          (now - step.at_ms <= CLI_VIEW_JOINED) && (step.edits < CLI_VIEW_STEP_EDITS)));
+    // An edit after the first of one input run at each cursor joins the step of that input, whatever its type. A later
+    // write of a drag joins the step of the drag
+    const int dragged =
+        (type == CLI_VIEW_TYPE_DRAGGED) && ((step.type == CLI_VIEW_TYPE_DRAG) || (step.type == CLI_VIEW_TYPE_DRAGGED));
+    const int typed = (type != CLI_VIEW_TYPE_NONE) && (type != CLI_VIEW_TYPE_DRAG) && (step.type == type) &&
+                      (now - step.at_ms <= CLI_VIEW_JOINED) && (step.edits < CLI_VIEW_STEP_EDITS);
+    const int joined = (args->view->steps != 0u) && ((g_view_carried.edits != 0u) || dragged || typed);
     g_view_carried.begun = g_view_carried.begun || ((g_view_carried.cursor != NULL) && !joined);
     if (!joined && !view_steps_room(args))
     {

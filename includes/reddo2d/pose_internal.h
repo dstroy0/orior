@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pose_internal.h: what the sources of the pose share. That is the matrix of one bone from its applied values, as
 // Bone.updateWorldTransform of the runtimes of Spine gives it. Then it is the applied values of one bone from its
-// matrix, as Bone.updateAppliedTransform gives them, and the apply of one constraint. The sources of the pose alone
-// include this (pose.c, pose_animation.c, pose_constraint.c, pose_path.c, pose_physics.c, pose_track.c)
+// matrix, as Bone.updateAppliedTransform gives them, and the apply of one constraint. The sources of the pose and its
+// tools alone include this (pose.c, pose_animation.c, pose_constraint.c, pose_path.c, pose_physics.c, pose_track.c,
+// edit.c)
 #ifndef REDDO2D_POSE_INTERNAL_H
 #define REDDO2D_POSE_INTERNAL_H
 #include "../arith/arith.h"
@@ -56,6 +57,10 @@ unsigned int pose_attachment_found(const Reddo2dPose *pose, unsigned int slot, c
 void pose_bone_world(Reddo2dPose *pose, unsigned int bone);
 // the applied values of the bone `bone` of the pose, from its matrix and its parent
 void pose_bone_applied(Reddo2dPose *pose, unsigned int bone);
+// The values of a bone with the matrix `bone` under the matrix `parent` into `value`, as Bone.updateAppliedTransform
+// gives them. A root takes its parent as a place alone. The inherit and the turn of `value` choose how the bone reads
+// its parent
+void pose_values_found(PoseMatrix parent, PoseMatrix bone, int root, Reddo2dPoseValues *value);
 // The constraint `constraint` of the skeleton of the pose applied. Each bone that it moves takes a 1 in `moved`, which
 // holds one byte for each bone
 void pose_constraint_applied(Reddo2dPose *pose, unsigned int constraint, unsigned char *moved);

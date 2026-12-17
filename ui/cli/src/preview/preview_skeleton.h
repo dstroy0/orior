@@ -9,7 +9,8 @@
 // statement.
 //
 // Over the frame stands the tool row of Spine: Rotate, Translate, Scale and Shear, then the axes Local, Parent and
-// World. A press on a word picks it, and the word of each pick is lit.
+// World. A press on a word picks it, and the word of each pick is lit. A drag of a bone moves it by the tool in the
+// axes, and its statement takes the new values. The writes of one drag undo as one step.
 //
 // Under the frame stands each page under its name. A refusal is one run of text: the path, the line and the reason, as
 // a compiler gives a fault (preview_skeleton.c)
@@ -43,6 +44,14 @@ unsigned long long cli_preview_skeleton_press(const CliPreviewSkeletonCfg *args)
 // The word of the tool row under the press at `x`, `y` in the units of the items picked, and the row of `items` lit
 // again in place. 1, or 0 where the press is on no word
 int cli_preview_skeleton_picked(const CliPreviewSkeletonCfg *args);
+// The drag of the bone whose statement is at `line`, from 0, of the view `key` begun at the press at `x`, `y` in the
+// units of the items. The drag reads the text of the view, and poses its setup as the bake does. 1, or 0 where the
+// text does not read or no bone has its statement at `line`
+int cli_preview_skeleton_grabbed(const CliPreviewSkeletonCfg *args);
+// The bone of the drag moved to `x`, `y` in the units of the items, with the tool and the axes of the tool row. Its
+// statement in the view `key` takes its new values as one replace. The first replace of a drag begins a step of undo,
+// and each later one joins it. 1 where the text changed
+int cli_preview_skeleton_dragged(const CliPreviewSkeletonCfg *args);
 // the time of the next frame, 0 where nothing plays
 unsigned long long cli_preview_skeleton_deadline_ms(const CliPreviewSkeletonCfg *args);
 // The `width` pixels of the row `y` of the page `page` of the sheet from the pixel `x`, copied into `out`. 1, or 0
@@ -53,6 +62,7 @@ void cli_preview_skeleton_ended(const CliPreviewSkeletonCfg *args);
 
 struct CliPreviewSkeletonCfg
 {
+    const char *key;
     const char *text;
     unsigned long long length;
     const char *root;
@@ -72,16 +82,20 @@ typedef struct
     unsigned long long (*deadline_ms)(const CliPreviewSkeletonCfg *args);
     unsigned long long (*press)(const CliPreviewSkeletonCfg *args);
     int (*picked)(const CliPreviewSkeletonCfg *args);
+    int (*grabbed)(const CliPreviewSkeletonCfg *args);
+    int (*dragged)(const CliPreviewSkeletonCfg *args);
     int (*row)(const CliPreviewImageCfg *args);
     void (*ended)(const CliPreviewSkeletonCfg *args);
 } CliPreviewSkeletonNs;
-EMBED_TABLE_LAYOUT(CliPreviewSkeletonNs, layout, step, deadline_ms, press, picked, row, ended);
+EMBED_TABLE_LAYOUT(CliPreviewSkeletonNs, layout, step, deadline_ms, press, picked, grabbed, dragged, row, ended);
 EMBED_TABLE_STORAGE CliPreviewSkeletonNs cli_preview_skeleton EMBED_UNUSED = {
     .layout = cli_preview_skeleton_layout,
     .step = cli_preview_skeleton_step,
     .deadline_ms = cli_preview_skeleton_deadline_ms,
     .press = cli_preview_skeleton_press,
     .picked = cli_preview_skeleton_picked,
+    .grabbed = cli_preview_skeleton_grabbed,
+    .dragged = cli_preview_skeleton_dragged,
     .row = cli_preview_skeleton_row,
     .ended = cli_preview_skeleton_ended,
 };
