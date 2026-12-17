@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // verdicts.c: the verdicts. They are the gated encodings cleared, read line by line, added and loaded, and whether a
-// verdict is ready and blocks. Also the admitted encodings cleared, read and stored, and a verdict's name.
+// verdict is ready and blocks. Also the admitted encodings and reaches cleared, read and stored, and a verdict's name.
 #include "../../../../../../includes/parsers/line_read.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -30,6 +30,10 @@ static int s_verdict_ready = 0;
 // the encodings that a conference admitted past rule 3: the lessons of the admitted cause that the carrier loads
 // (`orior_cubin_run --lessons`)
 static CubinSafeList s_admitted = {NULL, 0u, 0u};
+
+// the reaches that a conference admitted past rule 6, from the lessons of the reach cause in the same blob. Each is the
+// highest register named in its low word, and the count of registers declared in its high word
+static CubinSafeList s_reaches = {NULL, 0u, 0u};
 
 static int cubin_safe_encoding_order(const void *left, const void *right)
 {
@@ -89,9 +93,10 @@ static int cubin_safe_list_taken(CubinSafeList *list, unsigned long long room)
 }
 
 // Each line of the `size` bytes at `bytes` that reads as an encoding, put after the encodings of `list`. A gated line
-// is `<low> <high>`, and a lesson line `lesson admitted * <low> <high>` where `lessons` is 1. The call passes over
-// every other line. The return is 1, or 0 where the lines pass the room of the list
-static int cubin_safe_list_filled(CubinSafeList *list, const char *bytes, unsigned long long size, int lessons)
+// is `<low> <high>` where `cause` is NULL. A lesson line is `lesson <cause> * <low> <high>`, as `lesson admitted *` or
+// `lesson reach *`. The call passes over every other line. The return is 1, or 0 where the lines pass the room of the
+// list
+static int cubin_safe_list_filled(CubinSafeList *list, const char *bytes, unsigned long long size, const char *cause)
 {
     char line[CUBIN_SAFE_GATED_LINE];
     unsigned long long at = 0ULL;
@@ -108,8 +113,8 @@ static int cubin_safe_list_filled(CubinSafeList *list, const char *bytes, unsign
         unsigned long long low = 0ULL;
         unsigned long long high = 0ULL;
         const char *read = line;
-        const int named = !lessons || (line_characters(&read, "lesson ") && line_characters(&read, "admitted ") &&
-                                       line_characters(&read, "* "));
+        const int named = (cause == NULL) || (line_characters(&read, "lesson ") && line_characters(&read, cause) &&
+                                              line_characters(&read, "* "));
         if (!named || !line_number(&read, 1, &low) || !line_number(&read, 1, &high))
         {
             continue;
@@ -155,16 +160,15 @@ static int cubin_safe_list_sorted(CubinSafeList *list)
     return 1;
 }
 
-// 1 where the sorted `list` holds the instruction `low` and `high`, its scheduler's bits masked off
-static int cubin_safe_list_holds(const CubinSafeList *list, unsigned long long low, unsigned long long high)
+// the place in the sorted `list` of its first encoding that does not sort before `key`, or its count where none
+static unsigned int cubin_safe_list_first(const CubinSafeList *list, const CubinSafeEncoding *key)
 {
-    const CubinSafeEncoding key = {low, high & CUBIN_SAFE_SCHED_MASK_HIGH};
     unsigned int first = 0u;
     unsigned int end = list->count;
     while (first < end)
     {
         const unsigned int middle = first + ((end - first) / 2u);
-        if (cubin_safe_encoding_order(&list->encoding[middle], &key) < 0)
+        if (cubin_safe_encoding_order(&list->encoding[middle], key) < 0)
         {
             first = middle + 1u;
         }
@@ -173,6 +177,14 @@ static int cubin_safe_list_holds(const CubinSafeList *list, unsigned long long l
             end = middle;
         }
     }
+    return first;
+}
+
+// 1 where the sorted `list` holds the instruction `low` and `high`, its scheduler's bits masked off
+static int cubin_safe_list_holds(const CubinSafeList *list, unsigned long long low, unsigned long long high)
+{
+    const CubinSafeEncoding key = {low, high & CUBIN_SAFE_SCHED_MASK_HIGH};
+    const unsigned int first = cubin_safe_list_first(list, &key);
     return (first < list->count) && (cubin_safe_encoding_order(&list->encoding[first], &key) == 0);
 }
 
@@ -191,8 +203,8 @@ int cubin_safe_verdict_read(const char *gated, unsigned long long gated_size, co
     // contains nothing: the verdict stays unloaded and the airlock blocks every code from the part
     const unsigned long long room = cubin_safe_lines_counted(gated, gated_size) +
                                     cubin_safe_lines_counted(faulted, faulted_size) + CUBIN_SAFE_GATED_ADDED;
-    if (!cubin_safe_list_taken(&s_gated, room) || !cubin_safe_list_filled(&s_gated, gated, gated_size, 0) ||
-        !cubin_safe_list_filled(&s_gated, faulted, faulted_size, 0) || !cubin_safe_list_sorted(&s_gated))
+    if (!cubin_safe_list_taken(&s_gated, room) || !cubin_safe_list_filled(&s_gated, gated, gated_size, NULL) ||
+        !cubin_safe_list_filled(&s_gated, faulted, faulted_size, NULL) || !cubin_safe_list_sorted(&s_gated))
     {
         cubin_safe_verdict_clear();
         return 0;
@@ -204,7 +216,7 @@ int cubin_safe_verdict_read(const char *gated, unsigned long long gated_size, co
 int cubin_safe_verdict_added(const char *bytes, unsigned long long size)
 {
     // lines past the room of the list leave none at all: the verdict unloaded and every code blocked from the part
-    if (!cubin_safe_list_filled(&s_gated, bytes, size, 0) || !cubin_safe_list_sorted(&s_gated))
+    if (!cubin_safe_list_filled(&s_gated, bytes, size, NULL) || !cubin_safe_list_sorted(&s_gated))
     {
         cubin_safe_verdict_clear();
         return 0;
@@ -271,11 +283,18 @@ int cubin_safe_verdict_gated(unsigned long long low, unsigned long long high)
 
 int cubin_safe_admitted_read(const char *bytes, unsigned long long size)
 {
-    // a list that did not fit admits nothing: rule 3 blocks every unknown key as before
-    if (!cubin_safe_list_taken(&s_admitted, cubin_safe_lines_counted(bytes, size)) ||
-        !cubin_safe_list_filled(&s_admitted, bytes, size, 1) || !cubin_safe_list_sorted(&s_admitted))
+    // A list that did not fit admits nothing. Then rule 3 blocks every unknown key, and rule 6 every register where the
+    // part did not answer the reach
+    const unsigned long long lines = cubin_safe_lines_counted(bytes, size);
+    const int admitted = cubin_safe_list_taken(&s_admitted, lines) &&
+                         cubin_safe_list_filled(&s_admitted, bytes, size, "admitted") &&
+                         cubin_safe_list_sorted(&s_admitted);
+    const int reaches = cubin_safe_list_taken(&s_reaches, lines) &&
+                        cubin_safe_list_filled(&s_reaches, bytes, size, "reach") && cubin_safe_list_sorted(&s_reaches);
+    if (!admitted || !reaches)
     {
         cubin_safe_list_clear(&s_admitted);
+        cubin_safe_list_clear(&s_reaches);
         return 0;
     }
     return 1;
@@ -284,6 +303,14 @@ int cubin_safe_admitted_read(const char *bytes, unsigned long long size)
 int cubin_safe_admitted(unsigned long long low, unsigned long long high)
 {
     return cubin_safe_list_holds(&s_admitted, low, high);
+}
+
+int cubin_safe_reach_admitted(unsigned int registers, unsigned int value)
+{
+    // the first reach under `registers` whose highest register is not below `value`
+    const CubinSafeEncoding key = {value, registers};
+    const unsigned int first = cubin_safe_list_first(&s_reaches, &key);
+    return (first < s_reaches.count) && (s_reaches.encoding[first].high == (unsigned long long)registers);
 }
 
 const char *cubin_safe_name(unsigned int verdict)
@@ -303,6 +330,7 @@ const char *cubin_safe_name(unsigned int verdict)
         "a register the kernel did not allot",
         "an encoding the vendor blocked from the part",
         "a read of the constant bank past the bank, or of a bank the container has none of",
-        "an encoding its class's conditions name illegal, a register out of range or misaligned"};
+        "an encoding its class's conditions name illegal, a register out of range or misaligned",
+        "a late result with no write barrier, which its readers read before it is back"};
     return (verdict < (sizeof(s_names) / sizeof(s_names[0]))) ? s_names[verdict] : "unknown";
 }

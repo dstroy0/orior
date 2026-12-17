@@ -19,8 +19,9 @@
 
 int query_learn_step_read(const QueryLearnWordsCtx *args)
 {
-    static const char *const s_usage = "learn takes discover|turns|registers|costs [--base <cu>], seed <listing.sass>, "
-                                       "rounds [<n>], dry [<n>], enumerate <place> or clock [<from> [<words>]]";
+    static const char *const s_usage = "learn takes discover|turns|registers|costs|stale|late [--base <cu>], seed "
+                                       "<listing.sass>, rounds [<n>], dry [<n>], enumerate <place> or clock [<from> "
+                                       "[<words>]]";
     memor.set(&(MemoriaCfg){.dst = args->step, .val = 0, .bytes = sizeof(*args->step)});
     if (args->count == 0u)
     {
@@ -31,7 +32,9 @@ int query_learn_step_read(const QueryLearnWordsCtx *args)
     if ((cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "discover", .cap = CLI_POOL_BYTES})) ||
         (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "turns", .cap = CLI_POOL_BYTES})) ||
         (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "registers", .cap = CLI_POOL_BYTES})) ||
-        (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "costs", .cap = CLI_POOL_BYTES})))
+        (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "costs", .cap = CLI_POOL_BYTES})) ||
+        (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "stale", .cap = CLI_POOL_BYTES})) ||
+        (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "late", .cap = CLI_POOL_BYTES})))
     {
         args->step->type = QUERY_LEARN_PASS;
         args->step->word_text = first;

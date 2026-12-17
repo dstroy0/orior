@@ -39,6 +39,12 @@
 //            the writer has no
 //            instruction set, no form takes any.
 //
+//   Parameter
+//            A constant run reads its offset through the constant field of the assembler. The runs at one place are
+//            one offset, and only a constant run at another place is the bank. A parameter form prints its offset as
+//            a base and the byte place of the parameter that it answered. The count is at RUN_COUNT_PLACE and the
+//            address of the cases is at 0.
+//
 //     naming_check <mnemonics>
 #include "../../../../../../../includes/file_defs/khw/khw_machine_write/khw_machine_write_internal.h"
 #include "../../../../../../../includes/file_defs/khw/khw_machine_write/opening.h"
@@ -280,8 +286,19 @@ static void qualified_checks(void)
     check_text(&wide_store, "ST.E.64 [R4.64], R6, 0x0", "qualified: a wide store takes E and 64");
     const HandRun parameter_runs[2] = {{16u, 23u, 1u, KHW_TYPE_REGISTER}, {40u, 53u, 0u, KHW_TYPE_CONSTANT}};
     KhwForm wide_parameter;
-    hand_form(&wide_parameter, "wide.parameter", 0x0000000000067b82ULL, NAMING_SIZE(5u), parameter_runs, 2u);
-    check_text(&wide_parameter, "LD.64 R6, c[0x0][0x0]", "qualified: a wide parameter takes 64");
+    hand_form(&wide_parameter, "wide.parameter", 0x0000580000067b82ULL, NAMING_SIZE(5u), parameter_runs, 2u);
+    check_text(&wide_parameter, "LD.64 R6, c[0x0][0x160+0x0]",
+               "qualified: a wide parameter takes 64, and its base is the offset less the place of the cases' address");
+    // The learn finds the offset of the wide parameter as three runs at its place. These are the bits that turn the
+    // offset
+    const HandRun split_runs[4] = {{16u, 23u, 1u, KHW_TYPE_REGISTER},
+                                   {41u, 41u, 0u, KHW_TYPE_CONSTANT},
+                                   {43u, 44u, 0u, KHW_TYPE_CONSTANT},
+                                   {46u, 46u, 0u, KHW_TYPE_CONSTANT}};
+    KhwForm split;
+    hand_form(&split, "wide.parameter", 0x00005800ff067b82ULL, NAMING_SIZE(5u), split_runs, 4u);
+    check_text(&split, "LD.64 R6, c[0x0][0x160+0x0]",
+               "parameter: runs at the offset's place are one offset, and none of them is the bank");
     const HandRun add_runs[3] = {
         {16u, 23u, 2u, KHW_TYPE_REGISTER}, {24u, 31u, 0u, KHW_TYPE_REGISTER}, {40u, 63u, 1u, KHW_TYPE_IMMEDIATE}};
     KhwForm add;
@@ -425,13 +442,14 @@ int program_main(int count, char **words)
             (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_test_machine.form[3].relation,
                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "frame.parameter", .ci = EMBED_FALSE)) &&
             (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_test_machine.form[3].text,
-                        .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "MOV R1, c[0x0][0x170]", .ci = EMBED_FALSE)),
-        "a form of the dim form's shape answering another relation is a form of its own, with its own text");
+                        .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "MOV R1, c[0x0][0x160+0x10]", .ci = EMBED_FALSE)),
+        "a form of the dim form's shape answering another relation is a form of its own, with its own text. Its "
+        "base is the offset less the place of the count among the parameters");
     char placed[SASS_MACHINE_TEXT];
     check_that(sass_text_placed(&s_test_machine.form[3], placed, sizeof(placed)) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = placed, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                               .other = "MOV {1}, c[0x0][{0}]", .ci = EMBED_FALSE)),
-               "and its placed text keeps the constant's bank and names the offset by its place");
+                               .other = "MOV {1}, c[0x0][0x160+{0}]", .ci = EMBED_FALSE)),
+               "and its placed text keeps the constant's bank and base, and names the parameter's place");
     // The disassembler writes a parameter's constant with its base, and the place takes the immediate alone.
     SassForm based = s_test_machine.form[3];
     {

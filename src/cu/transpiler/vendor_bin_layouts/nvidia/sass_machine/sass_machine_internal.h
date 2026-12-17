@@ -40,4 +40,9 @@ static const char *const s_mark_names[] = {"", "-", "~", "!"};
 
 int sass_form_same(const SassForm *form, const SassInstructionParts *parts);
 
+// The row of the .ksc whose question is `question` and whose answer is `answered`, kept in `machine` where it is a late
+// row: `late <operation> <reads>`. An answer that is not 0 puts the operation in machine->late. The result is 1 where
+// the row is a late row, and 0 where it is another
+int sass_late_answer_read(SassMachine *machine, const char *question, unsigned int answered);
+
 #endif

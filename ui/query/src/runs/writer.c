@@ -185,8 +185,16 @@ int query_writer_file(const QueryPathBytesSizeCtx *args)
     return 1;
 }
 
+// The file at `path` filed to the run as the run leaves it. A program of the run that filed the file keeps its record,
+// and the call files nothing. Else the call files the file as the tree holds it
 int query_writer_leave(const QueryPathBytesSizeCtx *args)
 {
+    char name[QRY_NAME_MAX_LEN + 1u];
+    const QryRecord *record = NULL;
+    if (qry_member_file_name(args->path, name, sizeof(name)) && qry_member_latest(name, &record, NULL))
+    {
+        return 1;
+    }
     unsigned long long size = 0ULL;
     const unsigned char *const bytes = qry_member_file_mapped(args->path, &size);
     if (bytes == NULL)

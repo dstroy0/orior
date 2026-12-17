@@ -376,6 +376,24 @@ extern "C"
     int tables_operand_read(const TablesSet *set, const TablesClass *class_, const char *operand,
                             unsigned long long low, unsigned long long high, unsigned long long *value);
 
+    // A list while its lines give its choices: its name, and the value of the next choice that gives no value of its
+    // own
+    typedef struct
+    {
+        char list[TABLES_LIST_NAME];
+        unsigned long long next;
+    } TablesChoicesOpen;
+
+    // The choices that `text` gives to the list `open->list`, with a comma between two choices (choices.c). A choice is
+    // a name in quotes or a name with no quotes, `"CONSTANT"` or `PF1.5`. A range after a name, `SR(0..255)`, names a
+    // choice for each index. A value after `=` or `*=` is a number or a range of the same count, `=(24..27)`. A choice
+    // with no value takes the value after the choice before it.
+    //
+    // The call counts them into `set->choices`, and writes
+    // them into `set->choice` where `fill` is 1. `*more` is 1 where the text ends before the `;` that closes the list.
+    // The return is 1, or 0 where a choice does not read or a name passes its bound
+    int tables_choices_given(TablesSet *set, const char *text, TablesChoicesOpen *open, int fill, int *more);
+
     // The choices of the list `list` of `set`, one run in the order of their values, through `first`. The return is
     // their count, 0 where the set holds no choice of the list
     unsigned int tables_choices_of(const TablesSet *set, const char *list, const TablesChoice **first);

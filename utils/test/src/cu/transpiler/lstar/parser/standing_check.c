@@ -14,6 +14,13 @@
 //
 // The folded set keeps the oldest of the forms that one form takes the place of, in their order.
 //
+// A bit inside a qualifier run of either form tells two encodings apart, as bit 79 tells LDG.E.CONSTANT from LDG.E.
+// A form with a qualifier run is apart from the same runs without it. The kept qualifier runs go in the order of
+// their first bits, and a run inside one gives way to it.
+//
+// The turns keep the address run of a frame form as they keep a qualifier run. A discovered form holds no run that
+// the turns read, and it takes the place of nothing.
+//
 //     standing_check
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/khw_learn/khw_learn_internal.h"
 #include "../../../../../../../includes/platform/platform.h"
@@ -158,6 +165,88 @@ int program_main(int argc, char **argv)
     KhwAnswered take = add_found(add.low ^ (1ULL << 40u), add.high);
     take.anchor = (unsigned int)LADDER_TAKE;
     check_that(!khw_form_was_for(set, folded, &take), "folded: the set is for no take");
+
+    // a qualifier run tells an encoding apart from the form, as bit 79 tells LDG.E.CONSTANT from LDG.E
+    KhwAnswered qualified_found = turned_outside;
+    qualified_found.runs = 1u;
+    qualified_found.first[0] = 40u;
+    qualified_found.last[0] = 40u;
+    qualified_found.place[0] = KHW_PLACE_NONE;
+    qualified_found.type[0] = KHW_TYPE_QUALIFIER;
+    check_that(!khw_form_is_for(&add, &qualified_found),
+               "qualifier: a bit inside a qualifier run of the newer encoding is alone");
+    KhwAnswered add_qualified = add;
+    khw_qualifier_address_kept(&qualified_found, &add_qualified);
+    check_that(!khw_form_is_for(&add_qualified, &turned_outside),
+               "qualifier: a bit inside a qualifier run of the form is alone");
+    check_that(khw_form_is_for(&add_qualified, &turned_twice) == 0,
+               "qualifier: two bits with one inside a qualifier run are alone");
+    KhwAnswered add_qualified_again = add_qualified;
+    add_qualified_again.low ^= 1ULL << 44u;
+    check_that(khw_form_is_for(&add_qualified, &add_qualified_again),
+               "qualifier: the same runs with the same qualifier run answering alike are one form");
+    check_that(!khw_form_is_for(&add, &add_qualified),
+               "qualifier: a form with a qualifier run is apart from the form without it");
+    check_that((add_qualified.runs == 4u) && (add_qualified.first[3] == 40u) &&
+                   (add_qualified.type[3] == KHW_TYPE_QUALIFIER) && (add_qualified.first[2] == 32u),
+               "qualifier: the kept qualifier run goes after the runs before its bit");
+    KhwAnswered inside = add;
+    KhwAnswered qualified_inside = qualified_found;
+    qualified_inside.first[0] = 28u;
+    qualified_inside.last[0] = 28u;
+    inside.runs = 3u;
+    inside.first[1] = 28u;
+    inside.last[1] = 28u;
+    khw_qualifier_address_kept(&qualified_inside, &inside);
+    check_that((inside.runs == 3u) && (inside.first[1] == 28u) && (inside.type[1] == KHW_TYPE_QUALIFIER) &&
+                   (inside.first[2] == 32u),
+               "qualifier: a run inside the qualifier run gives way to it");
+    // a discovered seed holds its qualifier runs alone: it holds no operand run yet, and the widening fold applies
+    KhwAnswered seed_qualified = turned_twice;
+    seed_qualified.runs = 1u;
+    seed_qualified.first[0] = 79u;
+    seed_qualified.last[0] = 79u;
+    seed_qualified.place[0] = KHW_PLACE_NONE;
+    seed_qualified.type[0] = KHW_TYPE_QUALIFIER;
+    check_that(khw_form_is_for(&add, &seed_qualified),
+               "qualifier: a seed with qualifier runs alone, turned outside the placed runs, is the form's");
+    KhwAnswered seed_turned = seed_qualified;
+    seed_turned.high ^= 1ULL << (79u - 64u);
+    check_that(!khw_form_is_for(&add, &seed_turned), "qualifier: a seed turned inside its own qualifier run is alone");
+    check_that(!khw_form_is_for(&seed_qualified, &turned_outside),
+               "qualifier: a form with qualifier runs alone carries no runs, and is for nothing");
+    KhwAnswered masked = add;
+    khw_qualifiers_masked(&masked, 0ULL, (1ULL << 9u) | (1ULL << 15u) | (1ULL << 16u));
+    check_that((masked.runs == 5u) && (masked.first[3] == 73u) && (masked.last[3] == 73u) && (masked.first[4] == 79u) &&
+                   (masked.last[4] == 80u) && (masked.type[4] == KHW_TYPE_QUALIFIER) &&
+                   (masked.place[4] == KHW_PLACE_NONE),
+               "qualifier: the masks give one qualifier run for each run of bits that they hold");
+
+    // the address run of a frame form, from the listing, stays through the turns as a qualifier run stays
+    KhwAnswered addressed = add;
+    addressed.runs = 1u;
+    addressed.first[0] = 24u;
+    addressed.last[0] = 31u;
+    addressed.place[0] = 0u;
+    addressed.type[0] = KHW_TYPE_ADDRESS;
+    KhwAnswered rebuilt = add;
+    rebuilt.first[1] = 25u;
+    rebuilt.last[1] = 27u;
+    khw_qualifier_address_kept(&addressed, &rebuilt);
+    check_that((rebuilt.runs == 3u) && (rebuilt.first[1] == 24u) && (rebuilt.last[1] == 31u) &&
+                   (rebuilt.type[1] == KHW_TYPE_ADDRESS) && (rebuilt.place[1] == 0u) && (rebuilt.first[2] == 32u),
+               "address: the turns keep the address run, and a turned run inside it gives way to it");
+    KhwAnswered kept_once = rebuilt;
+    khw_qualifier_address_kept(&addressed, &kept_once);
+    check_that(kept_once.runs == 3u, "address: an address run that the form holds already stays once");
+    KhwAnswered found_addressed = add_found(add.low, add.high);
+    found_addressed.runs = 1u;
+    found_addressed.first[0] = 24u;
+    found_addressed.last[0] = 31u;
+    found_addressed.place[0] = 0u;
+    found_addressed.type[0] = KHW_TYPE_ADDRESS;
+    check_that(!khw_form_is_for(&found_addressed, &turned_outside),
+               "address: a discovered form with its address alone takes the place of nothing");
 
     {
         VerbaLinea *const output_line = platform_line_out();

@@ -6,11 +6,6 @@
 #include "identity_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
-// the blob the texts go in and the blob the vendor's writer passes their code back in
-#define ASSEMBLE_TEXTS "assemble.txt"
-
-#define ASSEMBLE_CODE "assembled.bin"
-
 // what the vendor's writer reported while it assembled, recorded for the reason where it did not
 static char s_writer_output[4096];
 
@@ -56,7 +51,7 @@ static void vendor_assembled_on(const char *machine, const char *const *texts, u
     const unsigned long long passed_size = platform_text_size(&passed);
     const char *const passed_bytes = platform_text_bytes(&passed);
     const int appended =
-        (passed_bytes != NULL) && (qry_member_append(ASSEMBLE_TEXTS, passed_bytes, passed_size, QRY_ORDINARY) != 0ULL);
+        (passed_bytes != NULL) && (qry_member_append(ASSEMBLED_BLOB_TEXTS_NAME, passed_bytes, passed_size, QRY_ORDINARY) != 0ULL);
     platform_text_ended(&passed);
     if (!appended)
     {
@@ -68,7 +63,7 @@ static void vendor_assembled_on(const char *machine, const char *const *texts, u
                              const_cast<char *>(machine),
                              s_writer.layout,
                              s_writer.mnemonics,
-                             const_cast<char *>(ASSEMBLE_TEXTS),
+                             const_cast<char *>(ASSEMBLED_BLOB_TEXTS_NAME),
                              const_cast<char *>("assemble"),
                              NULL};
     const InterfaceProbe probe = {command, NULL, 0ULL};
@@ -93,7 +88,7 @@ static void vendor_assembled_on(const char *machine, const char *const *texts, u
     unsigned long long size = 0ULL;
     unsigned long long call = 0ULL;
     unsigned int count = 0u;
-    if (!qry_member_blob(ASSEMBLE_CODE, &bytes, &size, NULL) || (size < (sizeof(call) + sizeof(count))))
+    if (!qry_member_blob(ASSEMBLED_BLOB_NAME, &bytes, &size, NULL) || (size < (sizeof(call) + sizeof(count))))
     {
         return;
     }

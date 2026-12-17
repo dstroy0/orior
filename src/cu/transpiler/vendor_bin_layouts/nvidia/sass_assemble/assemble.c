@@ -32,12 +32,56 @@ typedef struct
     unsigned long long address[SASS_LABELS];
 } SassLabels;
 
+// 1 where an operand of the type `type` is a number that goes into its run whole. That is a register, a predicate, the
+// register of an address, or a uniform register
+static inline int sass_operand_numbered(unsigned int type)
+{
+    return (type == SASS_OPERAND_REGISTER) || (type == SASS_OPERAND_PREDICATE) || (type == SASS_OPERAND_ADDRESS) ||
+           (type == SASS_OPERAND_UNIFORM);
+}
+
+// 1 where every operand of `parts` goes into `form`. Each operand places in the own encoding of the form. An operand
+// that the form prints as its text is that text, and every number fits its run
+static int sass_form_holds(const SassForm *form, const SassInstructionParts *parts, unsigned long long address,
+                           unsigned long long target)
+{
+    SassPlace places[SASS_MACHINE_OPERANDS];
+    unsigned int unplaced = 0u;
+    if (!sass_places_find(form, places, &unplaced))
+    {
+        return 0;
+    }
+    SassInstructionParts base;
+    sass_instruction_read(form->text, &base);
+    int held = 1;
+    for (unsigned int place = 0u; held && (place < parts->operands); place += 1u)
+    {
+        unsigned long long value = 0ULL;
+        unsigned long long offset = 0ULL;
+        sass_operand_value(parts, place, address, target, &value, &offset);
+        const unsigned long long counted = (places[place].by_text != 0) ? 0ULL : (value / places[place].value.scale);
+        held = (places[place].by_text != 0)
+                   ? EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = parts->operand[place],
+                                .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = base.operand[place], .ci = EMBED_FALSE)
+                   : (!sass_operand_numbered(parts->type[place]) || (places[place].value.bits >= 64u) ||
+                      ((counted >> places[place].value.bits) == 0ULL));
+    }
+    return held;
+}
+
 int sass_assemble(const SassMachine *machine, const char *text, unsigned long long address, unsigned long long target,
                   unsigned int control, unsigned long long *low, unsigned long long *high)
 {
     SassInstructionParts parts;
     sass_instruction_read(text, &parts);
-    const SassForm *const form = sass_machine_form(machine, &parts);
+    // Two relations of one shape are two forms. The text goes into the last form of its shape that holds every operand
+    // of it. Where none holds them, the last form of the shape reports the operand that does not go in
+    const SassForm *held = sass_machine_form(machine, &parts);
+    while ((held != NULL) && !sass_form_holds(held, &parts, address, target))
+    {
+        held = sass_machine_form_before(machine, &parts, held);
+    }
+    const SassForm *const form = (held != NULL) ? held : sass_machine_form(machine, &parts);
     if (form == NULL)
     {
         {
@@ -158,6 +202,27 @@ int sass_assemble(const SassMachine *machine, const char *text, unsigned long lo
         unsigned long long offset = 0ULL;
         sass_operand_value(&parts, place, address, target, &value, &offset);
         const unsigned long long counted = value / places[place].value.scale;
+        // A register, a predicate or the register of an address goes into its run whole. The assembler refuses a
+        // number with a bit past the run, and does not cut it. A cut number names another register than the text
+        if (sass_operand_numbered(parts.type[place]) && (places[place].value.bits < 64u) &&
+            ((counted >> places[place].value.bits) != 0ULL))
+        {
+            {
+                VerbaLinea *const output_line = platform_line_out();
+                mmgr_line_put(output_line, "  sass_assemble: ");
+                mmgr_line_put(output_line, text);
+                mmgr_line_put(output_line, " names ");
+                mmgr_line_put(output_line, parts.operand[place]);
+                mmgr_line_put(output_line, ", which its ");
+                mmgr_line_decimal(output_line, places[place].value.bits, 1u);
+                mmgr_line_put(output_line, "-bit run at bit ");
+                mmgr_line_decimal(output_line, places[place].value.first, 1u);
+                mmgr_line_put(output_line, " does not hold");
+                mmgr_line_ch(output_line, '\n');
+                platform_line_out_ended();
+            }
+            return 0;
+        }
         sass_bits_write(low, high, places[place].value.first, places[place].value.bits,
                         (places[place].value.inverted != 0u) ? ~counted : counted);
         if (places[place].has_offset != 0)

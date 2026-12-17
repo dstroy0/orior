@@ -73,6 +73,13 @@
 // encoding at every carrier (`lesson admitted * <low> <high>`). The gate puts an encoding that a lesson admits past
 // rule 3 (orior_cubin_run --lessons). The run asks again a query that the gate blocked under the rule, because the part
 // never saw it.
+//
+// The gate also blocks every register where the part did not answer how far a container's code reaches (rule 6). The
+// gate blocks the question that asks that reach so too, and calls the same conference of it. The learner reports
+// the highest register that the question names and the count that it declares, and votes admit. The cross, the gate
+// and the record vote as above. An admission is a lesson of the cause reach, as narrow as the conference: that
+// register under that count, at every carrier (`lesson reach * <register> <registers>`, both in hex). The gate puts
+// each register up to it past rule 6 (overseer_reach_admission).
 
 #include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 
@@ -83,8 +90,9 @@ extern "C"
 {
 #endif
 
-// the blob that holds the lessons, a lesson a line: `lesson <cause> <carrier or *> <the stand-in as written>`, and for
-// an admission `lesson admitted * <low> <high>`, the probe encoding's two words in hex
+// the blob that holds the lessons, a lesson a line: `lesson <cause> <carrier or *> <the stand-in as written>`. For an
+// admission it is `lesson admitted * <low> <high>`, the probe encoding's two words in hex. For a reach it is
+// `lesson reach * <register> <registers>`, in hex
 #define OVERSEER_LESSONS "overseer.txt"
 
 // the longest conference name, an account, the overseer's verdict, and a stand-in as written
@@ -93,7 +101,8 @@ extern "C"
 #define OVERSEER_RULING_MAX_LEN 2048u
 #define OVERSEER_STANDING_MAX_LEN 512u
 
-    // what the experts agree the crash was; and admitted, no crash, the cause of a lesson that admits an encoding
+    // What the experts agree the crash was. Admitted is no crash, the cause of a lesson that admits an encoding. Reach
+    // is no crash, the cause of a lesson that admits the registers of a question of the reach
     typedef enum
     {
         OVERSEER_CAUSE_NONE,
@@ -102,7 +111,8 @@ extern "C"
         OVERSEER_CAUSE_REGISTER,
         OVERSEER_CAUSE_TIME,
         OVERSEER_CAUSE_EXCEPTION,
-        OVERSEER_CAUSE_ADMITTED
+        OVERSEER_CAUSE_ADMITTED,
+        OVERSEER_CAUSE_REACH
     } OverseerCause;
 
     // which side of the statement brought it on
@@ -138,6 +148,10 @@ extern "C"
         // part then stays whole and the question is to blame, whichever clause the experts name, and a run may go on
         // past it
         int own;
+        // 1 where every cause that an expert reads is the question's instruction or a register that it named, an
+        // exception among them. At least one expert reads the instruction or a register. The part refused the
+        // question's own code
+        int code_own;
         unsigned int cause;
         unsigned int side;
         unsigned int guidance;
@@ -169,6 +183,13 @@ extern "C"
     // Returns 1 where it admitted the question, and 0 where it did not or received no account
     int overseer_admission(const QryShared *run, const char *identity, const char *encoding, OverseerRuling *ruling);
 
+    // The conference of the question `identity` that the gate blocked under rule 6, where the question asks how far a
+    // container's code reaches. It convenes as overseer_admission does, and its verdict is by the same vote. On an
+    // admission, the overseer teaches a lesson of the cause reach for `reach` at every carrier. That is the highest
+    // register that the question names and the count that it declares, in hex `<register> <registers>`. Returns 1
+    // where it admitted the question, and 0 where it did not or received no account
+    int overseer_reach_admission(const QryShared *run, const char *identity, const char *reach, OverseerRuling *ruling);
+
     // The conferences of the questions of a round, gathered in one read of the run before the round passes accounts.
     // `identities` is a table of `count` identities, each in a record of `stride` bytes, and the call skips an empty
     // one. Until overseer_conferences_dropped, an admission reads its conference from them and from the accounts of the
@@ -187,8 +208,8 @@ extern "C"
     int overseer_admits(unsigned long long low, unsigned long long high);
 
     // 1 where a lesson blocks the stand-in `located`, as written, off the part at the carrier `carrier`. The lesson's
-    // cause goes into `why`, which has room for `room`. 0 where none does. A lesson of the cause admitted blocks
-    // nothing
+    // cause goes into `why`, which has room for `room`. 0 where none does. A lesson of the cause admitted or reach
+    // blocks nothing
     int overseer_blocks(const char *located, const char *carrier, char *why, size_t room);
 
     // the lessons a run carried in, the latest blob OVERSEER_LESSONS of `run`, read: their count

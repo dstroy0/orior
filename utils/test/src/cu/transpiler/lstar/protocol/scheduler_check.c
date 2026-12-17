@@ -325,6 +325,21 @@ int program_main(int count, char **words)
     run_channel_line_ruled(question[0]);
     check_that(!run_channel_panic_ruled() && (qry_member_panicked() == 0ULL),
                "a clean refusal ruled the instruction's own closes the line and stops nothing");
+    // a clean refusal with no consensus on the clause: the proctor reads the instruction and the listener reads a
+    // register. Each cause is the question's own code. Thus the line closes and the run goes on
+    qry_member_append("panic.txt", (const unsigned char *)"refused", 7ULL, QRY_PANIC);
+    const char *const proctor = "proctor: the part refused the launch as an illegal instruction; cause instruction\n";
+    const char *const listener = "listener: the part read a register past the count declared; cause register\n";
+    qry_member_append(conference, (const unsigned char *)proctor,
+                      EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = proctor, .cap = PLATFORM_TEXT_TO_TERMINATOR),
+                      QRY_PANIC);
+    qry_member_append(conference, (const unsigned char *)listener,
+                      EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = listener, .cap = PLATFORM_TEXT_TO_TERMINATOR),
+                      QRY_PANIC);
+    s_channel.carrier_clean = 1;
+    run_channel_line_ruled(question[0]);
+    check_that(!run_channel_panic_ruled() && (qry_member_panicked() == 0ULL),
+               "a clean refusal read as the instruction and as a register closes the line and stops nothing");
     // a fault inside a round: the check's carrier answers the round's first questions, then faults the part on the
     // question OVERSEER_CARRIER_FAULT_AT of its list. The context of that process can be corrupt before its fault
     // shows. Thus the channel lets go of each answer that the process gave before the fault, and a new process carries

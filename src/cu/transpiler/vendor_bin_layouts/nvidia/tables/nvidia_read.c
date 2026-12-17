@@ -904,50 +904,6 @@ static int tables_named_holds(const TablesNamed *named, unsigned int count, cons
     return (low < count) && (tables_named_order(&named[low], &key) == 0);
 }
 
-// The choices of a list line, `SEM "CONSTANT"=0 , "WEAK"=1;`, its name `list` bytes long, counted into `set->choices`.
-// A choice with no value, `"REL"`, takes the value after the choice before it, and the first choice takes 0. Where
-// `fill` is 1, the call also writes them into `set->choice`. 1, or 0 where a name passes its bound or a value is no
-// number
-static int tables_choices_read(TablesSet *set, const char *line, size_t list, int fill)
-{
-    const char *at = line + list;
-    unsigned long long next = 0ULL;
-    for (;;)
-    {
-        at = tables_past_spaces(at);
-        if (*at != '"')
-        {
-            return 1;
-        }
-        const char *const close =
-            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at + 1, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '"');
-        TablesChoice choice = {{0}, {0}, next};
-        // the quote that closes the name lies past the one that opens it
-        if ((close == NULL) || !tables_list_copied(choice.list, line, list) ||
-            !tables_name_copied(choice.name, at + 1, (size_t)(close - (at + 1))))
-        {
-            return 0;
-        }
-        const char *end = close + 1;
-        if (close[1] == '=')
-        {
-            choice.value = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = close + 2, .end = &end, .base = 10);
-            if (end == close + 2)
-            {
-                return 0;
-            }
-        }
-        next = choice.value + 1ULL;
-        if (fill)
-        {
-            set->choice[set->choices] = choice;
-        }
-        set->choices += 1u;
-        at = tables_past_spaces(end);
-        at += (*at == ',') ? 1 : 0;
-    }
-}
-
 // The row of a table, `0 0 0 -> 4`, of the table `table`, counted into `set->rows`. Where `fill` is 1, the call also
 // writes it into `set->row`. The return is 1. It is 0 where the name of the table passes the bound of a name. It is
 // also 0 where the row holds more values than its room, or a value that is no number
@@ -991,39 +947,6 @@ static int tables_row_read(TablesSet *set, const char *line, const char *table, 
     return 1;
 }
 
-// One choice of a list that takes a line for each choice, `DRAIN *= 0,`, of the list `list`, counted into
-// `set->choices`. The star before the equals sign marks nothing that the reader keeps. Where `fill` is 1, the call
-// also writes the choice into `set->choice`. A choice that ends with a semicolon is the last of its list, and the call
-// then sets `*more` to 0. 1, or 0 where the name passes its bound or the value is no number
-static int tables_choice_line_read(TablesSet *set, const char *line, const char list[TABLES_LIST_NAME], int fill,
-                                   int *more)
-{
-    const size_t name = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                   .other = TABLES_NAME_CHARACTERS);
-    const char *at = tables_past_spaces(line + name);
-    at += (*at == '*') ? 1 : 0;
-    TablesChoice choice = {{0}, {0}, 0ULL};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = choice.list, .src = list, .bytes = TABLES_LIST_NAME);
-    if ((name == 0u) || (*at != '=') || !tables_name_copied(choice.name, line, name))
-    {
-        return 0;
-    }
-    const char *const value = tables_past_spaces(at + 1);
-    const char *end = NULL;
-    choice.value = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = value, .end = &end, .base = 0);
-    if (end == value)
-    {
-        return 0;
-    }
-    if (fill)
-    {
-        set->choice[set->choices] = choice;
-    }
-    set->choices += 1u;
-    *more = (*tables_past_spaces(end) != ';');
-    return 1;
-}
-
 // The text that the reader reads, `size` bytes at `text`, and the cell that takes each of its lines whole. The cell has
 // room for the longest line of the text and its terminator
 typedef struct
@@ -1035,10 +958,11 @@ typedef struct
 } TablesLines;
 
 // The choices and the rows that the names `named`, `count` of them, need. They come from the lines of the text before
-// the first class, `lines->size` long. A list line is a name, a space and its choices in quotes, `RelOpt "REL";`.
+// the first class, `lines->size` long. A list line is a name, a space and its choices, `RelOpt "REL";` or
+// `LOD noLOD, LZ, LB;` (tables_choices_given). A list line with no `;` goes on to the lines after it.
 //
 // A name alone on its line, indented or not, opens a table or a list. Each line after it with an arrow is a row. Each
-// other line is a choice, `W1EG=1,`. A line that opens with a semicolon or a choice that ends with one closes it.
+// other line holds choices, `W1EG=1,`. A line that opens with a semicolon or a choice that ends with one closes it.
 //
 // The call counts them into `set->choices` and `set->rows`. Where `fill` is 1, it also writes them into the cells of
 // the set. 1, or 0 where a name or a row passes its bound, with the line in `set->refused`
@@ -1046,7 +970,8 @@ static int tables_named_walk(TablesSet *set, const TablesLines *lines, const Tab
                              int fill)
 {
     char *const line = lines->line;
-    char table[TABLES_LIST_NAME] = {0};
+    TablesChoicesOpen open;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &open, .bytes = sizeof(open), .val = 0);
     int rows = 0;
     unsigned long long at = 0ULL;
     set->choices = 0u;
@@ -1064,8 +989,8 @@ static int tables_named_walk(TablesSet *set, const TablesLines *lines, const Tab
             const int row =
                 EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = start, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                            .other = "->", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL;
-            if (row ? !tables_row_read(set, line, table, fill)
-                    : !tables_choice_line_read(set, start, table, fill, &rows))
+            if (row ? !tables_row_read(set, line, open.list, fill)
+                    : !tables_choices_given(set, start, &open, fill, &rows))
             {
                 return tables_refused(set, line);
             }
@@ -1077,13 +1002,20 @@ static int tables_named_walk(TablesSet *set, const TablesLines *lines, const Tab
         {
             continue;
         }
+        const int listed = tables_list_copied(open.list, start, name);
+        open.next = 0ULL;
+        // A list line gives a choice after its name and a space, in quotes or not. A mask line of the FUNIT part,
+        // `NODEP '..X..'`, gives no choice, and the walk goes past it
+        const char *const choices = tables_past_spaces(start + name);
+        const int given =
+            (choices != (start + name)) && (EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = choices, .cap = 1u,
+                                                       .other = TABLES_NAME_CHARACTERS "\"") == 1u);
         if (start[name] == '\0')
         {
             // the head of a table that a field writes through, or of a list of a choice a line
-            (void)tables_list_copied(table, start, name);
             rows = 1;
         }
-        else if ((start[name] == ' ') && (start[name + 1u] == '"') && !tables_choices_read(set, start, name, fill))
+        else if (given && (!listed || !tables_choices_given(set, start + name, &open, fill, &rows)))
         {
             return tables_refused(set, line);
         }

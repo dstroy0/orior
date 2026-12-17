@@ -170,25 +170,24 @@ int run_channel_registers_past(const char *ksc)
 {
     static KscFile s_file;
     static KscRow s_row;
-    s_registers_past = RUN_REGISTERS_UNANSWERED;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_registers_reach, .val = 0, .bytes = sizeof(s_registers_reach));
     ksc_read(&s_file, ksc);
     KfileLinesWalk walk = {0};
     for (unsigned int line = 0u; line < s_file.lines; line += 1u)
     {
-        if (ksc_row_read(kfile_lines_line(&s_file, &walk, line), "run", &s_row) &&
-            (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_row.answer, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                        .other = "answers", .ci = EMBED_FALSE)) &&
-            (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s_row.question, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                        .other = "register past", .ci = EMBED_FALSE)) &&
-            (s_row.value != 0ULL) && (s_row.value < RUN_REGISTERS_UNANSWERED))
+        if (ksc_row_read(kfile_lines_line(&s_file, &walk, line), "run", &s_row))
         {
-            // a count below the mark of no answer is one an unsigned int represents
-            s_registers_past = (unsigned int)s_row.value;
+            (void)ksc_reach_read(&s_row, &s_registers_reach);
         }
     }
     kfile_lines_walk_end(&walk);
     ksc_free(&s_file);
-    return s_registers_past != RUN_REGISTERS_UNANSWERED;
+    return s_registers_reach.answered != 0u;
+}
+
+unsigned int run_channel_registers_reaching(unsigned int named)
+{
+    return ksc_reach_count(&s_registers_reach, named, 0u);
 }
 
 int run_channel_record(const char *path, const char *member, const char *mode)

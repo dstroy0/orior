@@ -192,8 +192,9 @@ void run_channel_named(unsigned int at, int alone, char *code_name, char *cases_
 }
 
 // The line of the question `question` on the channel's list, `<code> <registers> <cases> <answers> <probe> <launches>
-// <case bytes> <record bytes>`, written into `line`, which has room for `room`: its length, or 0 where it did not fit.
-// The carrier reads no word past the launches
+// <case bytes> <record bytes> <shared bytes> <threads> <blocks> <composed places>`, written into `line`, which has room
+// for `room`: its length, or 0 where it did not fit. The carrier reads no word past the launches. The cross reads the
+// rest
 size_t run_channel_list_line_written(char *line, size_t room, const char *code_name, const char *cases_name,
                                      const char *answers_name, const RunQuestion *question)
 {
@@ -213,6 +214,14 @@ size_t run_channel_list_line_written(char *line, size_t room, const char *code_n
     mmgr_line_decimal(&written, RUN_CASE_BYTES, 0u);
     mmgr_line_ch(&written, ' ');
     mmgr_line_decimal(&written, RUN_RECORD_BYTES, 0u);
+    mmgr_line_ch(&written, ' ');
+    mmgr_line_decimal(&written, question->shared_bytes, 0u);
+    mmgr_line_ch(&written, ' ');
+    mmgr_line_decimal(&written, question->threads, 0u);
+    mmgr_line_ch(&written, ' ');
+    mmgr_line_decimal(&written, question->blocks, 0u);
+    mmgr_line_ch(&written, ' ');
+    mmgr_line_decimal(&written, question->composed_places, 0u);
     mmgr_line_ch(&written, '\n');
     return (size_t)mmgr_line_finish(&written);
 }
@@ -412,22 +421,21 @@ unsigned int run_channel_raised(RunQuestion *const *questions, unsigned int firs
             run_channel_check_traced(questions[at], "still refused: no count of registers clears it");
             continue;
         }
-        if (s_registers_past == RUN_REGISTERS_UNANSWERED)
+        if (s_registers_reach.answered == 0u)
         {
             run_channel_check_traced(questions[at],
                                      "still refused: the part has not answered how far a container's code reaches");
             continue;
         }
-        // the cross clears a refusal with a count one past the register that it read. The code of a container reaches
-        // no further than `s_registers_past` registers short of what it declares, as the part answered
-        const unsigned long long reaching = (unsigned long long)clearing - 1ULL + (unsigned long long)s_registers_past;
-        if (reaching > RUN_REGISTERS_MAX)
+        // The cross clears a refusal with a count one past the register that it read. The put again takes the least
+        // count that the part answered and whose code reaches that register
+        const unsigned int reaching = ksc_reach_count(&s_registers_reach, clearing - 1u, 0u);
+        if ((reaching == 0u) || (reaching > RUN_REGISTERS_MAX))
         {
             run_channel_check_traced(questions[at], "still refused: no count of registers a kernel allots reaches it");
             continue;
         }
-        // a count at max RUN_REGISTERS_MAX fits an unsigned int
-        clearing = (unsigned int)reaching;
+        clearing = reaching;
         if (shaped)
         {
             run_channel_check_traced(

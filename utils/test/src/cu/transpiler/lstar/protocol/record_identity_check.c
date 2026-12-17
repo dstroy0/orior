@@ -11,7 +11,11 @@
 //   other      A question whose probe is a store, or no probe at all, keeps the identity of its code alone.
 //
 //   schedule   sass_operation_schedule_named reads the schedule of an operation from its name before the first
-//              dot, with no machine.
+//              dot, with no machine. LDC is late, as each LDC of the compiler's listings sets a write barrier. ULDC
+//              sets none and has the fixed schedule.
+//
+//   list       The list line of a question ends with its shared bytes, its threads, its blocks and its composed
+//              places. The cross reads them after the sizes of a case and a record.
 //
 // The check reads the vendor's sm_86 tables only where the tables step pulled them.
 //
@@ -69,6 +73,32 @@ int program_main(int count, char **words)
     check_that(sass_operation_schedule_named("LDGSTS") == SASS_SCHEDULE_FIXED,
                "schedule: LDGSTS is fixed, as its name before the dot is no late name");
     check_that(sass_operation_schedule_named("IMAD.WIDE") == SASS_SCHEDULE_FIXED, "schedule: IMAD.WIDE is fixed");
+    check_that(sass_operation_schedule_named("LDC.64") == SASS_SCHEDULE_LATE, "schedule: LDC.64 is late");
+    check_that(sass_operation_schedule_named("ULDC.64") == SASS_SCHEDULE_FIXED,
+               "schedule: ULDC.64 is fixed, as its name before the dot is no late name");
+    {
+        RunQuestion question = {0};
+        question.registers = 24u;
+        question.place = 9u;
+        question.launches = 1u;
+        question.shared_bytes = 16u;
+        question.threads = 32u;
+        question.blocks = 2u;
+        question.composed_places = 5u;
+        char line[256];
+        const size_t length = run_channel_list_line_written(line, sizeof(line), "code", "cases", "answers", &question);
+        char expected[256];
+        VerbaLinea expected_line = mmgr_line_over(expected, sizeof(expected));
+        mmgr_line_put(&expected_line, "code 24 cases answers 9 1 ");
+        mmgr_line_decimal(&expected_line, RUN_CASE_BYTES, 0u);
+        mmgr_line_ch(&expected_line, ' ');
+        mmgr_line_decimal(&expected_line, RUN_RECORD_BYTES, 0u);
+        mmgr_line_put(&expected_line, " 16 32 2 5\n");
+        const size_t expected_length = (size_t)mmgr_line_finish(&expected_line);
+        check_that((length == expected_length) &&
+                       (EMBED_CALL(memor.cmp, MemoriaCfg, .src = line, .other = expected, .bytes = length) == 0),
+                   "list: the line ends with the shared bytes, the threads, the blocks and the composed places");
+    }
     if (cubin_safe_tables_read("sm_86"))
     {
         unsigned char code[16];

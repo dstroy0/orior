@@ -542,6 +542,13 @@ static int stick_tokens(const char *expression, StickTokens *tokens)
 // Nothing collects where s_tracing is 0, and then each line goes to a sink that holds nothing
 static PlatformText s_trace;
 static int s_tracing = 0;
+
+// The first register that the allocator gives a name. The registers under it stay out of the kernel, except the ones
+// that a form names by its own number. The engine writes each kernel at 2, the first register past the ones that
+// kernel_open writes. It then writes each answered kernel again at each first register past 2, as a set. Pairs past
+// walks each set for the reach at each count of registers (identity_past)
+#define STICK_FIRST_REGISTER 2u
+static unsigned int s_stick_first = STICK_FIRST_REGISTER;
 static unsigned int s_trace_depth = 0u;
 static char s_trace_sink[64];
 static VerbaLinea s_trace_sink_line;
@@ -2191,6 +2198,78 @@ static int stick_fixed_named(const char *line, size_t length, const char *bindin
 
 // the scratch of a write of the kernel: a fresh register of the kernel's of the bank's width
 static int stick_scratch_fresh(void *context, const char *bank, VerbaLinea *name);
+static StickWord stick_listed_operation(const char *instruction);
+
+// the word of eight bytes at `bytes`, its lowest byte first, as the part keeps an encoding (cubin_safe/rules.c)
+static unsigned long long stick_code_word(const unsigned char *bytes)
+{
+    unsigned long long value = 0ULL;
+    for (unsigned int byte = 0u; byte < 8u; byte += 1u)
+    {
+        value |= (unsigned long long)bytes[byte] << (8u * byte);
+    }
+    return value;
+}
+
+// The guard and the operation of the squeezed `line`. The first word is the operation. Where that word is a guard, the
+// second word is the operation, and both words go in
+static StickWord stick_line_operation(const char *line)
+{
+    const StickWord first = stick_listed_operation(line);
+    StickWord operation = first;
+    if (stick_begins(first.text, "@"))
+    {
+        const size_t length = stick_length(line);
+        const size_t space = stick_place_of(line, ' ', 0u, length);
+        const StickWord second = stick_listed_operation((space < length) ? &line[space + 1u] : "");
+        STICK_ADD(operation, " ");
+        STICK_ADD(operation, second.text);
+    }
+    return operation;
+}
+
+// 1 where `written` and `back` are one instruction: the guard and the operation read back the same. An operand can read
+// back in another notation. A number, a constant, an address or a field that the form names by a register's number
+// can do so
+static int stick_line_read_back(const char *written, const char *back)
+{
+    return stick_same(stick_line_operation(written).text, stick_line_operation(back).text);
+}
+
+// 1 where each instruction of `lines`, assembled into `code` against `machine`, reads back as the line written
+// (stick_line_read_back). `count` is the count of instructions in `code`. A line that names a label holds none. A form
+// that takes an operand into a run of another type reads back as another instruction, and the call refuses it
+static int stick_lines_read_back(const SassMachine *machine, const char *lines, const unsigned char *code,
+                                 unsigned int count)
+{
+    const size_t length = stick_length(lines);
+    unsigned int instruction = 0u;
+    for (size_t at = 0u; at < length;)
+    {
+        const size_t end = stick_place_of(lines, '\n', at, length);
+        StickExpr line;
+        const int fits = stick_squeezed(&lines[at], end - at, line.text, sizeof(line.text));
+        at = end + 1u;
+        if (fits && ((line.text[0] == '\0') || stick_ends(line.text, ":")))
+        {
+            continue;
+        }
+        if (!fits || (instruction == count))
+        {
+            return 0;
+        }
+        const unsigned char *const encoding = &code[16u * instruction];
+        char back[STICK_EXPR_BYTES];
+        if (!sass_encoding_read(machine, stick_code_word(encoding), stick_code_word(&encoding[8]), 16ULL * instruction,
+                                back, sizeof(back)) ||
+            !stick_line_read_back(line.text, back))
+        {
+            return 0;
+        }
+        instruction += 1u;
+    }
+    return instruction == count;
+}
 // ---- one kernel ----
 
 // the bytes of a kernel's question, its terminator among them
@@ -3333,8 +3412,10 @@ struct StickKernel // NOSONAR
         const unsigned long long room = 16ULL * (line_count + 1ULL);
         unsigned char *const code =
             (unsigned char *)platform_cell_taken(room, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        const int assembled =
-            (code != NULL) && (sass_assemble_lines(machine, lines.text, SASS_CONTROL_SAFE, code, room) == line_count);
+        // a trial assembles only where each of its encodings reads back as the line written
+        const int assembled = (code != NULL) &&
+                              (sass_assemble_lines(machine, lines.text, SASS_CONTROL_SAFE, code, room) == line_count) &&
+                              stick_lines_read_back(machine, lines.text, code, line_count);
         platform_cell_released(code, platform_place_g_program_owner);
         if (s_assembled_count < STICK_ASSEMBLED_MAX)
         {
@@ -4150,11 +4231,11 @@ struct StickKernel // NOSONAR
         }
         // Each name gets a register at the line that first names it. The register goes free after the line that last
         // names it, and never on a line that names it. A word takes one register, the lowest free one. A wide takes an
-        // even pair, the lowest pair that is free. The high water mark starts at the first register past the ones that
-        // kernel_open writes. It rises only where no register under it is free
+        // even pair, the lowest pair that is free. The high water mark starts at the first register of the write,
+        // s_stick_first. It rises only where no register under it is free
         unsigned long long free_bits[STICK_FREE_WORDS];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = free_bits, .bytes = sizeof(free_bits), .val = 0);
-        unsigned int high_water = 2u;
+        unsigned int high_water = s_stick_first;
         unsigned int first = 0u;
         while (first < occurrences)
         {
@@ -4226,8 +4307,23 @@ struct StickKernel // NOSONAR
         platform_cell_released(roots, platform_place_g_program_owner);
     }
 
-    // Each register the text names by its own number at or past `*high_water`, moved to just past the mark. They move
-    // in the order of the numbers, and the mark rises over each. A pair's register stays even
+    // 1 where register `number` is the register of a fixed binding of sass.krs. Every other register that a form writes
+    // by its own number is a field that the part answered. The text keeps it as the form writes it
+    int fixed_numbered(unsigned int number) const
+    {
+        const StickWord name = stick_register(sass, "temporary", number);
+        for (unsigned int fixed = 0u; fixed < sass->schema->fixed_count; fixed += 1u)
+        {
+            if ((sass->fixed[fixed] != NULL) && stick_same(sass->fixed[fixed], name.text))
+            {
+                return 1;
+            }
+        }
+        return 0;
+    }
+
+    // Each register of a fixed binding that the text names by its own number at or past `*high_water`, moved to just
+    // past the mark. They move in the order of the numbers, and the mark rises over each. A pair's register stays even
     void pinned_moved(unsigned int *high_water)
     {
         static TablePatternOnce s_pinned;
@@ -4256,7 +4352,7 @@ struct StickKernel // NOSONAR
             // a register's number is far below 2^32
             const unsigned int number = (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = digits.text,
                                                                  .end = NULL, .base = 10);
-            if (number >= *high_water)
+            if ((number >= *high_water) && fixed_numbered(number))
             {
                 pins[pin_count].number = number;
                 pins[pin_count].pair = walk.match.group[2].set ? 1 : 0;
@@ -5450,7 +5546,9 @@ static int stick_kernel_read(const StickSource *source, StickKernel *kernel)
         }
     }
     platform_cell_released(declared, platform_place_g_program_owner);
-    if (!read_whole)
+    // C ends a kernel at its closing brace as a return statement does. The kernel writes the return form of the
+    // ruleset there, and a kernel without that form puts its question
+    if (!read_whole || !kernel->write("return", NULL, 0u))
     {
         return 0;
     }
@@ -5854,9 +5952,10 @@ static void stick_noted(const char *head, const char *text, const char *tail)
     engine_note_written(&engine_note);
 }
 
-// The last round's kernel `source` written out, and its line in `table`. Its <number>.sass, .bin and .registers go to
-// the run's writer, each a file it writes as the run ends (qry_member_filed). The trace goes to the run as
-// <number>.trace. The answer is the count of its files not filed, and 1 in `answered` where it answered
+// The last round's kernel `source` written out from the first register s_stick_first, and its line in `table`. Its
+// <name>.sass, .bin and .registers go to the run's writer, each a file it writes as the run ends (qry_member_filed).
+// The name is the kernel's number, with the first register added past 2. The trace goes to the run as <number>.trace.
+// The answer is the count of its files not filed, and 1 in `answered` where it answered
 static unsigned int stick_kernel_filed(const StickSource *source, const Ruleset *cu, const Ruleset *sass,
                                        const SassMachine *machine, const char *out, int traced, PlatformText *table,
                                        int *answered)
@@ -5864,6 +5963,15 @@ static unsigned int stick_kernel_filed(const StickSource *source, const Ruleset 
     static StickKernel s_kernel;
     StickKernel *const kernel = &s_kernel;
     *answered = 0;
+    // the kernel's name in its files and its line: its number, and at a first register past 2 that register in three
+    // digits, as 0272.first_005
+    StickWord name;
+    STICK_SET(name, source->number.text);
+    if (s_stick_first != STICK_FIRST_REGISTER)
+    {
+        STICK_ADD(name, (s_stick_first < 10u) ? ".first_00" : ((s_stick_first < 100u) ? ".first_0" : ".first_"));
+        STICK_ADD_DECIMAL(name, s_stick_first);
+    }
     stick_flags_cleared();
     s_tracing = traced;
     if (s_tracing)
@@ -5893,7 +6001,7 @@ static unsigned int stick_kernel_filed(const StickSource *source, const Ruleset 
     }
     if (!read_whole)
     {
-        mmgr_line_put(&table->line, source->number.text);
+        mmgr_line_put(&table->line, name.text);
         mmgr_line_put(&table->line, "\tquestion\t0\t0\t");
         mmgr_line_put(&table->line, kernel->question);
         mmgr_line_put(&table->line, "\n");
@@ -5903,7 +6011,7 @@ static unsigned int stick_kernel_filed(const StickSource *source, const Ruleset 
     StickExpr chain;
     STICK_SET(chain, out);
     STICK_ADD(chain, "/");
-    STICK_ADD(chain, source->number.text);
+    STICK_ADD(chain, name.text);
     unsigned int unfiled = 0u;
     size_t length = 0u;
     const char *const bytes = kernel->text_bytes(&length);
@@ -5926,7 +6034,7 @@ static unsigned int stick_kernel_filed(const StickSource *source, const Ruleset 
     if ((code == NULL) || (sass_assemble_lines(machine, bytes, SASS_CONTROL_SAFE, code, room) != count))
     {
         platform_cell_released(code, platform_place_g_program_owner);
-        mmgr_line_put(&table->line, source->number.text);
+        mmgr_line_put(&table->line, name.text);
         mmgr_line_put(&table->line, "\tquestion\t");
         mmgr_line_decimal(&table->line, kernel->forms, 0u);
         mmgr_line_put(&table->line, "\t");
@@ -5956,7 +6064,7 @@ static unsigned int stick_kernel_filed(const StickSource *source, const Ruleset 
             ? 1u
             : 0u;
     platform_text_ended(&registers);
-    mmgr_line_put(&table->line, source->number.text);
+    mmgr_line_put(&table->line, name.text);
     mmgr_line_put(&table->line, "\tanswered\t");
     mmgr_line_decimal(&table->line, kernel->forms, 0u);
     mmgr_line_put(&table->line, "\t");
@@ -6042,12 +6150,46 @@ int program_main(int argc, char **argv)
     mmgr_line_put(&table.line, "number\tanswer\tforms\tinstructions\tnote\n");
     unsigned int answered = 0u;
     unsigned int unfiled = 0u;
+    unsigned char *const kernel_answered = (unsigned char *)platform_cell_cleared(
+        (s_source_count != 0u) ? s_source_count : 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (kernel_answered == NULL)
+    {
+        platform_text_ended(&table);
+        stick_noted("measuring_stick_engine: the pool cannot meet a mark for each kernel", "", "");
+        return 1;
+    }
     for (unsigned int at = 0u; at < s_source_count; at += 1u)
     {
         int answered_here = 0;
         unfiled += stick_kernel_filed(&s_sources[at], cu, sass, &s_machine, out, 1, &table, &answered_here);
         answered += answered_here ? 1u : 0u;
+        kernel_answered[at] = answered_here ? 1u : 0u;
     }
+    // Each answered kernel written again from each first register past 2, untraced, with its line in first.tsv. A
+    // kernel stops at the first register that it does not answer from, as where its registers pass register_last
+    PlatformText sets;
+    platform_text_begun(&sets, QRY_WRITER_RING_BYTES / 2ULL, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    mmgr_line_put(&sets.line, "number\tanswer\tforms\tinstructions\tnote\n");
+    for (unsigned int at = 0u; at < s_source_count; at += 1u)
+    {
+        int answered_here = kernel_answered[at];
+        for (s_stick_first = STICK_FIRST_REGISTER + 1u; answered_here && (s_stick_first < STICK_FREE_WORDS * 64u);
+             s_stick_first += 1u)
+        {
+            unfiled += stick_kernel_filed(&s_sources[at], cu, sass, &s_machine, out, 0, &sets, &answered_here);
+        }
+    }
+    s_stick_first = STICK_FIRST_REGISTER;
+    platform_cell_released(kernel_answered, platform_place_g_program_owner);
+    StickExpr sets_path;
+    STICK_SET(sets_path, out);
+    STICK_ADD(sets_path, "/first.tsv");
+    const char *const sets_bytes = platform_text_bytes(&sets);
+    unfiled += (mmgr_line_ok(&sets.line) && (sets_bytes != NULL) &&
+                qry_member_filed(sets_path.text, sets_bytes, platform_text_size(&sets)))
+                   ? 0u
+                   : 1u;
+    platform_text_ended(&sets);
     StickExpr table_path;
     STICK_SET(table_path, out);
     STICK_ADD(table_path, "/engine.tsv");

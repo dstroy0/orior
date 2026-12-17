@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pieces.c: the pieces. It reads a word, a run and the pieces of the listing of the vendor. It gives what a read
 // contains, and the reading and name of a piece. It composes the name and text of a form, and it stores a form
+#include "../../../../src/cu/transpiler/lstar/protocol/teacher/run_channel.h"
+#include "../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/sass_assemble.h"
 #include "../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/tables/read.h"
 #include "../../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -283,10 +285,12 @@ static void khw_name_composed(const KhwForm *form, char *written, size_t room)
     }
 }
 
-// 1 where `run` of `form` is a flag: one bit with no place, which the form's encoding contains and no operand prints
+// 1 where `run` of `form` is a flag: one bit with no place, or a qualifier run of any width. The form's encoding
+// contains it, and no operand prints it. The instruction set prints the qualifier of the encoding
 static int khw_flag(const KhwForm *form, unsigned int run)
 {
-    return (form->place[run] == SASS_RUN_NO_PLACE) && (form->first[run] == form->last[run]);
+    return (form->place[run] == SASS_RUN_NO_PLACE) &&
+           ((form->first[run] == form->last[run]) || (form->type[run] == KHW_TYPE_QUALIFIER));
 }
 
 // 1 where `run` of `form` prints no operand of its own. That is a flag, or a run where a run before it is at the same
@@ -327,18 +331,46 @@ static int khw_constant_later(const KhwForm *form, unsigned int run)
     return 0;
 }
 
-// the bank that the operand of the constant bank of `form` reads: the value of the second constant run. 0 where the
-// form has only one constant run, the bank in its encoding
+// The bank that the constant operand of `form` reads. It is the value of the next constant run at another place than
+// `first_run`. A run at the place of the first run is part of the offset. The bank is 0 where the form has no such run
 static unsigned long long khw_constant_bank(const KhwForm *form, unsigned int first_run)
 {
     for (unsigned int run = first_run + 1u; run < form->runs; run += 1u)
     {
-        if (form->type[run] == KHW_TYPE_CONSTANT)
+        const int offset_part =
+            (form->place[first_run] != SASS_RUN_NO_PLACE) && (form->place[run] == form->place[first_run]);
+        if ((form->type[run] == KHW_TYPE_CONSTANT) && !offset_part)
         {
             return khw_run_read(form->low, form->high, form->first[run], form->last[run]);
         }
     }
     return 0ULL;
+}
+
+// One parameter relation and the byte place, among the parameters of the launch, of the parameter that it answers
+typedef struct
+{
+    const char *relation;
+    unsigned int place;
+} KhwParameterPlace;
+
+// The frame relation answers the count. The wide relation answers the address of the cases, the first parameter
+static const KhwParameterPlace s_parameter_places[] = {{"frame.parameter", RUN_COUNT_PLACE}, {"wide.parameter", 0u}};
+
+// 1 where `relation` is a parameter relation, with the byte place of its parameter through `place`. Else 0
+static int khw_parameter_place(const char *relation, unsigned int *place)
+{
+    for (unsigned int at = 0u; at < (unsigned int)(sizeof(s_parameter_places) / sizeof(s_parameter_places[0]));
+         at += 1u)
+    {
+        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = relation, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                       .other = s_parameter_places[at].relation, .ci = EMBED_FALSE))
+        {
+            *place = s_parameter_places[at].place;
+            return 1;
+        }
+    }
+    return 0;
 }
 
 // the field of the instruction word that the .ksc of the part names the guard, as khw_guard_field_set gives it. A
@@ -428,7 +460,8 @@ static unsigned int khw_printed_runs(const KhwForm *form, unsigned int *order)
 //   - a predicate `P<n>`, or `PT` where it is every predicate.
 //   - an address `[R<n>.64]`.
 //   - a number `0x<n>`.
-//   - the operand of the constant bank, `c[0x<bank>][0x<offset>]`, which its offset run prints once.
+//   - the operand of the constant bank, `c[0x<bank>][0x<offset>]`, which its offset run prints once. A parameter
+//     relation prints `c[0x<bank>][0x<base>+0x<place>]`, with the byte place of the parameter that it answers.
 void khw_text_composed(const KhwForm *form, char *written, size_t room)
 {
     char name[KHW_NAME];
@@ -499,12 +532,31 @@ void khw_text_composed(const KhwForm *form, char *written, size_t room)
         }
         else if (form->type[run] == KHW_TYPE_CONSTANT)
         {
+            // The offset is the whole constant field that the run lies in, as the assembler writes it. A run outside
+            // that field reads as its own bits
+            unsigned long long offset = number;
+            (void)sass_constant_offset_read(form->low, form->high, form->first[run], form->last[run], &offset);
+            // A placed run of a parameter relation prints its offset as a base and the byte place of the parameter.
+            // An offset below that place reads no such parameter, and the form gets no text
+            unsigned int parameter = 0u;
+            const int split =
+                (form->place[run] != SASS_RUN_NO_PLACE) && khw_parameter_place(form->relation, &parameter);
+            if (split && (offset < (unsigned long long)parameter))
+            {
+                written[0] = '\0';
+                return;
+            }
             VerbaLinea formed_line_8 = mmgr_line_over(&written[at], room - at);
             mmgr_line_put(&formed_line_8, between);
             mmgr_line_put(&formed_line_8, "c[0x");
             mmgr_line_hex(&formed_line_8, khw_constant_bank(form, run), 1u);
             mmgr_line_put(&formed_line_8, "][0x");
-            mmgr_line_hex(&formed_line_8, number, 1u);
+            mmgr_line_hex(&formed_line_8, split ? (offset - (unsigned long long)parameter) : offset, 1u);
+            if (split)
+            {
+                mmgr_line_put(&formed_line_8, "+0x");
+                mmgr_line_hex(&formed_line_8, parameter, 1u);
+            }
             mmgr_line_put(&formed_line_8, "]");
             (void)mmgr_line_finish(&formed_line_8);
             at += (size_t)(int)formed_line_8.at;

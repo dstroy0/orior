@@ -17,10 +17,13 @@
 // --list. Thus one process, and one job of the part, carry every round.
 //
 //     orior_cubin_run <machine file> <layout> <code> <registers> <cases> <answers> <probe>
-//                     [<launches> [<threads> <blocks>]]
+//                     [<launches> [<threads> <blocks> [<shared bytes>]]]
+//
 //     orior_cubin_run <machine file> <layout> --list <list>      a line a question: <code> <registers> <cases>
 //                                                                <answers> <probe> [<launches>]
+//
 //     orior_cubin_run <machine file> <layout> --follow <list>    each round of the list
+//
 //     orior_cubin_run --dry <machine file> <layout> ...          either of the above, with the part taken out
 //
 // The carrier runs only where a writer of the run runs, the .qry that QRY names (qry_member.h). Every input named, the
@@ -193,7 +196,7 @@ static int cubin_run_inputs_loaded(void)
 static int cubin_run_list_carried(const char *kernel, unsigned long long pattern_size, const char *list_name,
                                   unsigned int *questions)
 {
-    const CubinRunShape unshaped = {CUBIN_RUN_THREADS, 1u};
+    const CubinRunShape unshaped = {CUBIN_RUN_THREADS, 1u, 0u};
     const unsigned long long list_began = cubin_run_host_now();
     const int list_read = cubin_run_list_read(list_name);
     s_clocks.input += cubin_run_host_now() - list_began;
@@ -532,7 +535,7 @@ int program_main(int count, char **words)
         followed ||
         ((count == 5) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[3], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                      .other = "--list", .ci = EMBED_FALSE)));
-    if (!listed && (count != 8) && (count != 9) && (count != 11))
+    if (!listed && (count != 8) && (count != 9) && (count != 11) && (count != 12))
     {
         {
             EngineNote engine_note;
@@ -540,7 +543,8 @@ int program_main(int count, char **words)
             mmgr_line_put(
                 &engine_note.line,
                 "orior_cubin_run <machine file> <layout> <code> <registers> <cases> <answers> <probe> [<launches> "
-                "[<threads> <blocks>]]\norior_cubin_run <machine file> <layout> --list|--follow <list>\n"
+                "[<threads> <blocks> [<shared bytes>]]]\norior_cubin_run <machine file> <layout> --list|--follow "
+                "<list>\n"
                 "orior_cubin_run [--dry [--full|--query|--gate-check|--diff-output-against-vendor]...] [--faulted "
                 "<path>] [--gated <file>] [--lessons <file>] [--standby <serial> <place>] <machine file> ...");
             mmgr_line_ch(&engine_note.line, '\n');
@@ -597,7 +601,7 @@ int program_main(int count, char **words)
     {
         cubin_run_clock_open(words[1]);
     }
-    const CubinRunShape unshaped = {CUBIN_RUN_THREADS, 1u};
+    const CubinRunShape unshaped = {CUBIN_RUN_THREADS, 1u, 0u};
     if (!listed)
     {
         const unsigned int place =
@@ -605,12 +609,17 @@ int program_main(int count, char **words)
         const unsigned int launches = (count >= 9) ? (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
                                                                               .src = words[8], .end = NULL, .base = 10)
                                                    : 0u;
-        const CubinRunShape shape = {(count == 11) ? (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
-                                                                              .src = words[9], .end = NULL, .base = 10)
-                                                   : CUBIN_RUN_THREADS,
-                                     (count == 11) ? (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
-                                                                              .src = words[10], .end = NULL, .base = 10)
-                                                   : 1u};
+        // a shape is its threads and its blocks, and the bytes of its shared region where a twelfth word names them
+        const int shaped = (count >= 11);
+        const CubinRunShape shape = {shaped ? (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
+                                                                       .src = words[9], .end = NULL, .base = 10)
+                                            : CUBIN_RUN_THREADS,
+                                     shaped ? (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
+                                                                       .src = words[10], .end = NULL, .base = 10)
+                                            : 1u,
+                                     (count == 12) ? (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
+                                                                              .src = words[11], .end = NULL, .base = 10)
+                                                   : 0u};
         unsigned long long query_key = 0ULL;
         unsigned long long cases_place = 0ULL;
         const QryRecord *const code = cubin_run_latest(words[3], &query_key);
@@ -618,7 +627,7 @@ int program_main(int count, char **words)
         const int carried = cubin_run_question(
             kernel, pattern_size, words[3], code, query_key,
             (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[4], .end = NULL, .base = 10),
-            cases, words[6], place, launches, (count == 11) ? shape : unshaped, count == 11);
+            cases, words[6], place, launches, shaped ? shape : unshaped, shaped);
         cubin_run_job_released();
         return (carried == 2) ? 2 : 0;
     }

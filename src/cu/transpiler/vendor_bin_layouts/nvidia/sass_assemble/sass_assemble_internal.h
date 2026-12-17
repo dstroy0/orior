@@ -69,6 +69,8 @@ typedef struct
 
 void sass_bits_write(unsigned long long *low, unsigned long long *high, unsigned int first, unsigned int bits,
                      unsigned long long value);
+unsigned long long sass_bits_read(unsigned long long low, unsigned long long high, unsigned int first,
+                                  unsigned int bits);
 unsigned long long sass_register_value(const char *text);
 unsigned long long sass_constant_value(const char *text, unsigned long long *bank);
 int sass_operand_value(const SassInstructionParts *parts, unsigned int place, unsigned long long address,

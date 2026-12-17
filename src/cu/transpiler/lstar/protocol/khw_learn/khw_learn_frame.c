@@ -324,3 +324,22 @@ int khw_frame_of(const RunQuestion *question, KhwAnswered *form)
     }
     return 0;
 }
+
+int khw_frame_relation_queried(unsigned long long low, unsigned long long high, KhwAnswered *form)
+{
+    form->low = low;
+    form->high = high;
+    khw_frame_cases_written();
+    khw_round_emptied();
+    const unsigned int nothing_at = khw_frame_pooled(s_unreached_low, s_unreached_high, s_frame_word, FRAME_CASES);
+    const unsigned int asked_at = khw_frame_pooled(low, high, s_frame_word, FRAME_CASES);
+    khw_round_carried();
+    int answered = 0;
+    if ((nothing_at < SCHEDULER_ROUND_MAX) && (asked_at < SCHEDULER_ROUND_MAX))
+    {
+        khw_frame_nothing_read(&s_pool[nothing_at]);
+        answered = khw_frame_of(&s_pool[asked_at], form);
+    }
+    khw_round_emptied();
+    return answered;
+}

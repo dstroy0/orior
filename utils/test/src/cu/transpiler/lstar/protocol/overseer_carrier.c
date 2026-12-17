@@ -12,6 +12,8 @@
 // - `pop`: the pop pops nothing and ends clean.
 // - `keyed`, with a round's list: the pop gives each question of its list the block of the gate's key rule as its
 //   answer (OVERSEER_CARRIER_KEYED). Then it ends clean (overseer_check).
+// - `reached`, with a round's list: the pop gives each question of its list the block of the gate's rule 6 as its
+//   answer (OVERSEER_CARRIER_REACHED). Then it ends clean (overseer_check).
 // - `panic`, with a round's list: the carrier gives one record of its start. It puts a panic on the line in place of
 //   the answer of the first question. Then it ends with code 3, as a carrier that lost its mind. The check that gives
 //   it a round holds that the channel carries nothing after it (scheduler_check).
@@ -60,7 +62,7 @@
 //
 //     overseer_carrier fault_address [--gated <name>] --list <list>
 //
-//     overseer_carrier keyed --list <list>
+//     overseer_carrier keyed|reached --list <list>
 //
 //     overseer_carrier follow [--gated <name>] --follow <list>
 //
@@ -202,13 +204,14 @@ static int overseer_carrier_gated(const char *mode, const char *list_name, const
     return (length != 0u) ? 1 : 0;
 }
 
-// The questions of the list `list_name` of the run, read by the `keyed` pop or the `clear` cross. Where `read_name` is
-// NULL, the call is the pop. It gives the answers of each question the block of the key rule (OVERSEER_CARRIER_KEYED).
-// Else the call is the cross. It gives one line for each question in the read list `read_name`: the stem of its
+// The questions of the list `list_name` of the run, read by the `keyed` or `reached` pop or the `clear` cross. Where
+// `read_name` is NULL, the call is the pop. It gives the answers of each question the block `blocked` of `blocked_size`
+// bytes. Else the call is the cross. It gives one line for each question in the read list `read_name`: the stem of its
 // answers, an operation and the encoding that it reads clear.
 //
 // The return is 0 where the call gave each, and 1 where it did not have the list or could not give one
-static int overseer_carrier_keyed(const char *list_name, const char *read_name)
+static int overseer_carrier_keyed(const char *list_name, const char *read_name, const char *blocked,
+                                  size_t blocked_size)
 {
     const unsigned char *list = NULL;
     unsigned long long size = 0ULL;
@@ -244,8 +247,7 @@ static int overseer_carrier_keyed(const char *list_name, const char *read_name)
         }
         if (read_name == NULL)
         {
-            if (qry_member_append(answers, OVERSEER_CARRIER_KEYED, sizeof(OVERSEER_CARRIER_KEYED) - 1u, QRY_ORDINARY) ==
-                0ULL)
+            if (qry_member_append(answers, blocked, blocked_size, QRY_ORDINARY) == 0ULL)
             {
                 return 1;
             }
@@ -666,7 +668,13 @@ int program_main(int count, char **words)
     }
     if (overseer_carrier_listed(count, words, "keyed"))
     {
-        return overseer_carrier_keyed(words[count - 1], NULL);
+        return overseer_carrier_keyed(words[count - 1], NULL, OVERSEER_CARRIER_KEYED,
+                                      sizeof(OVERSEER_CARRIER_KEYED) - 1u);
+    }
+    if (overseer_carrier_listed(count, words, "reached"))
+    {
+        return overseer_carrier_keyed(words[count - 1], NULL, OVERSEER_CARRIER_REACHED,
+                                      sizeof(OVERSEER_CARRIER_REACHED) - 1u);
     }
     if ((count >= 2) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[1], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                     .other = "pop", .ci = EMBED_FALSE)))
@@ -722,7 +730,7 @@ int program_main(int count, char **words)
             // the empty gated list and no refusals before the read list
             return ((run == NULL) || (count < 6) || (qry_member_append(words[3], "", 0ULL, QRY_ORDINARY) == 0ULL) ||
                     (qry_member_append(words[4], "", 0ULL, QRY_ORDINARY) == 0ULL) ||
-                    (overseer_carrier_keyed(words[1], words[5]) != 0))
+                    (overseer_carrier_keyed(words[1], words[5], NULL, 0u) != 0))
                        ? 2
                        : 0;
         }

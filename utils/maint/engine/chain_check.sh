@@ -47,6 +47,8 @@
 #   - `halted_round_check` holds the fields of a frame form on a carrier that halts the run. The carrier halts once
 #     before the turns and once before the register rounds, each in a run of its own. The form keeps the phase and
 #     the runs that the rounds before the halt left.
+#   - `stale_check` holds a form of a ruleset filled from its arguments and the fixed registers, and the texts of a
+#     stale question composed from the forms.
 #   - `tables_funnel_check` holds the vendor's tables read off a capture of its disassembler. These are the records,
 #     the archive's LZ4 blocks unpacked with one window, and the latencies gathered from the copies.
 #   - `tables_read_check` holds the vendor's instruction set read: the classes, their opcodes and fields, the fields
@@ -56,6 +58,10 @@
 #     have.
 #   - `naming_check` holds the vendor's writer's texts on forms written by hand. These are the name by relation, the
 #     mark on a take form's second word, and a flag bit that prints nothing. Last is the guard before the operation.
+#   - `assemble_check` holds a text assembled against learned forms. A register goes into a run only where every bit
+#     of its number fits the run.
+#   - `container_check` holds the container of the carrier's launches. Its parameter bank ends past the shared region
+#     at 0x178, and its code section holds the registers and the exits of interface_ask.
 #   - `cubin_listing_check` holds the cut of a cubin's listing into each kernel's, as the vendor prints a kernel's code
 #     read alone. That is its instruction lines, each label put as its offset, and a branch note put as one space.
 #   - `kdm_check` holds the .kdm's reader and writer and the block rule to what their users read of them. The section
@@ -119,7 +125,7 @@ CHAIN_INTEGERS=("${EXACT_TYPES_ARITHMETIC[@]}")
 # the run channel, the overseer and the interface, which the checks of a round link. The run channel reads a probe's
 # schedule through the vendor's tables, as the carrier does
 CHAIN_ROUND=("$PROTOCOL"/teacher/run_channel/*.c "$PROTOCOL"/overseer/*.c "$INTERFACE/lstar_interface.c"
-    "${PLATFORM_PROBE[@]}" "$INTERFACE/interface_names.c" "$NVIDIA/cubin_safe/constant.c" "$NVIDIA/tables/nvidia_read.c"
+    "${PLATFORM_PROBE[@]}" "$INTERFACE/interface_names.c" "$NVIDIA/cubin_safe/constant.c" "$NVIDIA/tables/nvidia_read.c" "$NVIDIA/tables/choices.c"
     "$NVIDIA/tables/nvidia_print.c" "$NVIDIA/sass_machine/schedule.c")
 # the teacher's sources but its program, khw_learn.c, which the relation's check and the frame round's check link
 TEACHER=()
@@ -176,31 +182,38 @@ chain_programs()
     chain_program frame_round_check "$CHECKS/lstar/parser/frame_round_check.c" "${CHAIN_TEACHER[@]}" "${CHAIN_FORMATS[@]}"
     chain_program halted_round_check "$CHECKS/lstar/parser/halted_round_check.c" "${CHAIN_TEACHER[@]}" \
         "${CHAIN_FORMATS[@]}"
+    chain_program stale_check "$CHECKS/lstar/parser/stale_check.c" "${CHAIN_TEACHER[@]}" "${CHAIN_FORMATS[@]}"
     chain_program machine_kept_check "$CHECKS/lstar/parser/machine_kept_check.c" \
         "$TOP/includes/file_defs/khw/khw_write/machine_kept.c" "${CHAIN_FORMATS[@]}"
     chain_program tables_funnel_check "$CHECKS/vendor_bin_layouts/nvidia/tables_funnel_check.c" "$NVIDIA/tables/funnel.c" \
         "$TOP/includes/parsers/line_read.c" "${CHAIN_BASE[@]}"
-    chain_program tables_read_check "$CHECKS/vendor_bin_layouts/nvidia/tables_read_check.c" "$NVIDIA/tables/nvidia_read.c" \
+    chain_program tables_read_check "$CHECKS/vendor_bin_layouts/nvidia/tables_read_check.c" "$NVIDIA/tables/nvidia_read.c" "$NVIDIA/tables/choices.c" \
         "$NVIDIA/tables/seed.c" "$TOP/includes/parsers/line_read.c" "${CHAIN_BASE[@]}"
     chain_program constant_check "$CHECKS/vendor_bin_layouts/nvidia/constant_check.c" "$NVIDIA/cubin_safe/constant.c" \
-        "$NVIDIA/tables/nvidia_read.c" "$NVIDIA/tables/nvidia_print.c" "$TOP/includes/parsers/line_read.c" "$TOP/includes/file_defs/qry/writer/qry_member.c" \
+        "$NVIDIA/tables/nvidia_read.c" "$NVIDIA/tables/choices.c" "$NVIDIA/tables/nvidia_print.c" "$TOP/includes/parsers/line_read.c" "$TOP/includes/file_defs/qry/writer/qry_member.c" \
         "${PLATFORM_QRY_RUN[@]}" "$TOP/includes/file_defs/qry/qry_read.c" "${CHAIN_BASE[@]}"
     chain_program naming_check "$CHECKS/vendor_bin_layouts/nvidia/naming_check.c" \
         "$TOP/includes/file_defs/khw/khw_machine_write/pieces.c" "$TOP/includes/file_defs/khw/khw_machine_write/kernel.c" \
-        "$TOP/includes/file_defs/khw/khw_machine_write/opening.c" "$NVIDIA/tables/nvidia_read.c" \
+        "$TOP/includes/file_defs/khw/khw_machine_write/opening.c" "$NVIDIA/tables/nvidia_read.c" "$NVIDIA/tables/choices.c" \
         "$NVIDIA"/sass_machine/*.c "$NVIDIA"/sass_assemble/*.c "$NVIDIA/cubin_write.c" "$LAYOUTS/container_write.c" \
         "$LAYOUTS/container_pattern.c" "$LAYOUTS/container_layout.c" "${CHAIN_FORMATS[@]}"
+    chain_program assemble_check "$CHECKS/vendor_bin_layouts/nvidia/assemble_check.c" "$NVIDIA"/sass_machine/*.c \
+        "$NVIDIA"/sass_assemble/*.c "$NVIDIA/tables/nvidia_read.c" "$NVIDIA/tables/choices.c" "${CHAIN_FORMATS[@]}"
+    chain_program container_check "$CHECKS/vendor_bin_layouts/nvidia/container_check.c" "$NVIDIA/cubin_write.c" \
+        "$LAYOUTS/container_write.c" "$LAYOUTS/container_pattern.c" "$LAYOUTS/container_layout.c" "${CHAIN_FORMATS[@]}"
     chain_program cubin_listing_check "$CHECKS/vendor_bin_layouts/nvidia/cubin_listing_check.c" \
         "$NVIDIA/cubin_listing/cut.c" "${CHAIN_BASE[@]}"
     chain_program gate_lists_check "$CHECKS/vendor_bin_layouts/nvidia/gate_lists_check.c" \
         "$NVIDIA/cubin_safe/verdicts.c" "$TOP/includes/parsers/line_read.c" "${CHAIN_BASE[@]}"
     chain_program address_check "$CHECKS/vendor_bin_layouts/nvidia/address_check.c" \
-        "$NVIDIA/measuring_stick_query/kernel_read.c" "$NVIDIA/measuring_stick_query/listing.c" \
-        "$NVIDIA/cubin_safe/constant.c" "$NVIDIA/tables/nvidia_read.c" "$NVIDIA/tables/nvidia_print.c" \
+        "$NVIDIA/measuring_stick_query/kernel_read.c" "$NVIDIA/measuring_stick_query/access.c" "$NVIDIA/measuring_stick_query/composed.c" \
+        "$NVIDIA/measuring_stick_query/frames.c" \
+        "$NVIDIA/measuring_stick_query/listing.c" \
+        "$NVIDIA/cubin_safe/constant.c" "$NVIDIA/tables/nvidia_read.c" "$NVIDIA/tables/choices.c" "$NVIDIA/tables/nvidia_print.c" \
         "$TOP/includes/parsers/line_read.c" "$TOP/includes/file_defs/qry/writer/qry_member.c" "${PLATFORM_QRY_RUN[@]}" \
         "$TOP/includes/file_defs/qry/qry_read.c" "${CHAIN_BASE[@]}"
     chain_program seeds_check "$CHECKS/vendor_bin_layouts/nvidia/seeds_check.c" \
-        "$NVIDIA/sass_listing_seeds/memory_operands.c" "${CHAIN_BASE[@]}"
+        "$NVIDIA/sass_listing_seeds/memory_operands.c" "$NVIDIA/sass_listing_seeds/qualifiers.c" "${CHAIN_BASE[@]}"
     local format
     for format in kqr who ksc krf kdm; do
         chain_program "${format}_check" "$TOP/utils/test/src/cu/types/file_defs/$format/${format}_check.c" "${CHAIN_FORMATS[@]}"
@@ -326,11 +339,14 @@ fi
 "$OUT/standing_check" || exit 1
 "$OUT/machine_kept_check" || exit 1
 "$OUT/relation_check" "$TOP/src/cu/transpiler/lstar/protocol/table/sm_86.khw" || exit 1
+"$OUT/stale_check" || exit 1
 "$OUT/tables_funnel_check" || exit 1
 "$OUT/tables_read_check" || exit 1
 "$OUT/constant_check" || exit 1
 "$OUT/record_identity_check" || exit 1
 "$OUT/naming_check" "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/mnemonic_nvidia.tsv" || exit 1
+"$OUT/assemble_check" || exit 1
+"$OUT/container_check" "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/elf64_nvidia.tsv" || exit 1
 "$OUT/cubin_listing_check" || exit 1
 "$OUT/address_check" || exit 1
 "$OUT/seeds_check" || exit 1

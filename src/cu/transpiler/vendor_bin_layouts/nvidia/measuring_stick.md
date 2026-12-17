@@ -1,19 +1,24 @@
 # The measuring stick: nvcc's listing, the answer key
 
-Written by `imp protocol stick` whole on every run. Each kernel of the measuring stick (measuring_stick.py), every function of the CUDA language in a kernel of its own, is compiled by nvcc for sm_86 and read here. What the engine builds for each function is checked against it, a kernel at parity where the engine's code uses the same operations as nvcc's, each as many times.
+Written by `imp protocol stick` whole on every run. Each kernel of the measuring stick (measuring_stick.py), every function of the CUDA language in a kernel of its own, is compiled by nvcc for sm_86 and read here. What the engine builds for each function is compared against it, a kernel at parity where the engine's code uses the same operations as nvcc's, each as many times.
 
 - kernels: 1016
 - instructions: 55072
-- operations nvcc writes over the stick: 326, of which sass.krs writes 8
+- operations nvcc writes over the stick: 326, of which sass.krs writes 10
 
-- kernels the engine answers: 0, of which at parity with nvcc: 0; kernels that put a question: 1016
-- the engine's instructions: 0 in its lanes' text, 0 read back by nvdisasm, 0 of them the operation the text wrote
+- kernels the engine answers: 4, of which at parity with nvcc: 0; kernels that put a question: 1012
+- the engine's instructions: 76 in its lanes' text, 76 read back by nvdisasm, 40 of them the operation the text wrote
 
 ## The engine against nvcc
 
 Each kernel the engine answers: its record steps, nvcc's instructions and the engine's as nvdisasm reads them back, and the operations only one of the two writes, each by how many more times it writes it.
 
-The engine answers no kernel.
+| kernel | function | steps | nvcc | engine | only nvcc | only the engine |
+|---|---|---|---|---|---|---|
+| 0272 | `long long +a` | 21 | 15 | 19 | BRA 1, IMAD 1, SHF.L.U32 1, ULDC.64 1 | IADD3 2, IMAD.U32 2, LDC.64 2, MOV 2 |
+| 0273 | `unsigned long long +a` | 21 | 15 | 19 | BRA 1, IMAD 1, SHF.L.U32 1, ULDC.64 1 | IADD3 2, IMAD.U32 2, LDC.64 2, MOV 2 |
+| 0411 | `(unsigned long long)(long long)` | 21 | 15 | 19 | BRA 1, IMAD 1, SHF.L.U32 1, ULDC.64 1 | IADD3 2, IMAD.U32 2, LDC.64 2, MOV 2 |
+| 0421 | `(long long)(unsigned long long)` | 21 | 15 | 19 | BRA 1, IMAD 1, SHF.L.U32 1, ULDC.64 1 | IADD3 2, IMAD.U32 2, LDC.64 2, MOV 2 |
 
 ## The questions the engine puts
 
@@ -21,7 +26,338 @@ Each kernel the engine does not answer, by the question it puts.
 
 | question | kernels | first kernel |
 |---|---|---|
-| a name nothing here types: blockDim.x | 1016 | 0000 |
+| a value of type float | 207 | 0008 |
+| a value of type double | 191 | 0009 |
+| no reading of (unsignedlonglong)r through cu.krs | 20 | 0005 |
+| no reading of (unsignedlonglong)(longlong)(int)r through cu.krs | 18 | 0004 |
+| no reading of (r^v1) through cu.krs | 10 | 1006 |
+| no reading of (signedchar)a@word through cu.krs | 10 | 0266 |
+| no reading of (unsignedchar)a@word through cu.krs | 10 | 0267 |
+| no reading of (a&b) through cu.krs | 8 | 0052 |
+| no reading of (a^b) through cu.krs | 8 | 0068 |
+| no reading of (a\|b) through cu.krs | 8 | 0060 |
+| no reading of (short)a@word through cu.krs | 8 | 0268 |
+| no reading of (unsignedshort)a@word through cu.krs | 8 | 0269 |
+| no reading of (unsignedlonglong)((((a!=(unsignedlonglong)0u)))?1u:0u) through cu.krs | 6 | 0340 |
+| a call or an element nothing here types: atomicMax | 4 | 0869 |
+| a call or an element nothing here types: atomicMin | 4 | 0865 |
+| a call or an element nothing here types: max | 4 | 0534 |
+| a call or an element nothing here types: min | 4 | 0530 |
+| a statement nothing here reads: int r; | 4 | 0456 |
+| no reading of ((((c!=(unsignedlonglong)0u)))?a:b) through cu.krs | 4 | 0449 |
+| no reading of (((a!=b))?a:b) through cu.krs | 4 | 0916 |
+| no reading of (((a==b))?a:b) through cu.krs | 4 | 0913 |
+| no reading of (a%b) through cu.krs | 4 | 0045 |
+| no reading of (a*b) through cu.krs | 4 | 0026 |
+| no reading of (a+b) through cu.krs | 4 | 0006 |
+| no reading of (a-b) through cu.krs | 4 | 0016 |
+| no reading of (a/b) through cu.krs | 4 | 0035 |
+| no reading of (a<<b) through cu.krs | 4 | 0078 |
+| no reading of (stick_retained_0+(unsignedlonglong)1u) through cu.krs | 4 | 0300 |
+| no reading of (stick_retained_0-(unsignedlonglong)1u) through cu.krs | 4 | 0320 |
+| no reading of (unsignedlonglong)(((((a!=b)&&(c!=0u))))?1u:0u) through cu.krs | 4 | 0917 |
+| no reading of (unsignedlonglong)(((((a!=b)\|\|(c!=0u))))?1u:0u) through cu.krs | 4 | 0918 |
+| no reading of (unsignedlonglong)(((((a==b)&&(c!=0u))))?1u:0u) through cu.krs | 4 | 0914 |
+| no reading of (unsignedlonglong)(((((a==b)\|\|(c!=0u))))?1u:0u) through cu.krs | 4 | 0915 |
+| no reading of (unsignedlonglong)((((a!=0u)))?1u:0u) through cu.krs | 4 | 0384 |
+| no reading of (unsignedlonglong)((((a!=b)))?1u:0u) through cu.krs | 4 | 0102 |
+| no reading of (unsignedlonglong)((((a==(unsignedlonglong)0u)))?1u:0u) through cu.krs | 4 | 0290 |
+| no reading of (unsignedlonglong)((((a==0u)))?1u:0u) through cu.krs | 4 | 0288 |
+| no reading of (unsignedlonglong)((((a==b)))?1u:0u) through cu.krs | 4 | 0092 |
+| no reading of (~a) through cu.krs | 4 | 0280 |
+| a call or an element nothing here types: atomicAdd | 3 | 0854 |
+| a call or an element nothing here types: atomicAnd | 3 | 0878 |
+| a call or an element nothing here types: atomicCAS | 3 | 0875 |
+| a call or an element nothing here types: atomicExch | 3 | 0861 |
+| a call or an element nothing here types: atomicOr | 3 | 0881 |
+| a call or an element nothing here types: atomicXor | 3 | 0884 |
+| a call or an element nothing here types: atomicSub | 2 | 0859 |
+| a name nothing here types: const | 2 | 0485 |
+| a statement nothing here reads: double o1[4] = {(double)in[(4u * thread) + 0u], (double)in[(4u * thread) + 1u], (double)in[(4u * thread) + 2u], (double)in[(4u * thread) + 3u]} | 2 | 0841 |
+| a statement nothing here reads: float o1[4] = {(float)in[(4u * thread) + 0u], (float)in[(4u * thread) + 1u], (float)in[(4u * thread) + 2u], (float)in[(4u * thread) + 3u]} | 2 | 0818 |
+| no reading of ((((a!=(unsignedlonglong)0u)))?1u:0u) through cu.krs | 2 | 0338 |
+| no reading of (((a<=b))?a:b) through cu.krs | 2 | 0948 |
+| no reading of (((a<b))?a:b) through cu.krs | 2 | 0942 |
+| no reading of (((a>=b))?a:b) through cu.krs | 2 | 0951 |
+| no reading of (((a>b))?a:b) through cu.krs | 2 | 0945 |
+| no reading of ((int)a%(int)b) through cu.krs | 2 | 0044 |
+| no reading of ((int)a/(int)b) through cu.krs | 2 | 0034 |
+| no reading of ((int)a>>b) through cu.krs | 2 | 0084 |
+| no reading of ((longlong)a%(longlong)b) through cu.krs | 2 | 0046 |
+| no reading of ((longlong)a/(longlong)b) through cu.krs | 2 | 0036 |
+| no reading of ((longlong)a>>b) through cu.krs | 2 | 0086 |
+| no reading of ((unsignedlonglong)0u-a) through cu.krs | 2 | 0262 |
+| no reading of (a>>b) through cu.krs | 2 | 0087 |
+| no reading of (short)((int)(short)a@word%(int)(short)b@word) through cu.krs | 2 | 0042 |
+| no reading of (short)((int)(short)a@word/(int)(short)b@word) through cu.krs | 2 | 0032 |
+| no reading of (short)((int)(short)a@word>>(short)b@word) through cu.krs | 2 | 0082 |
+| no reading of (short)(a@word&b@word) through cu.krs | 2 | 0050 |
+| no reading of (short)(a@word*b@word) through cu.krs | 2 | 0022 |
+| no reading of (short)(a@word+b@word) through cu.krs | 2 | 0002 |
+| no reading of (short)(a@word-b@word) through cu.krs | 2 | 0012 |
+| no reading of (short)(a@word<<(short)b@word) through cu.krs | 2 | 0074 |
+| no reading of (short)(a@word^b@word) through cu.krs | 2 | 0066 |
+| no reading of (short)(a@word\|b@word) through cu.krs | 2 | 0058 |
+| no reading of (short)(unsignedint)a through cu.krs | 2 | 0407 |
+| no reading of (short)a through cu.krs | 2 | 0387 |
+| no reading of (signedchar)((int)(signedchar)a@word%(int)(signedchar)b@word) through cu.krs | 2 | 0040 |
+| no reading of (signedchar)((int)(signedchar)a@word/(int)(signedchar)b@word) through cu.krs | 2 | 0030 |
+| no reading of (signedchar)((int)(signedchar)a@word>>(signedchar)b@word) through cu.krs | 2 | 0080 |
+| no reading of (signedchar)(a@word&b@word) through cu.krs | 2 | 0048 |
+| no reading of (signedchar)(a@word*b@word) through cu.krs | 2 | 0020 |
+| no reading of (signedchar)(a@word+b@word) through cu.krs | 2 | 0000 |
+| no reading of (signedchar)(a@word-b@word) through cu.krs | 2 | 0010 |
+| no reading of (signedchar)(a@word<<(signedchar)b@word) through cu.krs | 2 | 0072 |
+| no reading of (signedchar)(a@word^b@word) through cu.krs | 2 | 0064 |
+| no reading of (signedchar)(a@word\|b@word) through cu.krs | 2 | 0056 |
+| no reading of (signedchar)(unsignedint)a through cu.krs | 2 | 0405 |
+| no reading of (signedchar)a through cu.krs | 2 | 0385 |
+| no reading of (unsignedchar)((unsignedchar)a@word%(unsignedchar)b@word) through cu.krs | 2 | 0041 |
+| no reading of (unsignedchar)((unsignedchar)a@word/(unsignedchar)b@word) through cu.krs | 2 | 0031 |
+| no reading of (unsignedchar)((unsignedchar)a@word>>(unsignedchar)b@word) through cu.krs | 2 | 0081 |
+| no reading of (unsignedchar)(a@word&b@word) through cu.krs | 2 | 0049 |
+| no reading of (unsignedchar)(a@word*b@word) through cu.krs | 2 | 0021 |
+| no reading of (unsignedchar)(a@word+b@word) through cu.krs | 2 | 0001 |
+| no reading of (unsignedchar)(a@word-b@word) through cu.krs | 2 | 0011 |
+| no reading of (unsignedchar)(a@word<<(unsignedchar)b@word) through cu.krs | 2 | 0073 |
+| no reading of (unsignedchar)(a@word^b@word) through cu.krs | 2 | 0065 |
+| no reading of (unsignedchar)(a@word\|b@word) through cu.krs | 2 | 0057 |
+| no reading of (unsignedchar)(unsignedint)a through cu.krs | 2 | 0406 |
+| no reading of (unsignedchar)a through cu.krs | 2 | 0386 |
+| no reading of (unsignedlonglong)(((((a!=(unsignedlonglong)0u)&&(b!=(unsignedlonglong)0u))))?1u:0u) through cu.krs | 2 | 0154 |
+| no reading of (unsignedlonglong)(((((a!=(unsignedlonglong)0u)&&(c!=0u))))?1u:0u) through cu.krs | 2 | 0978 |
+| no reading of (unsignedlonglong)(((((a!=(unsignedlonglong)0u)\|\|(b!=(unsignedlonglong)0u))))?1u:0u) through cu.krs | 2 | 0164 |
+| no reading of (unsignedlonglong)(((((a!=(unsignedlonglong)0u)\|\|(c!=0u))))?1u:0u) through cu.krs | 2 | 0979 |
+| no reading of (unsignedlonglong)(((((a!=0u)&&(b!=0u))))?1u:0u) through cu.krs | 2 | 0152 |
+| no reading of (unsignedlonglong)(((((a!=0u)&&(c!=0u))))?1u:0u) through cu.krs | 2 | 0933 |
+| no reading of (unsignedlonglong)(((((a!=0u)\|\|(b!=0u))))?1u:0u) through cu.krs | 2 | 0162 |
+| no reading of (unsignedlonglong)(((((a!=0u)\|\|(c!=0u))))?1u:0u) through cu.krs | 2 | 0934 |
+| no reading of (unsignedlonglong)(((((a<=b)&&(c!=0u))))?1u:0u) through cu.krs | 2 | 0949 |
+| no reading of (unsignedlonglong)(((((a<=b)\|\|(c!=0u))))?1u:0u) through cu.krs | 2 | 0950 |
+| no reading of (unsignedlonglong)(((((a<b)&&(c!=0u))))?1u:0u) through cu.krs | 2 | 0943 |
+| no reading of (unsignedlonglong)(((((a<b)\|\|(c!=0u))))?1u:0u) through cu.krs | 2 | 0944 |
+| no reading of (unsignedlonglong)(((((a>=b)&&(c!=0u))))?1u:0u) through cu.krs | 2 | 0952 |
+| no reading of (unsignedlonglong)(((((a>=b)\|\|(c!=0u))))?1u:0u) through cu.krs | 2 | 0953 |
+| no reading of (unsignedlonglong)(((((a>b)&&(c!=0u))))?1u:0u) through cu.krs | 2 | 0946 |
+| no reading of (unsignedlonglong)(((((a>b)\|\|(c!=0u))))?1u:0u) through cu.krs | 2 | 0947 |
+| no reading of (unsignedlonglong)((((a<=b)))?1u:0u) through cu.krs | 2 | 0133 |
+| no reading of (unsignedlonglong)((((a<b)))?1u:0u) through cu.krs | 2 | 0113 |
+| no reading of (unsignedlonglong)((((a>=b)))?1u:0u) through cu.krs | 2 | 0143 |
+| no reading of (unsignedlonglong)((((a>b)))?1u:0u) through cu.krs | 2 | 0123 |
+| no reading of (unsignedlonglong)(longlong)(int)(short)a@word through cu.krs | 2 | 0370 |
+| no reading of (unsignedlonglong)(longlong)(int)(signedchar)a@word through cu.krs | 2 | 0350 |
+| no reading of (unsignedlonglong)(longlong)(int)a through cu.krs | 2 | 0390 |
+| no reading of (unsignedlonglong)(unsignedchar)a@word through cu.krs | 2 | 0360 |
+| no reading of (unsignedlonglong)(unsignedshort)a@word through cu.krs | 2 | 0380 |
+| no reading of (unsignedlonglong)a through cu.krs | 2 | 0400 |
+| no reading of (unsignedshort)((unsignedshort)a@word%(unsignedshort)b@word) through cu.krs | 2 | 0043 |
+| no reading of (unsignedshort)((unsignedshort)a@word/(unsignedshort)b@word) through cu.krs | 2 | 0033 |
+| no reading of (unsignedshort)((unsignedshort)a@word>>(unsignedshort)b@word) through cu.krs | 2 | 0083 |
+| no reading of (unsignedshort)(a@word&b@word) through cu.krs | 2 | 0051 |
+| no reading of (unsignedshort)(a@word*b@word) through cu.krs | 2 | 0023 |
+| no reading of (unsignedshort)(a@word+b@word) through cu.krs | 2 | 0003 |
+| no reading of (unsignedshort)(a@word-b@word) through cu.krs | 2 | 0013 |
+| no reading of (unsignedshort)(a@word<<(unsignedshort)b@word) through cu.krs | 2 | 0075 |
+| no reading of (unsignedshort)(a@word^b@word) through cu.krs | 2 | 0067 |
+| no reading of (unsignedshort)(a@word\|b@word) through cu.krs | 2 | 0059 |
+| no reading of (unsignedshort)(unsignedint)a through cu.krs | 2 | 0408 |
+| no reading of (unsignedshort)a through cu.krs | 2 | 0388 |
+| a call or an element nothing here types: __activemask | 1 | 0890 |
+| a call or an element nothing here types: __all_sync | 1 | 0887 |
+| a call or an element nothing here types: __any_sync | 1 | 0888 |
+| a call or an element nothing here types: __ballot_sync | 1 | 0889 |
+| a call or an element nothing here types: __brev | 1 | 0504 |
+| a call or an element nothing here types: __brevll | 1 | 0505 |
+| a call or an element nothing here types: __byte_perm | 1 | 0506 |
+| a call or an element nothing here types: __clz | 1 | 0507 |
+| a call or an element nothing here types: __clzll | 1 | 0508 |
+| a call or an element nothing here types: __ffs | 1 | 0509 |
+| a call or an element nothing here types: __ffsll | 1 | 0510 |
+| a call or an element nothing here types: __fns | 1 | 0511 |
+| a call or an element nothing here types: __funnelshift_l | 1 | 0512 |
+| a call or an element nothing here types: __funnelshift_lc | 1 | 0513 |
+| a call or an element nothing here types: __funnelshift_r | 1 | 0514 |
+| a call or an element nothing here types: __funnelshift_rc | 1 | 0515 |
+| a call or an element nothing here types: __hadd | 1 | 0516 |
+| a call or an element nothing here types: __ldg | 1 | 0478 |
+| a call or an element nothing here types: __match_any_sync | 1 | 0891 |
+| a call or an element nothing here types: __mul24 | 1 | 0517 |
+| a call or an element nothing here types: __mul64hi | 1 | 0518 |
+| a call or an element nothing here types: __mulhi | 1 | 0519 |
+| a call or an element nothing here types: __popc | 1 | 0520 |
+| a call or an element nothing here types: __popcll | 1 | 0521 |
+| a call or an element nothing here types: __reduce_add_sync | 1 | 0893 |
+| a call or an element nothing here types: __reduce_and_sync | 1 | 0896 |
+| a call or an element nothing here types: __reduce_max_sync | 1 | 0895 |
+| a call or an element nothing here types: __reduce_min_sync | 1 | 0894 |
+| a call or an element nothing here types: __reduce_or_sync | 1 | 0897 |
+| a call or an element nothing here types: __reduce_xor_sync | 1 | 0898 |
+| a call or an element nothing here types: __rhadd | 1 | 0522 |
+| a call or an element nothing here types: __sad | 1 | 0523 |
+| a call or an element nothing here types: __shfl_down_sync | 1 | 0901 |
+| a call or an element nothing here types: __shfl_sync | 1 | 0899 |
+| a call or an element nothing here types: __shfl_up_sync | 1 | 0900 |
+| a call or an element nothing here types: __shfl_xor_sync | 1 | 0902 |
+| a call or an element nothing here types: __syncthreads_and | 1 | 0906 |
+| a call or an element nothing here types: __syncthreads_count | 1 | 0905 |
+| a call or an element nothing here types: __syncthreads_or | 1 | 0907 |
+| a call or an element nothing here types: __uhadd | 1 | 0524 |
+| a call or an element nothing here types: __umul24 | 1 | 0525 |
+| a call or an element nothing here types: __umul64hi | 1 | 0526 |
+| a call or an element nothing here types: __umulhi | 1 | 0527 |
+| a call or an element nothing here types: __urhadd | 1 | 0528 |
+| a call or an element nothing here types: __usad | 1 | 0529 |
+| a call or an element nothing here types: `*` | 1 | 0479 |
+| a call or an element nothing here types: abs | 1 | 0538 |
+| a call or an element nothing here types: atomicDec | 1 | 0874 |
+| a call or an element nothing here types: atomicInc | 1 | 0873 |
+| a call or an element nothing here types: clock | 1 | 0911 |
+| a call or an element nothing here types: clock64 | 1 | 0912 |
+| a call or an element nothing here types: llabs | 1 | 0540 |
+| a call or an element nothing here types: measuring_stick_constant | 1 | 0477 |
+| a call or an element nothing here types: measuring_stick_forceinline | 1 | 0501 |
+| a call or an element nothing here types: measuring_stick_noinline | 1 | 0500 |
+| a call or an element nothing here types: measuring_stick_recursive | 1 | 0502 |
+| a name nothing here types: blockDim.x | 1 | 0493 |
+| a name nothing here types: blockDim.y | 1 | 0494 |
+| a name nothing here types: blockDim.z | 1 | 0495 |
+| a name nothing here types: blockIdx.x | 1 | 0490 |
+| a name nothing here types: blockIdx.y | 1 | 0491 |
+| a name nothing here types: blockIdx.z | 1 | 0492 |
+| a name nothing here types: gridDim.x | 1 | 0496 |
+| a name nothing here types: gridDim.y | 1 | 0497 |
+| a name nothing here types: gridDim.z | 1 | 0498 |
+| a name nothing here types: threadIdx.x | 1 | 0487 |
+| a name nothing here types: threadIdx.y | 1 | 0488 |
+| a name nothing here types: threadIdx.z | 1 | 0489 |
+| a name nothing here types: warpSize | 1 | 0499 |
+| a statement nothing here reads: __shared__ int s[256]; | 1 | 0474 |
+| a statement nothing here reads: __syncthreads(); | 1 | 0904 |
+| a statement nothing here reads: __syncwarp(); | 1 | 0903 |
+| a statement nothing here reads: __threadfence(); | 1 | 0908 |
+| a statement nothing here reads: __threadfence_block(); | 1 | 0909 |
+| a statement nothing here reads: __threadfence_system(); | 1 | 0910 |
+| a statement nothing here reads: again: r += a; | 1 | 0469 |
+| a statement nothing here reads: const unsigned long long *p = in + (4u * thread); | 1 | 0480 |
+| a statement nothing here reads: do { r += a; i++; } | 1 | 0464 |
+| a statement nothing here reads: extern __shared__ int d[]; | 1 | 0475 |
+| a statement nothing here reads: for (int i = 0; i < 8; i++) { r += a >> i; } | 1 | 0462 |
+| a statement nothing here reads: for (int i = 0; i < b; i++) { for (int j = 0; j < a; j++) { r += i * j; } } | 1 | 0467 |
+| a statement nothing here reads: for (int i = 0; i < b; i++) { if ((i & 1) != 0) { continue; } r += i; } | 1 | 0466 |
+| a statement nothing here reads: for (int i = 0; i < b; i++) { if (r > a) { break; } r += i; } | 1 | 0465 |
+| a statement nothing here reads: for (int i = 0; i < b; i++) { r += a; } | 1 | 0461 |
+| a statement nothing here reads: if (b > 0) { goto skip; } | 1 | 0468 |
+| a statement nothing here reads: int (*f)(int, int) = ((b & 1) != 0) ? measuring_stick_noinline : measuring_stick_other; | 1 | 0503 |
+| a statement nothing here reads: int g[4][4]; | 1 | 0481 |
+| a statement nothing here reads: int l[16]; | 1 | 0476 |
+| a statement nothing here reads: int p; | 1 | 0892 |
+| a statement nothing here reads: struct { int x; int y; } | 1 | 0483 |
+| a statement nothing here reads: struct { int x; short y; char z; } | 1 | 0482 |
+| a statement nothing here reads: switch (b & 3) { case 0: r += a; case 1: r += 1; case 2: r += 2; break; default: r = a; } | 1 | 0460 |
+| a statement nothing here reads: union { float f; int i; } | 1 | 0484 |
+| a statement nothing here reads: while (i < b) { r ^= a + i; i++; } | 1 | 0463 |
+| a statement nothing here reads: while (r > 1) { r = ((r & 1) != 0) ? ((3 * r) + 1) : (r / 2); if (r == b) { break; } } | 1 | 0473 |
+| a value of type long | 1 | 0539 |
+| no reading of ((((a!=0u)&&((int)((int)b/(int)a)>(int)1u)))?1u:0u) through cu.krs | 1 | 0472 |
+| no reading of ((((int)a<(int)b))?a:b) through cu.krs | 1 | 0919 |
+| no reading of ((((int)a<=(int)b))?a:b) through cu.krs | 1 | 0925 |
+| no reading of ((((int)a>(int)b))?a:b) through cu.krs | 1 | 0922 |
+| no reading of ((((int)a>=(int)b))?a:b) through cu.krs | 1 | 0928 |
+| no reading of ((((int)b>(int)0u))?((((int)a>(int)0u))?1u:2u):((((int)a>(int)0u))?3u:4u)) through cu.krs | 1 | 0471 |
+| no reading of ((((longlong)a<(longlong)b))?a:b) through cu.krs | 1 | 0964 |
+| no reading of ((((longlong)a<=(longlong)b))?a:b) through cu.krs | 1 | 0970 |
+| no reading of ((((longlong)a>(longlong)b))?a:b) through cu.krs | 1 | 0967 |
+| no reading of ((((longlong)a>=(longlong)b))?a:b) through cu.krs | 1 | 0973 |
+| no reading of (((unsignedlonglong)a*(unsignedlonglong)b)+c) through cu.krs | 1 | 1005 |
+| no reading of (short)((((a!=(unsignedlonglong)0u)))?1u:0u) through cu.krs | 1 | 0336 |
+| no reading of (short)((((c!=(unsignedlonglong)0u)))?(short)a@word:(short)b@word) through cu.krs | 1 | 0447 |
+| no reading of (short)(0u-a@word) through cu.krs | 1 | 0258 |
+| no reading of (short)(signedchar)a@word through cu.krs | 1 | 0346 |
+| no reading of (short)(unsignedchar)a@word through cu.krs | 1 | 0356 |
+| no reading of (short)(~a@word) through cu.krs | 1 | 0278 |
+| no reading of (signedchar)((((a!=(unsignedlonglong)0u)))?1u:0u) through cu.krs | 1 | 0334 |
+| no reading of (signedchar)((((c!=(unsignedlonglong)0u)))?(signedchar)a@word:(signedchar)b@word) through cu.krs | 1 | 0445 |
+| no reading of (signedchar)(0u-a@word) through cu.krs | 1 | 0256 |
+| no reading of (signedchar)(~a@word) through cu.krs | 1 | 0276 |
+| no reading of (unsignedchar)((((a!=(unsignedlonglong)0u)))?1u:0u) through cu.krs | 1 | 0335 |
+| no reading of (unsignedchar)((((c!=(unsignedlonglong)0u)))?(unsignedchar)a@word:(unsignedchar)b@word) through cu.krs | 1 | 0446 |
+| no reading of (unsignedchar)(0u-a@word) through cu.krs | 1 | 0257 |
+| no reading of (unsignedchar)(~a@word) through cu.krs | 1 | 0277 |
+| no reading of (unsignedlonglong)((((((int)a<(int)b)&&(c!=0u))))?1u:0u) through cu.krs | 1 | 0920 |
+| no reading of (unsignedlonglong)((((((int)a<(int)b)\|\|(c!=0u))))?1u:0u) through cu.krs | 1 | 0921 |
+| no reading of (unsignedlonglong)((((((int)a<=(int)b)&&(c!=0u))))?1u:0u) through cu.krs | 1 | 0926 |
+| no reading of (unsignedlonglong)((((((int)a<=(int)b)\|\|(c!=0u))))?1u:0u) through cu.krs | 1 | 0927 |
+| no reading of (unsignedlonglong)((((((int)a>(int)b)&&(c!=0u))))?1u:0u) through cu.krs | 1 | 0923 |
+| no reading of (unsignedlonglong)((((((int)a>(int)b)\|\|(c!=0u))))?1u:0u) through cu.krs | 1 | 0924 |
+| no reading of (unsignedlonglong)((((((int)a>=(int)b)&&(c!=0u))))?1u:0u) through cu.krs | 1 | 0929 |
+| no reading of (unsignedlonglong)((((((int)a>=(int)b)\|\|(c!=0u))))?1u:0u) through cu.krs | 1 | 0930 |
+| no reading of (unsignedlonglong)((((((longlong)a<(longlong)b)&&(c!=0u))))?1u:0u) through cu.krs | 1 | 0965 |
+| no reading of (unsignedlonglong)((((((longlong)a<(longlong)b)\|\|(c!=0u))))?1u:0u) through cu.krs | 1 | 0966 |
+| no reading of (unsignedlonglong)((((((longlong)a<=(longlong)b)&&(c!=0u))))?1u:0u) through cu.krs | 1 | 0971 |
+| no reading of (unsignedlonglong)((((((longlong)a<=(longlong)b)\|\|(c!=0u))))?1u:0u) through cu.krs | 1 | 0972 |
+| no reading of (unsignedlonglong)((((((longlong)a>(longlong)b)&&(c!=0u))))?1u:0u) through cu.krs | 1 | 0968 |
+| no reading of (unsignedlonglong)((((((longlong)a>(longlong)b)\|\|(c!=0u))))?1u:0u) through cu.krs | 1 | 0969 |
+| no reading of (unsignedlonglong)((((((longlong)a>=(longlong)b)&&(c!=0u))))?1u:0u) through cu.krs | 1 | 0974 |
+| no reading of (unsignedlonglong)((((((longlong)a>=(longlong)b)\|\|(c!=0u))))?1u:0u) through cu.krs | 1 | 0975 |
+| no reading of (unsignedlonglong)((((((short)a@word!=0u)&&((short)b@word!=0u))))?1u:0u) through cu.krs | 1 | 0150 |
+| no reading of (unsignedlonglong)((((((short)a@word!=0u)\|\|((short)b@word!=0u))))?1u:0u) through cu.krs | 1 | 0160 |
+| no reading of (unsignedlonglong)((((((signedchar)a@word!=0u)&&((signedchar)b@word!=0u))))?1u:0u) through cu.krs | 1 | 0148 |
+| no reading of (unsignedlonglong)((((((signedchar)a@word!=0u)\|\|((signedchar)b@word!=0u))))?1u:0u) through cu.krs | 1 | 0158 |
+| no reading of (unsignedlonglong)((((((unsignedchar)a@word!=0u)&&((unsignedchar)b@word!=0u))))?1u:0u) through cu.krs | 1 | 0149 |
+| no reading of (unsignedlonglong)((((((unsignedchar)a@word!=0u)\|\|((unsignedchar)b@word!=0u))))?1u:0u) through cu.krs | 1 | 0159 |
+| no reading of (unsignedlonglong)((((((unsignedshort)a@word!=0u)&&((unsignedshort)b@word!=0u))))?1u:0u) through cu.krs | 1 | 0151 |
+| no reading of (unsignedlonglong)((((((unsignedshort)a@word!=0u)\|\|((unsignedshort)b@word!=0u))))?1u:0u) through cu.krs | 1 | 0161 |
+| no reading of (unsignedlonglong)(((((int)(short)a@word<(int)(short)b@word)))?1u:0u) through cu.krs | 1 | 0110 |
+| no reading of (unsignedlonglong)(((((int)(short)a@word<=(int)(short)b@word)))?1u:0u) through cu.krs | 1 | 0130 |
+| no reading of (unsignedlonglong)(((((int)(short)a@word>(int)(short)b@word)))?1u:0u) through cu.krs | 1 | 0120 |
+| no reading of (unsignedlonglong)(((((int)(short)a@word>=(int)(short)b@word)))?1u:0u) through cu.krs | 1 | 0140 |
+| no reading of (unsignedlonglong)(((((int)(signedchar)a@word<(int)(signedchar)b@word)))?1u:0u) through cu.krs | 1 | 0108 |
+| no reading of (unsignedlonglong)(((((int)(signedchar)a@word<=(int)(signedchar)b@word)))?1u:0u) through cu.krs | 1 | 0128 |
+| no reading of (unsignedlonglong)(((((int)(signedchar)a@word>(int)(signedchar)b@word)))?1u:0u) through cu.krs | 1 | 0118 |
+| no reading of (unsignedlonglong)(((((int)(signedchar)a@word>=(int)(signedchar)b@word)))?1u:0u) through cu.krs | 1 | 0138 |
+| no reading of (unsignedlonglong)(((((int)a<(int)0u)))?1u:0u) through cu.krs | 1 | 0935 |
+| no reading of (unsignedlonglong)(((((int)a<(int)b)))?1u:0u) through cu.krs | 1 | 0112 |
+| no reading of (unsignedlonglong)(((((int)a<=(int)b)))?1u:0u) through cu.krs | 1 | 0132 |
+| no reading of (unsignedlonglong)(((((int)a>(int)b)))?1u:0u) through cu.krs | 1 | 0122 |
+| no reading of (unsignedlonglong)(((((int)a>=(int)b)))?1u:0u) through cu.krs | 1 | 0142 |
+| no reading of (unsignedlonglong)(((((longlong)a<(longlong)(unsignedlonglong)0u)))?1u:0u) through cu.krs | 1 | 0980 |
+| no reading of (unsignedlonglong)(((((longlong)a<(longlong)b)))?1u:0u) through cu.krs | 1 | 0114 |
+| no reading of (unsignedlonglong)(((((longlong)a<=(longlong)b)))?1u:0u) through cu.krs | 1 | 0134 |
+| no reading of (unsignedlonglong)(((((longlong)a>(longlong)b)))?1u:0u) through cu.krs | 1 | 0124 |
+| no reading of (unsignedlonglong)(((((longlong)a>=(longlong)b)))?1u:0u) through cu.krs | 1 | 0144 |
+| no reading of (unsignedlonglong)(((((short)a@word!=(short)b@word)))?1u:0u) through cu.krs | 1 | 0100 |
+| no reading of (unsignedlonglong)(((((short)a@word!=0u)))?1u:0u) through cu.krs | 1 | 0364 |
+| no reading of (unsignedlonglong)(((((short)a@word==(short)b@word)))?1u:0u) through cu.krs | 1 | 0090 |
+| no reading of (unsignedlonglong)(((((short)a@word==0u)))?1u:0u) through cu.krs | 1 | 0286 |
+| no reading of (unsignedlonglong)(((((signedchar)a@word!=(signedchar)b@word)))?1u:0u) through cu.krs | 1 | 0098 |
+| no reading of (unsignedlonglong)(((((signedchar)a@word!=0u)))?1u:0u) through cu.krs | 1 | 0344 |
+| no reading of (unsignedlonglong)(((((signedchar)a@word==(signedchar)b@word)))?1u:0u) through cu.krs | 1 | 0088 |
+| no reading of (unsignedlonglong)(((((signedchar)a@word==0u)))?1u:0u) through cu.krs | 1 | 0284 |
+| no reading of (unsignedlonglong)(((((unsignedchar)a@word!=(unsignedchar)b@word)))?1u:0u) through cu.krs | 1 | 0099 |
+| no reading of (unsignedlonglong)(((((unsignedchar)a@word!=0u)))?1u:0u) through cu.krs | 1 | 0354 |
+| no reading of (unsignedlonglong)(((((unsignedchar)a@word<(unsignedchar)b@word)))?1u:0u) through cu.krs | 1 | 0109 |
+| no reading of (unsignedlonglong)(((((unsignedchar)a@word<=(unsignedchar)b@word)))?1u:0u) through cu.krs | 1 | 0129 |
+| no reading of (unsignedlonglong)(((((unsignedchar)a@word==(unsignedchar)b@word)))?1u:0u) through cu.krs | 1 | 0089 |
+| no reading of (unsignedlonglong)(((((unsignedchar)a@word==0u)))?1u:0u) through cu.krs | 1 | 0285 |
+| no reading of (unsignedlonglong)(((((unsignedchar)a@word>(unsignedchar)b@word)))?1u:0u) through cu.krs | 1 | 0119 |
+| no reading of (unsignedlonglong)(((((unsignedchar)a@word>=(unsignedchar)b@word)))?1u:0u) through cu.krs | 1 | 0139 |
+| no reading of (unsignedlonglong)(((((unsignedshort)a@word!=(unsignedshort)b@word)))?1u:0u) through cu.krs | 1 | 0101 |
+| no reading of (unsignedlonglong)(((((unsignedshort)a@word!=0u)))?1u:0u) through cu.krs | 1 | 0374 |
+| no reading of (unsignedlonglong)(((((unsignedshort)a@word<(unsignedshort)b@word)))?1u:0u) through cu.krs | 1 | 0111 |
+| no reading of (unsignedlonglong)(((((unsignedshort)a@word<=(unsignedshort)b@word)))?1u:0u) through cu.krs | 1 | 0131 |
+| no reading of (unsignedlonglong)(((((unsignedshort)a@word==(unsignedshort)b@word)))?1u:0u) through cu.krs | 1 | 0091 |
+| no reading of (unsignedlonglong)(((((unsignedshort)a@word==0u)))?1u:0u) through cu.krs | 1 | 0287 |
+| no reading of (unsignedlonglong)(((((unsignedshort)a@word>(unsignedshort)b@word)))?1u:0u) through cu.krs | 1 | 0121 |
+| no reading of (unsignedlonglong)(((((unsignedshort)a@word>=(unsignedshort)b@word)))?1u:0u) through cu.krs | 1 | 0141 |
+| no reading of (unsignedlonglong)((((c!=(unsignedlonglong)0u)))?((((a!=(unsignedlonglong)0u)))?1u:0u):((((b!=(unsignedlonglong)0u)))?1u:0u)) through cu.krs | 1 | 0444 |
+| no reading of (unsignedshort)((((a!=(unsignedlonglong)0u)))?1u:0u) through cu.krs | 1 | 0337 |
+| no reading of (unsignedshort)((((c!=(unsignedlonglong)0u)))?(unsignedshort)a@word:(unsignedshort)b@word) through cu.krs | 1 | 0448 |
+| no reading of (unsignedshort)(0u-a@word) through cu.krs | 1 | 0259 |
+| no reading of (unsignedshort)(signedchar)a@word through cu.krs | 1 | 0347 |
+| no reading of (unsignedshort)(unsignedchar)a@word through cu.krs | 1 | 0357 |
+| no reading of (unsignedshort)(~a@word) through cu.krs | 1 | 0279 |
+| sass.krs's exit_if assembles with no reading of its operands | 1 | 0470 |
+| sass.krs's wide_from_word_if assembles with no reading of its operands | 1 | 0455 |
 
 ## By category
 
@@ -54,7 +390,6 @@ Each kernel the engine does not answer, by the question it puts.
 |---|---|---|---|
 | `BRA` | 1016 | 0000 | `signed char a + b` |
 | `IMAD` | 1016 | 0000 | `signed char a + b` |
-| `IMAD.WIDE.U32` | 1016 | 0000 | `signed char a + b` |
 | `ISETP.GE.U32.AND` | 1016 | 0000 | `signed char a + b` |
 | `STG.E.64` | 1016 | 0000 | `signed char a + b` |
 | `ULDC.64` | 1016 | 0000 | `signed char a + b` |
@@ -125,7 +460,6 @@ Each kernel the engine does not answer, by the question it puts.
 | `LDG.E.S16` | 20 | 0032 | `short a / b` |
 | `SHF.L.U64.HI` | 20 | 0078 | `long long a << b` |
 | `IABS` | 19 | 0030 | `signed char a / b` |
-| `ISETP.EQ.AND` | 19 | 0476 | `int l[16]; for (int i = 0; i < 16; i++) { l[i] = a + i; } int r = l[b & 15];` |
 | `MUFU.EX2` | 19 | 0613 | `float __exp10f(a)` |
 | `DMUL.RP` | 18 | 0039 | `double a / b` |
 | `DSETP.GE.AND` | 18 | 0147 | `double a >= b` |

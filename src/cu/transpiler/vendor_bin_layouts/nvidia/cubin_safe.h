@@ -25,6 +25,10 @@
 //   5. an operation whose result is back in a fixed count of cycles sets no barrier. The exception is where the
 //      encoding that the system wrote its form with sets one. Nothing releases a barrier that it sets. The wait of
 //      the next instruction on all six then never ends, and the kernel never returns.
+//
+//      An operation whose result comes back late sets a write barrier. Without one, a reader waits on nothing and
+//      reads the register before the result is back. An address from it can fault the part. The schedule of the
+//      operation says which are late, and the part answers some of them (sass_operation_schedule).
 //   6. every operand that names a register names one that the kernel allots. That is a register below the count
 //      that the kernel allots, or RZ, the zero register 255. A register at the count or above it is one that the
 //      kernel never allotted. The part faults on it, with an out-of-range register warp exception over its whole
@@ -35,6 +39,10 @@
 //      the whole fixed eight-bit field of each register, and never a partial run of it. A form with no query of its
 //      fields yet names no register here. The cross then blocks that code from the part, on the vendor's own reading
 //      of each register. The verdict reaches this gate (measuring_stick_query.c).
+//
+//      Where the part did not answer how far a container's code reaches, the gate blocks every register. A
+//      conference can admit a question that asks that reach (overseer.h). The gate then puts each register up to the
+//      highest that the question names, under the count that it declares, and no other (cubin_safe_reach_admitted).
 //
 // The gate reads the code from its first instruction to its first EXIT with no guard. It reads nothing past that,
 // because nothing reaches it: the self branch and the padding after the last exit of a kernel never run. Nothing
@@ -105,7 +113,8 @@ enum CubinSafe
     CUBIN_SAFE_REGISTER = 11,
     CUBIN_SAFE_GATED = 12,
     CUBIN_SAFE_CONSTANT = 13,
-    CUBIN_SAFE_ILLEGAL = 14
+    CUBIN_SAFE_ILLEGAL = 14,
+    CUBIN_SAFE_LATE = 15
 };
 
 // the vendor's instruction set as tables/read.h reads it
@@ -210,14 +219,18 @@ int cubin_safe_verdict_ready(void);
 // part
 int cubin_safe_verdict_gated(unsigned long long low, unsigned long long high);
 
-// The encodings that a conference admitted past rule 3, read from `size` bytes at `bytes`, the lessons blob as the
-// overseer passes it (overseer.h). Each line `lesson admitted * <low> <high>` is an encoding, with its scheduler's bits
-// masked off, and the read passes over every other line. Whatever came in before goes. 1, or 0 where the list did not
-// fit memory, and then nothing comes in
+// The encodings that a conference admitted past rule 3, and the reaches that it admitted past rule 6. Both come from
+// `size` bytes at `bytes`, the lessons blob as the overseer passes it (overseer.h). Each line `lesson admitted * <low>
+// <high>` is an encoding, with its scheduler's bits masked off. Each line `lesson reach * <register> <registers>` is
+// the highest register that a question names, and the count that it declares, both in hex. The read passes over every
+// other line. Whatever came in before goes. 1, or 0 where a list did not fit memory, and then nothing comes in
 int cubin_safe_admitted_read(const char *bytes, unsigned long long size);
 
 // 1 where the instruction `low` and `high`, its scheduler's bits masked off, is one a conference admitted
 int cubin_safe_admitted(unsigned long long low, unsigned long long high);
+
+// 1 where a conference admitted a reach under `registers` declared whose highest register is `value` or above
+int cubin_safe_reach_admitted(unsigned int registers, unsigned int value);
 
 // The verdict on `code`, `code_size` bytes of sixteen-byte instructions, against `machine`. The kernel allots
 // `registers` registers a thread, or 0 where the count is unknown and the part's ceiling (register_last) bounds them

@@ -22,7 +22,10 @@
 // form is the word's if the next least is past it by more than the greatest spread.
 //
 // Otherwise the part's ruleset keeps the form it gave the word before this run (Step 11). It also keeps it if a form
-// that writes the word has no cost yet. A word no form of the run writes keeps the form the ruleset gave it before.
+// that writes the word has no cost yet. It keeps it only where a form of the run writes that same text. P6 ranks the
+// survivors, and a form no survivor writes is not one of them. A word no form of the run writes keeps the form the
+// ruleset gave it before.
+//
 // This writer drops no form. A form the part refuses moves where it belongs. A run with no form for a word reports
 // nothing of the type.
 //
@@ -264,13 +267,23 @@ int program_main(int count, char **word)
             continue;
         }
         // One form writes the word, or P6 separates the least of several. Otherwise the survivors are one cost, and
-        // the ruleset keeps the form it gave the word (Step 11). If it gave none yet, the survivors are one answer of
-        // the part, and the word takes the first form of the fewest operands.
+        // the ruleset keeps the form it gave the word where a survivor writes that form (Step 11). If it gave none
+        // yet, or no survivor writes it, the survivors are one answer of the part. Then the word takes the first form
+        // of the fewest operands.
+        char parameter[KRS_PARAMETERS][KRS_NAME];
+        const unsigned int parameters = krs_parameters_named(named_ruleset, each->name, parameter);
         unsigned int ranked = (writers == 1u) ? 0u : krs_ranked(s_writer, writers);
         if (ranked == writers)
         {
             const char *const given_text = krs_given_of(each->name);
-            if (given_text != NULL)
+            unsigned int survives = writers;
+            for (unsigned int at = 0u; (given_text != NULL) && (survives == writers) && (at < writers); at += 1u)
+            {
+                survives = krs_given_written(given_text, &s_form[s_writer[at]], s_order[at], parameter, parameters)
+                               ? at
+                               : writers;
+            }
+            if (survives < writers)
             {
                 forms_given(given_text);
                 given += 1u;
@@ -293,16 +306,17 @@ int program_main(int count, char **word)
                 mmgr_line_decimal(output_line, writers, 1u);
                 mmgr_line_put(output_line, " forms write ");
                 mmgr_line_put(output_line, each->name);
-                mmgr_line_put(output_line, ", one cost or a cost not read (P6); the ruleset gave it none, and the one "
-                                           "of the fewest operands is written");
+                mmgr_line_put(output_line, (given_text != NULL)
+                                               ? ", one cost or a cost not read (P6); no one of them writes the form "
+                                                 "the ruleset gave it, and the one of the fewest operands is written"
+                                               : ", one cost or a cost not read (P6); the ruleset gave it none, and "
+                                                 "the one of the fewest operands is written");
                 mmgr_line_ch(output_line, '\n');
                 platform_line_out_ended();
             }
         }
         const unsigned int first = s_writer[ranked];
         const unsigned int *const first_order = s_order[ranked];
-        char parameter[KRS_PARAMETERS][KRS_NAME];
-        const unsigned int parameters = krs_parameters_named(named_ruleset, each->name, parameter);
         if (parameters != ((unsigned int)each->reads + 1u))
         {
             {

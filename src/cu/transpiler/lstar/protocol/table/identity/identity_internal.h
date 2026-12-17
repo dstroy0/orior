@@ -6,6 +6,7 @@
 #define IDENTITY_INTERNAL_H
 
 #include "../../../../../../../includes/file_defs/kdm/kdm.h"
+#include "../../../../../../../includes/file_defs/kernel_blob/assembled_blob.h"
 #include "../../../../../../../includes/file_defs/kernel_blob/forms_blob.h"
 #include "../../../../../../../includes/file_defs/kernel_blob/kernel_blob.h"
 #include "../../../../../../../includes/file_defs/kernel_blob/writings_blob.h"
@@ -1849,7 +1850,17 @@ int identity_register(const char *engine, const char *answers, const char *ksc, 
 // the last predicate a question's code can name, walked down and written to `ksc` as `predicate last`
 int identity_predicate(const char *engine, const char *answers, const char *ksc, const char *folder,
                        const char *const *carrier);
-// how far a container's code reaches past the highest register it names, written to `ksc` as `register past`
+// a line on the output stream: `orior_klq_identity `, the mode's name, then `first`, `second` and `third`
+void walk_said(const char *mode, const char *first, const char *second, const char *third);
+// The fields `names` of the .ksc into `group`, and the stall field into `stall`: 1, or 0 with the reason printed where
+// the .ksc gives one of them not
+int walk_fields(const char *ksc, const char *mode, const char *const names[3], const char *missing, StallField *stall,
+                StallField group[3]);
+
+// ---- past.cu ----
+
+// how far a container's code reaches past the highest register it names at each count it declares, written to `ksc`
+// as `register past <count>`
 int identity_past(const char *engine, const char *answers, const char *ksc, const char *folder,
                   const char *const *carrier);
 

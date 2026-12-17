@@ -105,10 +105,6 @@ typedef struct
 // the room of the list of a round, a record at max half a ring
 #define RUN_LIST_ROOM (QRY_WRITER_RING_BYTES / 2ULL)
 
-// how many registers past the highest that its code names a container declares, as the part answered it. Then the
-// mark of no answer, under which the call clears no refusal of a register past the count of a kernel
-#define RUN_REGISTERS_UNANSWERED 0xffffffffu
-
 // the max registers a kernel allots a thread, R254 the highest a field names short of RZ
 #define RUN_REGISTERS_MAX 255ULL
 
@@ -116,7 +112,9 @@ typedef struct
 #define RUN_QUESTIONS_MAX 65536u
 
 extern RunChannel s_channel;
-extern unsigned int s_registers_past;
+// how many registers past the highest that its code names a container declares, at each count that the part answered
+// (ksc.h). A table with no answer clears no refusal of a register past the count of a kernel
+extern KscReach s_registers_reach;
 extern char s_answer_line[RUN_ANSWER_MAX_LEN];
 extern char s_carrier_output[RUN_CARRIER_OUTPUT];
 // the list of a round: the dry run's every question, passed whole once the channel closes, or a carried round's,

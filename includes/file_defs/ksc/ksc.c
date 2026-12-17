@@ -314,3 +314,43 @@ int ksc_field_read(const char *line, char *name, size_t room, unsigned int *from
     *width = (unsigned int)bits;
     return 1;
 }
+
+int ksc_reach_read(const KscRow *row, KscReach *reach)
+{
+    const char *at = row->question;
+    unsigned long long count = 0ULL;
+    if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = row->channel, .cap = KSC_CHANNEL, .other = "run",
+                    .ci = EMBED_FALSE) ||
+        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = row->answer, .cap = KSC_ANSWER, .other = "answers",
+                    .ci = EMBED_FALSE) ||
+        !line_characters(&at, "register past") || !line_number(&at, 0, &count) || (count >= KSC_REACH_COUNTS) ||
+        (row->value == 0ULL) || (row->value > count))
+    {
+        return 0;
+    }
+    // a count is below KSC_REACH_COUNTS, and its past is at max the count. Thus each fits its type
+    const unsigned int declared = (unsigned int)count;
+    const unsigned char past = (unsigned char)row->value;
+    reach->answered += (reach->past[declared] == 0u) ? 1u : 0u;
+    reach->past[declared] =
+        ((reach->past[declared] == 0u) || (past < reach->past[declared])) ? past : reach->past[declared];
+    return 1;
+}
+
+int ksc_reach_covers(const KscReach *reach, unsigned int count, unsigned int named)
+{
+    return (count < KSC_REACH_COUNTS) && (reach->past[count] != 0u) &&
+           (((unsigned long long)named + reach->past[count]) <= count);
+}
+
+unsigned int ksc_reach_count(const KscReach *reach, unsigned int named, unsigned int from)
+{
+    for (unsigned int count = from; count < KSC_REACH_COUNTS; count += 1u)
+    {
+        if (ksc_reach_covers(reach, count, named))
+        {
+            return count;
+        }
+    }
+    return 0u;
+}

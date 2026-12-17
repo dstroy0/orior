@@ -14,6 +14,7 @@
 #include "../cubin_safe.h"
 #include "../sass_assemble.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
 
 #define CHECK_CUBIN_BYTES 1048576u
 #define CHECK_CODE_INSTRUCTIONS 4u
@@ -413,6 +414,39 @@ static void check_constants(void)
     check_constant("MOV R1, c[0x0][0x10000]", 0, 0ULL);
 }
 
+// rule 5 on a late result: the LD.64 of the machine file, before the part answers it late and after. The machine then
+// holds it among its late operations, and the call takes it out again at its end
+static void check_lates(void)
+{
+    const SassForm *const exit = check_form("EXIT");
+    const SassForm *const load = check_form("LD.64");
+    if ((exit == NULL) || (load == NULL))
+    {
+        return;
+    }
+    const unsigned long long exit_low = check_unguarded(exit->low);
+    const unsigned long long exit_high = check_safe_high(exit->high);
+    const unsigned long long unbarred = check_safe_high(load->high);
+    const unsigned long long barred = unbarred & ~(7ULL << (SASS_WRITE_BARRIER_FIRST - 64u));
+    // The cases set the late answers of their own. The answers that the machine file gives go back after them
+    const unsigned int lates = s_machine.lates;
+    char first[SASS_MACHINE_TOKEN];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = first, .src = s_machine.late[0], .bytes = sizeof(first));
+    s_machine.lates = 0u;
+    check_instruction(0u, load->low, unbarred);
+    check_instruction(1u, exit_low, exit_high);
+    check_verdict("an LD.64 with no write barrier, not answered late", 2u, CUBIN_SAFE);
+    VerbaLinea late_line = mmgr_line_over(s_machine.late[0], SASS_MACHINE_TOKEN);
+    mmgr_line_put(&late_line, load->operation);
+    (void)mmgr_line_finish(&late_line);
+    s_machine.lates = 1u;
+    check_verdict("an LD.64 with no write barrier, answered late", 2u, CUBIN_SAFE_LATE);
+    check_instruction(0u, load->low, barred);
+    check_verdict("an LD.64 setting write barrier 0, answered late", 2u, CUBIN_SAFE);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_machine.late[0], .src = first, .bytes = sizeof(first));
+    s_machine.lates = lates;
+}
+
 int program_main(int count, char **words)
 {
     if ((count < 2) || !sass_machine_read(&s_machine, words[1]))
@@ -429,6 +463,7 @@ int program_main(int count, char **words)
     check_launches();
     check_registers();
     check_constants();
+    check_lates();
     check_cases();
     unsigned int safe = 0u;
     for (int at = 2; at < count; at += 1)

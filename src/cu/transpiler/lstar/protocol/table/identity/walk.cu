@@ -1,7 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// walk.cu: the one walk over numbers a relation is true at: the last register, the last predicate, and how far a
-// container's code reaches
+// walk.cu: the one walk over numbers a relation is true at: the last register and the last predicate
 #include "../../../../../../../includes/platform/platform.h"
 #include "identity_internal.h"
 
@@ -55,7 +54,7 @@ static void register_renamed(const IdentityCode *code, const StallField *group, 
 }
 
 // a line on the output stream: the mode's name, then `first`, `second` and `third`
-static void walk_said(const char *mode, const char *first, const char *second, const char *third)
+void walk_said(const char *mode, const char *first, const char *second, const char *third)
 {
     VerbaLinea *const output_line = platform_line_out();
     mmgr_line_put(output_line, "orior_klq_identity ");
@@ -297,7 +296,8 @@ static int identity_last(const char *engine, const char *answers, const char *ks
     mmgr_line_put(&row_line, " ");
     mmgr_line_put(&row_line, answer);
     (void)mmgr_line_finish(&row_line);
-    if (!ksc_answer_write(ksc, mode, row))
+    // the row replaces the rows of its own question, `answer`, and no row of another question of the same first word
+    if (!ksc_answer_write(ksc, answer, row))
     {
         walk_said(mode, ": ", ksc, " could not be written");
         return 1;
@@ -319,8 +319,8 @@ static int identity_last(const char *engine, const char *answers, const char *ks
 
 // The fields `names` of the .ksc into `group`, and the stall field into `stall`: 1, or 0 with the reason printed where
 // the .ksc gives one of them not
-static int walk_fields(const char *ksc, const char *mode, const char *const names[3], const char *missing,
-                       StallField *stall, StallField group[3])
+int walk_fields(const char *ksc, const char *mode, const char *const names[3], const char *missing,
+                StallField *stall, StallField group[3])
 {
     StallFields fields;
     stall_fields(ksc, &fields);
@@ -375,160 +375,4 @@ int identity_predicate(const char *engine, const char *answers, const char *ksc,
     }
     return identity_last(engine, answers, ksc, folder, carrier, stall, predicates, "predicate last", "predicate.txt",
                          "predicate", 'P');
-}
-
-// How far a container's code reaches, queried of the part and walked (P11 Step 9, the fewest registers). A container
-// that declares d registers gives code R0 through R(d - past) and no other. One past that faults the part with a
-// register out of range (sass_machine.h, `register past`). A chain of ours the host also computes, with every stall
-// the longest, names a highest register n. The walk puts it with d from n + 1 upward, one at a time, until the part
-// answers alike with the host. Then past is that d less n.
-//
-// The walk queries up to three chains, and the answer recorded is the max any gives, the count that clears every
-// chain's refusal. It goes to the .ksc as `run answers <past> register past`, and the run's blob past.txt contains
-// every count queried with what came back
-int identity_past(const char *engine, const char *answers, const char *ksc, const char *folder,
-                  const char *const *carrier)
-{
-    static const char *const s_names[3] = {"rd", "ra", "rb"};
-    StallField stall = {0u, 0u};
-    StallField registers[3] = {{0u, 0u}, {0u, 0u}, {0u, 0u}};
-    if (!walk_fields(ksc, "past", s_names, " gives no stall field or not every register field", &stall, registers))
-    {
-        return 1;
-    }
-    const unsigned long long longest = (1ULL << stall.bits) - 1ULL;
-    // a register field is far below 32 bits
-    const unsigned int highest = (unsigned int)((1ULL << registers[0].bits) - 1ULL);
-    HostAnswers host;
-    if (!host_answers_read(answers, 1, &host))
-    {
-        walk_said("past", ": the pool cannot meet the host's answers", "", "");
-        return 1;
-    }
-    if (!run_channel_open(carrier, 60000000ULL))
-    {
-        host_answers_ended(&host);
-        return 1;
-    }
-    record_open(ksc, "past");
-    RunWritten table;
-    run_written_begun(&table, identity_path_joined(folder, "/past.txt").text, 0);
-    // a chain of ours contains no probe place, and the cross reads it whole (measuring_stick_query.c)
-    static RunQuestion s_question;
-    static RunRows s_question_rows;
-    s_question.word = s_question_rows.word;
-    s_question.answered = s_question_rows.answered;
-    s_question.place = RUN_PLACE_NONE;
-    stall_cases(&s_question, s_walk_places);
-    unsigned long long queries = 0ULL;
-    const unsigned long long max = 3ULL;
-    unsigned long long tried = 0ULL;
-    long long past = -1;
-    IdentityCode code;
-    identity_code_begun(&code, PLATFORM_TIER_TEMPORARY);
-    PlatformArray links;
-    platform_array_begun(&links, sizeof(Link), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    for (unsigned long long entry_at = 0ULL; entry_at < host.count; entry_at += 1ULL)
-    {
-        if (tried >= max)
-        {
-            break;
-        }
-        const HostCases *const entry = &host.chain[entry_at];
-        if (!chain_code_read(engine, entry->number.text, &code, &links))
-        {
-            continue;
-        }
-        unsigned int named = 0u;
-        for (unsigned long long index = 0ULL; index < (code.count / 16ULL); index += 1ULL)
-        {
-            stall_bits_write(&code, index, stall, longest);
-            for (unsigned int field = 0u; field < 3u; field += 1u)
-            {
-                // a register number is below 2^32
-                const unsigned int number = (unsigned int)stall_bits(&code, index, registers[field]);
-                named = ((number != highest) && (number > named)) ? number : named;
-            }
-        }
-        if (named == 0u)
-        {
-            continue;
-        }
-        tried += 1ULL;
-        // the chain that declares `count` registers, untimed, in the carrier's own block
-        const auto declaring_alike = [&](long long count) -> int {
-            // a count of registers is below 2^32
-            s_question.registers = (unsigned int)count;
-            s_question.launches = 0u;
-            const int alike = question_alike(&code, entry, s_walk_places, &s_question, &queries);
-            VerbaLinea *const line = &table.text.line;
-            mmgr_line_put(line, entry->number.text);
-            mmgr_line_put(line, " names R");
-            mmgr_line_decimal(line, named, 1u);
-            mmgr_line_put(line, ", declaring ");
-            mmgr_line_decimal_signed(line, count);
-            mmgr_line_put(line, ": ");
-            mmgr_line_put(line, alike ? "alike" : "apart");
-            mmgr_line_put(line, alike ? "" : ", ");
-            mmgr_line_put(line, alike ? "" : s_question.refused);
-            mmgr_line_ch(line, '\n');
-            return alike;
-        };
-        const long long found = walk_step(declaring_alike, (long long)named + 1, 1, (long long)highest);
-        VerbaLinea *const output_line = platform_line_out();
-        mmgr_line_put(output_line, "  chain ");
-        mmgr_line_put(output_line, entry->number.text);
-        mmgr_line_put(output_line, " names R");
-        mmgr_line_decimal(output_line, named, 1u);
-        if (found > (long long)highest)
-        {
-            mmgr_line_put(output_line, ", and answers alike declaring no count");
-            mmgr_line_ch(output_line, '\n');
-            platform_line_out_ended();
-            continue;
-        }
-        mmgr_line_put(output_line, " and answers alike declaring ");
-        mmgr_line_decimal_signed(output_line, found);
-        mmgr_line_put(output_line, ": ");
-        mmgr_line_decimal_signed(output_line, found - (long long)named);
-        mmgr_line_put(output_line, " past");
-        mmgr_line_ch(output_line, '\n');
-        platform_line_out_ended();
-        past = ((found - (long long)named) > past) ? (found - (long long)named) : past;
-    }
-    platform_array_ended(&code);
-    platform_array_ended(&links);
-    host_answers_ended(&host);
-    if (!run_closed(&table))
-    {
-        walk_said("past", ": ", folder, "/past.txt could not be written");
-    }
-    run_written_ended(&table);
-    run_channel_close();
-    if (past < 0)
-    {
-        walk_said("past", ": no chain answers alike declaring any count, and no answer", "", "");
-        return 1;
-    }
-    char row[64];
-    VerbaLinea row_line = mmgr_line_over(row, sizeof(row));
-    mmgr_line_put(&row_line, "run answers ");
-    mmgr_line_hex(&row_line, (unsigned long long)past, 8u);
-    mmgr_line_put(&row_line, " register past");
-    (void)mmgr_line_finish(&row_line);
-    if (!ksc_answer_write(ksc, "past", row))
-    {
-        walk_said("past", ": ", ksc, " could not be written");
-        return 1;
-    }
-    VerbaLinea *const output_line = platform_line_out();
-    mmgr_line_put(output_line, "orior_klq_identity past: a container's code reaches ");
-    mmgr_line_decimal_signed(output_line, past);
-    mmgr_line_put(output_line, " past the highest register it names, over ");
-    mmgr_line_decimal(output_line, queries, 1u);
-    mmgr_line_put(output_line, " queries, written to ");
-    mmgr_line_put(output_line, ksc);
-    mmgr_line_ch(output_line, '\n');
-    platform_line_out_ended();
-    return 0;
 }

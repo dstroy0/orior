@@ -124,6 +124,9 @@ static void khw_turns_pooled(const KhwStaged *stage)
 // For a predicate form, the turns over a turn case after its first (`turning` above 0) join the
 // bits of the runs that its earlier cases turned.
 //
+// The qualifier runs and the address runs of the form stay as they were (khw_qualifier_address_kept). A turn of a
+// qualifier bit is another operation. A turn of an address bit reads through another register.
+//
 // A turn that did not reach the part shows no bit. A form can have a turn of this stage that did not reach the part.
 // Or an earlier stage of the form did not reach it, and then `unreached` is the form. In each case the form goes back
 // to the phase it had when the pass staged it. A discovered form keeps no run, and a later pass turns it again. The
@@ -131,10 +134,12 @@ static void khw_turns_pooled(const KhwStaged *stage)
 static int khw_turns_read(const KhwStaged *stage, const KhwAnswered *unreached)
 {
     KhwAnswered *const form = stage->form;
+    const KhwAnswered before = *form;
     if ((form == unreached) || !khw_round_reached(stage->at, KHW_TURNS))
     {
         form->phase = stage->phase;
         form->runs = (stage->phase == KHW_PHASE_DISCOVERED) ? 0u : form->runs;
+        khw_qualifier_address_kept(&before, form);
         return 0;
     }
     int turned[KHW_TURN_LAST + 1u];
@@ -155,10 +160,21 @@ static int khw_turns_read(const KhwStaged *stage, const KhwAnswered *unreached)
         turned[bit] =
             turned[bit] || ((question->outcome == RUN_ANSWERED) && (question->answered[stage->read_at] != against));
     }
+    // a turned bit of a qualifier run or an address run stays in that run, and joins no other run
+    for (unsigned int run = 0u; run < before.runs; run += 1u)
+    {
+        const int kept = (before.type[run] == KHW_TYPE_QUALIFIER) || (before.type[run] == KHW_TYPE_ADDRESS);
+        for (unsigned int bit = before.first[run]; kept && (bit <= before.last[run]) && (bit <= KHW_TURN_LAST);
+             bit += 1u)
+        {
+            turned[bit] = 0;
+        }
+    }
     unsigned int field_first[KHW_FIELDS];
     unsigned int field_bits[KHW_FIELDS];
     const unsigned int fields = khw_fields_listed(field_first, field_bits, KHW_FIELDS);
     khw_runs_gathered(turned, fields, field_first, field_bits, form);
+    khw_qualifier_address_kept(&before, form);
     form->phase = KHW_PHASE_TURNED;
     return 1;
 }
@@ -213,15 +229,21 @@ unsigned int khw_comparisons_void(KhwAnswered **forms, unsigned int count)
     return count;
 }
 
-// The turned forms of the working set with no run, added to `forms` after its `count`. Such a form has turns that
-// showed no bit, or turns that did not reach the part. The registers pass queries nothing of a form with no run. Thus
-// the call puts it in each turns pass again. The return is the count with them
+// The turned forms of the working set with no run that the turns read, added to `forms` after its `count`. Such a form
+// has turns that showed no bit, or turns that did not reach the part. A qualifier run or an address run from the
+// listing is no run that the turns read (khw_qualifier_address_kept). The registers pass queries nothing of a form with
+// no such run. Thus the call puts it in each turns pass again. The return is the count with them
 unsigned int khw_forms_runless(KhwAnswered **forms, unsigned int count)
 {
     for (unsigned int at = 0u; (at < s_names) && (count < KHW_FORMS); at += 1u)
     {
         KhwAnswered *const form = &s_named[at];
-        if ((form->phase == KHW_PHASE_TURNED) && (form->runs == 0u))
+        unsigned int turned_runs = 0u;
+        for (unsigned int run = 0u; run < form->runs; run += 1u)
+        {
+            turned_runs += ((form->type[run] != KHW_TYPE_QUALIFIER) && (form->type[run] != KHW_TYPE_ADDRESS)) ? 1u : 0u;
+        }
+        if ((form->phase == KHW_PHASE_TURNED) && (turned_runs == 0u))
         {
             forms[count] = form;
             count += 1u;
@@ -292,8 +314,10 @@ unsigned int khw_forms_untied(KhwAnswered **forms, unsigned int count)
     return count;
 }
 
-// 1 where `form` has a register run at a place that is not a whole register field of khw_register_fields
-static int khw_form_parted(const KhwAnswered *form)
+// 1 where `form` has a register run at a place that is not a whole register field of khw_register_fields. Where
+// `inside` is 1, the run must also be in such a field. A stored line keeps the guard of no operand as a register run,
+// which no register field holds
+static int khw_form_parted(const KhwAnswered *form, int inside)
 {
     unsigned int first[KHW_RUNS];
     unsigned int bits[KHW_RUNS];
@@ -302,20 +326,24 @@ static int khw_form_parted(const KhwAnswered *form)
     for (unsigned int run = 0u; run < form->runs; run += 1u)
     {
         int whole = 0;
+        int held = !inside;
         for (unsigned int field = 0u; field < fields; field += 1u)
         {
-            whole =
-                whole || ((form->first[run] == first[field]) && (form->last[run] == (first[field] + bits[field] - 1u)));
+            const unsigned int last = first[field] + bits[field] - 1u;
+            whole = whole || ((form->first[run] == first[field]) && (form->last[run] == last));
+            held = held || ((form->first[run] >= first[field]) && (form->last[run] <= last));
         }
-        parted = parted || ((form->type[run] == KHW_TYPE_REGISTER) && (form->place[run] != KHW_PLACE_NONE) && !whole);
+        parted = parted ||
+                 ((form->type[run] == KHW_TYPE_REGISTER) && (form->place[run] != KHW_PLACE_NONE) && !whole && held);
     }
     return parted;
 }
 
 int khw_form_kept_asked(const KhwAnswered *kept)
 {
-    return (kept->frame == (unsigned int)FRAME_RELATION_COUNT) && (kept->anchor < (unsigned int)LADDER_ANCHOR_COUNT) &&
-           !khw_named_already(kept->low, kept->high) && khw_form_parted(kept);
+    const int framed = (kept->frame != (unsigned int)FRAME_RELATION_COUNT);
+    const int ladder = !framed && (kept->anchor < (unsigned int)LADDER_ANCHOR_COUNT);
+    return (ladder || framed) && !khw_named_already(kept->low, kept->high) && khw_form_parted(kept, framed);
 }
 
 int khw_form_kept_answered(const KhwAnswered *kept, int answered, const KhwAnswered *asked)
@@ -371,7 +399,11 @@ unsigned int khw_forms_kept_queried(void)
         }
         KhwAnswered asked;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &asked, .bytes = sizeof(asked), .val = 0);
-        const int answered = khw_form_kept_answered(&kept, khw_relation_queried(kept.low, kept.high, &asked), &asked);
+        // a frame form answers through a frame question, and every other form through the relation of the ladder
+        const int queried = (kept.frame != (unsigned int)FRAME_RELATION_COUNT)
+                                ? khw_frame_relation_queried(kept.low, kept.high, &asked)
+                                : khw_relation_queried(kept.low, kept.high, &asked);
+        const int answered = khw_form_kept_answered(&kept, queried, &asked);
         if (khw_form_kept_left(&kept, answered, &asked))
         {
             s_left[left].low = kept.low;
@@ -422,7 +454,7 @@ unsigned int khw_forms_parted(KhwAnswered **forms, unsigned int count)
         {
             held = held || (forms[each] == form);
         }
-        if ((form->phase == KHW_PHASE_CLASSIFIED) && khw_form_parted(form) && !held)
+        if ((form->phase == KHW_PHASE_CLASSIFIED) && khw_form_parted(form, 0) && !held)
         {
             forms[count] = form;
             count += 1u;

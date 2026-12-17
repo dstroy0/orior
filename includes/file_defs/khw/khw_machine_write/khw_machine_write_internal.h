@@ -9,6 +9,7 @@
 #include "../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_write.h"
 #include "../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine.h"
 #include "../../../parsers/line_read.h"
+#include "../../kernel_blob/assembled_blob.h"
 #include "../../kernel_blob/forms_blob.h"
 #include "../../kernel_blob/kernel_blob.h"
 #include "../../kernel_blob/writings_blob.h"
@@ -59,8 +60,11 @@
 // a one-bit run with no place that ties to the bit past the predicate that the form combines. The machine file
 // writes it under the operand of that predicate, with the place SASS_RUN_TIED_TEXT
 #define KHW_TYPE_TIED 5u
+// a run with no place whose bits tell apart the operations that a listing names under one key. It prints no operand,
+// and the instruction set prints the qualifier of its encoding
+#define KHW_TYPE_QUALIFIER 6u
 
-#define KHW_TYPE_CHARACTERS "ranpct"
+#define KHW_TYPE_CHARACTERS "ranpctq"
 
 // the blob of the run that holds the machine file as the pass found it. The final mode begins from its forms
 #define KHW_FOUND_NAME "machine_found.txt"
@@ -140,18 +144,8 @@ int khw_wide_runs_read(const SassMachine *found, KhwWide *wide);
 // stored, 0 where the kernel has no place after `probe`
 unsigned int khw_kernel_wide_store(const KhwWide *wide, unsigned int from, unsigned int probe);
 unsigned int khw_answers_read(const char *answers, KhwForm *form, unsigned int room);
-// the blob that carries back the assembled texts that the protocol passes. Then the most instructions in a text
-#define KHW_ASSEMBLED "assembled.bin"
-
-#define KHW_ASSEMBLED_MAX 4096u
-
-// the most texts that one call assembles, and the most bytes in one text. Then the blob for the reason where the
-// assembly of the texts of a call failed
-#define KHW_ASSEMBLED_TEXTS 256u
-#define KHW_ASSEMBLED_TEXT_BYTES (1u << 20u)
-#define KHW_ASSEMBLED_REASON "assembled_reason.txt"
-
-// the texts of the blob `answers` assembled against the machine file at `path` and appended as KHW_ASSEMBLED
+// the texts of the blob `answers` assembled against the machine file at `path` and appended as ASSEMBLED_BLOB_NAME
+// (assembled_blob.h)
 int khw_texts_assembled(const char *path, const char *answers);
 
 // Each form of the machine file at `path` that writes a register from registers, predicates and numbers alone. The

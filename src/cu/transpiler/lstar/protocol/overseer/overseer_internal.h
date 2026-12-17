@@ -42,8 +42,8 @@ typedef struct
 } OverseerLesson;
 
 // each cause by the word an account reads it with, in the order of OverseerCause
-static const char *const s_cause_words[] = {"none", "instruction", "address", "register",
-                                            "time", "exception",   "admitted"};
+static const char *const s_cause_words[] = {"none", "instruction", "address",  "register",
+                                            "time", "exception",   "admitted", "reach"};
 
 // one expert's reading of the cause
 typedef struct

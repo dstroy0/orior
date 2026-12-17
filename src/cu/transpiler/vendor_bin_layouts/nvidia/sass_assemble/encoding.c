@@ -45,8 +45,8 @@ typedef struct
 } SassFormPlaced;
 
 // `bits` bits of an encoding from bit `first`
-static unsigned long long sass_bits_read(unsigned long long low, unsigned long long high, unsigned int first,
-                                         unsigned int bits)
+unsigned long long sass_bits_read(unsigned long long low, unsigned long long high, unsigned int first,
+                                  unsigned int bits)
 {
     unsigned long long value = 0ULL;
     for (unsigned int bit = 0u; bit < bits; bit += 1u)

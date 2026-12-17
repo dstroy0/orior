@@ -193,6 +193,19 @@ static const SassField *sass_field_at(unsigned int type, const SassRun *run)
     return found;
 }
 
+int sass_constant_offset_read(unsigned long long low, unsigned long long high, unsigned int first, unsigned int last,
+                              unsigned long long *offset)
+{
+    const SassRun run = {0u, first, last, SASS_RUN_NO_PLACE, 0u};
+    const SassField *const field = sass_field_at(SASS_OPERAND_CONSTANT, &run);
+    if (field == NULL)
+    {
+        return 0;
+    }
+    *offset = sass_bits_read(low, high, field->first, field->bits) * (unsigned long long)field->scale;
+    return 1;
+}
+
 // the operands of the form, put in the fields that the runs of the probe name. Each operand takes the run that starts
 // where a field of its type starts, and an address takes the offset field beside its base register. The return is 1
 // where the call put every operand, else 0 and the operand that it could not put

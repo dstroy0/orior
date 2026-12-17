@@ -664,8 +664,9 @@ int program_main(int count, char **words)
     check_that(run_channel_open(ungated_words, 10000000ULL) == 0,
                "airlock: one whose carrier reads no gated list does not open");
 
-    // the part's count of registers past what a container declares: 1. The count that clears a refusal rises by it. The
-    // check reads it off a .ksc that it writes beside the carrier
+    // the part's reach at 41 registers: a container that declares 41 names up to R40. A refusal goes again with the
+    // least answered count that reaches the register it names. The check reads the reach off a .ksc that it writes
+    // beside the carrier
     char past_path[1024];
     // the carrier's folder: its path through the last separator of either kind. Explicit cast reads the found byte as
     // an offset into the path
@@ -685,7 +686,7 @@ int program_main(int count, char **words)
     check_that(past != NULL, "check: the .ksc naming the registers past is written beside the carrier");
     if (past != NULL)
     {
-        platform_file_text_put("ksc part\nrun answers 00000001 register past\n", past);
+        platform_file_text_put("ksc part\nrun answers 00000001 register past 41\n", past);
         platform_file_close(past);
     }
     check_that(run_channel_registers_past(past_path) == 1, "check: the channel reads the registers past off it");
@@ -806,6 +807,73 @@ int program_main(int count, char **words)
             check_conference_contains(run, identity, "record: contains it censored"),
         "recross: a vendor's block in R does not answer, the cross reads it again, and the conference admits it");
     run_channel_close();
+    overseer_lessons_cleared();
+
+    // reach: the gate blocks a question of the reach under rule 6, because the part did not answer how far a
+    // container's code reaches. The learner, the cross and the record admit it, and the conference admits the reach.
+    // The lesson admits that reach alone. It blocks nothing and admits no encoding, and the run reads it back
+    static const char *const s_reach_accounts[] = {
+        "learner", "asks how far a container's code reaches: names R5, declaring 6; admit",
+        "cross",   "reads 2 instruction(s) of it clear, each legal, no register past the count it declares; admit",
+        "gate",    "contains it,skipped 11 a register the kernel did not allot at byte 0; gray",
+        "record",  "contains no answer of it; admit",
+        NULL};
+    check_accounts(run, "check-reach", s_reach_accounts);
+    OverseerRuling reach_ruling;
+    check_that(overseer_reach_admission(run, "check-reach", "0000000000000005 0000000000000006", &reach_ruling) &&
+                   reach_ruling.taught && (reach_ruling.cause == OVERSEER_CAUSE_REACH) &&
+                   (reach_ruling.guidance == OVERSEER_PUT),
+               "reach: the conference admits the reach, and teaches it");
+    check_that(!overseer_admits(0x0000000000000005ULL, 0x0000000000000006ULL) &&
+                   !overseer_blocks("0000000000000005 0000000000000006", "1", why, sizeof(why)),
+               "reach: its lesson admits no encoding and blocks nothing");
+    check_that(overseer_lessons_passed(run) == 1, "reach: its lesson is passed to the run");
+    check_that(check_latest_contains(run, OVERSEER_LESSONS, "lesson reach * 0000000000000005 0000000000000006"),
+               "reach: the lesson names the highest register and the count declared");
+    overseer_lessons_cleared();
+    check_that(overseer_lessons_read(run) == 1u, "reach: the run reads it back");
+    overseer_lessons_cleared();
+    static const char *const s_reach_blocked[] = {
+        "learner", "asks how far a container's code reaches: names R5, declaring 6; admit", "record",
+        "contains the part's answer to it; block", NULL};
+    check_accounts(run, "check-reach-blocked", s_reach_blocked);
+    check_that(
+        !overseer_reach_admission(run, "check-reach-blocked", "0000000000000005 0000000000000006", &reach_ruling) &&
+            !reach_ruling.taught,
+        "reach: a block from the record keeps the reach blocked");
+
+    // reach, through the channel: the pop blocks the question under rule 6, and the cross reads it clear. The teacher
+    // calls the conference with the learner's account, and the conference admits it
+    const char *const reached[] = {words[1],  "refuse",  "--gated", "gated.txt", "--pop",     words[1],
+                                   "reached", "--cross", words[1],  "clear",     "gated.txt", NULL};
+    check_that(run_channel_open(reached, 10000000ULL) == 1,
+               "reach: the channel opens on a pop that blocks under rule 6 and a cross that reads clear");
+    s_code[1] = 0xc4u;
+    s_question.registers = 6u;
+    s_question.reach = 6u;
+    check_identity(&s_question, identity);
+    run_channel_put(&s_question);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
+        mmgr_line_put(&buffer_line, "teacher: ");
+        mmgr_line_put(&buffer_line, identity);
+        mmgr_line_put(&buffer_line, " checked: admitted by its conference: 1 reach");
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    check_that(check_joined_contains(run, "trace", line) &&
+                   check_conference_contains(run, identity, "learner: asks how far a container's code reaches"),
+               "reach: the conference hears the learner, and admits the question");
+    run_channel_close();
+    s_code[1] = 0xc5u;
+    s_question.registers = 6u;
+    s_question.reach = 0u;
+    check_identity(&s_question, identity);
+    check_that(run_channel_open(reached, 10000000ULL) == 1, "reach: the channel opens again");
+    run_channel_put(&s_question);
+    check_that(!check_conference_contains(run, identity, "learner:"),
+               "reach: a question that does not ask the reach calls no conference of the reach");
+    run_channel_close();
+    s_question.registers = 16u;
     overseer_lessons_cleared();
 
     // airlock, with the real tools where the words give them. The carrier's dry pop and the vendor's cross read the

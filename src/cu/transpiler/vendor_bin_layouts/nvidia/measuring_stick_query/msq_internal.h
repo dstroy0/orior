@@ -94,8 +94,10 @@ typedef struct
 } MsqBytes;
 
 // a question: the stem of its answers, the name of its code, its position, and the registers that its kernel allots.
-// Then the bytes of a thread's case and of its record, 0 where the list gives none. Then the code of its container,
-// and its probe instruction as the part would get it, where the code holds the probe
+// Then the bytes of a thread's case and of its record, 0 where the list gives none. Then the bytes of the shared
+// region, the threads and blocks of its launch, and the places that the teacher composed from the probe on. Each is 0
+// where the list gives none. Then the code of its container, and its probe instruction as the part would get it, where
+// the code holds the probe
 typedef struct
 {
     char stem[256];
@@ -104,6 +106,10 @@ typedef struct
     unsigned int registers;
     unsigned long long case_bytes;
     unsigned long long record_bytes;
+    unsigned long long shared_bytes;
+    unsigned int threads;
+    unsigned int blocks;
+    unsigned int composed_places;
     MsqBytes code;
     int placed;
     unsigned char word[16];
@@ -255,6 +261,7 @@ void msq_listing_free(MsqListing *listing);
 int msq_listing_read(const char *text, size_t length, MsqListing *listing);
 MsqReading msq_listing_at(const MsqListing *listing, unsigned long long offset);
 int msq_stopped_at(const char *text, size_t length, unsigned long long *address);
+void msq_register_add(MsqRegisters *set, unsigned long long number);
 int msq_addresses_added(const char *raw, MsqRegisters *set);
 void msq_addresses(const MsqListing *listing, size_t first, size_t end, MsqRegisters *set);
 size_t msq_first_word(const char *text, size_t *start);
@@ -267,7 +274,14 @@ void msq_descriptors_encoded(const struct TablesSetTag *tables, const MsqBytes *
 const struct TablesSetTag *msq_tables(void);
 int msq_memory(const char *body);
 int msq_access_bounded(const struct TablesSetTag *tables, const MsqQuestion *question, const MsqListing *listing,
-                       const char *body);
+                       const char *probe, unsigned long long at, const char *body);
+MsqQuestion *msq_questions_read(const unsigned char *list, unsigned long long list_size, size_t *question_count);
+void msq_questions_judged(const MsqQuestion *questions, size_t question_count, const MsqFrame *piece_frames,
+                          const MsqFrame *whole_frames, const MsqReading *readings, const MsqRegisters *addressed,
+                          MsqVerdicts *verdicts, size_t *gated_count, size_t *unread);
+void msq_composed_after(const MsqQuestion *question, const MsqListing *listing, MsqRegisters *set);
+void msq_composed_read(const struct TablesSetTag *tables, const MsqQuestion *question, const MsqListing *listing,
+                       const char *probe, char *why, size_t room, unsigned long long *refused_at);
 int msq_distinct_made(MsqDistinct *set, size_t max);
 void msq_distinct_put(MsqDistinct *set, const MsqBytes *item, size_t *index);
 int msq_distinct_sorted(MsqDistinct *set);

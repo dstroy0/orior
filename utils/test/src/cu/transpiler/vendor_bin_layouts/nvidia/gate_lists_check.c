@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// gate_lists_check.c: the two lists of the gate, the gated encodings and the encodings that a conference admitted
+// gate_lists_check.c: the lists of the gate, the gated encodings, and the encodings and reaches that a conference
+// admitted
 //
 //   gated      The gate blocks an encoding of the gated list, whatever its scheduler bits. It blocks no encoding
 //              that the list does not hold.
@@ -10,6 +11,9 @@
 //
 //   admitted   Each line `lesson admitted * <low> <high>` of the lessons is an admitted encoding. The read passes over
 //              every other line, and a second read replaces the first.
+//
+//   reach      Each line `lesson reach * <register> <registers>` of the same lessons admits each register up to that
+//              one under that count declared, and no other. A reach admits no encoding.
 //
 //   time       The lists at the size of a turns pass: 11306 admitted lessons and as many gated lines. The check asks
 //              each list as often as a pass of 4861 questions of 31 instructions does, and prints the time.
@@ -166,6 +170,23 @@ int program_main(int argc, char **argv)
     check_that(!cubin_safe_admitted(0x0000000200000002ULL, 0x0000000000000002ULL),
                "admitted: a second read replaces the first");
     check_that(cubin_safe_admitted(0x0000000400000004ULL, 0x0000000000000004ULL), "admitted: the second read admits");
+    static const char s_reaches[] = "lesson admitted * 0000000500000005 0000000000000005\n"
+                                    "lesson reach * 0000000000000005 0000000000000006\n"
+                                    "lesson reach * 0000000000000002 0000000000000004\n";
+    check_that(cubin_safe_admitted_read(s_reaches, sizeof(s_reaches) - 1u), "reach: the lessons read");
+    check_that(cubin_safe_reach_admitted(6u, 5u), "reach: the highest register named under its count is admitted");
+    check_that(cubin_safe_reach_admitted(6u, 0u), "reach: a register below the highest is admitted");
+    check_that(!cubin_safe_reach_admitted(6u, 6u), "reach: a register past the highest named is not admitted");
+    check_that(!cubin_safe_reach_admitted(7u, 5u), "reach: another count declared admits nothing");
+    check_that(cubin_safe_reach_admitted(4u, 2u) && !cubin_safe_reach_admitted(4u, 3u),
+               "reach: each count declared keeps its own highest register");
+    check_that(!cubin_safe_admitted(0x0000000000000005ULL, 0x0000000000000006ULL),
+               "reach: a reach admits no encoding past rule 3");
+    check_that(cubin_safe_admitted(0x0000000500000005ULL, 0x0000000000000005ULL),
+               "reach: the admitted encodings read beside the reaches");
+    static const char s_no_reach[] = "lesson admitted * 0000000500000005 0000000000000005\n";
+    check_that(cubin_safe_admitted_read(s_no_reach, sizeof(s_no_reach) - 1u) && !cubin_safe_reach_admitted(6u, 5u),
+               "reach: a second read with no reach admits none");
     check_timed();
     {
         VerbaLinea *const output_line = platform_line_out();

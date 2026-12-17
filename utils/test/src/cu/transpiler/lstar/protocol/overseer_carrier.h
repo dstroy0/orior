@@ -30,6 +30,10 @@
 #define OVERSEER_CARRIER_KEYED                                                                                         \
     "skipped 5 an operation key unknown or containing a control transfer or a wait at byte 0\n"
 
+// The answer of the `reached` pop to each question: the block of the gate's rule 6 (run_channel.h,
+// RUN_GATE_REGISTER_RULE)
+#define OVERSEER_CARRIER_REACHED "skipped 11 a register the kernel did not allot at byte 0\n"
+
 // The encoding that the `clear` cross reads clear at the probe of each question
 #define OVERSEER_CARRIER_CLEAR_LOW 0x0000000706067424ULL
 #define OVERSEER_CARRIER_CLEAR_HIGH 0x03ffde00078e00ffULL

@@ -57,8 +57,6 @@ static const char *s_fails;
 static const char *s_coded;
 static long long s_code;
 static const char *s_generated;
-// the codes that the engine's assembler writes into its folder, each a name, NULL after the last
-static const char *const *s_assembled;
 
 // `text` written as the file at `path`
 static void written(const char *path, const char *text)
@@ -91,13 +89,6 @@ static int ran(const QueryLoopsContextErrMsgNameRunCfg *args)
         (s_generated != NULL))
     {
         written(args->words[2], s_generated);
-    }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "assembler.log", .cap = 64u}))
-    {
-        for (unsigned int at = 0u; (s_assembled != NULL) && (s_assembled[at] != NULL); at += 1u)
-        {
-            written(path_in(args->words[3], s_assembled[at]), "code");
-        }
     }
     const int coded =
         (s_coded != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_coded, .cap = 64u});
@@ -143,12 +134,10 @@ static int end_given(const QueryLoopsContextRunCfg *args)
 static const QueryLoopsErrMsgContextNs s_test_tools = {.context_tool = tool_given};
 static const QueryLoopsContextRunNs s_test_run = {.context_start = start_given, .context_end = end_given};
 
-// Whether the run's writer holds a blob, takes a file, takes the list of codes, and whether a run reads its files
+// Whether the run's writer holds a blob and takes a file, and whether a run reads its files
 static int s_blob_held;
 static int s_file_taken;
-static int s_list_taken;
 static int s_reads;
-static char s_list[4096];
 
 static int latest_given(const QueryCountNameCtx *args)
 {
@@ -162,14 +151,6 @@ static int writer_file_given(const QueryPathBytesSizeCtx *args)
 {
     called("file");
     return s_file_taken;
-}
-
-static int writer_append_given(const QueryNameBytesCtx *args)
-{
-    const unsigned long long size = (args->size < 4095ULL) ? args->size : 4095ULL;
-    memor.cpy(&(MemoriaCfg){.dst = s_list, .src = args->bytes, .bytes = size});
-    s_list[size] = '\0';
-    return s_list_taken;
 }
 
 static int run_read_given(const QueryCountErrMsgCtx *args)
@@ -189,69 +170,53 @@ static void print_given(const QueryTextCtx *args)
     called(args->text);
 }
 
-// whether the pool has no room for the list of a folder's codes
-static int s_codes_refused;
+// whether the listing of the engine's codes reads them, and the folder, the pattern, the prefix and the architecture
+// that it got
+static int s_listed;
+static char s_listed_words[4 * QUERY_PATH_MAX_LEN];
 
-static int paths_alloc_given(const QueryPathsCtx *args)
+static int listings_given(const QueryLoopsContextFolderCfg *args)
 {
-    if (s_codes_refused)
+    called("listings");
+    VerbaLinea line = {s_listed_words, sizeof(s_listed_words), 0ULL};
+    const char *const words[4] = {args->folder, args->pattern, args->prefix, args->architecture};
+    for (unsigned int at = 0u; at < 4u; at += 1u)
     {
-        *args->paths = (QueryPaths){NULL, 0u, 0u};
-        return 0;
+        mmgr_line_put(&line, words[at]);
+        mmgr_line_ch(&line, ' ');
     }
-    return query_paths_alloc(args);
+    (void)mmgr_line_finish(&line);
+    return s_listed;
 }
 
-static const QueryPathsNs s_test_paths = {.paths_alloc = paths_alloc_given};
 static const QueryCountNameNs s_test_latest = {.writer_latest = latest_given};
 static const QueryPathBytesSizeNs s_test_writer_file = {.file_write = query_file_write,
                                                         .writer_file = writer_file_given};
-static const QueryNameBytesNs s_test_append = {.writer_append = writer_append_given};
 static const QueryCountErrMsgNs s_test_count = {.run_read = run_read_given, .run_leave = run_leave_given};
 static const QueryTextNsTable s_test_print = {.print = print_given};
-
-// the guard of the pool as the tree gives it, read before the test's guard takes its name
-static const MinimumSecurityGuard *pool_guard(void)
-{
-    return g_platform_guard;
-}
-
-// The test's guard: the pool's, which refuses each persistent cell of `s_refused_size` bytes. A size of 0 refuses none
-static MinimumSecurityGuard s_guard;
-static const MinimumSecurityGuard *const s_test_guard = &s_guard;
-static size_t s_refused_size;
-
-static void *persistent_refused(size_t size, const CellOwner *owner)
-{
-    return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL
-                                                                : pool_guard()->persistent_buf_alloc(size, owner);
-}
+static const QueryLoopsContextFolderNs s_test_listings = {.listings_read = listings_given};
 
 // whether each stand-in below reads the tree's own part, for the cases of the first suite test_query_learn. A macro's
 // own name in its body stays the tree's
 static int s_tree_own;
 
-// the source compiled here, with the test's runs, tools, writer and guard
-#define g_platform_guard s_test_guard
+// the source compiled here, with the test's runs, tools, writer and listing
 #define query_loops_context_err_msg_name_run (*(s_tree_own ? &query_loops_context_err_msg_name_run : &s_test_runs))
 #define query_loops_err_msg_context (*(s_tree_own ? &query_loops_err_msg_context : &s_test_tools))
 #define query_loops_context_run (*(s_tree_own ? &query_loops_context_run : &s_test_run))
 #define query_count_name_internal (*(s_tree_own ? &query_count_name_internal : &s_test_latest))
 #define query_path_bytes_size_internal (*(s_tree_own ? &query_path_bytes_size_internal : &s_test_writer_file))
-#define query_name_bytes_internal (*(s_tree_own ? &query_name_bytes_internal : &s_test_append))
 #define query_count_err_msg_internal (*(s_tree_own ? &query_count_err_msg_internal : &s_test_count))
 #define query_text_internal (*(s_tree_own ? &query_text_internal : &s_test_print))
-#define query_paths_internal (*(s_tree_own ? &query_paths_internal : &s_test_paths))
+#define query_loops_context_folder (*(s_tree_own ? &query_loops_context_folder : &s_test_listings))
 #include "ui/query/src/learn/learn_internal.h"
 #include "ui/query/src/learn/stick.c"
-#undef query_paths_internal
-#undef g_platform_guard
+#undef query_loops_context_folder
 #undef query_loops_context_err_msg_name_run
 #undef query_loops_err_msg_context
 #undef query_loops_context_run
 #undef query_count_name_internal
 #undef query_path_bytes_size_internal
-#undef query_name_bytes_internal
 #undef query_count_err_msg_internal
 #undef query_text_internal
 
@@ -285,25 +250,20 @@ static void stick_set_up(void)
 {
     s_tree_own = 0;
     cli_unity_begun();
-    s_guard = *pool_guard();
-    s_guard.persistent_buf_alloc = persistent_refused;
-    s_refused_size = 0u;
     s_calls[0] = '\0';
     s_missing = QUERY_ROLE_COUNT;
     s_fails = NULL;
     s_coded = NULL;
     s_code = 0LL;
     s_generated = "kernel\n";
-    s_assembled = NULL;
     s_tool_missing = NULL;
     s_starts = 1;
     s_ends = 1;
     s_blob_held = 1;
     s_file_taken = 1;
-    s_list_taken = 1;
     s_reads = 1;
-    s_list[0] = '\0';
-    s_codes_refused = 0;
+    s_listed = 1;
+    s_listed_words[0] = '\0';
     cli_unity_folder("stick", s_root);
     memor.set(&(MemoriaCfg){.dst = &s_context, .val = 0, .bytes = sizeof(s_context)});
     s_context.root = s_root;
@@ -489,8 +449,6 @@ void test_the_engine_s_stick_clears_its_folder_writes_its_codes_and_reads_them(v
     }
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx,
                                 .folder = path_in(engine, "a.bin")));
-    static const char *const codes[5] = {"measuring_stick_2.bin", "measuring_stick_1.bin", ".bin", "note.txt", NULL};
-    s_assembled = codes;
     s_coded = "orior_measuring_stick_read";
     s_code = 4LL;
     TEST_ASSERT_EQUAL_INT(4, stick((const char *const[]){"engine"}, 1u));
@@ -498,17 +456,16 @@ void test_the_engine_s_stick_clears_its_folder_writes_its_codes_and_reads_them(v
     TEST_ASSERT_FALSE(is_file(path_in(engine, "k.registers")));
     TEST_ASSERT_TRUE(is_file(path_in(engine, "keep.txt")));
     TEST_ASSERT_TRUE(is_file(path_in(engine, "plain")));
-    // the codes in order, a line each
-    static char expected[2 * QUERY_PATH_MAX_LEN];
+    // the listing reads the engine's folder against nvcc's container for SM86
+    static char expected[4 * QUERY_PATH_MAX_LEN];
     VerbaLinea line = {expected, sizeof(expected), 0ULL};
-    mmgr_line_put(&line, path_in(engine, "measuring_stick_1.bin"));
-    mmgr_line_ch(&line, '\n');
-    mmgr_line_put(&line, path_in(engine, "measuring_stick_2.bin"));
-    mmgr_line_ch(&line, '\n');
+    mmgr_line_put(&line, engine);
+    mmgr_line_ch(&line, ' ');
+    mmgr_line_put(&line, s_paths.cubin);
+    mmgr_line_put(&line, " measuring_stick_ SM86 ");
     (void)mmgr_line_finish(&line);
-    TEST_ASSERT_EQUAL_STRING(expected, s_list);
-    TEST_ASSERT_EQUAL_STRING(" start leave assembler.log orior_cubin_listing file file orior_measuring_stick_read end",
-                             s_calls);
+    TEST_ASSERT_EQUAL_STRING(expected, s_listed_words);
+    TEST_ASSERT_EQUAL_STRING(" start leave assembler.log listings orior_measuring_stick_read end", s_calls);
 }
 
 void test_the_engine_s_stick_with_no_tool_or_folder_or_run_ends_at_once(void)
@@ -554,47 +511,9 @@ void test_the_engine_s_stick_whose_reads_or_assembler_fail_ends_the_run(void)
 
 void test_the_engine_s_codes_whose_listing_fails_end_the_run(void)
 {
-    static const char *const codes[2] = {"measuring_stick_1.bin", NULL};
-    s_assembled = codes;
-    s_tool_missing = "orior_cubin_listing";
+    s_listed = 0;
     TEST_ASSERT_EQUAL_INT(-1, stick((const char *const[]){"engine"}, 1u));
-    s_tool_missing = NULL;
-    s_missing = QUERY_ROLE_NVDISASM;
-    TEST_ASSERT_EQUAL_INT(-1, stick((const char *const[]){"engine"}, 1u));
-    s_missing = QUERY_ROLE_COUNT;
-    s_list_taken = 0;
-    TEST_ASSERT_EQUAL_INT(-1, stick((const char *const[]){"engine"}, 1u));
-    s_list_taken = 1;
-    s_fails = "orior_cubin_listing";
-    TEST_ASSERT_EQUAL_INT(-1, stick((const char *const[]){"engine"}, 1u));
-    s_fails = NULL;
-    s_coded = "orior_cubin_listing";
-    s_code = 1LL;
-    TEST_ASSERT_EQUAL_INT(-1, stick((const char *const[]){"engine"}, 1u));
-    TEST_ASSERT_EQUAL_STRING(cli_message("stick.vendor-did-not-read"), why_read());
-    s_coded = NULL;
-    s_blob_held = 0;
-    TEST_ASSERT_EQUAL_INT(-1, stick((const char *const[]){"engine"}, 1u));
-}
-
-void test_the_engine_s_codes_with_no_cell_for_their_list_end_the_run(void)
-{
-    static const char *const codes[2] = {"measuring_stick_1.bin", NULL};
-    s_assembled = codes;
-    // the list of one code and its newline, with its 0
-    const char *const out = path_in(s_paths.out, "engine");
-    s_refused_size = CLI_UNITY_LENGTH(path_in(out, "measuring_stick_1.bin")) + 2u;
-    TEST_ASSERT_EQUAL_INT(-1, stick((const char *const[]){"engine"}, 1u));
-    TEST_ASSERT_EQUAL_STRING(cli_message("stick.codes-vendor-reads-could"), why_read());
-}
-
-void test_the_engine_s_codes_with_no_room_to_list_them_read_none(void)
-{
-    static const char *const codes[2] = {"measuring_stick_1.bin", NULL};
-    s_assembled = codes;
-    s_codes_refused = 1;
-    TEST_ASSERT_EQUAL_INT(0, stick((const char *const[]){"engine"}, 1u));
-    TEST_ASSERT_FALSE(called_any(" orior_cubin_listing "));
+    TEST_ASSERT_EQUAL_STRING(" start leave assembler.log listings end", s_calls);
 }
 
 // ---- the read ----

@@ -4,6 +4,7 @@
 #ifndef SASS_MACHINE_H
 #define SASS_MACHINE_H
 
+#include "../../../../../includes/file_defs/ksc/ksc.h"
 #include "embed_types.h"
 
 // A form is an operation with its modifiers. For each printed operand, it also has the type of thing that the operand
@@ -137,6 +138,9 @@ typedef struct
     unsigned int stall;
 } SassSoonest;
 
+// the max operations the part answered late for
+#define SASS_MACHINE_LATE 64u
+
 // the last register a machine uses where the part has not answered which it is: every number is the code's
 #define SASS_MACHINE_UNANSWERED 0xffffffffu
 
@@ -144,10 +148,13 @@ typedef struct
 // .ksc beside the machine file (`run answers <last> register last`). SASS_MACHINE_UNANSWERED stands for it where that
 // holds no answer.
 //
-// `register_past` is how many registers past the highest that its code names a container declares, as the part
-// answers. A container that declares d names R0 through R(d - past) and no other. One past that faults the part with a
-// register out of range (`run answers <past> register past`). SASS_MACHINE_UNANSWERED stands for it where the part did
-// not answer it
+// `reach` is how many registers past the highest that its code names a container declares, at each count that the
+// part answered (ksc.h, `run answers <past> register past <count>`). A container that declares d names R0 through
+// R(d - past) and no other. One past that faults the part with a register out of range. A count that the part did not
+// answer holds 0.
+//
+// `late` holds each operation whose result, as the part answers, came back after the longest stall in some read
+// (`run answers <late> late <operation> <reads>`, with <late> not 0). Its schedule is then SASS_SCHEDULE_LATE
 typedef struct
 {
     char part[SASS_MACHINE_PART];
@@ -156,8 +163,10 @@ typedef struct
     SassForm form[SASS_MACHINE_FORMS];
     SassSoonest soonest[SASS_MACHINE_SOONEST];
     unsigned int soonests;
+    char late[SASS_MACHINE_LATE][SASS_MACHINE_TOKEN];
+    unsigned int lates;
     unsigned int register_last;
-    unsigned int register_past;
+    KscReach reach;
     // where the operands of each form sit and the bits that it leaves open. The call sass_encoding_places_built
     // (sass_assemble.h) stores them once for every later read of an encoding. NULL where each read finds them again
     void *places_built;
@@ -220,10 +229,10 @@ enum SassSchedule
 // it wait on that barrier
 int sass_barrier_set(unsigned long long high, unsigned int first);
 
-// the schedule of `operation`, with its modifiers, read from its name before the first dot. Through `soonest` goes the
-// fewest cycles between a fixed result and an instruction that reads it. The part gave it for that
-// operation on the run channel, as `machine` holds it. An operation that the part did not answer for, a late result,
-// and a store leave SASS_STALL_MAX_LEN there
+// the schedule of `operation`, with its modifiers, read from its name before the first dot. An operation that the part
+// answered late in `machine` is SASS_SCHEDULE_LATE too. Through `soonest` goes the fewest cycles between a fixed result
+// and an instruction that reads it. The part gave it for that operation on the run channel, as `machine` holds it. An
+// operation that the part did not answer for, a late result, and a store leave SASS_STALL_MAX_LEN there
 unsigned int sass_operation_schedule(const SassMachine *machine, const char *operation, unsigned int *soonest);
 
 // the schedule of `operation` from its name before the first dot alone: SASS_SCHEDULE_LATE, SASS_SCHEDULE_STORE, or
@@ -252,8 +261,13 @@ int sass_machine_take_related(SassMachine *machine, const char *text, unsigned l
 // up one place. The return is 1, or 0 where no form is that question
 int sass_machine_form_left(SassMachine *machine, unsigned long long low, unsigned long long high, const char *relation);
 
-// the form of `parts`, or NULL where the machine contains none
+// the form of `parts`, the last of its shape, or NULL where the machine contains none
 const SassForm *sass_machine_form(const SassMachine *machine, const SassInstructionParts *parts);
+
+// the last form of the shape of `parts` that stands before the form `before` in `machine`. NULL for `before` reads the
+// whole machine. The return is NULL where no form of the shape stands before it
+const SassForm *sass_machine_form_before(const SassMachine *machine, const SassInstructionParts *parts,
+                                         const SassForm *before);
 
 // The machine written to `path`, and read back from it: 1, or 0 with the reason printed. A read also takes what the
 // part answered on the run channel, from the .ksc beside it: `path` with .ksc in place of .khw. Each line

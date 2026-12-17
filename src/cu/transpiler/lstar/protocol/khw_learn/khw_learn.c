@@ -94,6 +94,10 @@ static int khw_learn_run(int count, char **word)
     //   - [--registers] queries the register-runs that the turns found;
     //   - [--costs] times every form that the machine file names on the timer register (P6). It stores the cost and
     //     spread of each in the .ksc of the part.
+    //   - [--stale <schema>] counts the stale reads of a word that another block wrote, through each load, over a
+    //     delay. The forms come from the part's ruleset, and the fixed registers from the ruleset `<schema>`.
+    //   - [--late <schema>] asks which loads of the part's ruleset come back late, with the forms filled as for
+    //     --stale (khw_late_run).
     // A cross-check reads the questions of each round before the carry (run_channel.h). The turns or register-runs of
     // a form reach the part only after the vendor read them
     unsigned int rounds = 1u;
@@ -108,6 +112,8 @@ static int khw_learn_run(int count, char **word)
     int turns = 0;
     int registers = 0;
     int costs = 0;
+    const char *stale = NULL;
+    const char *late = NULL;
     for (int at = 7; at < split; at += 1)
     {
         if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -151,6 +157,20 @@ static int khw_learn_run(int count, char **word)
                             .other = "--costs", .ci = EMBED_FALSE))
         {
             costs = 1;
+        }
+        else if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                             .other = "--stale", .ci = EMBED_FALSE)) &&
+                 ((at + 1) < split))
+        {
+            stale = word[at + 1];
+            at += 1;
+        }
+        else if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                             .other = "--late", .ci = EMBED_FALSE)) &&
+                 ((at + 1) < split))
+        {
+            late = word[at + 1];
+            at += 1;
         }
         else
         {
@@ -274,7 +294,7 @@ static int khw_learn_run(int count, char **word)
     // A cross-check reads the questions of each round before the carry. The turns and register-runs of a form reach the
     // part only after the vendor read them. The working set is the blob KHW_WORK_NAME of the run, which the passes
     // hand each other. Each pass finds the position again, from the code of the kernel
-    if ((discover != 0) || (turns != 0) || (registers != 0) || (costs != 0))
+    if ((discover != 0) || (turns != 0) || (registers != 0) || (costs != 0) || (stale != NULL) || (late != NULL))
     {
         KhwAnswered kernel;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &kernel, .bytes = sizeof(kernel), .val = 0);
@@ -304,6 +324,18 @@ static int khw_learn_run(int count, char **word)
             mmgr_line_put(output_line, " forms read, ");
             mmgr_line_decimal(output_line, read - s_names, 1u);
             mmgr_line_put(output_line, " let go, each an encoding of a form the set contains");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+        // a copy of a key that writes a predicate is no relation, and it leaves the working set
+        const unsigned int folded = s_names;
+        s_names = khw_forms_copies_let_go(s_named, s_names);
+        if (folded != s_names)
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  the working set: ");
+            mmgr_line_decimal(output_line, folded - s_names, 1u);
+            mmgr_line_put(output_line, " copy form(s) of a key that writes a predicate let go");
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
@@ -425,6 +457,18 @@ static int khw_learn_run(int count, char **word)
                 platform_line_out_ended();
             }
             return 0;
+        }
+        if ((stale != NULL) || (late != NULL))
+        {
+            // the part's ruleset beside the machine file, its .krs, and its .ksc for the rows
+            char krs_path[1024];
+            {
+                VerbaLinea buffer_line = mmgr_line_over(krs_path, sizeof(krs_path));
+                mmgr_line_put_max(&buffer_line, s_path, (size_t)((int)stem));
+                mmgr_line_put(&buffer_line, ".krs");
+                (void)mmgr_line_finish(&buffer_line);
+            }
+            return (late != NULL) ? khw_late_run(reach, krs_path, late) : khw_stale_run(reach, krs_path, stale);
         }
         if (costs != 0)
         {

@@ -1,0 +1,7 @@
+where	who	type	form	gloss
+texts 0	orior_khw_learn orior_klq_identity	call	a line	call and the number of the call, then a line feed
+texts 1	orior_khw_learn orior_klq_identity	text	lines	the lines of one text, then a line that holds only a form feed, as many texts as the call passes
+head 0	orior_khw_machine_write	call	8 bytes	the number of the call that the texts named
+head 1	orior_khw_machine_write	texts	4 bytes	the count of texts assembled, at max ASSEMBLED_BLOB_TEXTS
+text 0	orior_khw_machine_write	instructions	4 bytes	the count of the text's instructions, 0 where a line of it does not assemble
+text 1	orior_khw_machine_write	code	16 bytes	an instruction's encoding, instructions of them after the count

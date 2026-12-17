@@ -293,7 +293,7 @@ With the survivors ordered by m, c_1 the least and c_2 the next, c_1 is the part
 
   m_c2 − m_c1 > s
 
-Otherwise the survivors are one cost, and the ruleset keeps its form. Where it gave the word no form yet, the survivors are one answer of the part's. The app then writes the one with the fewest operands, the first seen among those. The gate (P2) decides which candidates hold, and this rule orders the survivors. Nothing ever adds the two together.
+Otherwise the survivors are one cost, and the ruleset keeps its form where a survivor writes that form. A form that no survivor writes is not one of the survivors, and P6 ranks the survivors only. Where it gave the word no form yet, or no survivor writes it, the survivors are one answer of the part's. The app then writes the one with the fewest operands, the first seen among those. The gate (P2) decides which candidates hold, and this rule orders the survivors. Nothing ever adds the two together.
 
 Over the bridge the survivors are S(σ). The rank stays at σ, with the part and the size of its read (Q10). The language's `.klm` gives σ the form c_1 where m_c2 − m_c1 > s. Otherwise it keeps its form.
 
@@ -2468,3 +2468,159 @@ The pool of the program is 256 MB and holds no round.
 - The wide load's offset run is 43-44, and the store's is 43. The turns reach no lower bit, as an offset under 8 is no multiple of the size.
 - The frame round's variants answer no frame relation in the runs after 253.
 - The round's one cell for the conferences counts conferences past their bound, and the pool refuses it at 20774880 bytes (run 271). The admissions then read each conference from the run.
+
+## The ruleset keeps a survivor's form
+
+**A kept form is a survivor.** Where P6 does not separate the forms that write a word, `orior_krs_write` keeps the line that the ruleset gave the word before. It keeps the line only where a form of the run writes the same text (`krs_given_written`). Otherwise it writes the form of the fewest operands among the survivors, and says that no survivor writes the given form.
+
+- **Built.** `frame_check` holds three cases, 89 checks. A form writes the given line. A given line has operands that the form does not write. A form leaves a place of the word unwritten. `chain_check.sh` passes.
+- **Measured** on sm_86, `write krs` after run 283.
+  - Before the fix, word_add keeps `IADD {to}, {left}, {right}, {lane_number}, {lane_number}`. The two forms of the run that write it are `IADD {2}, {0}, {1}` and `IADD {2}`. The assembler finds no form for `IADD R2, R8, R9, R0, R0`, and no kernel of the stick reads its index.
+  - After the fix, word_add is `IADD {to}, {left}, {right}`. word_sub keeps `IADD {to}, -{right}, {left}`, as a form of the run writes it.
+- **Measured**, `stick engine` after the fix. Kernel 0000 reads its index, its bound test and its exit, and writes the wide product with its sum. It stops at `parameter_load_wide`, which `sass.krs` does not write. 656 kernels stop there.
+
+## The table's seed and the parameter's offset
+
+**The table marks its seed.** `orior_sass_listing_seeds --table` writes its seed as `<low> <high> T`. The discover puts each seed with the mark into the wide frame round as it is, with no key of a stored load or store. Thus the round asks `LDC.64 R6, c[0x0][0x160]` as the parameter of the wide frame.
+
+**LDC is late.** The load of a constant comes back after no fixed count of cycles, as a load of memory does. The list of late operations holds LDC. Thus its probe takes write barrier 0. ULDC stays fixed.
+
+**A constant reads its offset through the assembler's field.** The composer of the machine file reads the offset from the constant field of the assembler, bit 40, 14 bits, in units of 4 (`sass_constant_offset_read`). Every constant run at the place of the first run is a part of that offset. Only a constant run at another place is the bank.
+
+**A parameter prints a base and its place.** The launch gives the address of the cases at byte 0 of the parameters. It gives the count at byte 16 (`RUN_COUNT_PLACE`). wide.parameter answers the address, and frame.parameter the count. The composer prints the offset of a parameter form as `c[0x<bank>][0x<base>+0x<place>]`. The base is the offset less the byte place of the parameter. An offset below that place reads no parameter, and the form gets no text.
+
+The base comes from the learned runs (Doug: "From the learned runs"), and no table of the vendor gives it.
+
+- **Built.** `relation_check` holds the marked seed in the round, 118 checks. `record_identity_check` holds LDC.64 late and ULDC.64 fixed, 10 checks. `naming_check` holds the offset read through the field, the runs of one place as one offset, and both parameter texts, 50 checks. `chain_check.sh` passes.
+- **Measured** live, `learn seed` (run 284), before LDC was late. The wide frame round enters no seed of the table.
+- **Measured** live, `learn seed` with LDC late. The wide frame round asks 10 seeds, and enters `00005800ff067b82 000fc00000000a00` as wide.parameter.
+- **Measured** live, `learn turns` (run 286). The fourth round panics on frame.load.1 (LDG) with bit 74 turned, `0000000402007981 03fe1e000c1e9d00`, and `sm_86.faulted.txt` holds it. A fault can corrupt the context before it shows. Thus the pass goes again. The second pass turns 311 forms in 156524 queries, with no panic.
+- **Measured** live, `learn registers` (run 288). The machine file holds 47 forms. wide.parameter reads its register at 16-23, place 1, and its offset at 41, 43-44 and 46, place 0. Its line prints `LD.64 R6, c[0x3][0x0]`: the composer reads run 41 alone as the offset, and run 43-44 as the bank.
+  - `write krs` gives `form parameter_load_wide to offset = LD.64 {to}, c[0x3][{offset}]`.
+  - `stick engine`: kernel 0000 writes `parameter_load_wide %w11 0` and `wide_mul_word_add %w6 %r9 %r10 %w11`. It stops at `global_load_word`, which no form of `sm_86.krs` writes: `read &in[(4u*thread)+0u] -> stored, 0 forms, 64 bits`.
+- **Measured** live, `learn registers` with the offset read through the field. The pass classifies 49 forms in 216 queries, and the machine file names 71 of the 79 forms that the part answers for. wide.parameter prints `LD.64 R6, c[0x0][0x160+0x0]`, and frame.parameter `MOV R1, c[0x0][0x160+0x10]`.
+  - `write krs` gives `form parameter_load_wide to offset = LD.64 {to}, c[0x0][0x160+{offset}]`, with the base of `parameter_load_word`.
+  - `stick engine`: 1016 kernels, 326 operations, 10 of them written by `sass.krs`. Kernel 0000 stops at `global_load_word` as before. `engine.tsv` names `wide_mul_word_add` in 656 rows, the last form that the kernel tried.
+
+**Open.**
+- The machine file names the parameter load LD.64, where the listing names it LDC.64. It names the wide load and store LD.E.64 and ST.E.64, where the listing names LDG.E.64 and STG.E.64.
+- `global_load_word` has no form (the probe of LDG.E above).
+
+## The listed loads stand apart
+
+**The listing names the qualifier bits.** `orior_sass_listing_seeds --modifiers` learns the modifier bits of each operation key. They are the bits outside the named bits that every instruction of one operation holds alike, and that two operations hold apart. The memory line of a seed gains `<qualifier low> <qualifier high>`. For LDG (key 0x981), bit 73 tells E.64 and bit 79 tells CONSTANT.
+
+**A qualifier run is a type of its own.** The teacher types it q (`KHW_TYPE_QUALIFIER`). A turn of a qualifier bit is another operation, and no turn of one form. The registers pass gives a qualifier run no setting, and the machine file prints no operand for it.
+
+**The listed frame round.** The discover asks the kept frame load or store with the qualifier bits of each listed seed (`khw_frame_qualified_seeded`). A seed that answers a frame relation enters the working set with its qualifier runs. Thus `LDG.E` enters beside `LDG.E.CONSTANT`, the kept load with bit 79 clear.
+
+**The address of a frame form comes from the listing.** The airlock admits a load only through registers that an earlier unguarded access of the same kind addresses (`msq_access_bounded`). The stick loads through the index register alone. Thus the gate holds the record probe of a load, and the registers pass reads no address field through the two probes. The seed line gives the address run, `<addr first> <addr bits>`.
+
+The discover puts the register field of the address into each frame load or store of the working set with the key of the seed. The field goes at its place as the address (`khw_frame_address_listed`). A void form that gains its address goes back to turned (Doug: "From the listing's run"). The airlock never gets the probe that it gates.
+- The turns keep an address run as they keep a qualifier run. A turned bit inside it joins no other run.
+- A frame form with its address queries nothing in the first stage of the registers pass. The second stage keeps the address run.
+- A discovered form takes the place of nothing. A turned form with only qualifier and address runs goes into each turns pass again (`khw_forms_runless`).
+
+- **Built.** `standing_check` holds the kept address run, an address run that the form holds already, and the discovered form, 39 checks. `relation_check` holds the listed address of a load and of a store, and a form that holds one already. It also holds a ladder form and the turned form with the address alone, 124 checks. `seeds_check` holds the qualifier masks, 27 checks. `chain_check.sh` passes.
+- **Measured** live, before the listed address. `learn seed` (run 290): the listed frame round asks 8 seeds and enters `0000000402077981 000ea8000c1e1900`. `learn turns` (run 291) turns 92 forms. `learn registers` (run 292) classifies 88, and both frame loads end void: no run is at the address place.
+- **Measured** live, with the listed address. `learn seed` (run 293): 4 frame loads and stores of the working set take the address run of the listing. `learn turns` (run 294) turns 56 forms in 27735 queries. One question faults, `0000000402007981 03fe1e000c1e9d00`, the load with bit 74 turned. The carrier lets go of each answer of that process, and asks those questions again in a new process. `learn registers` (run 295) classifies 78 forms in 378 queries.
+  - The machine file names 101 of the 109 forms that the part answers for. It holds `LD.E.CONSTANT R1, [R2.64], 0x0, R0` (…9900) and `LD.E R1, [R2.64], 0x0, R0` (…1900), each with its address at 24-31, place 0.
+  - The load at offset 4, `0000040402077981 000ea2000c1e9900`, stays void. The turns find no run of its destination. It is an encoding of the LD.E.CONSTANT form, which the registers pass classifies.
+  - `write krs` gives `global_load_constant_word = LD.E.CONSTANT {to}, [{address}.64], {offset}, {lane_number}` and `global_load_word = LD.E {to}, [{address}.64], {offset}, {lane_number}`.
+  - `stick engine`: 1016 kernels, 326 operations, 10 of them written by `sass.krs`. Kernel 0000 writes `global_load_word %r12 %w6 0` and `global_load_word %r16 %w13 0`. It stops at `word_from_signed_byte`, which `sass.krs` does not write: `no reading of (signedchar)(a@word+b@word)`.
+
+**Open.**
+- The cross-block write read through `LDG.E` and through `LDG.E.CONSTANT` over a range of delays, with the rate of stale reads at each delay.
+- `word_from_signed_byte` has no form in `sass.krs`.
+
+## A register goes into its field whole
+
+**The assembler refuses a register that its run does not hold.** `sass_assemble` writes a register into its run only where every bit of its number fits the run. That holds for a register, a predicate, the register of an address and a uniform register. Otherwise it refuses the text and names the operand and the run. A cut number names another register than the text.
+- The composition of the stale question assembles its text through the forms of `sm_86.krs`. Before the refusal, `S2R R10, R37` read back as `S2R R0`, `MOV R11` as `MOV R1`, and `LD.E R13` and `LD.E.CONSTANT R13` as `R1`. The frame forms of the machine file hold their destinations in parts of the field: `S2R` and `MOV` at 18-18, the two loads at 16-16 and 18-18.
+
+**A frame form's register fields go whole before the second stage.** The registers pass reads the address of a frame form in its first stage. As the second stage starts, each register field of the form (`khw_register_fields`) becomes one register run with no place (`khw_frame_fields_read`). A field that holds an address, a predicate or an immediate run keeps its runs. The second stage then writes R0 and R7 into the whole field, as it does for a ladder form. It reads the place of each field from the answers.
+- A classified frame form with a register run in part of a field goes into the registers pass again (`khw_forms_parted`).
+
+**The registers pass asks a stored frame line again.** The frame round answers no place. Thus the frame forms of `S2R` and `MOV` stand in the machine file alone, and the working set holds none of them. The registers pass takes a stored frame line where a register run sits inside a register field and is not the whole field (`khw_form_kept_asked`).
+
+It asks the frame relation of its encoding in a round of its own (`khw_frame_relation_queried`). The round asks the question of nothing, then the encoding at the probe place over the frame cases. Where the part answers the same frame relation, the form goes into the working set with the runs of its line. The second stage then reads its fields whole. Where the part answers another relation, the line leaves.
+- A stored frame line keeps the guard of no operand as a register run with a place. No register field holds it. `EXIT` has two such runs, at 12-15 and 87-90. The pass must not ask it: it answers no frame relation in a round of its own, and its line would leave. The ladder lines keep the wider rule, where a register run outside every field counts too, as the wide store's register at bit 15 does.
+
+- **Built.** `assemble_check` holds a round trip of a ladder form and of a frame form, and the refusal of `S2R R10` against a one-bit run, 4 checks. `relation_check` holds the frame load's destination and lane register whole, with its address, guard and offset kept. It holds the settings of a whole field and a form of no frame. It holds the stored `S2R` block line asked, kept on its own relation and left on another, the whole line not asked, and `EXIT` not asked, 132 checks. `chain_check.sh` passes.
+- **Measured.** `learn seed`, `learn turns` and `learn registers`, live, exit 0 with no fault. The seed asks 20837 queries and the frame round answers 0 places of 94 variants. The registers pass classifies 54 forms in 240 queries. Every frame form of `sm_86.khw` holds its destination whole at 16-23: `S2R R7, R37`, `S2R R7`, `MOV R7, 0x20`, `MOV R7, c[0x0][0x0]`, `MOV R7, c[0x0][0x160+0x10]`, `LD.E R7, [R2.64], 0x0, R0`, `LD.E.CONSTANT R7, [R2.64], 0x0, R0`, and `ST.E [R4.64], R7, 0x1` at 32-39. The line of `EXIT` stays.
+- **Open.** The frame round answers no place. `EXIT` and the frame forms of `S2R` and `MOV` come from the stored lines alone.
+
+## The compares of the stick
+
+**The stale pass needs a register past.** The gate holds a question under rule 6 where the part's `.ksc` has no `run answers <past> register past` row. `pairs past` writes that row from the chains of the stick, and a chain needs a kernel that the stick engine writes whole. Each kernel of the stick compares the thread with the count before it reads. Thus the teacher learns the compare forms first (Doug: "Learn compares first").
+
+**A copy of a key that writes a predicate is no relation.** The guarded read of a compare answers none, and the relation query then answers copy. The relation query keeps no copy where the kept machine file holds a form of the same key (`khw_answer_predicate_kept`). The rule applies where that form has a predicate run at the place of the answer. A guarded read that answers none for such a form settles no relation (Doug: "Refuse copy at the source"). The working set lets go of each copy form of such a key (`khw_forms_copies_let_go`).
+
+**A trial of the stick engine reads back as written.** The engine tries the output of an expression as a register first, then as a flag. A form whose run of two bits the machine file types as a register assembles a register name that the part reads as another instruction. `ISETP.LE.U32.AND R8, R9, R2, PT` assembles, and reads back as `ISETP.LE.AND R8, R9, R0, PT`. `@R4 EXIT` reads back as `@P4 EXIT`.
+
+The engine counts a trial as assembled only where each encoding reads back through `sass_encoding_read`. The read back must give the guard and the operation written (Doug: "Read back the trial"). An operand reads back in its own notation and the engine lets it differ: `MOV R2, 4` reads `MOV R2, 0x4`, and `S2R R3, R37` reads `S2R R3, R2`.
+
+- **Built.** `relation_check` holds the predicate key of a kept form, and a copy settled with a predicate and without. It holds the working set's let go of a copy, a copy of another key and a ladder form. `chain_check.sh` passes, 2460 checks.
+- **Measured.** `learn registers`, live, exit 0 with no fault. The working set lets go of 430 copy forms and puts 5 forms with partial register runs in whole. The pass classifies 59 forms in 259 queries. `write krs` writes `test_word_eq`, `ne`, `lt`, `le`, `gt` and `ge` as `ISETP` forms.
+- **Measured.** The stick engine with the read back writes 4 of 1016 kernels (0.4%) whole, at 20 instructions each. Kernel 0272 writes `ISETP.LE.U32.AND R3, R2, P0, PT` and `@P0 EXIT`. Each other kernel stops at a reading that `cu.krs` does not give. Of the 1012:
+  - a value of type float, 207 (20.5%), or double, 191 (18.9%);
+  - a cast to `unsigned long long`, 199 (19.7%), and to `unsigned short`, `unsigned char`, `signed char` and `short`, 38 each (3.8% each);
+  - another reading of `cu.krs`, 119 (11.8%); a call or an element, 92 (9.1%); a statement that nothing reads, 34 (3.4%); a name, 15 (1.5%);
+  - a value of type long, `wide_from_word_if` and `exit_if`, 1 each.
+- **Open.** The readings of `cu.krs`: the casts, float and double, and calls. `S2R R2` in kernel 0272 has no source operand, the read of `thread_idx_x`.
+
+## The part answers which loads come back late
+
+**A load with no write barrier faults the chain.** `pairs past` put chain 0272 to the part at 12 registers. The part faulted with `CUDA_ERROR_ILLEGAL_ADDRESS`. `LD.64` set no write barrier, and `IMAD.WIDE.U32` read its result before it was back. Thus the `LDG` after it read through an address that no case gave.
+
+**The teacher asks whether a load is late.** `learn late` composes a question of its own (`late.c`), and the part answers it (Doug: "Ask the part"). R0 holds 1, then `LD.64 R0, c[0x0][0x160+0x0]` loads the address of the cases into R0 and R1. A word operation reads R0 as data, never as an address, at the longest stall and with no barrier. The store writes that word to the cases. Where the part's word is 1, the read came before the load was back, and the operation is late.
+
+The question names R0 to R11 under 12 registers, the shape that `pairs past` ran.
+
+**The machine reads the part's answer.** `sm_86.ksc` keeps the answer as `run answers <reads> late <operation> <late reads>`. `sass_machine_read` takes each such row (`sass_late_answer_read`), and the schedule gives the operation as late. `sass_control_safe` then sets write barrier 0 on it. The gate refuses a late result with no write barrier as `CUBIN_SAFE_LATE`, after its barrier rule. Rule 6 stays as it is.
+
+- **Built.** `cubin_safe_check` holds an `LD.64` with no write barrier and not answered late as safe. It holds the same `LD.64` answered late as late, and with write barrier 0 as safe. The cases set the late answers of their own and give the answers of the machine file back after them.
+- **Measured** live, `learn late`. The part refused a question that named R20:R21 under 22 registers with `CUDA_ERROR_ILLEGAL_INSTRUCTION`. The listener read Xid 13, an out of range register, at offset 0x60 of the code, the place of the load. The part answered the question with R0 to R11 under 12 registers twice alike: `LD.64` is late, 256 of 256 reads before the load was back. `--leave all` wrote `run answers 00000100 late LD.64 00000100`.
+- **Measured** live, `stick engine` and `pairs stick` with `LD.64` late. Chain 0272 sets write barrier 0 on `LD.64` at place 12, and `IMAD.WIDE.U32` at place 13 waits on it.
+- **Measured** live, `pairs past --leave all`. Chains 0272, 0273 and 0411 name R10 and answer alike at 12 registers: a code reaches 2 past the highest register that it names, over 6 queries, with no fault. `sm_86.ksc` gains `run answers 00000002 register past`.
+- **Open.**
+  - The gate's walk ends at the unguarded `EXIT`, and no rule of it reads the register that a code names against the count that it declares.
+  - `cubin_safe_check` fails one case: the machine file holds no `EXIT`, `BRA` or `IADD3` to make the cases from.
+
+## The reach of each count
+
+**One reach does not hold at every count.** The stale question named R21 under 23 registers. The row of one reach, 2 past at 12 registers, admitted it. The part refused it with `CUDA_ERROR_ILLEGAL_INSTRUCTION`, and the listener read Xid 13, an out of range register. Thus the part answers the reach of each declared count, and the tables keep it by count.
+
+**The rows keep the count.** `sm_86.ksc` keeps `run answers <past> register past <count>`, with the count in decimal. `ksc_reach_read` reads the rows into a table of 256 counts (`KscReach`). Rule 6 reads the reach of the count that the kernel declares. A count answers a register where the register and the reach of the count are not more than the count (`ksc_reach_covers`).
+
+The airlock puts a register hold again at the smallest answered count that covers the register. The stale pass takes its count the same way (`run_channel_registers_reaching`).
+
+**The engine writes a set of chains at each first register.** The stick engine writes each whole kernel again with its first register at 2 to 244, into `<number>.first_<FFF>`. `pairs past` walks the named register of each set down from the count, until every chain answers alike. The reach of the count is the count less the highest register named (Doug: "Walk every count").
+
+**A fault that the parties read as the question's code does not stop the run.** At 16 registers, a chain that named R12 faulted. The proctor read the instruction, and the listener read a register. The conference reached no consensus, and the line stopped the run. Counts 16 to 255 stayed unasked.
+
+The line now carries on past a fault where the carrier ended clean. Each cause that a party reads must be the instruction or a register that the question named (`code_own`). The parties need not agree on the clause (Doug: "Line rule"). Every other decision stops the run as before.
+
+- **Built.** `scheduler_check` holds a clean refusal that the proctor reads as the instruction and the listener as a register. The line closes and the run goes on, 45 checks. With the rule of one agreed instruction cause, the same check fails. `ksc_check` holds the reach rows by count, 23 checks. `chain_check.sh` passes.
+- **Measured** live, `stick engine`: 2893 sets of chains at first registers. `pairs stick` exits 0.
+- **Measured** live, `pairs past --leave all`, with the line rule. 244 counts, 12 to 255, answer alike over 1091 queries. The carriers take 237 faults as clean refusals, and no fault stops the run.
+  - Counts 12 to 15: an even count reaches 2 past, an odd count 3.
+  - Counts 16 to 255: an even count reaches 4 past, an odd count 5. The highest register that a chain names at count C is C less 4 at an even count, C less 5 at an odd one.
+  - `sm_86.ksc` gains 244 rows, and the row with no count leaves.
+- **Measured** live, `learn stale --leave none`, then `--leave all`. Each stale question declares 26 registers, the smallest answered count that covers R21. The part answers each question with no fault.
+- **Open.** Counts below 12 have no answer.
+
+## The first read keeps the old word
+
+**A question of two reads does not show the delay.** A thread of the stale question reads the word of the other block, waits the links, then reads it again. Only the second read counts. At each count of links, 0 to 2048, one block read 32 stale of 32. A block is 32 threads. Thus the stale reads were one whole block.
+
+**The pass asks a question of one read too** (Doug: "Add a one-read form"). That question has no read before the links. The pass asks each load at each count with one read and with two. The row keeps the shape and the stale reads of each block: `run answers <stale> stale <load> <links> <reads> <first> <stale 0> <stale 1>`. `<first>` is 1 for two reads and 0 for one read.
+
+- **Built.** `stale.c` composes both shapes from the same texts. `chain_check.sh` passes, and `stale_check` holds the texts as before.
+- **Measured** live, `learn stale --leave none`, then `--leave all`. The part answers 52 questions of 52 in each run, with no fault.
+  - One read, both loads: from 4 links to 2048, no read is stale in either run.
+  - One read, at 0 to 2 links: `LD.E.CONSTANT` reads 32 of 64 stale in both runs. `LD.E` reads 32 of 64 stale, but 0 of 64 at 0 links in the second run. The stale block is block 0 or block 1 from one question to the next.
+  - Two reads, both loads: 32 of 64 stale at each count in both runs, but one. `LD.E` at 1024 links reads 0 of 64 in the first run. The stale block is block 0, but `LD.E` at 512 links reads block 1 in the first run.
+  - `--leave all` writes 52 rows to `sm_86.ksc`.
+- **Read.** The delay that the other block's store takes to reach a load is more than 2 links and not more than 4. `LD.E` and `LD.E.CONSTANT` show the same bound at these counts. After a first read, the second read gets the old word at each delay to 2048 links, through either load. Thus a load that reads a line again in the same block gets the copy of the first read.
+- **Open.** The counts of links double, and the pass asks no count between 2 and 4. The bound of each load inside that span stays open.

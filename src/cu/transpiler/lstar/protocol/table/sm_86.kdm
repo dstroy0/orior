@@ -2870,7 +2870,8 @@ down	3	shr(nand(nor(w0, w0), nor(w0, w0)), w1)	-	0
 down	3	shr(w0, sub(w1, shl(ones, ones)))	-	0
 down	3	shr(bitxor(ones, nand(w0, w0)), w1)	-	0
 product	0	-	-	0
-who 01ed16cf000000000001297ff9a5785c
+who 01ed172a0000000000000407c886891c
+who 01ed17310000000000000f94a4a83c14
 
 # the operations that the system writes on the FMA pipe in place of the integer pipe. Each is the
 # operation, its writing there, and the lane that it moves in. The integer pipe of that lane

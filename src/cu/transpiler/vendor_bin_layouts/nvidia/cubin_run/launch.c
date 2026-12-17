@@ -43,6 +43,12 @@ static void *s_out = NULL;
 
 static size_t s_out_room = 0u;
 
+// the shared region of a question that names one, which every thread of its launch can reach. The carrier takes it and
+// keeps it as it does the cases, and fills it with CUBIN_RUN_FILL before each answered launch
+static void *s_shared = NULL;
+
+static size_t s_shared_room = 0u;
+
 unsigned long long cubin_run_cases_address(void)
 {
     // the device pointer is the address that the kernel reads as its first parameter, and a uintptr_t holds it
@@ -261,8 +267,16 @@ CubinRunStatus cubin_run_launch(const char *kernel, const CubinRunShape *shape, 
     platform_cell_released(given, platform_place_g_program_owner);
     status = ((status == 0) && !platform_device_filled(s_out, CUBIN_RUN_FILL, out_bytes)) ? CUBIN_RUN_STATUS_UNKNOWN
                                                                                           : status;
+    // the shared region where the shape names one. A question with none gets 0 as the fourth parameter, and the cross
+    // passes no access through it
+    const size_t shared_bytes = (size_t)shape->shared;
+    status = ((status == 0) && (shared_bytes != 0u)) ? cubin_run_room(&s_shared, &s_shared_room, shared_bytes) : status;
+    status = ((status == 0) && (shared_bytes != 0u) && !platform_device_filled(s_shared, CUBIN_RUN_FILL, shared_bytes))
+                 ? CUBIN_RUN_STATUS_UNKNOWN
+                 : status;
+    void *shared = (shared_bytes != 0u) ? s_shared : NULL;
     s_clocks.memory += cubin_run_host_now() - memory_began;
-    void *arguments[] = {&s_in, &s_out, &count};
+    void *arguments[] = {&s_in, &s_out, &count, &shared};
     unsigned long long answered_latency = 0ULL;
     status = (status == 0) ? cubin_run_bounded(function, arguments, shape, &answered_latency) : status;
     if (s_launch_timed_out)
@@ -380,6 +394,8 @@ void cubin_run_dry_written(unsigned long long code_size, unsigned int registers,
     mmgr_line_put(dry, " threads in ");
     mmgr_line_decimal(dry, (unsigned long long)(shape->blocks), 0u);
     mmgr_line_put(dry, " blocks, ");
+    mmgr_line_decimal(dry, (unsigned long long)(shape->shared), 0u);
+    mmgr_line_put(dry, " shared bytes, ");
     mmgr_line_decimal(dry, (unsigned long long)(launches), 0u);
     mmgr_line_put(dry, " launches, ");
     mmgr_line_decimal(dry, (unsigned long long)(s_case_count), 0u);

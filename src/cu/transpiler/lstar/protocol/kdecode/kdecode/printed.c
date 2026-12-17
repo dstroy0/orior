@@ -128,7 +128,7 @@ static void kdecode_column_printed(const KdecodeRun *run, const KdecodeOracle *o
         (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = form, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '>') != NULL))
     {
         // the family is the form's word, between its brackets
-        VerbaLinea word = {family, sizeof(family), 0ULL};
+        VerbaLinea word = mmgr_line_over(family, sizeof(family));
         mmgr_line_put_max(&word, form + 1,
                           (unsigned long long)(EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = form,
                                                           .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '>') -
@@ -238,7 +238,7 @@ static const KdecodeOracle *kdecode_format_oracle(const KdecodeRun *run, unsigne
         }
         stem[length] = '\0';
         char path[256];
-        VerbaLinea oracle_path = {path, sizeof(path), 0ULL};
+        VerbaLinea oracle_path = mmgr_line_over(path, sizeof(path));
         mmgr_line_put(&oracle_path, TABLE_KFILE_ORACLES);
         mmgr_line_ch(&oracle_path, '/');
         mmgr_line_put(&oracle_path, stem);
@@ -374,7 +374,7 @@ int kdecode_table(const char *path, const char *table, int raw, unsigned long lo
     kdecode_oracle_free(&s_format);
     unsigned long long format_for = 0ULL;
     char oracle_path[256];
-    VerbaLinea oracle_line = {oracle_path, sizeof(oracle_path), 0ULL};
+    VerbaLinea oracle_line = mmgr_line_over(oracle_path, sizeof(oracle_path));
     mmgr_line_put(&oracle_line, TABLE_ORACLES);
     mmgr_line_ch(&oracle_line, '/');
     mmgr_line_put(&oracle_line, table);
@@ -390,7 +390,7 @@ int kdecode_table(const char *path, const char *table, int raw, unsigned long lo
         const char *const named = s_oracle.column[at].codes_from;
         if (named[0] != '\0')
         {
-            VerbaLinea from_line = {from_path, sizeof(from_path), 0ULL};
+            VerbaLinea from_line = mmgr_line_over(from_path, sizeof(from_path));
             mmgr_line_put(&from_line, TABLE_ORACLES);
             mmgr_line_ch(&from_line, '/');
             mmgr_line_put(&from_line, named);

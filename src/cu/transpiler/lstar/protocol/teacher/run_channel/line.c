@@ -30,7 +30,7 @@ int run_channel_key_gated(const char *refused)
 }
 
 RunChannel s_channel;
-unsigned int s_registers_past = RUN_REGISTERS_UNANSWERED;
+KscReach s_registers_reach;
 char s_answer_line[RUN_ANSWER_MAX_LEN];
 char s_carrier_output[RUN_CARRIER_OUTPUT];
 char s_channel_list[RUN_LIST_ROOM];
@@ -112,12 +112,12 @@ void run_channel_conference_called(const RunQuestion *question, const char *how,
     mmgr_line_put(&name_line, identity);
     mmgr_line_finish(&name_line);
     // a blob's name takes no space: each space of the identity an underscore
-    for (char *space =
+    for (const char *space =
              EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ' ');
          space != NULL;
          space = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = space, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ' '))
     {
-        *space = '_';
+        name[space - name] = '_';
     }
     const unsigned long long panic = qry_member_panicked();
     // the account and what the carrier reported after it, a record at max half a ring, what the carrier reported cut
@@ -162,11 +162,13 @@ unsigned long long run_channel_on_line(void)
 // from the part for good. A launch that did not return, as any party reads it, or no cause read at all, leaves the
 // line open.
 //
-// A clean refusal stops nothing, and the round goes on past it. In a clean refusal, the carrier ended clean. The cause
-// that the conference decided is the own instruction of the question, an encoding that the part refused as P9 reads it.
-// The call then sets the mark that the process lost its context (run_channel_carried_many). Every other
-// decision stops the run, and the program carries no question after its panic (run_channel_panic_ruled). The call
-// traces the decision
+// A clean refusal stops nothing, and the round goes on past it. In a clean refusal, the carrier ended clean. Each cause
+// that a party reads is the own code of the question. That is its instruction, or a register that it named. The parties
+// need not agree on the clause. The call then sets the mark that the process lost its context
+// (run_channel_carried_many).
+//
+// Every other decision stops the run, and the program carries no question after its panic (run_channel_panic_ruled).
+// The call traces the decision
 void run_channel_line_ruled(const RunQuestion *question)
 {
     const unsigned long long panic = run_channel_on_line();
@@ -182,8 +184,7 @@ void run_channel_line_ruled(const RunQuestion *question)
     char message[OVERSEER_RULING_MAX_LEN + 128u];
     VerbaLinea message_line = {message, sizeof(message), 0ULL};
     const int convened = overseer_convened(s_channel.buffer, identity, 0, &ruling);
-    const int clean_refusal = convened && ruling.own && (ruling.cause == (unsigned int)OVERSEER_CAUSE_INSTRUCTION) &&
-                              (s_channel.carrier_clean != 0);
+    const int clean_refusal = convened && ruling.code_own && (s_channel.carrier_clean != 0);
     if (!clean_refusal)
     {
         s_stopped_on = panic;

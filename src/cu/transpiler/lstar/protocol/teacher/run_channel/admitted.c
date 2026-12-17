@@ -9,8 +9,9 @@
 #include "run_channel_internal.h"
 
 // One question of the round as its admission reads it. That is the stem of its answers, the gate's verdict, and 1 in
-// `gated` where the gate blocked it for its key unknown. Then the count of its instructions that the cross read clear,
-// and its identity, which is empty where no party calls its conference
+// `gated` where the gate blocked it for its key unknown. It is 1 in `reached` where the gate blocked a question of the
+// reach under rule 6. Then the count of its instructions that the cross read clear, and its identity, which is empty
+// where no party calls its conference
 typedef struct
 {
     char stem[RUN_NAME_MAX_LEN + sizeof(RUN_AIRLOCK_ANSWERS)];
@@ -19,6 +20,7 @@ typedef struct
     KqrIdentity numbered;
     unsigned int clear;
     int gated;
+    int reached;
 } RunAdmission;
 
 // The question `at` of `questions` read into `admission`, against the read list `read` of `size` bytes. The call reads
@@ -52,7 +54,10 @@ static void run_channel_admission_read(RunQuestion *const *questions, unsigned i
     verdict[EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = verdict, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = "\r\n")] = '\0';
     admission->gated = run_channel_key_gated(verdict);
-    if (!admission->gated)
+    admission->reached = (questions[at]->reach != 0u) &&
+                         EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = verdict, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                    .other = RUN_GATE_REGISTER_RULE, .ci = EMBED_FALSE);
+    if (!admission->gated && !admission->reached)
     {
         return;
     }
@@ -81,15 +86,93 @@ static void run_channel_admission_read(RunQuestion *const *questions, unsigned i
     }
 }
 
+// The conference of the question `at` convened for each encoding that the cross read clear, the lines of the read list
+// `read` of `size` bytes that start with `stem`. The call counts each lesson taught that the run did not block in
+// `taught`. The verdict of the last conference goes in `ruling`. The return is the count of encodings admitted
+static unsigned int run_channel_encodings_ruled(const unsigned char *read, unsigned long long size, unsigned int at,
+                                                const char *stem, const char *identity, OverseerRuling *ruling,
+                                                unsigned int *taught)
+{
+    const size_t stem_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = stem, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    unsigned int ruled = 0u;
+    for (unsigned long long walk = s_spans_from[at]; walk < s_spans_to[at];)
+    {
+        const char *const line = (const char *)(read + walk);
+        const char *const end =
+            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line, .bytes = (size_t)(size - walk), .val = '\n');
+        const size_t length = (end != NULL) ? (size_t)(end - line) : (size_t)(size - walk);
+        walk += (unsigned long long)length + 1ULL;
+        if ((length <= stem_length) ||
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = line, .other = stem, .bytes = stem_length) != 0) ||
+            (line[stem_length] != ' '))
+        {
+            continue;
+        }
+        char operation[64];
+        unsigned long long low = 0ULL;
+        unsigned long long high = 0ULL;
+        char text[400];
+        VerbaLinea text_line = {text, sizeof(text), 0ULL};
+        mmgr_line_put_max(&text_line, line + stem_length + 1u, length - stem_length - 1u);
+        mmgr_line_finish(&text_line);
+        const char *cursor = text;
+        if (!line_word(&cursor, operation, sizeof(operation)) || !line_number(&cursor, 1, &low) ||
+            !line_number(&cursor, 1, &high))
+        {
+            continue;
+        }
+        char encoding[48];
+        VerbaLinea encoding_line = {encoding, sizeof(encoding), 0ULL};
+        mmgr_line_hex(&encoding_line, low, 16u);
+        mmgr_line_ch(&encoding_line, ' ');
+        mmgr_line_hex(&encoding_line, high, 16u);
+        mmgr_line_finish(&encoding_line);
+        ruled += overseer_admission(s_channel.buffer, identity, encoding, ruling) ? 1u : 0u;
+        *taught += ruling->taught ? 1u : 0u;
+    }
+    return ruled;
+}
+
+// The conference of the question `question` of the reach, blocked under rule 6, convened once. The learner passes its
+// account first: the highest register that the question names, and the count that it declares. The call counts a
+// lesson taught that the run did not block in `taught`, and the verdict goes in `ruling`. The return is 1 where the
+// conference admitted it
+static unsigned int run_channel_reach_ruled(const RunQuestion *question, const char *identity, OverseerRuling *ruling,
+                                            unsigned int *taught)
+{
+    char account[160];
+    VerbaLinea account_line = {account, sizeof(account), 0ULL};
+    mmgr_line_put(&account_line, "asks how far a container's code reaches: names R");
+    mmgr_line_decimal(&account_line, question->reach - 1u, 0u);
+    mmgr_line_put(&account_line, ", declaring ");
+    mmgr_line_decimal(&account_line, question->registers, 0u);
+    mmgr_line_put(&account_line, "; admit");
+    mmgr_line_finish(&account_line);
+    overseer_account(s_channel.buffer, identity, "learner", account);
+    char reach[48];
+    VerbaLinea reach_line = {reach, sizeof(reach), 0ULL};
+    mmgr_line_hex(&reach_line, question->reach - 1u, 16u);
+    mmgr_line_ch(&reach_line, ' ');
+    mmgr_line_hex(&reach_line, question->registers, 16u);
+    mmgr_line_finish(&reach_line);
+    const unsigned int ruled = overseer_reach_admission(s_channel.buffer, identity, reach, ruling) ? 1u : 0u;
+    *taught += ruling->taught ? 1u : 0u;
+    return ruled;
+}
+
 // The conferences that the gate calls for the round that the airlock read last. Each is for a question of `questions`,
-// from `first` to `count`, where the pop gave a block under the key rule (RUN_GATE_KEY_RULE) as its answer. The call
-// reads it against what the cross read clear (RUN_AIRLOCK_READ), by the stem of its answers. That is its probe place,
-// or every instruction of a question read whole.
+// from `first` to `count`, where the pop gave a block under the key rule (RUN_GATE_KEY_RULE) as its answer. It is also
+// for a question of the reach that the pop blocked under rule 6 (RUN_GATE_REGISTER_RULE). The call reads it against
+// what the cross read clear (RUN_AIRLOCK_READ), by the stem of its answers. That is its probe place, or every
+// instruction of a question read whole.
 //
 // Where the cross read any of it clear, the call passes the accounts: of the cross, of the gate and of the record. It
-// convenes the conference for each encoding (overseer_admission). Each admitted encoding is a lesson that the carrier
-// loads (--lessons), and the question goes in as the round goes to the carrier. Every other stays blocked. The call
-// traces each. The return is the count of lessons taught that the run did not block.
+// convenes the conference for each encoding (overseer_admission). For a question of the reach, the learner passes its
+// account too, and the conference convenes once (overseer_reach_admission).
+//
+// Each admission is a lesson that the carrier loads (--lessons), and the question goes in as the round goes to the
+// carrier. Every other stays blocked. The call traces each. The return is the count of lessons taught that the run did
+// not block.
 //
 // The conferences of the round come from one read of the run before the first account
 static unsigned int run_channel_admitted(RunQuestion *const *questions, unsigned int first, unsigned int count,
@@ -125,24 +208,24 @@ static unsigned int run_channel_admitted(RunQuestion *const *questions, unsigned
     for (unsigned int at = first; at < count; at += 1u)
     {
         const RunAdmission *const admission = &admissions[at - first];
-        if (!admission->gated)
+        if (!admission->gated && !admission->reached)
         {
             continue;
         }
         if (admission->clear == 0u)
         {
-            run_channel_check_traced(
-                questions[at],
-                "still blocked: the gate blocks its key unknown, and the cross read nothing of it clear");
+            run_channel_check_traced(questions[at],
+                                     admission->reached
+                                         ? "still blocked: the gate blocks its registers where the part did not "
+                                           "answer the reach, and the cross read nothing of it clear"
+                                         : "still blocked: the gate blocks its key unknown, and the cross read "
+                                           "nothing of it clear");
             continue;
         }
-        const char *const stem = admission->stem;
         const char *const verdict = admission->verdict;
         const char *const identity = admission->identity;
         const KqrIdentity numbered = admission->numbered;
         const unsigned int clear = admission->clear;
-        const size_t stem_length =
-            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = stem, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         // the accounts: the cross's reading, the gate's block, and what the record contains of the identity. The record
         // blocks an answer of the part. It admits a censored query, as the part never saw it, and the cross read it
         // clear now (run_channel_recorded)
@@ -150,8 +233,11 @@ static unsigned int run_channel_admitted(RunQuestion *const *questions, unsigned
         VerbaLinea account_line = {account, sizeof(account), 0ULL};
         mmgr_line_put(&account_line, "reads ");
         mmgr_line_decimal(&account_line, clear, 0u);
-        mmgr_line_put(&account_line, " instruction(s) of it clear, each legal, no control transfer, wait, memory "
-                                     "access or register past the count; admit");
+        mmgr_line_put(&account_line, admission->reached
+                                         ? " instruction(s) of it clear, each legal, no register past the count it "
+                                           "declares; admit"
+                                         : " instruction(s) of it clear, each legal, no control transfer, wait, memory "
+                                           "access or register past the count; admit");
         mmgr_line_finish(&account_line);
         overseer_account(s_channel.buffer, identity, "cross", account);
         account_line.at = 0ULL;
@@ -187,46 +273,15 @@ static unsigned int run_channel_admitted(RunQuestion *const *questions, unsigned
         }
         mmgr_line_finish(&account_line);
         overseer_account(s_channel.buffer, identity, "record", account);
-        // the conference convened for each encoding read clear: a lesson taught for each the run did not block
+        // The conference convened once for a question of the reach. Else it convenes for each encoding read clear. The
+        // overseer teaches a lesson for each admission that the run did not block
         unsigned int taught = 0u;
-        unsigned int ruled = 0u;
         OverseerRuling ruling;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &ruling, .bytes = sizeof(ruling), .val = 0);
-        for (unsigned long long walk = s_spans_from[at]; walk < s_spans_to[at];)
-        {
-            const char *const line = (const char *)(read + walk);
-            const char *const end = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line,
-                                                             .bytes = (size_t)(size - walk), .val = '\n');
-            const size_t length = (end != NULL) ? (size_t)(end - line) : (size_t)(size - walk);
-            walk += (unsigned long long)length + 1ULL;
-            if ((length <= stem_length) ||
-                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = line, .other = stem, .bytes = stem_length) != 0) ||
-                (line[stem_length] != ' '))
-            {
-                continue;
-            }
-            char operation[64];
-            unsigned long long low = 0ULL;
-            unsigned long long high = 0ULL;
-            char text[400];
-            VerbaLinea text_line = {text, sizeof(text), 0ULL};
-            mmgr_line_put_max(&text_line, line + stem_length + 1u, length - stem_length - 1u);
-            mmgr_line_finish(&text_line);
-            const char *cursor = text;
-            if (!line_word(&cursor, operation, sizeof(operation)) || !line_number(&cursor, 1, &low) ||
-                !line_number(&cursor, 1, &high))
-            {
-                continue;
-            }
-            char encoding[48];
-            VerbaLinea encoding_line = {encoding, sizeof(encoding), 0ULL};
-            mmgr_line_hex(&encoding_line, low, 16u);
-            mmgr_line_ch(&encoding_line, ' ');
-            mmgr_line_hex(&encoding_line, high, 16u);
-            mmgr_line_finish(&encoding_line);
-            ruled += overseer_admission(s_channel.buffer, identity, encoding, &ruling) ? 1u : 0u;
-            taught += ruling.taught ? 1u : 0u;
-        }
+        const unsigned int ruled =
+            admission->reached
+                ? run_channel_reach_ruled(questions[at], identity, &ruling, &taught)
+                : run_channel_encodings_ruled(read, size, at, admission->stem, identity, &ruling, &taught);
         admitted += taught;
         char message[OVERSEER_RULING_MAX_LEN + 128u];
         VerbaLinea message_line = {message, sizeof(message), 0ULL};
@@ -234,7 +289,7 @@ static unsigned int run_channel_admitted(RunQuestion *const *questions, unsigned
         {
             mmgr_line_put(&message_line, "admitted by its conference: ");
             mmgr_line_decimal(&message_line, ruled, 0u);
-            mmgr_line_put(&message_line, " encoding(s), ");
+            mmgr_line_put(&message_line, admission->reached ? " reach, " : " encoding(s), ");
             mmgr_line_decimal(&message_line, taught, 0u);
             mmgr_line_put(&message_line, " lesson(s) new; ");
             mmgr_line_put(&message_line, ruling.text);
@@ -269,9 +324,9 @@ int run_channel_checked(RunQuestion *const *questions, unsigned int first, unsig
         {
             return 0;
         }
-        // the conferences that the gate calls, before the registers of the round rise. The conference admits each
-        // question that the gate blocks for an unknown key that the cross read clear, or it stays blocked. The call
-        // reads a round that taught a lesson again, so that the pop puts what the carrier will
+        // The conferences that the gate calls, before the registers of the round rise. The conference admits each
+        // question that the gate blocks for an unknown key or a reach, where the cross read it clear. Else it stays
+        // blocked. The call reads a round that taught a lesson again, so that the pop puts what the carrier will
         const unsigned int taught =
             (s_channel.pop_words != 0u) ? run_channel_admitted(questions, first, count, alone) : 0u;
         if ((s_channel.pop_words == 0u) ||

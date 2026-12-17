@@ -48,6 +48,10 @@
 // the kernel's (in, out, count)
 #define CUBIN_RUN_COUNT_PLACE (2u * (unsigned int)sizeof(void *))
 
+// the place of the shared region's address among the launch's parameters, in bytes. It is the fourth parameter, past
+// the count. The container declares it at eight bytes (container_check)
+#define CUBIN_RUN_SHARED_PLACE (3u * (unsigned int)sizeof(void *))
+
 // the max threads one launch gives a case each, and the max cases a question gives: every case is a thread's
 #define CUBIN_RUN_THREADS_MAX (1u << 20u)
 
@@ -90,11 +94,13 @@ extern char s_faulted_path[CUBIN_RUN_INPUT_NAME];
 // a status of the driver, as the platform gives it
 typedef int CubinRunStatus;
 
-// how the carrier launches a question: the threads of a block and the blocks of a launch
+// how the carrier launches a question: the threads of a block and the blocks of a launch. Then the bytes of the
+// region that every thread can reach, the fourth parameter. 0 gives no region, and the parameter is then 0
 typedef struct
 {
     unsigned int threads;
     unsigned int blocks;
+    unsigned int shared;
 } CubinRunShape;
 
 // the lines of a channel input: its blob in the run, read in place

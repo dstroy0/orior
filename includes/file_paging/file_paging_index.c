@@ -60,7 +60,7 @@ EMBED_INLINE int index_cells_alloc(const FilePagingIndexCtx *args)
 // the text `path` copied into `into` of PLATFORM_PATH_BYTES: 1, or 0 where it does not fit
 EMBED_INLINE int index_path_copied(const FilePagingIndexCtx *args)
 {
-    VerbaLinea line = {args->into, PLATFORM_PATH_BYTES, 0ULL};
+    VerbaLinea line = mmgr_line_over(args->into, PLATFORM_PATH_BYTES);
     mmgr_line_put(&line, args->path);
     return mmgr_line_finish(&line) != 0ULL;
 }

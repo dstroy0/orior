@@ -59,8 +59,11 @@
 // a one-bit run with no place that ties to the bit past the predicate that the form combines. The two turned
 // together answer as the form does on a true case and on a false case (khw_ties_read)
 #define KHW_TYPE_TIED 5u
+// a run with no place whose bits tell apart the operations of one key. Bit 79 tells LDG.E.CONSTANT from LDG.E in this
+// way. The part can answer the two alike, and the run keeps them two forms
+#define KHW_TYPE_QUALIFIER 6u
 
-#define KHW_TYPE_CHARACTERS "ranpct"
+#define KHW_TYPE_CHARACTERS "ranpctq"
 
 // the name of the relation of a form in the answers file, from which the writer of the vendor names it
 #define KHW_READS_LADDER "ladder."

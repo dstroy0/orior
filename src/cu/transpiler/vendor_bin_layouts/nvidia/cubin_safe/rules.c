@@ -30,10 +30,13 @@ static unsigned int cubin_register_of(unsigned long long low, unsigned long long
 }
 
 // 1 where an operand of `form` names a register that the kernel never allotted, RZ always excepted. Where the call
-// knows `registers`, that is one past `R(registers - register_past)`, the answer of the part to how far the code of a
-// container reaches. Where the part did not answer it, it is every one. It is also one past the ceiling of the part,
-// register_last. The form tells which operands are registers and where they sit (sass_machine.h). The instruction
-// `low` and `high` encodes their numbers
+// knows `registers`, that is one past `R(registers - past)`. Past is the answer of the part to how far the code of a
+// container that declares `registers` reaches (ksc.h). Where the part did not answer that count, it is every one. A
+// conference that admitted the reach of the question puts each register up to the highest that the question names. It
+// is also one past the ceiling of the part, register_last.
+//
+// The form tells which operands are registers and where they sit (sass_machine.h). The instruction `low` and `high`
+// encodes their numbers
 static int cubin_register_out_of_range(const SassMachine *machine, const SassForm *form, unsigned long long low,
                                        unsigned long long high, unsigned int registers)
 {
@@ -49,11 +52,13 @@ static int cubin_register_out_of_range(const SassMachine *machine, const SassFor
         {
             continue;
         }
-        // a register past the answered reach faults the part with a register out of range. One can fault the part
-        // where the part did not answer the reach. A container that declares d reaches no further than `R(d - 1)`,
-        // whatever a machine holds
-        const unsigned int past = (machine->register_past == 0u) ? 1u : machine->register_past;
-        if ((registers != 0u) && ((machine->register_past == SASS_MACHINE_UNANSWERED) || ((value + past) > registers)))
+        // A register past the reach that the part answered for the kernel's own count faults the part with a register
+        // out of range. Where the part did not answer that count, every register can fault the part, unless a
+        // conference admitted a question of that reach. A container that declares d reaches no further than R(d - 1)
+        const int unanswered = (registers >= KSC_REACH_COUNTS) || (machine->reach.past[registers] == 0u);
+        const int admitted = unanswered && cubin_safe_reach_admitted(registers, value);
+        const int covered = !unanswered && ksc_reach_covers(&machine->reach, registers, value);
+        if ((registers != 0u) && ((unanswered && !admitted) || (!unanswered && !covered) || (value >= registers)))
         {
             return 1;
         }
@@ -225,6 +230,12 @@ unsigned int cubin_safe(const SassMachine *machine, const unsigned char *code, u
             (sass_barrier_set(high, SASS_WRITE_BARRIER_FIRST) || sass_barrier_set(high, SASS_READ_BARRIER_FIRST)))
         {
             return CUBIN_SAFE_BARRIER;
+        }
+        // A late result with no write barrier gives its readers no barrier to wait on. A reader then reads the register
+        // before the result is back, and an address from it can fault the part (rule 5)
+        if ((schedule == SASS_SCHEDULE_LATE) && !sass_barrier_set(high, SASS_WRITE_BARRIER_FIRST))
+        {
+            return CUBIN_SAFE_LATE;
         }
         // every register this instruction names is one the kernel allotted, RZ excepted (rule 6)
         if ((form != NULL) && cubin_register_out_of_range(machine, form, low, high, registers))

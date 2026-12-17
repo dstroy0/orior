@@ -18,70 +18,854 @@ who 000000270000000018dec2c8e36d0644
 run answers 00009400 clock address
 who 0377016b01bc000018dec5933bbdfb74
 run answers 0000000000000000 cost 0000000700077210 004fca0007ffe0ff 0000000000060060
-who 035e00ec01dd000018dec7b4172baaa4
+who 085801860000000000006bb9c63f6c18
 run answers 00000012 query 00bea9c82531b33f 10 0 0 8786cfcd63ae10d1 29a9d5d9e50fee09
 run answers ffffffff query 039fce7cb4762c2c 255 0 0 8786cfcd63ae10d1 877e325e6ee2a10b
+run illegal 00000000 query 04bdfaf878cb04d4 156 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 04bdfaf878cb04d4 157 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 04bdfaf878cb04d4 158 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 04bdfaf878cb04d4 159 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 06ff5c3fb6d2b120 160 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 06ff5c3fb6d2b120 161 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 06ff5c3fb6d2b120 162 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 06ff5c3fb6d2b120 163 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 07084a74e06d2be6 214 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 07084a74e06d2be6 215 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 07084a74e06d2be6 216 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 07084a74e06d2be6 217 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 081a5f8350614434 60 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 081a5f8350614434 61 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 081a5f8350614434 62 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 081a5f8350614434 63 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 08650be3a0a6621a 114 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 08650be3a0a6621a 115 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 08650be3a0a6621a 116 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 08650be3a0a6621a 117 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers ffffffff query 090973ea4754dbd4 255 0 0 8786cfcd63ae10d1 fe6bc4da0ba297d5
 run answers ffffffff query 0b00e952047356ca 255 0 0 8786cfcd63ae10d1 877e325e6ee2a10b
 run answers ffffffff query 0e0ac8ade72824ea 255 0 0 8786cfcd63ae10d1 0f0357b887f50ec3
+run illegal 00000000 query 0e8377e2d22c3018 232 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 0e8377e2d22c3018 233 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 0e8377e2d22c3018 234 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 0e8377e2d22c3018 235 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 10e0fcf4304651a8 184 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 10e0fcf4304651a8 185 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 10e0fcf4304651a8 186 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 10e0fcf4304651a8 187 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 117f20b2f0f57d4c 164 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 117f20b2f0f57d4c 165 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 117f20b2f0f57d4c 166 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 117f20b2f0f57d4c 167 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers 00000005 query 11bb9660dd904f58 255 0 0 8786cfcd63ae10d1 583a29afda87a8b5
+run illegal 00000000 query 13d48a76baf8302e 158 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 13d48a76baf8302e 159 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 13d48a76baf8302e 160 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 13d48a76baf8302e 161 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 161d00436d34be9e 142 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 161d00436d34be9e 143 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 161d00436d34be9e 144 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 161d00436d34be9e 145 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 16f58eecc677b868 120 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 16f58eecc677b868 121 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 16f58eecc677b868 122 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 16f58eecc677b868 123 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers ffffffff query 179e9dbea9f5f64b 255 0 0 8786cfcd63ae10d1 eb7c63fbaa282773
-run illegal 00000000 ask 1bb8dd14cdd12683 255 0 0 8786cfcd63ae10d1 0ee4da6992b186cb refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 18032262d1b2e2b6 230 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 18032262d1b2e2b6 231 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 18032262d1b2e2b6 232 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 18032262d1b2e2b6 233 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 1cc5a4bf7519f6c0 192 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 1cc5a4bf7519f6c0 193 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 1cc5a4bf7519f6c0 194 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 1cc5a4bf7519f6c0 195 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers ffffffff query 1cfffd6f45ec5a6d 255 0 0 8786cfcd63ae10d1 92d971d40c6caff5
 run answers 000000f5 query 1dee8b93cdb24873 255 0 0 8786cfcd63ae10d1 92d971d40c6caff5
-run illegal 00000000 ask 20eea50a171f54ca 255 0 0 8786cfcd63ae10d1 68d01fd9a717d6c3 refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 1e6e2b68a0a89e38 72 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 1e6e2b68a0a89e38 73 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 1e6e2b68a0a89e38 74 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 1e6e2b68a0a89e38 75 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 1fa523f5bef762f6 38 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 1fa523f5bef762f6 39 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 1fa523f5bef762f6 40 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 1fa523f5bef762f6 41 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 2029639ff7416d00 128 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 2029639ff7416d00 129 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 2029639ff7416d00 130 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 2029639ff7416d00 131 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 202f3aab29d4228c 228 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 202f3aab29d4228c 229 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 202f3aab29d4228c 230 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 202f3aab29d4228c 231 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 2086f81f26634bf4 124 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 2086f81f26634bf4 125 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 2086f81f26634bf4 126 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 2086f81f26634bf4 127 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers ffffffff query 227baa51e677952f 255 0 0 8786cfcd63ae10d1 bfa6b6b3c9ef880b
+run illegal 00000000 query 24a0168909002e40 64 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 24a0168909002e40 65 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 24a0168909002e40 66 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 24a0168909002e40 67 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers 00000000 query 266ba22f31be5dad 10 0 0 8786cfcd63ae10d1 29a9d5d9e50fee09
 run answers 00000012 query 289d62a6491bf621 10 0 0 8786cfcd63ae10d1 29a9d5d9e50fee09
+run answers ffffffff query 2b1df2624a39910a 100 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 2b1df2624a39910a 101 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 2b1df2624a39910a 98 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 2b1df2624a39910a 99 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 2de6c55cea6f4856 70 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 2de6c55cea6f4856 71 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 2de6c55cea6f4856 72 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 2de6c55cea6f4856 73 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 2ef1ea06782eebaa 66 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 2ef1ea06782eebaa 67 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 2ef1ea06782eebaa 68 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 2ef1ea06782eebaa 69 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 2f24755318da4b42 122 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 2f24755318da4b42 123 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 2f24755318da4b42 124 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 2f24755318da4b42 125 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers 00000000 query 2f88c2a18a51b54c 10 0 0 8786cfcd63ae10d1 29a9d5d9e50fee09
-run illegal 00000000 ask 33aaa8c44a89f6e6 10 0 0 8786cfcd63ae10d1 29a9d5d9e50fee09 refused CUDA_ERROR_MISALIGNED_ADDRESS the part faulted
-run illegal 00000000 ask 3576fba58a9b6f89 10 0 0 8786cfcd63ae10d1 29a9d5d9e50fee09 refused CUDA_ERROR_ILLEGAL_ADDRESS the part faulted
+run illegal 00000000 query 31fe8cd86cbb2bca 34 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 31fe8cd86cbb2bca 35 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 31fe8cd86cbb2bca 36 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 31fe8cd86cbb2bca 37 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 33a0f1e1265f3430 112 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 33a0f1e1265f3430 113 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 33a0f1e1265f3430 114 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 33a0f1e1265f3430 115 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 36475ee7015154fc 180 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 36475ee7015154fc 181 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 36475ee7015154fc 182 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 36475ee7015154fc 183 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 365e91f45a284374 252 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 365e91f45a284374 253 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 365e91f45a284374 254 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 365e91f45a284374 255 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 3670a765f2336622 26 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 3670a765f2336622 27 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 3670a765f2336622 28 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 3670a765f2336622 29 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 38e3911d40f299e2 218 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 38e3911d40f299e2 219 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 38e3911d40f299e2 220 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 38e3911d40f299e2 221 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 38f114fea9dffd1e 14 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 38f114fea9dffd1e 15 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 38f114fea9dffd1e 16 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 38f114fea9dffd1e 17 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 38f93702599e11c2 250 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 38f93702599e11c2 251 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 38f93702599e11c2 252 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 38f93702599e11c2 253 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 3930082ebecb4784 108 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 3930082ebecb4784 109 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 3930082ebecb4784 110 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 3930082ebecb4784 111 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 3b8ba764392a955a 178 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 3b8ba764392a955a 179 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 3b8ba764392a955a 180 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 3b8ba764392a955a 181 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers ffffffff query 3ba359e48adca695 255 0 0 8786cfcd63ae10d1 92d971d40c6caff5
+run illegal 00000000 query 3d53533a64cac902 58 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 3d53533a64cac902 59 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 3d53533a64cac902 60 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 3d53533a64cac902 61 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers ffffffff query 3e047e4ed8e84452 255 0 0 8786cfcd63ae10d1 877e325e6ee2a10b
+run illegal 00000000 query 3fd429e10c511366 86 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 3fd429e10c511366 87 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 3fd429e10c511366 88 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 3fd429e10c511366 89 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers ffffffff query 40156c85071bb92f 10 0 0 8786cfcd63ae10d1 29a9d5d9e50fee09
 run answers 00000000 query 402315fcab3150a4 10 0 0 8786cfcd63ae10d1 29a9d5d9e50fee09
-run illegal 00000000 ask 4135480e45bf6d80 255 0 0 8786cfcd63ae10d1 88422d8ed0a71745 refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 418d3e09f5d20cc4 172 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 418d3e09f5d20cc4 173 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 418d3e09f5d20cc4 174 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 418d3e09f5d20cc4 175 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 41ce18d06c240564 12 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 41ce18d06c240564 13 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 42ec7fb897c9add8 168 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 42ec7fb897c9add8 169 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 42ec7fb897c9add8 170 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 42ec7fb897c9add8 171 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 4662edccd1ebe7d6 198 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 4662edccd1ebe7d6 199 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 4662edccd1ebe7d6 200 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 4662edccd1ebe7d6 201 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 46780591735dce24 204 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 46780591735dce24 205 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 46780591735dce24 206 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 46780591735dce24 207 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 47bdeb6d05d18df2 106 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 47bdeb6d05d18df2 107 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 47bdeb6d05d18df2 108 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 47bdeb6d05d18df2 109 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers 000000fc query 49c5ea3a72fa118d 10 0 0 8786cfcd63ae10d1 29a9d5d9e50fee09
+run illegal 00000000 query 4d423494cd1e04e8 248 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 4d423494cd1e04e8 249 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 4d423494cd1e04e8 250 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 4d423494cd1e04e8 251 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers ffffffff query 4d6a11fdd697f2cb 255 0 0 8786cfcd63ae10d1 88422d8ed0a71745
-run illegal 00000000 ask 50482830185d0000 255 0 0 8786cfcd63ae10d1 eb7c63fbaa282773 refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 4f09e590c24ab9a6 22 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 4f09e590c24ab9a6 23 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 4f09e590c24ab9a6 24 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 4f09e590c24ab9a6 25 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 5175414214c03a96 134 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 5175414214c03a96 135 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 5175414214c03a96 136 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 5175414214c03a96 137 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers ffffffff query 5393a7062fc57b34 255 0 0 8786cfcd63ae10d1 0f0357b887f50ec3
+run illegal 00000000 query 53a22bd42c25a3fe 46 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 53a22bd42c25a3fe 47 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 53a22bd42c25a3fe 48 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 53a22bd42c25a3fe 49 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 53feabeee81007de 78 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 53feabeee81007de 79 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 53feabeee81007de 80 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 53feabeee81007de 81 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers 00000012 query 57d3207bbcb7b71b 10 0 0 8786cfcd63ae10d1 36c91750817e5865
-run illegal 00000000 ask 586bbf12db2b6049 10 0 0 8786cfcd63ae10d1 ca99fc33687eb575 refused CUDA_ERROR_ILLEGAL_ADDRESS the part faulted
 run answers ffffffff query 590f4f7108378041 255 0 0 8786cfcd63ae10d1 68d01fd9a717d6c3
+run illegal 00000000 query 59a4650c1257aaee 94 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 59a4650c1257aaee 95 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 59a4650c1257aaee 96 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 59a4650c1257aaee 97 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 5bd92a194b50b24a 162 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 5bd92a194b50b24a 163 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 5bd92a194b50b24a 164 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 5bd92a194b50b24a 165 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers ffffffff query 5d0dd19157533f56 255 0 0 8786cfcd63ae10d1 877e325e6ee2a10b
+run illegal 00000000 query 5e76ee4045c3ade4 140 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 5e76ee4045c3ade4 141 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 5e76ee4045c3ade4 142 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 5e76ee4045c3ade4 143 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 62d726ffd1a551ac 68 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 62d726ffd1a551ac 69 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 62d726ffd1a551ac 70 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 62d726ffd1a551ac 71 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 645cf049abb8ca58 40 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 645cf049abb8ca58 41 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 645cf049abb8ca58 42 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 645cf049abb8ca58 43 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 64ac4acb93632c3e 238 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 64ac4acb93632c3e 239 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 64ac4acb93632c3e 240 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 64ac4acb93632c3e 241 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 65e020515e798d50 144 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 65e020515e798d50 145 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 65e020515e798d50 146 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 65e020515e798d50 147 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 66f859fb0cb1135e 206 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 66f859fb0cb1135e 207 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 66f859fb0cb1135e 208 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 66f859fb0cb1135e 209 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers 0000000b query 67d2052cfc21f65e 10 0 0 8786cfcd63ae10d1 29a9d5d9e50fee09
-run illegal 00000000 ask 69525f9d0598e5c7 255 0 0 8786cfcd63ae10d1 1035267d15e1626b refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
-run illegal 00000000 ask 6e8a94158873074a 255 0 0 8786cfcd63ae10d1 9da584cdcb889065 refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 68d9e6a4caa64e98 104 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 68d9e6a4caa64e98 105 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 68d9e6a4caa64e98 106 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 68d9e6a4caa64e98 107 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 697ec897d60ec38a 226 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 697ec897d60ec38a 227 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 697ec897d60ec38a 228 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 697ec897d60ec38a 229 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 6999ad5a54f7786e 222 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 6999ad5a54f7786e 223 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 6999ad5a54f7786e 224 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 6999ad5a54f7786e 225 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 70c6d3f71f3edc8c 12 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_ADDRESS the part faulted
+run illegal 00000000 query 722293c3c49bebb8 200 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 722293c3c49bebb8 201 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 722293c3c49bebb8 202 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 722293c3c49bebb8 203 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers 00000012 query 738d7f05a6ae43dd 10 0 0 8786cfcd63ae10d1 29a9d5d9e50fee09
+run illegal 00000000 query 74309a765a1ffc7c 52 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 74309a765a1ffc7c 53 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 74309a765a1ffc7c 54 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 74309a765a1ffc7c 55 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 7811050f72533f28 56 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 7811050f72533f28 57 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 7811050f72533f28 58 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 7811050f72533f28 59 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 7a4416a260205a0c 100 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 7a4416a260205a0c 101 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 7a4416a260205a0c 102 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 7a4416a260205a0c 103 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 7a5fc3c1251eae92 202 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 7a5fc3c1251eae92 203 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 7a5fc3c1251eae92 204 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 7a5fc3c1251eae92 205 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 7c3d7d4c55b16b3a 82 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 7c3d7d4c55b16b3a 83 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 7c3d7d4c55b16b3a 84 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 7c3d7d4c55b16b3a 85 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 7c88c26d615f9d9c 148 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 7c88c26d615f9d9c 149 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 7c88c26d615f9d9c 150 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 7c88c26d615f9d9c 151 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 7f794fc033701acc 36 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 7f794fc033701acc 37 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 7f794fc033701acc 38 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 7f794fc033701acc 39 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 8174a006eb610fd0 16 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 8174a006eb610fd0 17 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 8174a006eb610fd0 18 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 8174a006eb610fd0 19 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers 00000003 query 82b392b12f86b0e4 10 0 0 8786cfcd63ae10d1 ca99fc33687eb575
+run illegal 00000000 query 85dfaefd39e0f9f0 176 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 85dfaefd39e0f9f0 177 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 85dfaefd39e0f9f0 178 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 85dfaefd39e0f9f0 179 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers 00000003 query 869f03ccf22460d9 10 0 0 8786cfcd63ae10d1 ca99fc33687eb575
 run answers ffffffff query 86ae8d74ef69f2ab 255 0 0 8786cfcd63ae10d1 bfa6b6b3c9ef880b
+run illegal 00000000 query 8a56aba0a59c3182 186 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 8a56aba0a59c3182 187 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 8a56aba0a59c3182 188 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 8a56aba0a59c3182 189 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers 00000013 query 8b4838bb7cfb3355 255 0 0 8786cfcd63ae10d1 92d971d40c6caff5
+run illegal 00000000 query 8d75cbc1d00efc12 74 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 8d75cbc1d00efc12 75 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 8d75cbc1d00efc12 76 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 8d75cbc1d00efc12 77 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers ffffffff query 8dcc15ac39ad4fef 255 0 0 8786cfcd63ae10d1 bfa6b6b3c9ef880b
+run illegal 00000000 query 8eed4b75848eacda 50 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 8eed4b75848eacda 51 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 8eed4b75848eacda 52 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 8eed4b75848eacda 53 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 9160f6d5cf0aadc6 246 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 9160f6d5cf0aadc6 247 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 9160f6d5cf0aadc6 248 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 9160f6d5cf0aadc6 249 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 92ddc7e9d9c1ed70 48 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 92ddc7e9d9c1ed70 49 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 92ddc7e9d9c1ed70 50 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 92ddc7e9d9c1ed70 51 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers ffffffff query 95a94bf9fdad6d55 255 0 0 8786cfcd63ae10d1 92d971d40c6caff5
 run answers ffffffff query 95ed8a3c39561682 10 0 0 8786cfcd63ae10d1 ca99fc33687eb575
-run illegal 00000000 ask 97a3ba91f04b6f62 255 0 0 8786cfcd63ae10d1 0f0357b887f50ec3 refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 96d566ec4de1208e 190 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 96d566ec4de1208e 191 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 96d566ec4de1208e 192 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 96d566ec4de1208e 193 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 97fc4a9a371861a0 32 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 97fc4a9a371861a0 33 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 97fc4a9a371861a0 34 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 97fc4a9a371861a0 35 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 98392746aa4449b4 188 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 98392746aa4449b4 189 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 98392746aa4449b4 190 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 98392746aa4449b4 191 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers ffffffff query 9ae2b4303c4490de 255 0 0 8786cfcd63ae10d1 0f0357b887f50ec3
+run illegal 00000000 query 9b08e642b889ece0 224 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 9b08e642b889ece0 225 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 9b08e642b889ece0 226 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 9b08e642b889ece0 227 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 9b0b307329400960 96 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 9b0b307329400960 97 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 9b0b307329400960 98 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 9b0b307329400960 99 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 9c1068b5fb1234be 110 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 9c1068b5fb1234be 111 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 9c1068b5fb1234be 112 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 9c1068b5fb1234be 113 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 9de768f688f4b04e 126 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 9de768f688f4b04e 127 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 9de768f688f4b04e 128 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 9de768f688f4b04e 129 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query 9e3c461cc0fe7f7e 174 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query 9e3c461cc0fe7f7e 175 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query 9e3c461cc0fe7f7e 176 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query 9e3c461cc0fe7f7e 177 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query a4cff99fc7704026 150 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query a4cff99fc7704026 151 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query a4cff99fc7704026 152 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query a4cff99fc7704026 153 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query a58b31e79369c094 220 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query a58b31e79369c094 221 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query a58b31e79369c094 222 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query a58b31e79369c094 223 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers 00000013 query a7596aeb68d4f4ce 255 0 0 8786cfcd63ae10d1 0f0357b887f50ec3
+run illegal 00000000 query a86e229f8b8aafec 132 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query a86e229f8b8aafec 133 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query a86e229f8b8aafec 134 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query a86e229f8b8aafec 135 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query ac5ae2f2c3427b86 54 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query ac5ae2f2c3427b86 55 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query ac5ae2f2c3427b86 56 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query ac5ae2f2c3427b86 57 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers 00000012 query ac6f299873ddfde7 10 0 0 8786cfcd63ae10d1 29a9d5d9e50fee09
+run illegal 00000000 query aea4eefe5b3144ba 210 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query aea4eefe5b3144ba 211 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query aea4eefe5b3144ba 212 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query aea4eefe5b3144ba 213 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query b07ceeb03af43888 88 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query b07ceeb03af43888 89 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query b07ceeb03af43888 90 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query b07ceeb03af43888 91 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query b5031ee5b5a81976 166 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query b5031ee5b5a81976 167 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query b5031ee5b5a81976 168 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query b5031ee5b5a81976 169 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers 00000037 query b5b8920f8af09b91 255 0 0 8786cfcd63ae10d1 92d971d40c6caff5
 run answers ffffffff query b959ef0867df28ed 10 0 0 8786cfcd63ae10d1 29a9d5d9e50fee09
+run illegal 00000000 query bb07c5f91557ce10 208 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query bb07c5f91557ce10 209 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query bb07c5f91557ce10 210 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query bb07c5f91557ce10 211 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers 00000012 query be24121910341cab 10 0 0 8786cfcd63ae10d1 36c91750817e5865
 run answers ffffffff query be24121910341cab 10 0 0 8786cfcd63ae10d1 aece9925fb3b4b45
-run illegal 00000000 ask c20fbdefb1680f1b 10 0 0 8786cfcd63ae10d1 29a9d5d9e50fee09 refused CUDA_ERROR_ILLEGAL_ADDRESS the part faulted
+run illegal 00000000 query c1c631a6732c5e72 234 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query c1c631a6732c5e72 235 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query c1c631a6732c5e72 236 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query c1c631a6732c5e72 237 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query c4b52d25874fa3a4 76 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query c4b52d25874fa3a4 77 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query c4b52d25874fa3a4 78 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query c4b52d25874fa3a4 79 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers 00000013 query c7047377205f50da 255 0 0 8786cfcd63ae10d1 877e325e6ee2a10b
 run answers 00000024 query c97568617f19468c 10 0 0 8786cfcd63ae10d1 29a9d5d9e50fee09
+run illegal 00000000 query ca336bf692d5c048 24 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query ca336bf692d5c048 25 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query ca336bf692d5c048 26 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query ca336bf692d5c048 27 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query cb6025e89e2ffdfa 18 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query cb6025e89e2ffdfa 19 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query cb6025e89e2ffdfa 20 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query cb6025e89e2ffdfa 21 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query cb95a2b837a6d904 236 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query cb95a2b837a6d904 237 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query cb95a2b837a6d904 238 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query cb95a2b837a6d904 239 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers ffffffff query cba55144c4110148 255 0 0 8786cfcd63ae10d1 877e325e6ee2a10b
-run illegal 00000000 ask cd2981d1c58a0147 255 0 0 8786cfcd63ae10d1 fe6bc4da0ba297d5 refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
 run answers 00000000 query cd6894ee9c711487 10 0 0 8786cfcd63ae10d1 29a9d5d9e50fee09
+run illegal 00000000 query cf419be068b283dc 84 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query cf419be068b283dc 85 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query cf419be068b283dc 86 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query cf419be068b283dc 87 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers ffffffff query cf8419aaf463248c 255 0 0 8786cfcd63ae10d1 0f0357b887f50ec3
+run illegal 00000000 query d33602defba3de54 28 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query d33602defba3de54 29 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query d33602defba3de54 30 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query d33602defba3de54 31 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query d4ada71adbd40c9a 242 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query d4ada71adbd40c9a 243 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query d4ada71adbd40c9a 244 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query d4ada71adbd40c9a 245 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers ffffffff query d53c44aaa72709d8 255 0 0 8786cfcd63ae10d1 0ee4da6992b186cb
-run illegal 00000000 ask d80fae5cb3fed8ed 255 0 0 8786cfcd63ae10d1 92d971d40c6caff5 refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query d62e4ede628e2f62 90 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query d62e4ede628e2f62 91 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query d62e4ede628e2f62 92 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query d62e4ede628e2f62 93 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query d7297ad8797e4bbc 244 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query d7297ad8797e4bbc 245 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query d7297ad8797e4bbc 246 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query d7297ad8797e4bbc 247 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query d76414a2f265bbea 130 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query d76414a2f265bbea 131 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query d76414a2f265bbea 132 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query d76414a2f265bbea 133 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query d764b822cc79e0a2 154 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query d764b822cc79e0a2 155 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query d764b822cc79e0a2 156 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query d764b822cc79e0a2 157 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query d9adb99c5661cd3c 116 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query d9adb99c5661cd3c 117 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query d9adb99c5661cd3c 118 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query d9adb99c5661cd3c 119 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query da1e7069d1c62cae 30 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query da1e7069d1c62cae 31 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query da1e7069d1c62cae 32 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query da1e7069d1c62cae 33 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query dce67739ba78051c 20 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query dce67739ba78051c 21 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query dce67739ba78051c 22 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query dce67739ba78051c 23 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query df35f360251b000e 62 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query df35f360251b000e 63 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query df35f360251b000e 64 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query df35f360251b000e 65 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query df4f069638d0b946 118 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query df4f069638d0b946 119 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query df4f069638d0b946 120 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query df4f069638d0b946 121 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query df722770871a6db2 170 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query df722770871a6db2 171 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query df722770871a6db2 172 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query df722770871a6db2 173 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers 00000012 query e14606419c06cd99 10 0 0 8786cfcd63ae10d1 ca99fc33687eb575
+run illegal 00000000 query e1e00ee08b142814 92 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query e1e00ee08b142814 93 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query e1e00ee08b142814 94 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query e1e00ee08b142814 95 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers ffffffff query e50daf9fd70cf3c1 255 0 0 8786cfcd63ae10d1 9da584cdcb889065
+run illegal 00000000 query e56909749224ec5c 212 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query e56909749224ec5c 213 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query e56909749224ec5c 214 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query e56909749224ec5c 215 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query e8059164b45fcec8 152 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query e8059164b45fcec8 153 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query e8059164b45fcec8 154 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query e8059164b45fcec8 155 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query eb1d2c467465ebd2 138 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query eb1d2c467465ebd2 139 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query eb1d2c467465ebd2 140 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query eb1d2c467465ebd2 141 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query ec89a7780a5d1a06 182 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query ec89a7780a5d1a06 183 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query ec89a7780a5d1a06 184 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query ec89a7780a5d1a06 185 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query ed3226081a59772c 196 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query ed3226081a59772c 197 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query ed3226081a59772c 198 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query ed3226081a59772c 199 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query f14318bc47295f08 216 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query f14318bc47295f08 217 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query f14318bc47295f08 218 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query f14318bc47295f08 219 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query f1a8a9374b33a532 42 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query f1a8a9374b33a532 43 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query f1a8a9374b33a532 44 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query f1a8a9374b33a532 45 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query f2be70d2cbb434b0 240 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query f2be70d2cbb434b0 241 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query f2be70d2cbb434b0 242 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query f2be70d2cbb434b0 243 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query f5bb7978efe98d2a 194 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query f5bb7978efe98d2a 195 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query f5bb7978efe98d2a 196 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query f5bb7978efe98d2a 197 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query f6b6581e01b9a036 102 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query f6b6581e01b9a036 103 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query f6b6581e01b9a036 104 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query f6b6581e01b9a036 105 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query f8fc6735ec95f690 80 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query f8fc6735ec95f690 81 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query f8fc6735ec95f690 82 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query f8fc6735ec95f690 83 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers ffffffff query f9abf64022d07005 255 0 0 8786cfcd63ae10d1 0f0357b887f50ec3
+run illegal 00000000 query fa283ca991db8978 136 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query fa283ca991db8978 137 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query fa283ca991db8978 138 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query fa283ca991db8978 139 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query fd8936b25f480344 44 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query fd8936b25f480344 45 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query fd8936b25f480344 46 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query fd8936b25f480344 47 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run illegal 00000000 query fe035d964b98e77a 146 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 query fe035d964b98e77a 147 0 0 8786cfcd63ae10d1 631a0ffef18291cd refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run answers ffffffff query fe035d964b98e77a 148 0 0 8786cfcd63ae10d1 631a0ffef18291cd
+run answers ffffffff query fe035d964b98e77a 149 0 0 8786cfcd63ae10d1 631a0ffef18291cd
 run answers 00000000 query fe595fd466d45c09 10 0 0 8786cfcd63ae10d1 29a9d5d9e50fee09
 run answers ffffffff query ff268be4d40a6754 255 0 0 8786cfcd63ae10d1 1035267d15e1626b
+who 035e00ec01dd000018dec7b4172baaa4
+run illegal 00000000 ask 1bb8dd14cdd12683 255 0 0 8786cfcd63ae10d1 0ee4da6992b186cb refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 ask 20eea50a171f54ca 255 0 0 8786cfcd63ae10d1 68d01fd9a717d6c3 refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 ask 33aaa8c44a89f6e6 10 0 0 8786cfcd63ae10d1 29a9d5d9e50fee09 refused CUDA_ERROR_MISALIGNED_ADDRESS the part faulted
+run illegal 00000000 ask 3576fba58a9b6f89 10 0 0 8786cfcd63ae10d1 29a9d5d9e50fee09 refused CUDA_ERROR_ILLEGAL_ADDRESS the part faulted
+run illegal 00000000 ask 4135480e45bf6d80 255 0 0 8786cfcd63ae10d1 88422d8ed0a71745 refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 ask 50482830185d0000 255 0 0 8786cfcd63ae10d1 eb7c63fbaa282773 refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 ask 586bbf12db2b6049 10 0 0 8786cfcd63ae10d1 ca99fc33687eb575 refused CUDA_ERROR_ILLEGAL_ADDRESS the part faulted
+run illegal 00000000 ask 69525f9d0598e5c7 255 0 0 8786cfcd63ae10d1 1035267d15e1626b refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 ask 6e8a94158873074a 255 0 0 8786cfcd63ae10d1 9da584cdcb889065 refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 ask 97a3ba91f04b6f62 255 0 0 8786cfcd63ae10d1 0f0357b887f50ec3 refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 ask c20fbdefb1680f1b 10 0 0 8786cfcd63ae10d1 29a9d5d9e50fee09 refused CUDA_ERROR_ILLEGAL_ADDRESS the part faulted
+run illegal 00000000 ask cd2981d1c58a0147 255 0 0 8786cfcd63ae10d1 fe6bc4da0ba297d5 refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+run illegal 00000000 ask d80fae5cb3fed8ed 255 0 0 8786cfcd63ae10d1 92d971d40c6caff5 refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted
+who 0ca300d600000000000007066cb5574c
+run answers 00000100 late LD.64 00000100
+who 0ca500e60000000000000fdf6c00ba6c
+run answers 00000002 register past 12
+run answers 00000003 register past 13
+run answers 00000002 register past 14
+run answers 00000003 register past 15
+run answers 00000004 register past 16
+run answers 00000005 register past 17
+run answers 00000004 register past 18
+run answers 00000005 register past 19
+run answers 00000004 register past 20
+run answers 00000005 register past 21
+run answers 00000004 register past 22
+run answers 00000005 register past 23
+run answers 00000004 register past 24
+run answers 00000005 register past 25
+run answers 00000004 register past 26
+run answers 00000005 register past 27
+run answers 00000004 register past 28
+run answers 00000005 register past 29
+run answers 00000004 register past 30
+run answers 00000005 register past 31
+run answers 00000004 register past 32
+run answers 00000005 register past 33
+run answers 00000004 register past 34
+run answers 00000005 register past 35
+run answers 00000004 register past 36
+run answers 00000005 register past 37
+run answers 00000004 register past 38
+run answers 00000005 register past 39
+run answers 00000004 register past 40
+run answers 00000005 register past 41
+run answers 00000004 register past 42
+run answers 00000005 register past 43
+run answers 00000004 register past 44
+run answers 00000005 register past 45
+run answers 00000004 register past 46
+run answers 00000005 register past 47
+run answers 00000004 register past 48
+run answers 00000005 register past 49
+run answers 00000004 register past 50
+run answers 00000005 register past 51
+run answers 00000004 register past 52
+run answers 00000005 register past 53
+run answers 00000004 register past 54
+run answers 00000005 register past 55
+run answers 00000004 register past 56
+run answers 00000005 register past 57
+run answers 00000004 register past 58
+run answers 00000005 register past 59
+run answers 00000004 register past 60
+run answers 00000005 register past 61
+run answers 00000004 register past 62
+run answers 00000005 register past 63
+run answers 00000004 register past 64
+run answers 00000005 register past 65
+run answers 00000004 register past 66
+run answers 00000005 register past 67
+run answers 00000004 register past 68
+run answers 00000005 register past 69
+run answers 00000004 register past 70
+run answers 00000005 register past 71
+run answers 00000004 register past 72
+run answers 00000005 register past 73
+run answers 00000004 register past 74
+run answers 00000005 register past 75
+run answers 00000004 register past 76
+run answers 00000005 register past 77
+run answers 00000004 register past 78
+run answers 00000005 register past 79
+run answers 00000004 register past 80
+run answers 00000005 register past 81
+run answers 00000004 register past 82
+run answers 00000005 register past 83
+run answers 00000004 register past 84
+run answers 00000005 register past 85
+run answers 00000004 register past 86
+run answers 00000005 register past 87
+run answers 00000004 register past 88
+run answers 00000005 register past 89
+run answers 00000004 register past 90
+run answers 00000005 register past 91
+run answers 00000004 register past 92
+run answers 00000005 register past 93
+run answers 00000004 register past 94
+run answers 00000005 register past 95
+run answers 00000004 register past 96
+run answers 00000005 register past 97
+run answers 00000004 register past 98
+run answers 00000005 register past 99
+run answers 00000004 register past 100
+run answers 00000005 register past 101
+run answers 00000004 register past 102
+run answers 00000005 register past 103
+run answers 00000004 register past 104
+run answers 00000005 register past 105
+run answers 00000004 register past 106
+run answers 00000005 register past 107
+run answers 00000004 register past 108
+run answers 00000005 register past 109
+run answers 00000004 register past 110
+run answers 00000005 register past 111
+run answers 00000004 register past 112
+run answers 00000005 register past 113
+run answers 00000004 register past 114
+run answers 00000005 register past 115
+run answers 00000004 register past 116
+run answers 00000005 register past 117
+run answers 00000004 register past 118
+run answers 00000005 register past 119
+run answers 00000004 register past 120
+run answers 00000005 register past 121
+run answers 00000004 register past 122
+run answers 00000005 register past 123
+run answers 00000004 register past 124
+run answers 00000005 register past 125
+run answers 00000004 register past 126
+run answers 00000005 register past 127
+run answers 00000004 register past 128
+run answers 00000005 register past 129
+run answers 00000004 register past 130
+run answers 00000005 register past 131
+run answers 00000004 register past 132
+run answers 00000005 register past 133
+run answers 00000004 register past 134
+run answers 00000005 register past 135
+run answers 00000004 register past 136
+run answers 00000005 register past 137
+run answers 00000004 register past 138
+run answers 00000005 register past 139
+run answers 00000004 register past 140
+run answers 00000005 register past 141
+run answers 00000004 register past 142
+run answers 00000005 register past 143
+run answers 00000004 register past 144
+run answers 00000005 register past 145
+run answers 00000004 register past 146
+run answers 00000005 register past 147
+run answers 00000004 register past 148
+run answers 00000005 register past 149
+run answers 00000004 register past 150
+run answers 00000005 register past 151
+run answers 00000004 register past 152
+run answers 00000005 register past 153
+run answers 00000004 register past 154
+run answers 00000005 register past 155
+run answers 00000004 register past 156
+run answers 00000005 register past 157
+run answers 00000004 register past 158
+run answers 00000005 register past 159
+run answers 00000004 register past 160
+run answers 00000005 register past 161
+run answers 00000004 register past 162
+run answers 00000005 register past 163
+run answers 00000004 register past 164
+run answers 00000005 register past 165
+run answers 00000004 register past 166
+run answers 00000005 register past 167
+run answers 00000004 register past 168
+run answers 00000005 register past 169
+run answers 00000004 register past 170
+run answers 00000005 register past 171
+run answers 00000004 register past 172
+run answers 00000005 register past 173
+run answers 00000004 register past 174
+run answers 00000005 register past 175
+run answers 00000004 register past 176
+run answers 00000005 register past 177
+run answers 00000004 register past 178
+run answers 00000005 register past 179
+run answers 00000004 register past 180
+run answers 00000005 register past 181
+run answers 00000004 register past 182
+run answers 00000005 register past 183
+run answers 00000004 register past 184
+run answers 00000005 register past 185
+run answers 00000004 register past 186
+run answers 00000005 register past 187
+run answers 00000004 register past 188
+run answers 00000005 register past 189
+run answers 00000004 register past 190
+run answers 00000005 register past 191
+run answers 00000004 register past 192
+run answers 00000005 register past 193
+run answers 00000004 register past 194
+run answers 00000005 register past 195
+run answers 00000004 register past 196
+run answers 00000005 register past 197
+run answers 00000004 register past 198
+run answers 00000005 register past 199
+run answers 00000004 register past 200
+run answers 00000005 register past 201
+run answers 00000004 register past 202
+run answers 00000005 register past 203
+run answers 00000004 register past 204
+run answers 00000005 register past 205
+run answers 00000004 register past 206
+run answers 00000005 register past 207
+run answers 00000004 register past 208
+run answers 00000005 register past 209
+run answers 00000004 register past 210
+run answers 00000005 register past 211
+run answers 00000004 register past 212
+run answers 00000005 register past 213
+run answers 00000004 register past 214
+run answers 00000005 register past 215
+run answers 00000004 register past 216
+run answers 00000005 register past 217
+run answers 00000004 register past 218
+run answers 00000005 register past 219
+run answers 00000004 register past 220
+run answers 00000005 register past 221
+run answers 00000004 register past 222
+run answers 00000005 register past 223
+run answers 00000004 register past 224
+run answers 00000005 register past 225
+run answers 00000004 register past 226
+run answers 00000005 register past 227
+run answers 00000004 register past 228
+run answers 00000005 register past 229
+run answers 00000004 register past 230
+run answers 00000005 register past 231
+run answers 00000004 register past 232
+run answers 00000005 register past 233
+run answers 00000004 register past 234
+run answers 00000005 register past 235
+run answers 00000004 register past 236
+run answers 00000005 register past 237
+run answers 00000004 register past 238
+run answers 00000005 register past 239
+run answers 00000004 register past 240
+run answers 00000005 register past 241
+run answers 00000004 register past 242
+run answers 00000005 register past 243
+run answers 00000004 register past 244
+run answers 00000005 register past 245
+run answers 00000004 register past 246
+run answers 00000005 register past 247
+run answers 00000004 register past 248
+run answers 00000005 register past 249
+run answers 00000004 register past 250
+run answers 00000005 register past 251
+run answers 00000004 register past 252
+run answers 00000005 register past 253
+run answers 00000004 register past 254
+run answers 00000005 register past 255
+who 0964008d00000000000016010cc3ab90
+run answers 00000000 stale global_load_word 00000000 00000040 00000000 00000000 00000000
+run answers 00000020 stale global_load_word 00000000 00000040 00000001 00000020 00000000
+run answers 00000020 stale global_load_constant_word 00000000 00000040 00000000 00000020 00000000
+run answers 00000020 stale global_load_constant_word 00000000 00000040 00000001 00000020 00000000
+run answers 00000020 stale global_load_word 00000001 00000040 00000000 00000000 00000020
+run answers 00000020 stale global_load_word 00000001 00000040 00000001 00000020 00000000
+run answers 00000020 stale global_load_constant_word 00000001 00000040 00000000 00000020 00000000
+run answers 00000020 stale global_load_constant_word 00000001 00000040 00000001 00000020 00000000
+run answers 00000020 stale global_load_word 00000002 00000040 00000000 00000020 00000000
+run answers 00000020 stale global_load_word 00000002 00000040 00000001 00000020 00000000
+run answers 00000020 stale global_load_constant_word 00000002 00000040 00000000 00000020 00000000
+run answers 00000020 stale global_load_constant_word 00000002 00000040 00000001 00000020 00000000
+run answers 00000000 stale global_load_word 00000004 00000040 00000000 00000000 00000000
+run answers 00000020 stale global_load_word 00000004 00000040 00000001 00000020 00000000
+run answers 00000000 stale global_load_constant_word 00000004 00000040 00000000 00000000 00000000
+run answers 00000020 stale global_load_constant_word 00000004 00000040 00000001 00000020 00000000
+run answers 00000000 stale global_load_word 00000008 00000040 00000000 00000000 00000000
+run answers 00000020 stale global_load_word 00000008 00000040 00000001 00000020 00000000
+run answers 00000000 stale global_load_constant_word 00000008 00000040 00000000 00000000 00000000
+run answers 00000020 stale global_load_constant_word 00000008 00000040 00000001 00000020 00000000
+run answers 00000000 stale global_load_word 00000010 00000040 00000000 00000000 00000000
+run answers 00000020 stale global_load_word 00000010 00000040 00000001 00000020 00000000
+run answers 00000000 stale global_load_constant_word 00000010 00000040 00000000 00000000 00000000
+run answers 00000020 stale global_load_constant_word 00000010 00000040 00000001 00000020 00000000
+run answers 00000000 stale global_load_word 00000020 00000040 00000000 00000000 00000000
+run answers 00000020 stale global_load_word 00000020 00000040 00000001 00000020 00000000
+run answers 00000000 stale global_load_constant_word 00000020 00000040 00000000 00000000 00000000
+run answers 00000020 stale global_load_constant_word 00000020 00000040 00000001 00000020 00000000
+run answers 00000000 stale global_load_word 00000040 00000040 00000000 00000000 00000000
+run answers 00000020 stale global_load_word 00000040 00000040 00000001 00000020 00000000
+run answers 00000000 stale global_load_constant_word 00000040 00000040 00000000 00000000 00000000
+run answers 00000020 stale global_load_constant_word 00000040 00000040 00000001 00000020 00000000
+run answers 00000000 stale global_load_word 00000080 00000040 00000000 00000000 00000000
+run answers 00000020 stale global_load_word 00000080 00000040 00000001 00000020 00000000
+run answers 00000000 stale global_load_constant_word 00000080 00000040 00000000 00000000 00000000
+run answers 00000020 stale global_load_constant_word 00000080 00000040 00000001 00000020 00000000
+run answers 00000000 stale global_load_word 00000100 00000040 00000000 00000000 00000000
+run answers 00000020 stale global_load_word 00000100 00000040 00000001 00000020 00000000
+run answers 00000000 stale global_load_constant_word 00000100 00000040 00000000 00000000 00000000
+run answers 00000020 stale global_load_constant_word 00000100 00000040 00000001 00000020 00000000
+run answers 00000000 stale global_load_word 00000200 00000040 00000000 00000000 00000000
+run answers 00000020 stale global_load_word 00000200 00000040 00000001 00000020 00000000
+run answers 00000000 stale global_load_constant_word 00000200 00000040 00000000 00000000 00000000
+run answers 00000020 stale global_load_constant_word 00000200 00000040 00000001 00000020 00000000
+run answers 00000000 stale global_load_word 00000400 00000040 00000000 00000000 00000000
+run answers 00000020 stale global_load_word 00000400 00000040 00000001 00000020 00000000
+run answers 00000000 stale global_load_constant_word 00000400 00000040 00000000 00000000 00000000
+run answers 00000020 stale global_load_constant_word 00000400 00000040 00000001 00000020 00000000
+run answers 00000000 stale global_load_word 00000800 00000040 00000000 00000000 00000000
+run answers 00000020 stale global_load_word 00000800 00000040 00000001 00000020 00000000
+run answers 00000000 stale global_load_constant_word 00000800 00000040 00000000 00000000 00000000
+run answers 00000020 stale global_load_constant_word 00000800 00000040 00000001 00000020 00000000
 who -
 field guard 12 3
 field rd 16 8

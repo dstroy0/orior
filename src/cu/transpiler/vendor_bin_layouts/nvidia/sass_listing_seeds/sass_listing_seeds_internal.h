@@ -16,6 +16,12 @@ extern "C"
 #define SEED_TEXT 192u
 // the number that the text names RZ by, the last register
 #define SEED_REGISTER_ZERO 255u
+// the room for the operation of one instruction, as `LDG.E.CONSTANT`, its terminator included
+#define SEED_OPERATION 48u
+// the modifiers an instruction carries past its fourth register field and below the scheduler's word: the high word's
+// bits 72 to 104, bits 8 to 40 of the word
+#define SEED_MODIFIER_FIRST 8u
+#define SEED_MODIFIER_LAST 40u
 
     // The memory operand of one instruction, read off its text. `access` is 'L' for a load or 'S' for a store, and
     // '\0' where the text names no address that the reader reads. `address` is the register of the bracket, and
@@ -39,7 +45,8 @@ extern "C"
     } SeedRun;
 
     // The runs of one memory class, learned over its instructions: the address, the offset and each register operand.
-    // `named_low` and `named_high` hold every bit of those runs
+    // `named_low` and `named_high` hold every bit of those runs. `qualifier_low` and `qualifier_high` hold the bits
+    // that tell the operations of the class apart (seed_qualifiers_learned)
     typedef struct
     {
         SeedRun address;
@@ -47,10 +54,13 @@ extern "C"
         SeedRun registers[SEED_OPERANDS];
         unsigned long long named_low;
         unsigned long long named_high;
+        unsigned long long qualifier_low;
+        unsigned long long qualifier_high;
     } SeedFields;
 
     // An instruction of the listing: its operation key, its modifiers, its two words and its place in the listing. Its
-    // memory operand from its text, and the runs that its class holds them in
+    // operation and memory operand from its text, and the runs that its class holds them in. An empty `operation` is
+    // a text that the reader read no operation from
     typedef struct
     {
         unsigned long long key;
@@ -58,6 +68,7 @@ extern "C"
         unsigned long long low;
         unsigned long long high;
         unsigned int place;
+        char operation[SEED_OPERATION];
         SeedOperands operands;
         SeedFields fields;
     } Seed;
@@ -73,6 +84,20 @@ extern "C"
     // each. Each instruction has the same operation key. The call learns a run where exactly one place in the two
     // words holds the value of every instruction that names it
     void seed_fields_learned(Seed *seed, unsigned int count);
+
+    // The operation of the instruction text `text` into `operation`, which has room for SEED_OPERATION bytes. That is
+    // its first word after a guard, as `LDG.E.CONSTANT`. The return is 1, or 0 with `operation` empty. That is where
+    // the text holds no word, or its word does not fit the room
+    int seed_operation_read(const char *text, char *operation);
+
+    // The qualifier bits of the `count` instructions at `seed`, learned and written into the `fields` of each. Each
+    // instruction has the same operation key, and its `fields` hold the named bits of its class. A qualifier bit is a
+    // modifier bit outside the named bits. Every instruction of one operation holds it alike, and two operations hold
+    // it apart. An instruction with no operation tells no bit.
+    //
+    // The call sorts the instructions by operation, then puts them back in the order of their modifiers and their
+    // place. The return is 1, or 0 where the pool cannot meet the spare of the sort
+    int seed_qualifiers_learned(Seed *seed, unsigned int count);
 #ifdef __cplusplus
 }
 #endif

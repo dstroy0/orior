@@ -75,6 +75,10 @@ int krs_place_read(const char *walk, unsigned int *place, int *length);
 int krs_word_written(const Word *word, const KrsForm *form, unsigned int *order);
 int krs_text_named(const KrsForm *form, const unsigned int *order, char parameter[][KRS_NAME], unsigned int parameters,
                    char *written, size_t room);
+// 1 where `given`, a line that the ruleset gave a word before, is the line that `form` writes the word with. Its
+// text after " = " is the named text of `form` and then "\n". Both have the fixed registers placed.
+int krs_given_written(const char *given, const KrsForm *form, const unsigned int *order, char parameter[][KRS_NAME],
+                      unsigned int parameters);
 void krs_folder_of(const char *path, char *folder, size_t room);
 
 #endif

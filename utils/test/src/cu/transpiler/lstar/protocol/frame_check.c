@@ -19,6 +19,9 @@
 //              ruleset. The writers of one placed text write one line. Where the run passes no form, the line of the
 //              ruleset stays. Where a written line replaces it, the .krf keeps the line that it replaced.
 //
+//   given      A line of the ruleset for a word is the line of a run's form only where that form writes the same
+//              text.
+//
 //     frame_check <folder>
 //
 // It runs in a query run (qry_run.sh), under the top of the tree QRY_TOP names, the folder within it.
@@ -27,6 +30,7 @@
 #include "../../../../../../../includes/file_defs/krs/krs_write/fixed.h"
 #include "../../../../../../../includes/file_defs/krs/krs_write/frame_forms.h"
 #include "../../../../../../../includes/file_defs/krs/krs_write/head.h"
+#include "../../../../../../../includes/file_defs/krs/krs_write/krs_write_internal.h"
 #include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/table/identity/fixed_read.h"
@@ -671,6 +675,21 @@ int program_main(int count, char **words)
                                  "PT, {left}, {right}, PT\\n\n",
                         .ci = EMBED_FALSE)),
         "each from its own relation's form");
+
+    // a line the ruleset gave a word before stays only where a form of the run writes that line
+    const KrsForm three = {LADDER_ADD, 0, 0ULL, 0ULL, "IADD {2}, {0}, {1}"};
+    const unsigned int add_order[LADDER_WORDS] = {0u, 1u};
+    char add_parameter[KRS_PARAMETERS][KRS_NAME] = {"to", "left", "right"};
+    check_that(krs_given_written("form word_add to left right = IADD {to}, {left}, {right}\\n", &three, add_order,
+                                 add_parameter, 3u),
+               "a given line that a form of the run writes is that form's line");
+    check_that(!krs_given_written("form word_add to left right = IADD {to}, {left}, {right}, {lane_number}, "
+                                  "{lane_number}\\n",
+                                  &three, add_order, add_parameter, 3u),
+               "a given line with operands that the form does not write is not its line");
+    const KrsForm lone = {LADDER_ADD, 0, 0ULL, 0ULL, "IADD {2}"};
+    check_that(!krs_given_written("form word_add to left right = IADD {to}\\n", &lone, add_order, add_parameter, 3u),
+               "and no line is the line of a form that leaves a place of the word unwritten");
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "frame_check: ");

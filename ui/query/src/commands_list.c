@@ -92,8 +92,8 @@ static const char *s_part[QUERY_NAMES_MAX];
 
 static const char *const s_leave_choices[] = {"all", "none"};
 static const char *const s_dry_choices[] = {"dry"};
-static const char *const s_learn_steps[] = {"discover", "seed", "turns",     "registers", "costs",
-                                            "rounds",   "dry",  "enumerate", "clock"};
+static const char *const s_learn_steps[] = {"discover", "seed",   "turns", "registers", "costs", "stale",
+                                            "late",     "rounds", "dry",   "enumerate", "clock"};
 static const char *const s_writers[] = {"bridge", "krs", "gsm"};
 static const char *const s_pairs_modes[] = {"frame", "fixed", "pair",  "cost",          "stall", "register",
                                             "past",  "queue", "curve", "text_identity", "stick", "writings"};
@@ -218,14 +218,15 @@ unsigned int query_commands(const QueryCfg *args)
                        5u,
                        s_query_words,
                        QUERY_COUNT(s_query_words)};
-    s_commands[4] = (QueryCommand){"learn",
-                                   "learn",
-                                   "a part pass: discover, seed, turns, registers or costs through the airlock, or "
-                                   "rounds, dry or enumerate",
-                                   s_learn_params,
-                                   QUERY_COUNT(s_learn_params),
-                                   s_learn_words,
-                                   QUERY_COUNT(s_learn_words)};
+    s_commands[4] =
+        (QueryCommand){"learn",
+                       "learn",
+                       "a part pass: discover, seed, turns, registers, costs, stale or late through the airlock, or "
+                       "rounds, dry or enumerate",
+                       s_learn_params,
+                       QUERY_COUNT(s_learn_params),
+                       s_learn_words,
+                       QUERY_COUNT(s_learn_words)};
     s_commands[5] = (QueryCommand){"cross",
                                    "cross",
                                    "the cross alone over the latest listed questions, reaching no part",

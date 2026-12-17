@@ -3,9 +3,10 @@
 // krs_write_words.c: the words: a form's parameters named, a word's answers and the word written, a text named, and the
 // folder of a path
 #include "../../../../src/cu/engine/rmc/precept_value.h"
-#include "../../../platform/platform.h"
 #include "../../../parsers/line_read.h"
+#include "../../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "fixed.h"
 #include "krs_write_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -174,6 +175,48 @@ int krs_text_named(const KrsForm *form, const unsigned int *order, char paramete
         walk += 1;
     }
     return (found == ((1u << (words + 1u)) - 1u)) ? 1 : 0;
+}
+
+int krs_given_written(const char *given, const KrsForm *form, const unsigned int *order, char parameter[][KRS_NAME],
+                      unsigned int parameters)
+{
+    char given_placed[KRS_LINE * 2u];
+    {
+        VerbaLinea buffer_line = mmgr_line_over(given_placed, sizeof(given_placed));
+        mmgr_line_put(&buffer_line, given);
+        if (mmgr_line_finish(&buffer_line) == 0u)
+        {
+            return 0;
+        }
+    }
+    char text[KRS_LINE * 2u];
+    if (!krs_fixed_placed(given_placed, sizeof(given_placed)) ||
+        !krs_text_named(form, order, parameter, parameters, text, sizeof(text)) ||
+        !krs_fixed_placed(text, sizeof(text)))
+    {
+        return 0;
+    }
+    const char *const equals =
+        EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = given_placed, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                   .other = " = ", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
+    if (equals == NULL)
+    {
+        return 0;
+    }
+    char line[(KRS_LINE * 2u) + 4u];
+    {
+        VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
+        mmgr_line_put(&buffer_line, text);
+        mmgr_line_put(&buffer_line, "\\n");
+        if (mmgr_line_finish(&buffer_line) == 0u)
+        {
+            return 0;
+        }
+    }
+    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = equals + 3, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = line,
+                      .ci = EMBED_FALSE)
+               ? 1
+               : 0;
 }
 
 // the folder `path` lies in, into `folder`, which has room for `room`: "." where it names none

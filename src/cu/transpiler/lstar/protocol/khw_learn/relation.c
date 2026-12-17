@@ -228,24 +228,57 @@ int khw_second_word_located(const RunQuestion *question)
     return 1;
 }
 
-// A plain read that answers the second word on every case reads a copy of the second word. A form that writes a
-// predicate and no register answers the same. Thus the guarded read decides, and the copy stays only where it answers
-// none. The guarded read puts the seed with P0 in the predicate that it writes (khw_predicates_kept). Thus the form
-// keeps the encoding that the guarded read put
-int khw_relation_settled(KhwAnswered *form, int plain_answered, const KhwAnswered *guarded, int guarded_answered)
+int khw_answer_predicate_kept(unsigned long long low)
 {
-    if (!guarded_answered)
+    const unsigned long long key = (1ULL << KHW_TURN_FIRST) - 1ULL;
+    unsigned long long at = 0ULL;
+    KhwAnswered kept;
+    while (khw_form_kept_next(&at, &kept))
     {
-        return plain_answered;
+        if (((kept.low ^ low) & key) != 0ULL)
+        {
+            continue;
+        }
+        for (unsigned int run = 0u; run < kept.runs; run += 1u)
+        {
+            if ((kept.type[run] == KHW_TYPE_PREDICATE) && (kept.anchor < (unsigned int)LADDER_ANCHOR_COUNT) &&
+                (kept.place[run] == s_ladder_words[kept.anchor]))
+            {
+                return 1;
+            }
+        }
     }
-    *form = *guarded;
-    return 1;
+    return 0;
+}
+
+// A plain read that answers the second word on every case reads a copy of the second word. A form that writes a
+// predicate and no register answers the same. Thus the guarded read decides. The guarded read puts the seed with P0 in
+// the predicate that it writes (khw_predicates_kept). Thus the form keeps the encoding that the guarded read put.
+//
+// Where the guarded read answers none, the copy stays only for a key that writes no predicate. For a key that writes a
+// predicate at the place of its answer, the copy is the answer of a probe that wrote no register. Then no relation
+// stays
+int khw_relation_settled(KhwAnswered *form, int plain_answered, const KhwAnswered *guarded, int guarded_answered,
+                         int writes_predicate)
+{
+    if (guarded_answered)
+    {
+        *form = *guarded;
+        return 1;
+    }
+    if (writes_predicate)
+    {
+        form->anchor = (unsigned int)LADDER_ANCHOR_COUNT;
+        return 0;
+    }
+    return plain_answered;
 }
 
 // the relation that `low` and `high` at the probe place answers, read as khw_relation_read reads it. The call reads it
 // plain. Where the second word stayed as it was on every case, it also reads it with the store guarded. Where the
 // guarded read answers no relation, the call puts the guarded seed again with its not bit turned (khw_not_turned).
-// Then khw_relation_settled keeps one of the reads. The return is 1 where one relation answered
+// Then khw_relation_settled keeps one of the reads, with the predicate writes of the key in the machine file
+// (khw_answer_predicate_kept). The return is 1 where one relation answered
 int khw_relation_queried(unsigned long long low, unsigned long long high, KhwAnswered *form)
 {
     form->low = low;
@@ -255,6 +288,7 @@ int khw_relation_queried(unsigned long long low, unsigned long long high, KhwAns
     int answered = khw_relation_read(form);
     if (khw_second_word_located(&s_question))
     {
+        const int writes_predicate = khw_answer_predicate_kept(low);
         KhwAnswered guarded = *form;
         unsigned int not_place = KHW_NOT_NONE;
         (void)khw_predicates_kept(KHW_TURN_FIRST, &guarded.low, &guarded.high, &not_place);
@@ -267,7 +301,7 @@ int khw_relation_queried(unsigned long long low, unsigned long long high, KhwAns
             guarded_answered = khw_relation_read(&guarded);
         }
         khw_store_guarded(0);
-        answered = khw_relation_settled(form, answered, &guarded, guarded_answered);
+        answered = khw_relation_settled(form, answered, &guarded, guarded_answered, writes_predicate);
     }
     return answered;
 }

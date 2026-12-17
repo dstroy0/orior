@@ -12,14 +12,14 @@
 
 // what goes back to the run: the number of the call, the count of texts, and the count and code of each text. Then
 // one text with its end. The call sizes each once
-#define KHW_ASSEMBLED_ROOM                                                                                             \
+#define ASSEMBLED_BLOB_ROOM                                                                                            \
     (sizeof(unsigned long long) + sizeof(unsigned int) +                                                               \
-     (KHW_ASSEMBLED_TEXTS * (sizeof(unsigned int) + (KHW_INSTRUCTION * KHW_ASSEMBLED_MAX))))
-static unsigned char s_assembled[KHW_ASSEMBLED_ROOM];
-static char s_text[KHW_ASSEMBLED_TEXT_BYTES + 1u];
+     (ASSEMBLED_BLOB_TEXTS * (sizeof(unsigned int) + (KHW_INSTRUCTION * ASSEMBLED_BLOB_MAX))))
+static unsigned char s_assembled[ASSEMBLED_BLOB_ROOM];
+static char s_text[ASSEMBLED_BLOB_TEXT_BYTES + 1u];
 static char s_reason[QRY_NAME_MAX_LEN + 64u];
 
-// `first` and then `second` appended to the run as KHW_ASSEMBLED_REASON, the reason that the call did not assemble
+// `first` and then `second` appended to the run as ASSEMBLED_BLOB_REASON, the reason that the call did not assemble
 // the texts: 0
 static int khw_assembled_reason(const char *first, const char *second)
 {
@@ -31,18 +31,18 @@ static int khw_assembled_reason(const char *first, const char *second)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_reason, .src = first, .bytes = first_length);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_reason + first_length, .src = second, .bytes = second_length);
-        qry_member_append(KHW_ASSEMBLED_REASON, s_reason, first_length + second_length, QRY_ORDINARY);
+        qry_member_append(ASSEMBLED_BLOB_REASON, s_reason, first_length + second_length, QRY_ORDINARY);
     }
     return 0;
 }
 
 // The texts of the latest blob of `answers`, read where the run stores it. The blob has a first line `call <n>`, then
 // each text, and a line that holds only a form feed ends each text. The call assembles each text against the machine
-// file at `path` with every stall safe. It adds the result to the run as KHW_ASSEMBLED: the number of the call and the
-// count of texts, eight bytes and four. Then for each text, the count of its instructions in four bytes, 0 where a
-// line of it does not assemble. Then its code, sixteen bytes an instruction.
+// file at `path` with every stall safe. It adds the result to the run as ASSEMBLED_BLOB_NAME: the number of the call
+// and the count of texts, eight bytes and four. Then for each text, the count of its instructions in four bytes, 0
+// where a line of it does not assemble. Then its code, sixteen bytes an instruction.
 //
-// The return is 1, or 0 with the reason added as KHW_ASSEMBLED_REASON
+// The return is 1, or 0 with the reason added as ASSEMBLED_BLOB_REASON
 int khw_texts_assembled(const char *path, const char *answers)
 {
     const unsigned char *texts = NULL;
@@ -81,7 +81,7 @@ int khw_texts_assembled(const char *path, const char *answers)
         const unsigned char *const end = (const unsigned char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = texts + from,
                                                                            .bytes = (size_t)(size - from), .val = '\f');
         const size_t length = (end == NULL) ? 0u : (size_t)(end - (texts + from));
-        if ((end == NULL) || (taken == KHW_ASSEMBLED_TEXTS) || (length > KHW_ASSEMBLED_TEXT_BYTES))
+        if ((end == NULL) || (taken == ASSEMBLED_BLOB_TEXTS) || (length > ASSEMBLED_BLOB_TEXT_BYTES))
         {
             return khw_assembled_reason(answers, " contains a text past the room to assemble it");
         }
@@ -89,7 +89,7 @@ int khw_texts_assembled(const char *path, const char *answers)
         s_text[length] = '\0';
         const unsigned int instructions =
             sass_assemble_lines(&s_machine, s_text, SASS_CONTROL_SAFE, s_assembled + written + sizeof(unsigned int),
-                                KHW_INSTRUCTION * KHW_ASSEMBLED_MAX);
+                                KHW_INSTRUCTION * ASSEMBLED_BLOB_MAX);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_assembled + written, .src = &instructions,
                    .bytes = sizeof(instructions));
         written += sizeof(instructions) + ((size_t)instructions * KHW_INSTRUCTION);
@@ -99,9 +99,9 @@ int khw_texts_assembled(const char *path, const char *answers)
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_assembled, .src = &call, .bytes = sizeof(call));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_assembled + sizeof(call), .src = &taken, .bytes = sizeof(taken));
-    if (!qry_member_append(KHW_ASSEMBLED, s_assembled, written, QRY_ORDINARY))
+    if (!qry_member_append(ASSEMBLED_BLOB_NAME, s_assembled, written, QRY_ORDINARY))
     {
-        return khw_assembled_reason(KHW_ASSEMBLED, " could not be appended to the run");
+        return khw_assembled_reason(ASSEMBLED_BLOB_NAME, " could not be appended to the run");
     }
     return 1;
 }

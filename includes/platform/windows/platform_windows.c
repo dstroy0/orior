@@ -907,7 +907,7 @@ long platform_program_run_in(const char *const *arguments, const char *folder, c
         platform_cell_released(cell, (unsigned int)platform_place_g_program_owner);
         return -1L;
     }
-    STARTUPINFOW startup = {sizeof(STARTUPINFOW)};
+    STARTUPINFOW startup = {.cb = sizeof(STARTUPINFOW)};
     startup.dwFlags = STARTF_USESTDHANDLES;
     startup.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
     startup.hStdOutput = out_file;

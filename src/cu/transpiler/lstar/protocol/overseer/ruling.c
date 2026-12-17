@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // ruling.c: what the overseer rules. That is a lesson stored, what the overseer stated, the conference convened and
-// what it ruled, and the admission of a blocked encoding. Then what the lessons admit and block, and the lessons read,
-// passed and cleared
+// what it ruled, and the admission of a blocked encoding or reach. Then what the lessons admit and block, and the
+// lessons read, passed and cleared
 #include "../../../../../../includes/parsers/line_read.h"
 #include "../../../../../../includes/parsers/who.h"
 #include "../../../../../../includes/platform/platform.h"
@@ -115,14 +115,22 @@ int overseer_convened(const QryShared *run, const char *identity, int other_way_
     ruling->cause = !agreed                             ? (unsigned int)OVERSEER_CAUSE_NONE
                     : (specific != OVERSEER_CAUSE_NONE) ? specific
                                                         : (unsigned int)OVERSEER_CAUSE_EXCEPTION;
-    // every cause read the question's own: none reads a launch that did not return
+    // every cause read the question's own: none reads a launch that did not return. In code_own, each cause is the
+    // instruction, a named register or an exception, and one at least is not an exception
     int own = (tally->vote_count != 0u);
+    int code_own = own;
+    int code_read = 0;
     for (unsigned int at = 0u; at < tally->vote_count; at += 1u)
     {
-        own = own && (tally->votes[at].cause != (unsigned int)OVERSEER_CAUSE_TIME) &&
-              (tally->votes[at].cause != (unsigned int)OVERSEER_CAUSE_NONE);
+        const unsigned int cause = tally->votes[at].cause;
+        const int code =
+            (cause == (unsigned int)OVERSEER_CAUSE_INSTRUCTION) || (cause == (unsigned int)OVERSEER_CAUSE_REGISTER);
+        own = own && (cause != (unsigned int)OVERSEER_CAUSE_TIME) && (cause != (unsigned int)OVERSEER_CAUSE_NONE);
+        code_own = code_own && (code || (cause == (unsigned int)OVERSEER_CAUSE_EXCEPTION));
+        code_read = code_read || code;
     }
     ruling->own = own;
+    ruling->code_own = code_own && code_read;
     char count[96];
     VerbaLinea count_line = {count, sizeof(count), 0ULL};
     mmgr_line_decimal(&count_line, tally->accounts, 0u);
@@ -255,7 +263,11 @@ int overseer_convened(const QryShared *run, const char *identity, int other_way_
     return 1;
 }
 
-int overseer_admission(const QryShared *run, const char *identity, const char *encoding, OverseerRuling *ruling)
+// The admission of the question `identity` by its conference, of `cause` admitted or reach. On an admission, the lesson
+// of `cause` for `located` at every carrier, and `what` and `rule` name it in the ruling's words. The return is 1
+// where the conference admitted it
+static int overseer_admitted(const QryShared *run, const char *identity, const char *located, unsigned int cause,
+                             const char *what, const char *rule, OverseerRuling *ruling)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = ruling, .bytes = sizeof(*ruling), .val = 0);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_conference_tally, .bytes = sizeof(s_conference_tally), .val = 0);
@@ -284,7 +296,7 @@ int overseer_admission(const QryShared *run, const char *identity, const char *e
     // admitted by consensus the other way round: one party at least admits and none blocks
     const int admitted = (tally->admits != 0u) && (tally->blocks == 0u);
     ruling->agreed = admitted;
-    ruling->cause = admitted ? (unsigned int)OVERSEER_CAUSE_ADMITTED : (unsigned int)OVERSEER_CAUSE_NONE;
+    ruling->cause = admitted ? cause : (unsigned int)OVERSEER_CAUSE_NONE;
     ruling->side = (unsigned int)OVERSEER_SIDE_UNKNOWN;
     ruling->guidance = admitted ? (unsigned int)OVERSEER_PUT : (unsigned int)OVERSEER_HANDS_OFF;
     char count[160];
@@ -304,24 +316,25 @@ int overseer_admission(const QryShared *run, const char *identity, const char *e
     }
     if (admitted)
     {
-        // the lesson, as narrow as the conference: the probe's encoding, at every carrier
-        ruling->taught = overseer_lesson_stored((unsigned int)OVERSEER_CAUSE_ADMITTED, "*", encoding);
+        // the lesson, as narrow as the conference: what it admitted, at every carrier
+        ruling->taught = overseer_lesson_stored(cause, "*", located);
         if (ruling->taught)
         {
             unsigned long long lesson[2u + 4] = {
                 0ULL,
                 0ULL,
                 question,
-                (unsigned int)OVERSEER_CAUSE_ADMITTED,
+                cause,
                 table_text("*", 1u),
-                table_text(encoding, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = encoding,
-                                                .cap = PLATFORM_TEXT_TO_TERMINATOR))};
+                table_text(located, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = located,
+                                               .cap = PLATFORM_TEXT_TO_TERMINATOR))};
             who_words(WHO_HERE, lesson);
             qry_member_append(OVERSEER_LESSONS_TABLE, lesson, sizeof(lesson), QRY_ORDINARY);
         }
-        overseer_text_added(ruling, "; admitted: the probe encoding ");
-        overseer_text_added(ruling, encoding);
-        overseer_text_added(ruling, " put past the gate's key rule at every carrier");
+        overseer_text_added(ruling, "; admitted: ");
+        overseer_text_added(ruling, what);
+        overseer_text_added(ruling, located);
+        overseer_text_added(ruling, rule);
     }
     else
     {
@@ -344,6 +357,19 @@ int overseer_admission(const QryShared *run, const char *identity, const char *e
     who_words(WHO_HERE, ruled);
     qry_member_append(OVERSEER_CONFERENCES_TABLE, ruled, sizeof(ruled), QRY_ORDINARY);
     return admitted;
+}
+
+int overseer_admission(const QryShared *run, const char *identity, const char *encoding, OverseerRuling *ruling)
+{
+    return overseer_admitted(run, identity, encoding, (unsigned int)OVERSEER_CAUSE_ADMITTED, "the probe encoding ",
+                             " put past the gate's key rule at every carrier", ruling);
+}
+
+int overseer_reach_admission(const QryShared *run, const char *identity, const char *reach, OverseerRuling *ruling)
+{
+    return overseer_admitted(run, identity, reach, (unsigned int)OVERSEER_CAUSE_REACH,
+                             "the highest register and the count declared ",
+                             " put past the gate's register rule at every carrier", ruling);
 }
 
 int overseer_admits(unsigned long long low, unsigned long long high)
@@ -373,7 +399,9 @@ int overseer_blocks(const char *located, const char *carrier, char *why, size_t 
     for (unsigned int at = 0u; at < s_lesson_count; at += 1u)
     {
         const OverseerLesson *const lesson = &s_lessons[at];
-        if (lesson->cause == (unsigned int)OVERSEER_CAUSE_ADMITTED)
+        // a lesson of an admission or of a reach admits, and blocks nothing
+        if ((lesson->cause == (unsigned int)OVERSEER_CAUSE_ADMITTED) ||
+            (lesson->cause == (unsigned int)OVERSEER_CAUSE_REACH))
         {
             continue;
         }

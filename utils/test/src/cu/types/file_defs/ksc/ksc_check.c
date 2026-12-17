@@ -1,21 +1,27 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// ksc_check.c: the .ksc's reader and writer (ksc.h, kfile_lines.h) checked against what its users read of it, on a
-// classification this check writes and on a part's own
+// ksc_check.c: the check holds the reader and the writer of the .ksc (ksc.h, kfile_lines.h) against what its users
+// read. It reads a classification that it writes, and the file of a part.
 //
-//   rows       a row of a channel is read with its answer, its word as a number and its question; a who line is no row
-//   replaced   the rows of a question are let go, the rows put go after the channel's last row, and the channel's
-//              counts are taken again over the rows it then contains; traced, the rows let go that no row put gives
-//              again are passed back
-//   who        what is put goes after a who line of the code that put it, the who before it written again after it
-//              where lines follow, and a who line left over no line is let go
-//   a part's   every cost row of the part's .ksc named on the command line put again in its place, in the order the
-//   file
-//              lists them, leaves the file as it was under one who line of the code that put them
+//   rows       The reader reads a row of a channel with its answer, its word as a number and its question. A who line
+//              is no row.
+//
+//   replaced   The writer lets go the rows of a question and puts the new rows after the last row of the channel. It
+//              then counts the rows of the channel again. Traced, it gives back each row that it let go and no new
+//              row gives again.
+//
+//   who        What the writer puts goes after a who line of the code that put it. Where lines follow, the who before
+//              it comes again after it. The writer lets go a who line that has no line under it.
+//
+//   reach      Each `register past <count>` row is the answer of its count. The table gives the least answered count
+//              that reaches a register.
+//
+//   a part's   The command line names the .ksc of a part. The check puts each cost row of it again in its place, in
+//   file       the order of the file. The file then stays as it was, under one who line of the code that put the rows.
 //
 //     ksc_check <folder> [<a part's .ksc>]
 //
-// It runs in a query run (qry_run.sh): every file it writes is passed to the run's writer.
+// It runs in a query run (qry_run.sh). It gives every file that it writes to the writer of the run.
 #include "../../../../../../../includes/file_defs/ksc/ksc.h"
 #include "../../../../../../../includes/platform/platform.h"
 
@@ -258,6 +264,32 @@ int program_main(int count, char **words)
                "and none where every row let go is put again");
     kfile_line_table_free(&removed);
     ksc_free(&s_traced);
+
+    // The reach at each count. Each answer is a row of its own count. A count with two answers keeps the one that
+    // reaches further. A row with no count, or of another question, is no answer
+    static KscReach s_reach;
+    static const char *const s_reach_rows[6] = {
+        "run answers 00000002 register past 12", "run answers 00000003 register past 13",
+        "run answers 00000004 register past 14", "run answers 00000002 register past 14",
+        "run answers 00000002 register past",    "run answers 00000002 register last"};
+    unsigned int reach_read = 0u;
+    for (unsigned int at = 0u; at < 6u; at += 1u)
+    {
+        reach_read += (ksc_row_read(s_reach_rows[at], "run", &s_row) && ksc_reach_read(&s_row, &s_reach)) ? 1u : 0u;
+    }
+    check_that((reach_read == 4u) && (s_reach.answered == 3u), "reach: each row of a count is an answer of it");
+    check_that((s_reach.past[12] == 2u) && (s_reach.past[13] == 3u) && (s_reach.past[14] == 2u) &&
+                   (s_reach.past[11] == 0u),
+               "reach: a count answered twice keeps the answer that reaches further");
+    check_that(ksc_reach_covers(&s_reach, 12u, 10u) && !ksc_reach_covers(&s_reach, 12u, 11u),
+               "reach: an answered count covers each register up to its reach");
+    check_that(!ksc_reach_covers(&s_reach, 11u, 0u) && !ksc_reach_covers(&s_reach, 15u, 0u),
+               "reach: a count with no answer covers no register");
+    check_that((ksc_reach_count(&s_reach, 10u, 0u) == 12u) && (ksc_reach_count(&s_reach, 11u, 0u) == 14u) &&
+                   (ksc_reach_count(&s_reach, 12u, 0u) == 14u) && (ksc_reach_count(&s_reach, 13u, 0u) == 0u),
+               "reach: the least answered count that reaches a register");
+    check_that((ksc_reach_count(&s_reach, 10u, 13u) == 13u) && (ksc_reach_count(&s_reach, 11u, 13u) == 14u),
+               "reach: the least count at or above the one given");
 
     if (count >= 3)
     {

@@ -70,6 +70,11 @@ static unsigned int khw_wide_frame_settings(const KhwAnswered *form, unsigned in
 // stage. In the second stage, each run apart from the address takes the settings of khw_wide_frame_settings
 unsigned int khw_run_settings(const KhwAnswered *form, unsigned int stage, unsigned int run, unsigned int *settings)
 {
+    // a qualifier run is no operand, and the call queries no setting of it
+    if ((run < form->runs) && (form->type[run] == KHW_TYPE_QUALIFIER))
+    {
+        return 0u;
+    }
     if (khw_form_is_wide_frame(form))
     {
         return ((stage == 0u) || (form->type[run] == KHW_TYPE_ADDRESS)) ? 0u
@@ -436,6 +441,35 @@ int khw_wide_address_read(KhwAnswered *form)
     return 0;
 }
 
+int khw_frame_addressed(const KhwAnswered *form)
+{
+    for (unsigned int run = 0u; run < form->runs; run += 1u)
+    {
+        if (form->type[run] == KHW_TYPE_ADDRESS)
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int khw_frame_address_listed(KhwAnswered *form, unsigned int first, unsigned int bits)
+{
+    if (((form->frame != (unsigned int)FRAME_LOAD) && (form->frame != (unsigned int)FRAME_STORE)) || (bits == 0u) ||
+        khw_frame_addressed(form))
+    {
+        return 0;
+    }
+    const unsigned int last = first + bits - 1u;
+    char field[64];
+    unsigned int field_first = 0u;
+    unsigned int field_bits = 0u;
+    const int fielded = khw_field_covering(first, last, field, sizeof(field), &field_first, &field_bits);
+    khw_field_placed(form, fielded ? field_first : first, fielded ? (field_first + field_bits - 1u) : last,
+                     frame_place_address(form->frame), KHW_TYPE_ADDRESS);
+    return 1;
+}
+
 int khw_wide_frame_fields_read(KhwAnswered *form)
 {
     unsigned int first[KHW_RUNS];
@@ -446,6 +480,32 @@ int khw_wide_frame_fields_read(KhwAnswered *form)
         khw_field_placed(form, first[field], first[field] + bits[field] - 1u, KHW_PLACE_NONE, KHW_TYPE_REGISTER);
     }
     return khw_form_is_wide_frame(form);
+}
+
+unsigned int khw_frame_fields_read(KhwAnswered *form)
+{
+    unsigned int first[KHW_RUNS];
+    unsigned int bits[KHW_RUNS];
+    const int framed = (form->frame != (unsigned int)FRAME_RELATION_COUNT);
+    const unsigned int fields = framed ? khw_register_fields(form, first, bits) : 0u;
+    unsigned int whole = 0u;
+    for (unsigned int field = 0u; field < fields; field += 1u)
+    {
+        const unsigned int last = first[field] + bits[field] - 1u;
+        // a field keeps its runs where one of them is no register run, as the address that the first stage read
+        int registers = 1;
+        for (unsigned int run = 0u; run < form->runs; run += 1u)
+        {
+            const int inside = (form->first[run] >= first[field]) && (form->last[run] <= last);
+            registers = registers && !(inside && (form->type[run] != KHW_TYPE_REGISTER));
+        }
+        if (registers)
+        {
+            khw_field_placed(form, first[field], last, KHW_PLACE_NONE, KHW_TYPE_REGISTER);
+            whole += 1u;
+        }
+    }
+    return whole;
 }
 
 void khw_register_runs_whole(KhwAnswered *form)

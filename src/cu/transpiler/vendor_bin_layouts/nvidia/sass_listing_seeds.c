@@ -12,12 +12,16 @@
 // The program reads the memory operand of each load and store off its text. That is the register and the offset of its
 // bracket, and its other registers. Over every instruction of one operation key, it learns the run of bits that holds
 // each of them (sass_listing_seeds/memory_operands.c). A seed of a class with a learned address run carries the runs on
-// its line: `<low> <high> <L|S> <address first> <address bits> <offset first> <offset bits> <named low> <named high>`.
-// The named bits are the bits of every run that the program learned. The teacher points the seed at the kernel's own
-// addresses through them, and keeps every other bit as the compiler wrote it.
+// its line. The line is `<low> <high> <L|S> <address first> <address bits> <offset first> <offset bits> <named low>
+// <named high> <qualifier low> <qualifier high>`. The named bits are the bits of every run that the program learned.
+// The teacher points the seed at the kernel's own addresses through them, and keeps every other bit as the compiler
+// wrote it.
 //
-// With `--table`, the seeds that the vendor's
-// instruction set gives follow those of the listing (tables/seed.h). Which instructions to query is the choice here,
+// The qualifier bits tell apart the operations that the listing names under one key, as LDG.E and LDG.E.CONSTANT
+// (sass_listing_seeds/qualifiers.c). The teacher keeps a seed with such bits as a form of its own.
+//
+// With `--table`, the seeds that the vendor's instruction set gives follow those of the listing (tables/seed.h). Each
+// carries the mark T after its two words: `<low> <high> T`. Which instructions to query is the choice here,
 // and no fact of the part. A form enters the machine file only where the part answers for it (P8, Q17).
 //
 // The program reads the listing once into one cell, counts its instructions, then takes one cell of seeds at that
@@ -41,10 +45,6 @@ const unsigned long long g_program_pool_bytes = 1ULL << 28u;
 
 // the operation key, the low word's bits 0 to 11
 #define SEED_KEY_BITS 12u
-// the modifiers an instruction carries past its fourth register field and below the scheduler's word: the high word's
-// bits 72 to 104, bits 8 to 40 of the word
-#define SEED_MODIFIER_FIRST 8u
-#define SEED_MODIFIER_LAST 40u
 // a word of the listing, 0x and 16 hex digits in a block comment: its mark, its digits and its end
 #define SEED_WORD_MARK "/* 0x"
 #define SEED_WORD_MARK_BYTES 5u
@@ -52,13 +52,15 @@ const unsigned long long g_program_pool_bytes = 1ULL << 28u;
 #define SEED_WORD_END " */"
 #define SEED_WORD_END_BYTES 3u
 
-// The memory operand of the instruction whose low word the listing prints at `word`, into `operands`. Its text lies on
-// the line of that word, after the address in its block comment and before its `;`. `line_from` is where the walk
-// searched from, and the line begins at its last newline before `word`. The return is 1, or 0 where the text passes
-// SEED_TEXT bytes. A line with no such text gives no operand
-static int seed_text_read(const char *line_from, const char *word, SeedOperands *operands)
+// The operation and the memory operand of the instruction whose low word the listing prints at `word`, into
+// `operation` and `operands`. Its text lies on the line of that word, after the address in its block comment and
+// before its `;`. `line_from` is where the walk searched from, and the line begins at its last newline before `word`.
+// The return is 1, or 0 where the text passes SEED_TEXT bytes. A line with no such text gives no operation and no
+// operand
+static int seed_text_read(const char *line_from, const char *word, char *operation, SeedOperands *operands)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = operands, .bytes = sizeof(*operands), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = operation, .bytes = SEED_OPERATION, .val = 0);
     const size_t region = (size_t)(word - line_from);
     const char *const newline =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = line_from, .cap = region, .byte = '\n');
@@ -85,6 +87,7 @@ static int seed_text_read(const char *line_from, const char *word, SeedOperands 
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = from, .bytes = length);
     text[length] = '\0';
+    (void)seed_operation_read(text, operation);
     (void)seed_operands_read(text, operands);
     return 1;
 }
@@ -104,6 +107,8 @@ static unsigned int seed_instructions_walked(const unsigned char *text, unsigned
     unsigned int count = 0u;
     SeedOperands operands;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &operands, .bytes = sizeof(operands), .val = 0);
+    char operation[SEED_OPERATION];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = operation, .bytes = sizeof(operation), .val = 0);
     *long_texts = 0u;
     while (at < end)
     {
@@ -128,7 +133,7 @@ static unsigned int seed_instructions_walked(const unsigned char *text, unsigned
             continue;
         }
         // the text of an instruction is on the line of its low word
-        if ((seed != NULL) && (held == 0u) && !seed_text_read(line_from, found, &operands))
+        if ((seed != NULL) && (held == 0u) && !seed_text_read(line_from, found, operation, &operands))
         {
             *long_texts += 1u;
         }
@@ -147,6 +152,8 @@ static unsigned int seed_instructions_walked(const unsigned char *text, unsigned
                 seed[count].high = words[1];
                 seed[count].place = count;
                 seed[count].operands = operands;
+                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seed[count].operation, .src = operation,
+                           .bytes = SEED_OPERATION);
             }
             count += 1u;
             held = 0u;
@@ -223,9 +230,11 @@ static void seed_written(unsigned long long low, unsigned long long high)
 }
 
 // The seed `one` of the listing on the standard output. A load or a store whose class has a learned address run goes
-// out as `<low> <high> <L|S> <address first> <address bits> <offset first> <offset bits> <named low> <named high>`.
-// The words and the named bits are in hex, and the runs in decimal. An offset of 0 bits is no run of the class. Any
-// other seed goes out as `<low> <high>`
+// out with its runs. The line is `<low> <high> <L|S> <address first> <address bits> <offset first> <offset bits>
+// <named low> <named high> <qualifier low> <qualifier high>`. The words and the masks are in hex, and the runs in
+// decimal. An offset of 0 bits is no run of the class, and a qualifier mask of 0 tells no operation apart. Any other
+// seed goes out as
+// `<low> <high>`
 static void seed_listing_line_written(const Seed *one)
 {
     if ((one->operands.access == '\0') || (one->fields.address.bits == 0u))
@@ -250,6 +259,10 @@ static void seed_listing_line_written(const Seed *one)
     mmgr_line_hex(output_line, one->fields.named_low, 16u);
     mmgr_line_put(output_line, " ");
     mmgr_line_hex(output_line, one->fields.named_high, 16u);
+    mmgr_line_put(output_line, " ");
+    mmgr_line_hex(output_line, one->fields.qualifier_low, 16u);
+    mmgr_line_put(output_line, " ");
+    mmgr_line_hex(output_line, one->fields.qualifier_high, 16u);
     mmgr_line_ch(output_line, '\n');
     platform_line_out_ended();
 }
@@ -295,6 +308,7 @@ static int seed_listing_written(const char *path, int modifiers)
             last += 1u;
         }
         seed_fields_learned(&seed[first], last - first);
+        sorted = seed_qualifiers_learned(&seed[first], last - first);
         first = last;
     }
     unsigned int kept = 0u;
@@ -319,8 +333,9 @@ static int seed_listing_written(const char *path, int modifiers)
     return sorted;
 }
 
-// The seeds of the vendor's instruction set at `path` on the standard output (tables/seed.h). The return is 1, or 0
-// where the set did not read or gives no seed
+// The seeds of the vendor's instruction set at `path` on the standard output (tables/seed.h). Each goes out as
+// `<low> <high> T` in hex. The mark T tells the teacher to put the seed into the wide frame round as it is. The return
+// is 1, or 0 where the set did not read or gives no seed
 static int seed_table_written(const char *path)
 {
     const unsigned char *text = NULL;
@@ -344,7 +359,12 @@ static int seed_table_written(const char *path)
     const int seeded = tables_wide_parameter_seeded(&set, &low, &high, &failed);
     if (seeded)
     {
-        seed_written(low, high);
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_hex(output_line, low, 16u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_hex(output_line, high, 16u);
+        mmgr_line_put(output_line, " T\n");
+        platform_line_out_ended();
     }
     else
     {

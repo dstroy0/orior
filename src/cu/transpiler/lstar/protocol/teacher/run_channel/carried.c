@@ -357,11 +357,13 @@ int run_channel_carried(RunQuestion *question)
     char launches[16];
     char threads[16];
     char blocks[16];
+    char shared[16];
     char line[RUN_LINE_MAX_LEN];
     run_channel_counted(place_text, sizeof(place_text), question->place);
     run_channel_counted(launches, sizeof(launches), question->launches);
     run_channel_counted(threads, sizeof(threads), question->threads);
     run_channel_counted(blocks, sizeof(blocks), question->blocks);
+    run_channel_counted(shared, sizeof(shared), question->shared_bytes);
     if (!run_channel_write(question, code_name, cases_name))
     {
         question->outcome = RUN_NO_CHANNEL;
@@ -391,7 +393,7 @@ int run_channel_carried(RunQuestion *question)
         return 0;
     }
     // the interface's command is a list of words it does not write to; the cast only meets its declared type
-    const char *command[RUN_CARRIER_WORDS + 8u];
+    const char *command[RUN_CARRIER_WORDS + 10u];
     unsigned int words = 0u;
     for (; words < s_channel.words; words += 1u)
     {
@@ -405,8 +407,8 @@ int run_channel_carried(RunQuestion *question)
     words += 5u;
     // an untimed question with no shape of its own goes to the carrier with the words that it always had. A timed one
     // also has its count of launches after. One with a shape has its count of launches, 0 where the question times no
-    // launches, and its shape
-    const int shaped = (question->threads != 0u) || (question->blocks != 0u);
+    // launches, and its shape. One with a shared region also has its shared bytes after the shape
+    const int shaped = (question->threads != 0u) || (question->blocks != 0u) || (question->shared_bytes != 0u);
     if ((question->launches != 0u) || shaped)
     {
         command[words] = launches;
@@ -417,6 +419,11 @@ int run_channel_carried(RunQuestion *question)
         command[words] = threads;
         command[words + 1u] = blocks;
         words += 2u;
+    }
+    if (question->shared_bytes != 0u)
+    {
+        command[words] = shared;
+        words += 1u;
     }
     command[words] = NULL;
     // the output of the carrier comes back through a pipe, and the call makes no file

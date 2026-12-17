@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // machine.c: the machine file. The module holds a form of the machine, the exit encoding, the operations that
-// transfer control or wait, the barrier and the schedule. It takes the machine from text, writes and reads the runs,
-// the types and the answers, and writes and reads the file.
+// transfer control or wait, and the barrier. It takes the machine from text, writes and reads the runs, the types and
+// the answers, and writes and reads the file. The schedule is in schedule.c.
 #include "../../../../../../includes/parsers/line_read.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -28,14 +28,24 @@ static inline int machine_text_order(const char *left, const char *right, size_t
     return (int)(unsigned char)left[differs] - (int)(unsigned char)right[differs];
 }
 
+const SassForm *sass_machine_form_before(const SassMachine *machine, const SassInstructionParts *parts,
+                                         const SassForm *before)
+{
+    // Explicit cast: a form of the machine stands at a place below machine->forms
+    const unsigned int end = (before == NULL) ? machine->forms : (unsigned int)(before - machine->form);
+    for (unsigned int number = end; number > 0u; number -= 1u)
+    {
+        if (sass_form_same(&machine->form[number - 1u], parts))
+        {
+            return &machine->form[number - 1u];
+        }
+    }
+    return NULL;
+}
+
 const SassForm *sass_machine_form(const SassMachine *machine, const SassInstructionParts *parts)
 {
-    const SassForm *found = NULL;
-    for (unsigned int number = 0u; number < machine->forms; number += 1u)
-    {
-        found = sass_form_same(&machine->form[number], parts) ? &machine->form[number] : found;
-    }
-    return found;
+    return sass_machine_form_before(machine, parts, NULL);
 }
 
 unsigned long long sass_exit_encoding(const SassMachine *machine)
@@ -71,25 +81,6 @@ int sass_operation_control_or_wait(const char *operation)
 int sass_barrier_set(unsigned long long high, unsigned int first)
 {
     return (unsigned int)((high >> (first - 64u)) & 7ULL) != SASS_BARRIER_NONE;
-}
-
-unsigned int sass_operation_schedule(const SassMachine *machine, const char *operation, unsigned int *soonest)
-{
-    *soonest = SASS_STALL_MAX_LEN;
-    const unsigned int named = sass_operation_schedule_named(operation);
-    if (named != SASS_SCHEDULE_FIXED)
-    {
-        return named;
-    }
-    for (unsigned int at = 0u; at < machine->soonests; at += 1u)
-    {
-        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = operation, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                       .other = machine->soonest[at].operation, .ci = EMBED_FALSE))
-        {
-            *soonest = machine->soonest[at].stall;
-        }
-    }
-    return SASS_SCHEDULE_FIXED;
 }
 
 int sass_machine_take(SassMachine *machine, const char *text, unsigned long long low, unsigned long long high,
@@ -572,12 +563,14 @@ static int sass_types_read(SassForm *form, const char *column)
 
 // Read what the part answered on the run channel into `machine`, from the .ksc of the machine file's stem at `path`.
 // The answers are the soonest reads, each operation's the largest of its lines, and the last register a question's
-// code can name. They also say how many registers past the highest named a container declares. A machine with no
-// .ksc beside it contains no soonest read, every register, and no count past.
+// code can name. They also say how many registers past the highest named a container declares, and which operations
+// come back late. A machine with no .ksc beside it contains no soonest read, every register, no count past and no late
+// operation.
 static void sass_answers_read(SassMachine *machine, const char *path)
 {
     machine->register_last = SASS_MACHINE_UNANSWERED;
-    machine->register_past = SASS_MACHINE_UNANSWERED;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &machine->reach, .val = 0, .bytes = sizeof(machine->reach));
+    machine->lates = 0u;
     char ksc[1024];
     const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const int typed =
@@ -600,7 +593,8 @@ static void sass_answers_read(SassMachine *machine, const char *path)
         char reader[SASS_MACHINE_TOKEN];
         if (!ksc_row_read(kfile_lines_line(&s_file, &walk, line), "run", &s_row) ||
             (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_row.answer, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                         .other = "answers", .ci = EMBED_FALSE)))
+                         .other = "answers", .ci = EMBED_FALSE)) ||
+            ksc_reach_read(&s_row, &machine->reach))
         {
             continue;
         }
@@ -612,10 +606,8 @@ static void sass_answers_read(SassMachine *machine, const char *path)
             machine->register_last = answered;
             continue;
         }
-        if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s_row.question, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                       .other = "register past", .ci = EMBED_FALSE))
+        if (sass_late_answer_read(machine, s_row.question, answered))
         {
-            machine->register_past = answered;
             continue;
         }
         const char *question = s_row.question;

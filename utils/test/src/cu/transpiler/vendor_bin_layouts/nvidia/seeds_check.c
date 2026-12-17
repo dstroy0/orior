@@ -17,10 +17,17 @@
 //
 //   one         A class whose every address is R0 gives no address run, as a value of 0 holds at every clear bit.
 //
+//   operation   The operation of a text is its first word after the guard, as `LDG.E.CONSTANT`.
+//
+//   qualifier   Loads of the stick as LDG.E, LDG.E.64 and LDG.E.CONSTANT. Bit 73 tells LDG.E.64 from the others, and
+//               bit 79 tells LDG.E.CONSTANT. No bit of the scheduler or of an operand is a qualifier bit. A class of
+//               one operation has no qualifier bit.
+//
 //     seeds_check
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/sass_listing_seeds/sass_listing_seeds_internal.h"
 
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
 static unsigned int s_checks = 0u;
@@ -61,8 +68,10 @@ static void check_learned(const CheckLine *line, unsigned int count, Seed *seed)
         seed[at].key = line[at].low & 0xfffULL;
         seed[at].place = at;
         (void)seed_operands_read(line[at].text, &seed[at].operands);
+        (void)seed_operation_read(line[at].text, seed[at].operation);
     }
     seed_fields_learned(seed, count);
+    check_that(seed_qualifiers_learned(seed, count), "qualifier: the pool meets the spare of the sort");
 }
 
 // 1 where bit `bit` of the two words is in the named bits of `fields`
@@ -141,6 +150,37 @@ int program_main(int argc, char **argv)
                                          {0x0000000000057984ULL, 0x000e280000000800ULL, "LDS R5, [R0]"}};
     check_learned(s_shared, 2u, s_seed);
     check_that(s_seed[0].fields.address.bits == 0u, "one: a class whose every address is R0 gives no address run");
+
+    char operation[SEED_OPERATION];
+    check_that(seed_operation_read("@P0 LDG.E.CONSTANT R4, [R2.64]", operation) &&
+                   EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = operation, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                              .other = "LDG.E.CONSTANT", .ci = EMBED_FALSE),
+               "operation: the first word after the guard is the operation");
+    check_that(seed_operation_read("   LDG.E R5, [R6.64+0x8]", operation) &&
+                   EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = operation, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                              .other = "LDG.E", .ci = EMBED_FALSE),
+               "operation: the spaces before the operation are no part of it");
+
+    static const CheckLine s_qualified[] = {
+        {0x0000082406057981ULL, 0x000ea8000c1e1900ULL, "LDG.E R5, [R6.64+0x8]"},
+        {0x0000002406047981ULL, 0x000ea2000c1e1900ULL, "LDG.E R4, [R6.64]"},
+        {0x0000000604027981ULL, 0x000ea2000c1e9900ULL, "LDG.E.CONSTANT R2, [R4.64]"},
+        {0x0000000402027981ULL, 0x000ea2000c1e1900ULL, "LDG.E R2, [R2.64]"},
+        {0x0000080402047981ULL, 0x000ea2000c1e1b00ULL, "LDG.E.64 R4, [R2.64+0x8]"},
+        {0x0000000604037981ULL, 0x000ea2000c1e9900ULL, "LDG.E.CONSTANT R3, [R4.64]"},
+        {0x0000000408067981ULL, 0x000ea2000c1e1b00ULL, "LDG.E.64 R6, [R8.64]"}};
+    static Seed s_qualified_seed[7];
+    check_learned(s_qualified, 7u, s_qualified_seed);
+    int every = 1;
+    for (unsigned int at = 0u; at < 7u; at += 1u)
+    {
+        every = every && (s_qualified_seed[at].fields.qualifier_low == 0ULL) &&
+                (s_qualified_seed[at].fields.qualifier_high == ((1ULL << 9u) | (1ULL << 15u)));
+    }
+    check_that(every, "qualifier: bits 73 and 79 tell the three loads apart, and no other bit does");
+    check_learned(s_stores, 3u, s_seed);
+    check_that((s_seed[0].fields.qualifier_low == 0ULL) && (s_seed[0].fields.qualifier_high == 0ULL),
+               "qualifier: a class of one operation has no qualifier bit");
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "seeds_check: ");

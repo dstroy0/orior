@@ -18,7 +18,7 @@ KqrRecord s_record;
 KrepFile s_file;
 
 static char s_displayed_bytes[QRY_WRITER_RING_BYTES / 2ULL];
-VerbaLinea s_displayed = {s_displayed_bytes, sizeof(s_displayed_bytes), 0ULL};
+VerbaLinea s_displayed = {.out = s_displayed_bytes, .capacity = sizeof(s_displayed_bytes), .at = 0ULL};
 
 // what s_displayed holds, passed on and emptied. It goes to the run as KDECODE_DISPLAYED where this process is a member
 // of one. Where it is a member of none, it goes to the standard error where `failure` is 1, and to the standard output
@@ -160,7 +160,7 @@ static int kdecode_field(const char *line, unsigned int field, char *word, size_
     }
     const size_t length =
         EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "\t\r\n");
-    VerbaLinea copied = {word, room, 0ULL};
+    VerbaLinea copied = mmgr_line_over(word, room);
     mmgr_line_put_max(&copied, at, (length < room) ? length : (room - 1u));
     mmgr_line_finish(&copied);
     return 1;
@@ -232,7 +232,7 @@ static void kdecode_oracle_parsed(const unsigned char *bytes, unsigned long long
                 if ((named != NULL) && (start < named))
                 {
                     // the oracle's name, its stem and .oracle.tsv, is far shorter than its room
-                    VerbaLinea codes_from = {column->codes_from, sizeof(column->codes_from), 0ULL};
+                    VerbaLinea codes_from = mmgr_line_over(column->codes_from, sizeof(column->codes_from));
                     mmgr_line_put_max(&codes_from, start,
                                       (unsigned long long)(named - start) + (sizeof(".oracle.tsv") - 1u));
                     mmgr_line_finish(&codes_from);
@@ -247,7 +247,7 @@ static void kdecode_oracle_parsed(const unsigned char *bytes, unsigned long long
         {
             // a family numbered past its name, `record 1`, is the family its name gives
             KdecodeCode *const one = &oracle->code[oracle->codes];
-            VerbaLinea family = {one->family, sizeof(one->family), 0ULL};
+            VerbaLinea family = mmgr_line_over(one->family, sizeof(one->family));
             mmgr_line_put_max(&family, where,
                               EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = where,
                                          .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " "));

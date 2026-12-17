@@ -113,7 +113,7 @@ static unsigned int khw_staged_read(KhwStaged *staged_forms, unsigned int first,
 
 // the questions that a stage queries of `form`, pooled into `staged` where it is not NULL. For the first stage of a
 // frame form, they are two for each field of the form at the probe place. The field goes whole to the register of the
-// index, and to that of the record.
+// index, and to that of the record. A frame form that holds its address queries none of them.
 //
 // A wide product form sets each whole register field of khw_register_fields to each setting of the stage. A ladder form
 // that is no predicate form does the same. Otherwise they are the settings of each run for the stage, with the run set
@@ -148,6 +148,11 @@ static unsigned int khw_stage_pooled(const KhwAnswered *form, unsigned int stage
     }
     if ((form->frame != (unsigned int)FRAME_RELATION_COUNT) && (stage == 0u))
     {
+        // a frame form that holds its address, from the listing, queries nothing in the first stage
+        if (khw_frame_addressed(form))
+        {
+            return 0u;
+        }
         unsigned int first[KHW_RUNS];
         unsigned int bits[KHW_RUNS];
         const unsigned int fields = khw_probe_fields(first, bits);
@@ -361,6 +366,12 @@ unsigned int khw_fields_registers(KhwAnswered *const *forms, unsigned int count)
                 (void)khw_wide_address_read(forms[at]);
                 (void)khw_wide_frame_fields_read(forms[at]);
                 continue;
+            }
+            // the register fields of a frame form come whole after the first stage reads its address. Thus the second
+            // stage writes a whole register into each, and a register run in part of a field does not stay
+            if ((stage_number != 0u) && (forms[at]->frame != (unsigned int)FRAME_RELATION_COUNT))
+            {
+                (void)khw_frame_fields_read(forms[at]);
             }
             const unsigned int pooled = khw_stage_pooled(forms[at], stage_number, NULL);
             // a predicate form queries nothing. The call reads its runs from its own encoding in the first stage

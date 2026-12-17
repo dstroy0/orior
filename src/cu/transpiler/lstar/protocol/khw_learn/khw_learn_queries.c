@@ -242,6 +242,54 @@ int khw_wide_frame_seeded(unsigned long long *low, unsigned long long *high, uns
     return 0;
 }
 
+// The call keeps the operation that the listing names apart from the kept form of its key. The seed holds every bit of
+// the kept form except the qualifier bits. Those bits come from the listing (orior_sass_listing_seeds learns them). The
+// seed and the kept form differ only in those bits, and the part answers each of the two
+int khw_frame_qualified_seeded(unsigned long long *low, unsigned long long *high, unsigned long long qualifier_low,
+                               unsigned long long qualifier_high)
+{
+    static const unsigned int s_frame[2] = {(unsigned int)FRAME_LOAD, (unsigned int)FRAME_STORE};
+    const unsigned long long key = (1ULL << KHW_TURN_FIRST) - 1ULL;
+    for (unsigned int at = 0u; (at < 2u) && ((qualifier_low | qualifier_high) != 0ULL); at += 1u)
+    {
+        char named[64];
+        {
+            VerbaLinea buffer_line = mmgr_line_over(named, sizeof(named));
+            mmgr_line_put(&buffer_line, FRAME_READS);
+            mmgr_line_put(&buffer_line, s_frame_text[s_frame[at]]);
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        unsigned long long kept_low = 0ULL;
+        unsigned long long kept_high = 0ULL;
+        unsigned int first[KHW_RUNS];
+        unsigned int last[KHW_RUNS];
+        unsigned int place[KHW_RUNS];
+        unsigned int type[KHW_RUNS];
+        if ((khw_frame_runs_kept(named, &kept_low, &kept_high, first, last, place, type) == 0u) ||
+            (((*low ^ kept_low) & key) != 0ULL))
+        {
+            continue;
+        }
+        const unsigned long long seeded_low = (kept_low & ~qualifier_low) | (*low & qualifier_low);
+        const unsigned long long seeded_high = (kept_high & ~qualifier_high) | (*high & qualifier_high);
+        if ((seeded_low == kept_low) && (seeded_high == kept_high))
+        {
+            return 0;
+        }
+        *low = seeded_low;
+        *high = seeded_high;
+        return 1;
+    }
+    return 0;
+}
+
+int khw_seed_table_marked(const char *rest)
+{
+    const char *cursor = rest;
+    char mark[2];
+    return line_word(&cursor, mark, sizeof(mark)) && (mark[0] == 'T');
+}
+
 // The kernel at `code` arranged for the wide half that khw_wide_put set. The first load is the first instruction before
 // the probe with the key of the load. Its destination goes to the low register of the pair. The store after the
 // probe stores the register of the half. The second load already writes the high register
