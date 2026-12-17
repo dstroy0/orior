@@ -2683,4 +2683,7 @@ A file that the tree does not have is never the same as one that the run leaves.
 
 - **Built.** `test_settle`, 11 tests: the fifth file is one that the tree does not have, and the run holds no file of it after `none`. The writer places none. The sixth file is empty, and under `none` the writer places none.
 - **Built.** `qry_files_check` holds 30 checks in the run and 10 after it. A let-go after a whole write leaves no file. A let-go and then an addition give the disk's file and the addition.
-- **Open.** `query_writer_leave` takes a file as one that the run filed only where a record has its plain name. The run holds a file of additions alone or of a stream under a mark. The leave then files the tree's bytes after the records of the run, and the file of the run does not reach the tree.
+
+**The leave step keeps each file that the run holds.** A record of each kind holds a file of the run: a whole write, a stream (`@`), an addition (`+`) and a let-go (`-`). `qry_member_file_held` reads the records of the file from the end back, and stops at a whole write or a let-go. Where the run holds a record of the file, `query_writer_leave` files nothing. Else it files the file as the tree has it.
+
+- **Built.** `qry_files_check` holds 35 checks in the run and 11 after it. A file of a stream and a file of additions alone are files that the run holds. A file that the run never took is none. `test_writer` holds the leave, 23 tests. `chain_check.sh` passes.
