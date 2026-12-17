@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 //
 // The two tesseras checked against each other: the device's tessera (tessera_device.h) makes the host daemon's ledger's
-// decisions (tessera_ledger.c), one source for both (tessera_ledger_core.h). Each round draws a stream of calls,
-// every type of call with its times, bytes and jobs drawn from a seeded stream, and makes them of a host ledger and
-// of a ledger on the device, arranged with arrays of one to make it grow. Every answer must be the host's field for
-// field, and the ledger each is left with the host's job for job, recorded peak for recorded peak and deadline for
-// deadline. The test is one job on the device's tessera daemon, submitted before its first device work.
+// decisions (tessera_ledger.c), one source for both (tessera_ledger_core.h). Each round draws a stream of calls from a
+// seeded stream. It draws every type of call with its times, bytes and jobs. It makes the calls of a host ledger and of
+// a ledger on the device, arranged with arrays of one to make it grow. Every answer must be the host's field for field.
+// Each ledger must be the host's job for job, recorded peak for recorded peak and deadline for deadline.
+//
+// The test is one job on the device's tessera daemon, submitted before its first device work.
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/engine/runtime/daemon/tessera_device.h"
 #include "../../../../../../../src/cu/engine/runtime/daemon/tessera_ledger.h"
@@ -20,7 +21,7 @@
 #define DEVICE_TEST_ROUNDS 200u
 #define DEVICE_TEST_CALLS 400u
 
-// the signums a round's jobs are drawn from, few enough that a signum's recorded peak judges later jobs
+// the signums that a round's jobs draw from, few enough that a signum's recorded peak judges later jobs
 #define DEVICE_TEST_SIGNUMS 6u
 
 // the device's capacity in each round
@@ -76,8 +77,8 @@ static EngineSignum device_test_signum(unsigned long long seed)
     return signum;
 }
 
-// one call drawn: its type, and what that type reads, at `now`; `submitted` is the submits drawn before it, and a
-// job it names is one of those or one past them
+// one call drawn: its type, and what that type reads, at `now`. `submitted` is the submits drawn before it. A job that
+// the call names is one of those or one past them
 static TesseraCall device_test_call(unsigned long long now, unsigned long long submitted)
 {
     TesseraCall call;
@@ -155,7 +156,10 @@ static int device_test_job_same(const TesseraJob *left, const TesseraJob *right)
 // 1 where two ledgers contain the same device, jobs, recorded peaks, deadlines and idle time
 static int device_test_ledger_same(const TesseraLedger *left, const TesseraLedger *right)
 {
-    int same = (left->capacity == right->capacity) && (left->in_use == right->in_use) &&
+    int same = (EMBED_CALL(memor.cmp, MemoriaCfg, .src = left->capacity, .other = right->capacity,
+                           .bytes = sizeof(left->capacity)) == 0) &&
+               (EMBED_CALL(memor.cmp, MemoriaCfg, .src = left->in_use, .other = right->in_use,
+                           .bytes = sizeof(left->in_use)) == 0) &&
                (left->job_count == right->job_count) && (left->history_count == right->history_count) &&
                (left->heap_count == right->heap_count) && (left->next_identity == right->next_identity) &&
                (left->idle_since == right->idle_since) && (left->idle_microseconds == right->idle_microseconds);

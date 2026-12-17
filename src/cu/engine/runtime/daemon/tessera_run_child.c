@@ -9,6 +9,7 @@
 #include "../../engine_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
+#include "tessera_text.h"
 
 _Alignas(8) static const char s_run_unwatched[] =
     "  tessera_run: the command runs with no child to watch it: its records could not be made under the "
@@ -104,19 +105,14 @@ static int run_records_place(RunChannel *channel, const EngineSignum *signum)
         return 0;
     }
     at = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = records, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    for (unsigned int byte = 0u; byte < ENGINE_SIGNUM_BYTES; byte += 1u)
+    // the signum's digits and their terminator fit whole, or the call writes none of them
+    if ((at + (2u * ENGINE_SIGNUM_BYTES) + 1u) > capacity)
     {
-        if ((at + 3u) > capacity)
-        {
-            return 0;
-        }
-        {
-            VerbaLinea buffer_line = mmgr_line_over(records + at, capacity - at);
-            mmgr_line_hex(&buffer_line, signum->bytes[byte], 2u);
-            (void)mmgr_line_finish(&buffer_line);
-        }
-        at += 2u;
+        return 0;
     }
+    VerbaLinea signum_line = mmgr_line_over(records + at, capacity - at);
+    tessera_bytes_hex(&signum_line, signum->bytes, ENGINE_SIGNUM_BYTES);
+    (void)mmgr_line_finish(&signum_line);
     return 1;
 }
 

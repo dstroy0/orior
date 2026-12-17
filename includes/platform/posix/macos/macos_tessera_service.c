@@ -88,26 +88,25 @@ static int macos_tessera_stopped(const CliTesseraServiceCfg *args)
 // whether the listing `listed` holds `id` as the last word of one of its lines
 static int macos_tessera_id_listed(const char *listed, unsigned int id)
 {
-    unsigned long long value = 0ULL;
-    int digits = 0;
-    for (const char *at = listed;; at += 1)
+    for (const char *line = listed; line != NULL;)
     {
-        if ((*at >= '0') && (*at <= '9'))
-        {
-            value = (digits ? (value * 10ULL) : 0ULL) + (unsigned long long)(*at - '0');
-            digits = 1;
-            continue;
-        }
-        if (((*at == '\n') || (*at == '\0')) && digits && (value == (unsigned long long)id))
+        const char *const end =
+            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\n');
+        // the cast measures a newline that the line holds, which sits after the line's first byte
+        const size_t length =
+            (end != NULL) ? (size_t)(end - line)
+                          : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+        // the last word is the digits at the end of the line
+        const size_t digits =
+            EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = line, .cap = length, .other = "0123456789");
+        if ((digits != 0u) && (EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = line + (length - digits),
+                                          .end = NULL, .base = 10u) == (unsigned long long)id))
         {
             return 1;
         }
-        if (*at == '\0')
-        {
-            return 0;
-        }
-        digits = 0;
+        line = (end != NULL) ? (end + 1) : NULL;
     }
+    return 0;
 }
 
 // The daemon's user and its group made, where the system has no such user. Its id is the first of the range that no

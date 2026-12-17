@@ -68,10 +68,7 @@ int cli_tessera_service_path(const CliTesseraServicePathCfg *args)
 // the line in `line`, `length` bytes, said on the job's account under the program that printed it
 static void tessera_service_printed(const CliTesseraServiceCfg *job, char *line, unsigned long long length)
 {
-    while ((length != 0ULL) && (line[length - 1u] == '\r'))
-    {
-        length -= 1ULL;
-    }
+    length -= EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = line, .cap = (size_t)length, .other = "\r");
     line[length] = '\0';
     job->say(job->context, line);
 }
@@ -116,26 +113,40 @@ long long cli_tessera_service_ran(const CliTesseraServiceRunCfg *args)
         {
             break;
         }
-        for (unsigned long long at = 0ULL; at < got; at += 1ULL)
+        if (args->out != NULL)
         {
-            if (args->out != NULL)
+            // the output keeps what fits before its terminator, and drops the rest
+            const unsigned long long room = (written < args->capacity) ? (args->capacity - written - 1ULL) : 0ULL;
+            const unsigned long long kept = (got < room) ? got : room;
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &args->out[written], .src = piece, .bytes = (size_t)kept);
+            written += kept;
+            continue;
+        }
+        for (unsigned long long at = 0ULL; at < got;)
+        {
+            const char *const newline = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = &piece[at],
+                                                                 .bytes = (size_t)(got - at), .val = (uint8_t)'\n');
+            // the cast measures a newline that the piece holds at or after `at`
+            const unsigned long long end = (newline != NULL) ? (unsigned long long)(newline - piece) : got;
+            // a full line goes to the account before it takes the next byte
+            while (at < end)
             {
-                if ((written + 1ULL) < args->capacity)
+                if (held == (sizeof(line) - 1u))
                 {
-                    args->out[written] = piece[at];
-                    written += 1ULL;
+                    tessera_service_printed(args->job, line, held);
+                    held = 0ULL;
                 }
-                continue;
+                const unsigned long long room = (sizeof(line) - 1u) - held;
+                const unsigned long long taken = ((end - at) < room) ? (end - at) : room;
+                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &line[held], .src = &piece[at], .bytes = (size_t)taken);
+                held += taken;
+                at += taken;
             }
-            if ((piece[at] == '\n') || (held == (sizeof(line) - 1u)))
+            if (newline != NULL)
             {
                 tessera_service_printed(args->job, line, held);
                 held = 0ULL;
-            }
-            if (piece[at] != '\n')
-            {
-                line[held] = piece[at];
-                held += 1ULL;
+                at = end + 1ULL;
             }
         }
     }

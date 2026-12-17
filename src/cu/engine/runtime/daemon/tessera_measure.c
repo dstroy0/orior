@@ -7,6 +7,7 @@
 #include "../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
+#include "tessera_text.h"
 
 #if defined(_WIN32)
 #define NOMINMAX
@@ -82,49 +83,39 @@ static void *tessera_symbol(void *library, const char *name)
     return platform_library_symbol(library, name);
 }
 
+// The UUID's five groups of bytes, which a dash divides in its text
+#define TESSERA_UUID_GROUPS 5u
+static const unsigned int s_tessera_uuid_groups[TESSERA_UUID_GROUPS] = {4u, 2u, 2u, 2u, 6u};
+
 static void tessera_uuid_text(const unsigned char device[TESSERA_DEVICE_BYTES], char text[TESSERA_UUID_TEXT])
 {
-    static const char digits[17] = "0123456789abcdef";
-    static const unsigned int dashes[4] = {4u, 6u, 8u, 10u};
+    VerbaLinea line = mmgr_line_over(text, TESSERA_UUID_TEXT);
+    mmgr_line_put(&line, "GPU");
     unsigned int at = 0u;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = "GPU-", .bytes = 4u);
-    at = 4u;
-    unsigned int dash = 0u;
-    for (unsigned int byte = 0u; byte < TESSERA_DEVICE_BYTES; byte += 1u)
+    for (unsigned int group = 0u; group < TESSERA_UUID_GROUPS; group += 1u)
     {
-        if ((dash < 4u) && (byte == dashes[dash]))
-        {
-            text[at] = '-';
-            at += 1u;
-            dash += 1u;
-        }
-        text[at] = digits[device[byte] >> 4u];
-        text[at + 1u] = digits[device[byte] & 0x0Fu];
-        at += 2u;
+        mmgr_line_ch(&line, '-');
+        tessera_bytes_hex(&line, &device[at], s_tessera_uuid_groups[group]);
+        at += s_tessera_uuid_groups[group];
     }
-    text[at] = '\0';
+    (void)mmgr_line_finish(&line);
 }
 
 // the sixteen bytes of the UUID text `text`, as `GPU-70fc945b-d257-...`, into `device`: 1, or 0 where the text holds
-// no thirty-two hex digits after its prefix
+// no thirty-two hex digits after its prefix. A dash can come before each group of the digits
 static int tessera_uuid_bytes(const char *text, unsigned char device[TESSERA_DEVICE_BYTES])
 {
     const char *walk = text + 4;
-    for (unsigned int half = 0u; half < (2u * TESSERA_DEVICE_BYTES); half += 1u)
+    unsigned int at = 0u;
+    for (unsigned int group = 0u; group < TESSERA_UUID_GROUPS; group += 1u)
     {
         walk = (walk[0] == '-') ? (walk + 1) : walk;
-        const char digit = walk[0];
-        const int decimal = (digit >= '0') && (digit <= '9');
-        const int lower = (digit >= 'a') && (digit <= 'f');
-        if (!decimal && !lower)
+        if (!tessera_hex_bytes(walk, &device[at], s_tessera_uuid_groups[group]))
         {
             return 0;
         }
-        // a hex digit's value is below sixteen
-        const unsigned int value = decimal ? (unsigned int)(digit - '0') : (unsigned int)(digit - 'a' + 10);
-        // each digit is one half of its byte, the high half first
-        device[half / 2u] = (unsigned char)(((half % 2u) == 0u) ? (value << 4u) : (device[half / 2u] | value));
-        walk += 1;
+        walk += 2u * s_tessera_uuid_groups[group];
+        at += s_tessera_uuid_groups[group];
     }
     return 1;
 }

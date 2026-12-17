@@ -1,5 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+#include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
 #include "tessera.h"
 
@@ -22,42 +23,29 @@ _Static_assert(TESSERA_AT_SIGNUM + ENGINE_SIGNUM_BYTES == TESSERA_AT_DECLARED,
                "tessera: the signum ends where the declared bytes begin");
 _Static_assert(TESSERA_AT_LUID + 8u == TESSERA_FRAME_BYTES, "tessera: the luid ends the frame");
 
+// the word `value` at `bytes[at]`, its low byte first
 static void tessera_put_word(unsigned char *bytes, unsigned int at, unsigned int value)
 {
-    for (unsigned int byte = 0u; byte < 4u; byte += 1u)
-    {
-        // one byte of the word, taken from the bottom
-        bytes[at + byte] = (unsigned char)((value >> (8u * byte)) & 0xFFu);
-    }
+    (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = &bytes[at], .val = value, .width = MMGR_ENDIAN_32);
 }
 
+// the long `value` at `bytes[at]`, its low byte first
 static void tessera_put_long(unsigned char *bytes, unsigned int at, unsigned long long value)
 {
-    for (unsigned int byte = 0u; byte < 8u; byte += 1u)
-    {
-        // one byte of the long, taken from the bottom
-        bytes[at + byte] = (unsigned char)((value >> (8u * byte)) & 0xFFULL);
-    }
+    (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = &bytes[at], .val = value, .width = MMGR_ENDIAN_64);
 }
 
+// the word at `bytes[at]`, its low byte first
 static unsigned int tessera_get_word(const unsigned char *bytes, unsigned int at)
 {
-    unsigned int value = 0u;
-    for (unsigned int byte = 0u; byte < 4u; byte += 1u)
-    {
-        value |= (unsigned int)bytes[at + byte] << (8u * byte);
-    }
-    return value;
+    // a read of four bytes is below 2^32
+    return (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &bytes[at], .width = MMGR_ENDIAN_32);
 }
 
+// the long at `bytes[at]`, its low byte first
 static unsigned long long tessera_get_long(const unsigned char *bytes, unsigned int at)
 {
-    unsigned long long value = 0ULL;
-    for (unsigned int byte = 0u; byte < 8u; byte += 1u)
-    {
-        value |= (unsigned long long)bytes[at + byte] << (8u * byte);
-    }
-    return value;
+    return EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &bytes[at], .width = MMGR_ENDIAN_64);
 }
 
 static int tessera_type_known(unsigned int type)
