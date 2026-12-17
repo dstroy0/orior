@@ -7,13 +7,16 @@
 #include "dicom_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
-static int dicom_open(const EngineIngestTools *tools, const char *path, const char *member, EngineError *error)
+// The series of `path`: the folder `member` of a zip, or the file alone where `member` is NULL. The resident keeps an
+// empty member for a file
+static int dicom_open(const EngineIngestTools *tools, const char *path, const char *member_or_none, EngineError *error)
 {
     DicomResident *const resident = &g_dicom_resident;
-    if (!DICOM_CHECK((tools != NULL) && (path != NULL) && (member != NULL), &path, error, ENGINE_ERROR_REQUEST))
+    if (!DICOM_CHECK((tools != NULL) && (path != NULL), &path, error, ENGINE_ERROR_REQUEST))
     {
         return 0;
     }
+    const char *const member = (member_or_none != NULL) ? member_or_none : "";
     if ((resident->valid != 0) &&
         (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = resident->path, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                     .other = path, .ci = EMBED_FALSE)) &&
@@ -23,15 +26,15 @@ static int dicom_open(const EngineIngestTools *tools, const char *path, const ch
         return 1;
     }
     dicom_resident_release();
-    const ZipArchive *const archive = zip_archive_cached(tools, path, error);
+    const ZipArchive *const archive = (member_or_none != NULL) ? zip_archive_cached(tools, path, error) : NULL;
     unsigned long long first = 0ULL;
     unsigned long long count = 0ULL;
-    if ((archive == NULL) || !zip_folder_find(archive, member, &first, &count) ||
-        !DICOM_CHECK(count != 0ULL, member, error, ENGINE_ERROR_REQUEST))
-    {
-        return 0;
-    }
-    if (!dicom_gather(tools, path, archive, first, count, error) || !dicom_agree(error) || !dicom_sort(error))
+    const int gathered = (member_or_none == NULL)
+                             ? dicom_gather_file(tools, path, error)
+                             : ((archive != NULL) && zip_folder_find(archive, member, &first, &count) &&
+                                DICOM_CHECK(count != 0ULL, member, error, ENGINE_ERROR_REQUEST) &&
+                                dicom_gather(tools, path, archive, first, count, error));
+    if (!gathered || !dicom_agree(error) || !dicom_sort(error))
     {
         dicom_resident_release();
         return 0;

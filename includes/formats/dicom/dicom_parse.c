@@ -479,6 +479,47 @@ int dicom_gather(const EngineIngestTools *tools, const char *path, const ZipArch
     return ok;
 }
 
+int dicom_gather_file(const EngineIngestTools *tools, const char *path, EngineError *error)
+{
+    DicomResident *const resident = &g_dicom_resident;
+    const long long size = tools->size(path);
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    // the name starts after the path's last slash or backslash
+    const size_t name_at =
+        length - EMBED_CALL(cellul.span_not_last, CatenaFinitaCfg, .src = path, .cap = length, .other = "/\\");
+    resident->slices = (DicomSlice *)platform_cell_cleared(2u, sizeof(DicomSlice), platform_place_g_program_owner, 0);
+    resident->order =
+        (unsigned long long *)platform_cell_cleared(2u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
+    int ok = DICOM_CHECK(size >= (long long)(DICOM_PREAMBLE + 4ULL), path, error, ENGINE_ERROR_REQUEST) &&
+             DICOM_CHECK((resident->slices != NULL) && (resident->order != NULL), &resident->slices, error,
+                         ENGINE_ERROR_RESOURCE);
+    DicomSlice *const slice = ok ? &resident->slices[0] : NULL;
+    if (ok)
+    {
+        resident->count = 1ULL;
+        slice->member_bytes = (unsigned long long)size;
+        slice->name_length = (unsigned long long)(length - name_at);
+        slice->member = (unsigned char *)platform_cell_taken((size_t)size + 1u, platform_place_g_program_owner, 0);
+        slice->name = (char *)platform_cell_taken((size_t)slice->name_length + 1u, platform_place_g_program_owner, 0);
+        ok = DICOM_CHECK((slice->member != NULL) && (slice->name != NULL), slice, error, ENGINE_ERROR_RESOURCE);
+    }
+    if (ok)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = slice->name, .src = path + name_at,
+                   .bytes = (size_t)slice->name_length);
+        slice->name[slice->name_length] = '\0';
+        EngineFileRange range;
+        range.path = path;
+        range.offset = 0ULL;
+        range.bytes = slice->member_bytes;
+        range.out = slice->member;
+        ok = DICOM_CHECK(tools->read(&range) == size, path, error, ENGINE_ERROR_REQUEST);
+    }
+    // the bridge holds the member it writes to this CRC, as it holds a zip's member to the zip's
+    slice->member_crc = ok ? zip_crc32(slice->member, slice->member_bytes) : 0ULL;
+    return ok && dicom_parse(slice, error) && ((slice->encapsulated == 0u) || dicom_fragments(slice, error));
+}
+
 int dicom_agree(EngineError *error)
 {
     DicomResident *const resident = &g_dicom_resident;

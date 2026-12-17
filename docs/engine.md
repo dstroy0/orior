@@ -99,7 +99,7 @@ hashes of its bytes. When a root does not match, the `.ksg` shows which bytes ch
 
 The engine checks each file that it writes with a read back. It checks pixels voxel by voxel against a second read of the source, and each part against its seal. An integer lift always reverses exactly.
 
-The engine can read zarr v2/v3/N5 with every codec, TIFF, HDF5, npy/npz, NRRD, NIfTI, DICOM, zip and `.stack`. It can write the crystal back out in any of these source formats: the DICOM zip, npy, NIfTI, TIFF and zarr. The DICOM zip comes back byte for byte, from the side bytes.
+The engine can read zarr v2/v3/N5 with every codec, TIFF, HDF5, npy/npz, NRRD, NIfTI, DICOM, zip and `.stack`. It can write the crystal back out in any of these source formats: DICOM, npy, NIfTI, TIFF and zarr. A DICOM file, and each file of a series in a zip, comes back byte for byte from the side bytes.
 
 ## Compression
 

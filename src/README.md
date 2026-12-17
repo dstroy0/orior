@@ -130,6 +130,10 @@ member of it. The readers are `formats/zarr`, `zip`, `tiff`, `hdf5`, `npy`, `nrr
 `stack`, and the codecs they call are `codecs/blosc`, `zstd`, `lz4`, `snappy`, `inflate`, `rice`, `plio`,
 `hcompress`.
 
+A DICOM source is a file alone, or the folder of one series in a zip, which the member names. A file with "DICM"
+after its 128 bytes of preamble is DICOM before any other format. Its preamble may hold a TIFF header, and a reader
+shall not decide by the preamble (PS3.10 Sect. 7.1).
+
 In a FITS file the member is the place of a header and data unit, 0 the primary. Without one, the reader takes the
 first image unit, else the first unit of data, else the first header. It reads every BITPIX: 8, 16, 32 and 64-bit
 integers and 32 and 64-bit floats. A BZERO of half the range flips the sign, and any other BZERO or BSCALE leaves the

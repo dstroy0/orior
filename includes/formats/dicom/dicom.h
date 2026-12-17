@@ -18,6 +18,9 @@ extern "C"
         long long exponent;
     } DicomDecimal;
 
+    // the bytes of a DICOM file's preamble, before its prefix "DICM" (PS3.10 Sect. 7.1)
+#define DICOM_PREAMBLE_BYTES 128u
+
     int dicom_zip_has_member(const EngineIngestTools *tools, const char *path, const char *member);
 
     long dicom_describe(const EngineDescribeRequest *request);

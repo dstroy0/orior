@@ -111,6 +111,13 @@ static EntrySourceType entry_source_type(const char *path, const char *member)
                                        ((unsigned int)head[2] << 16u) | ((unsigned int)head[3] << 24u);
     const unsigned int big_header = ((unsigned int)head[0] << 24u) | ((unsigned int)head[1] << 16u) |
                                     ((unsigned int)head[2] << 8u) | (unsigned int)head[3];
+    // A DICOM file holds "DICM" after a preamble of 128 bytes. The preamble may hold the header of another format, as
+    // TIFF's, and a reader shall not decide by it (DICOM PS3.10 Sect. 7.1). The prefix thus goes before TIFF's
+    if ((bytes_read >= (long long)(DICOM_PREAMBLE_BYTES + 4u)) &&
+        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = head + DICOM_PREAMBLE_BYTES, .other = "DICM", .bytes = 4u) == 0))
+    {
+        return ENTRY_SOURCE_DICOM;
+    }
     if (((head[0] == 'I') && (head[1] == 'I') && ((head[2] == 42u) || (head[2] == 43u)) && (head[3] == 0u)) ||
         ((head[0] == 'M') && (head[1] == 'M') && (head[2] == 0u) && ((head[3] == 42u) || (head[3] == 43u))))
     {

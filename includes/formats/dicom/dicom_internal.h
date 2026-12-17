@@ -14,7 +14,7 @@
     engine_error_check((condition_), (type_), ENGINE_MODULE_DICOM, (unsigned int)__LINE__, (const void *)(evacaddr_),  \
                        (error_))
 
-#define DICOM_PREAMBLE 128ULL
+#define DICOM_PREAMBLE ((unsigned long long)DICOM_PREAMBLE_BYTES)
 #define DICOM_UNDEFINED 0xFFFFFFFFULL
 #define DICOM_ITEM_GROUP 0xFFFEu
 #define DICOM_ITEM 0xE000u
@@ -135,6 +135,9 @@ void dicom_resident_release(void);
 
 int dicom_gather(const EngineIngestTools *tools, const char *path, const ZipArchive *archive, unsigned long long first,
                  unsigned long long count, EngineError *error);
+
+// a DICOM file alone, as a series of one member named by the file's name. 1, or 0 with the error set
+int dicom_gather_file(const EngineIngestTools *tools, const char *path, EngineError *error);
 
 int dicom_agree(EngineError *error);
 
