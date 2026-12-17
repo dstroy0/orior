@@ -34,12 +34,14 @@ typedef struct AudioCfg AudioCfg;
 #define AUDIO_FRAMES_MOST (AUDIO_RATE * 600u)
 
 // The answers. A WAV file reads, or it is not a WAV file of RIFF. The next is a file that is not PCM of 8 or 16 bits in
-// one or two channels at a rate from 8000 to 192000. Then a sound past AUDIO_FRAMES_MOST, and a full ring
+// one or two channels at a rate from 8000 to 192000. Then a sound past AUDIO_FRAMES_MOST, and a full ring. Last, a
+// system that gives no device
 #define AUDIO_READ 0u
 #define AUDIO_NOT_WAVE 1u
 #define AUDIO_FORMAT 2u
 #define AUDIO_TOO_LARGE 3u
 #define AUDIO_FULL 4u
+#define AUDIO_NO_DEVICE 5u
 
 // A sound: its frames, each a sample of the left and then of the right, and the count of its frames
 typedef struct

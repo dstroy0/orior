@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // game_frame.c: the frames of the game compositor, on the thread of the window. An input of the window goes to the
 // world, and a record also puts it into the replay. A wake steps the world for the whole steps of the time since the
-// last wake, at most PHYSICS_STEPS. Then it draws the scene between the last two steps and composes the view.
+// last wake, at most PHYSICS_STEPS. The sounds of each step go to the mixer. Then it draws the scene between the last
+// two steps and composes the view.
 //
 // The view is at the pixels of the window. The box of its dirty tiles goes into the frame, and the texts draw over it.
 // The system shows that box. A wake after a save begins the game again first, and a wake while the files refuse does
@@ -61,8 +62,20 @@ static unsigned int game_digest_kept(GameCompositor *game)
     return same;
 }
 
-// One step of the world, with the inputs of the play again before it and the digest after it. The answer is 1 where
-// the game goes on, else 0
+// Each sound that the last step of the world of `game` played, put in the ring of the mixer at full gain. A game with
+// no device puts no order. A full ring drops the sound, and the step goes on
+static void game_sounds_put(GameCompositor *game)
+{
+    const unsigned int count = (game->device.open != 0u) ? game->world.sounds_played : 0u;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        (void)EMBED_CALL(audio.played, AudioCfg, .mixer = &game->mixer, .sound = game->world.sound_played[at],
+                         .gain = AUDIO_GAIN_ONE);
+    }
+}
+
+// One step of the world, with the inputs of the play again before it and the digest after it. The sounds of the step
+// go to the mixer. The answer is 1 where the game goes on, else 0
 static unsigned int game_stepped(GameCompositor *game)
 {
     if (game->replay_mode == GAME_REPLAY_PLAY)
@@ -73,6 +86,7 @@ static unsigned int game_stepped(GameCompositor *game)
     const unsigned int ended =
         EMBED_CALL(reddo2d_world.stepped, Reddo2dWorldCfg, .world = &game->world, .pads = &game->pads);
     EMBED_CALL(reddo2d_pad.ticked, Reddo2dPadCfg, .pads = &game->pads);
+    game_sounds_put(game);
     const unsigned int going = (game->replay_mode == GAME_REPLAY_NONE) ? 1u : game_digest_kept(game);
     game->steps += 1u;
     const int past = (game->replay_mode == GAME_REPLAY_PLAY) && (game->steps > game->replay.last);

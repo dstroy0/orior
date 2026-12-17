@@ -28,6 +28,7 @@ CC="${CC:-clang}"
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) HOST="x86_64-pc-windows-msvc"; SUFFIX=".exe"; BODY="$TOP/includes/platform/windows/windows_window.c"
                           BODY_PADS="$TOP/includes/platform/windows/windows_pad.c"
+                          BODY_AUDIO="$TOP/includes/platform/windows/windows_audio.c"
                           LIBRARIES=(-lws2_32 -lsynchronization -lsecur32 -lcrypt32 -lshell32 -ladvapi32 -luser32 -lole32 -luuid -lgdi32 -ldwmapi -ld3d12 -ldxgi -ldxguid -lhid) ;;
     # The body of macOS reaches AppKit through the runtime of Objective-C, and links the frameworks it calls
     Darwin) HOST="$(uname -m)-apple-darwin"; SUFFIX=""; BODY="$TOP/includes/platform/posix/macos/macos_window.c"
@@ -107,6 +108,7 @@ MODULES=()
 [ -n "${BODY_CLIENT:-}" ] && MODULES+=("$BODY_CLIENT")
 [ -n "${BODY_REQUESTS:-}" ] && MODULES+=("$BODY_REQUESTS")
 [ -n "${BODY_PADS:-}" ] && MODULES+=("$BODY_PADS")
+[ -n "${BODY_AUDIO:-}" ] && MODULES+=("$BODY_AUDIO")
 while IFS= read -r source; do
     case "$source" in
         */main.c) ;;

@@ -14,9 +14,13 @@
 // A watch of the folder of the game sets a word at each save under that folder. The next wake makes the play again
 // from the files and begins the world again in the same window, as a new run. A record begins again with it. A refusal
 // of the files says its line, and the window keeps its last frame until the next save. A play again takes no watch, as
-// its run must take the files that it began with (main.c, game_frame.c)
+// its run must take the files that it began with.
+//
+// The sounds of each step go to a mixer. The device of the system plays the mixer on a thread of its own
+// (main.c, game_frame.c)
 #ifndef REDDO2D_GAME_COMPOSITOR_H
 #define REDDO2D_GAME_COMPOSITOR_H
+#include "../../audio/audio_device.h"
 #include "../../compositor/compositor.h"
 #include "../../physics/physics.h"
 #include "../../window/system.h"
@@ -50,7 +54,8 @@
 // pacer. It also holds the end of the game with the step whose digest differs.
 //
 // The watch sets `changed` at a save, and `refused` is 1 while the files of the game refuse. `whole` is 1 where the
-// next wake draws the whole frame: at the start of a run, and after the window changes its size
+// next wake draws the whole frame: at the start of a run, and after the window changes its size. Last, it holds the
+// mixer of the sounds of the play and the device that plays it. The device closes before the play gives back its cells
 typedef struct
 {
     const char *game_file;
@@ -80,6 +85,8 @@ typedef struct
     embed_atomic_u32 changed;
     unsigned int refused;
     unsigned int whole;
+    AudioMixer mixer;
+    AudioDevice device;
 } GameCompositor;
 
 // the events of the window of `game`, which game_frame.c answers

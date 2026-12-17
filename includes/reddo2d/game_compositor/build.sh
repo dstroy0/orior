@@ -2,7 +2,8 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # build.sh: the game compositor, `build.sh [target]`, into build/cli/<target>/ under its name in bin_names.tsv. It
-# links its own sources with the system's body of the window and of the pads, and with the library of ui/cli/build.sh.
+# links its own sources with the system's body of the window, of the pads and of the sound, and with the library of
+# ui/cli/build.sh. A system with no body of the sound links the defaults of includes/audio, which play nothing.
 # The compiler is CC where the caller sets it, else clang.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -12,9 +13,11 @@ CC="${CC:-clang}"
 # the system's body for this machine, with the libraries it links, as utils/test/src/ui/gui/gui_test.sh gives them
 BODY_CLIENT=""
 BODY_REQUESTS=""
+BODY_AUDIO=""
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) HOST="x86_64-pc-windows-msvc"; SUFFIX=".exe"; BODY="$TOP/includes/platform/windows/windows_window.c"
                           BODY_PADS="$TOP/includes/platform/windows/windows_pad.c"
+                          BODY_AUDIO="$TOP/includes/platform/windows/windows_audio.c"
                           LIBRARIES=(-lws2_32 -lsynchronization -lsecur32 -lcrypt32 -lshell32 -ladvapi32 -luser32 -lole32 -luuid -lgdi32 -ldwmapi -ld3d12 -ldxgi -ldxguid -lhid) ;;
     Darwin) HOST="$(uname -m)-apple-darwin"; SUFFIX=""; BODY="$TOP/includes/platform/posix/macos/macos_window.c"
             BODY_PADS="$TOP/includes/platform/posix/macos/macos_pad.c"
@@ -51,6 +54,7 @@ NAME="$(awk -F'\t' '$1 == "game_compositor" { print $2 }' "$TOP/bin_names.tsv")"
 OUT="$TOP/build/cli/$TARGET"
 SOURCES=("$HERE"/*.c "$BODY" "$BODY_PADS")
 [ -n "$BODY_CLIENT" ] && SOURCES+=("$BODY_CLIENT" "$BODY_REQUESTS")
+[ -n "$BODY_AUDIO" ] && SOURCES+=("$BODY_AUDIO")
 "$CC" "--target=$TARGET" -std=c11 -O2 -g "${LTO_WORDS[@]}" "${MMGR_WORDS[@]}" "${WINDOW_WORDS[@]}" \
     ${LIBRARY_WORDS[@]+"${LIBRARY_WORDS[@]}"} ${LINK_WORDS[@]+"${LINK_WORDS[@]}"} -o "$OUT/$NAME$SUFFIX" \
     "${SOURCES[@]}" "$OUT/lib$CLI_NAME.a" "${LIBRARIES[@]}" || exit 1

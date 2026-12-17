@@ -7,8 +7,9 @@
 //
 // The mixer adds each voice at its gain and clamps the sum to 16 bits. A sound that ends gives back its voice. Where
 // all voices play, an order takes the voice furthest into its sound. A full ring refuses an order. The lanes give the
-// same bits as the scalar form over many orders and many counts of frames
-#include "../../../../../includes/audio/audio.h"
+// same bits as the scalar form over many orders and many counts of frames. Last, the device of the system plays a
+// sound of silence where the system has an output, and its close stops its thread
+#include "../../../../../includes/audio/audio_device.h"
 #include "../../../../../includes/platform/platform.h"
 #include "../../ui/cli/cli_check.h"
 
@@ -16,6 +17,12 @@
 #define WAVE_TEST_BYTES 512u
 #define MIX_TEST_FRAMES 4096u
 #define MIX_TEST_SOUNDS 4u
+
+// The frames of the sound of silence of the device, a second. Then the longest wait for the output, and the frames
+// that the output takes in that wait at the least, a tenth of a second
+#define DEVICE_TEST_FRAMES AUDIO_RATE
+#define DEVICE_TEST_WAIT_MS 1000u
+#define DEVICE_TEST_GIVEN (AUDIO_RATE / 10u)
 
 // A WAV file under construction: its bytes and the count of them
 typedef struct
@@ -230,6 +237,40 @@ static void lanes_checked(void)
               "the lanes give the same bits as the scalar form over many orders and counts");
 }
 
+// The device of the system opened on a mixer that plays a sound of silence. Where the output of the system plays, the
+// thread gives it frames. The close stops the thread, and the count of frames given stops with it. A system with no
+// output gives no frames, and the open and the close still end
+static void device_checked(void)
+{
+    static embed_i16 s_quiet[DEVICE_TEST_FRAMES * AUDIO_CHANNELS];
+    static AudioMixer s_mixer;
+    static AudioDevice s_device;
+    const AudioSound sounds[1] = {{s_quiet, DEVICE_TEST_FRAMES}};
+    EMBED_CALL(audio.mixer_begun, AudioCfg, .mixer = &s_mixer, .sounds = sounds, .sounds_count = 1u);
+    const unsigned int opened = EMBED_CALL(audio_device.opened, AudioDeviceCfg, .device = &s_device, .mixer = &s_mixer);
+    cli_check(((opened == AUDIO_READ) && (s_device.open == 1u)) ||
+                  ((opened == AUDIO_NO_DEVICE) && (s_device.open == 0u)),
+              "an open starts the thread of the device, or says that the system gives no device");
+    (void)EMBED_CALL(audio.played, AudioCfg, .mixer = &s_mixer, .sound = 0u, .gain = AUDIO_GAIN_ONE);
+    unsigned int waited = 0u;
+    while ((waited < DEVICE_TEST_WAIT_MS) && (EMBED_ATOMIC_LOAD(&s_device.given) < DEVICE_TEST_GIVEN))
+    {
+        platform_paused(10u);
+        waited += 10u;
+    }
+    const int playing = EMBED_ATOMIC_LOAD(&s_device.playing) != 0u;
+    cli_check(!playing || (EMBED_ATOMIC_LOAD(&s_device.given) >= DEVICE_TEST_GIVEN),
+              "an output that plays takes the frames of the mixer");
+    EMBED_CALL(audio_device.closed, AudioDeviceCfg, .device = &s_device);
+    const unsigned int given = EMBED_ATOMIC_LOAD(&s_device.given);
+    platform_paused(50u);
+    cli_check((s_device.open == 0u) && (EMBED_ATOMIC_LOAD(&s_device.given) == given) &&
+                  (EMBED_ATOMIC_LOAD(&s_device.playing) == 0u),
+              "the close stops the thread, and no frame goes to the output after it");
+    EMBED_CALL(audio_device.closed, AudioDeviceCfg, .device = &s_device);
+    cli_check(s_device.open == 0u, "a close of a device that is not open changes nothing");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -238,5 +279,6 @@ int program_main(int word_count, char **words)
     waves_checked();
     mixes_checked();
     lanes_checked();
+    device_checked();
     return cli_on_check();
 }

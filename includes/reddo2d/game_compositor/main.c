@@ -193,9 +193,11 @@ static unsigned int game_view_begun(GameCompositor *game, unsigned int scale)
     return game_view_taken(game, scale) ? game_compositor_begun(game, scale) : REDDO2D_NO_CELL;
 }
 
-// the cells of the play of `game` given back: the view, the compositor, then the play
+// The cells of the play of `game` given back: the view, the compositor, then the play. The device of the sounds closes
+// first, as its thread reads the sounds of the play
 static void game_play_given(GameCompositor *game)
 {
+    EMBED_CALL(audio_device.closed, AudioDeviceCfg, .device = &game->device);
     game_view_given(game);
     EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &game->play, .owner = g_game_owner);
 }
@@ -285,6 +287,15 @@ static void game_clock_begun(GameCompositor *game)
     game->steps = 0u;
 }
 
+// The mixer of `game` begun on the sounds of its play, and its device opened. A system with no device leaves the game
+// with no sound
+static void game_sound_begun(GameCompositor *game)
+{
+    EMBED_CALL(audio.mixer_begun, AudioCfg, .mixer = &game->mixer, .sounds = game->play.sounds,
+               .sounds_count = game->play.sounds_read);
+    (void)EMBED_CALL(audio_device.opened, AudioDeviceCfg, .device = &game->device, .mixer = &game->mixer);
+}
+
 // the call of the watch of the folder of the game at a save, on the thread of the watch
 static void game_files_changed(void)
 {
@@ -296,6 +307,7 @@ static void game_files_changed(void)
 static void game_run(GameCompositor *game)
 {
     game_clock_begun(game);
+    game_sound_begun(game);
     char folder[REDDO2D_MAP_PATH_BYTES];
     const int watched =
         (game->replay_mode != GAME_REPLAY_PLAY) && (play_beside(folder, game->play.game_path, ".") == REDDO2D_READ) &&
@@ -335,6 +347,10 @@ void game_restarted(GameCompositor *game)
     const unsigned int answer = game_begun(game, &path, &line);
     game->refused = (answer != REDDO2D_READ) ? (unsigned int)game_refused(path, line, answer) : 0u;
     game_clock_begun(game);
+    if (game->refused == 0u)
+    {
+        game_sound_begun(game);
+    }
 }
 
 void game_rescaled(GameCompositor *game, unsigned int scale)
