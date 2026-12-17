@@ -1,0 +1,216 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// runner.c: a game that runs (runner.h). The runner takes the cell of its view and the block of its compositor on the
+// persistent tier, as the play keeps its cells there. A new scale gives both back and takes them again at the new size.
+// The sounds of each step go into the ring of the mixer only where the device is open
+#include "runner.h"
+
+// the nanoseconds of a second
+#define RUN_SECOND_NS 1000000000ULL
+
+// The compositor of the view of `runner` begun in a block of its own, with its surface at the view times the whole
+// scale `scale`. Then the play makes its drawn set at the scale, and the compositor takes its images and the glyphs of
+// its texts. No layer of the view records a text. The answer is REDDO2D_READ, REDDO2D_NO_CELL where the pool has no
+// cell, or a refusal of the play
+static unsigned int run_compositor_begun(Reddo2dRunner *runner, unsigned int scale)
+{
+    const unsigned int width = runner->play.game.view_width * scale;
+    const unsigned int height = runner->play.game.view_height * scale;
+    const unsigned int tiles = ((width + REDDO2D_RUNNER_TILE - 1u) / REDDO2D_RUNNER_TILE) *
+                               ((height + REDDO2D_RUNNER_TILE - 1u) / REDDO2D_RUNNER_TILE);
+    const GuiCompositorLimitsCfg limits = {.width_max = width,
+                                           .height_max = height,
+                                           .commands_max = REDDO2D_RUNNER_COMMANDS,
+                                           .ring_max = REDDO2D_RUNNER_RING,
+                                           .tiles_max = tiles * REDDO2D_RUNNER_RETAINED,
+                                           .atlas_side = REDDO2D_RUNNER_ATLAS_SIDE,
+                                           .atlas_pages = REDDO2D_RUNNER_ATLAS_PAGES,
+                                           .glyphs_max = REDDO2D_RUNNER_GLYPHS,
+                                           .items_max = 1u};
+    const embed_u64 bytes = gui_compositor.bytes(&limits);
+    runner->compositor_block = (bytes != 0u) ? g_platform_guard->persistent_buf_alloc(bytes, runner->owner) : NULL;
+    const int begun =
+        (runner->compositor_block != NULL) &&
+        EMBED_CALL(gui_compositor.init, GuiCompositorInitCfg, .compositor = &runner->compositor, .limits = limits,
+                   .block = runner->compositor_block, .bytes = bytes) &&
+        EMBED_CALL(gui_compositor_surface.open, GuiCompositorSurfaceCfg, .compositor = &runner->compositor,
+                   .surface = 0u, .width = width, .height = height, .clear = REDDO2D_RUNNER_CLEAR,
+                   .retained = (1u << REDDO2D_LAYER_FAR) | (1u << REDDO2D_LAYER_NEAR));
+    unsigned int answer = begun ? EMBED_CALL(reddo2d_play.scaled, Reddo2dPlayCfg, .play = &runner->play, .scale = scale,
+                                             .owner = runner->owner)
+                                : REDDO2D_NO_CELL;
+    answer = (answer == REDDO2D_READ)
+                 ? EMBED_CALL(reddo2d_play.shown, Reddo2dPlayCfg, .play = &runner->play,
+                              .compositor = &runner->compositor, .owner = runner->owner, .scale = scale)
+                 : answer;
+    return answer;
+}
+
+// the cells of the view of `runner` and of its compositor given back
+static void run_view_given(Reddo2dRunner *runner)
+{
+    if (runner->view.pixels != NULL)
+    {
+        g_platform_guard->buf_release(runner->view.pixels, runner->owner);
+    }
+    if (runner->compositor_block != NULL)
+    {
+        g_platform_guard->buf_release(runner->compositor_block, runner->owner);
+    }
+    runner->view.pixels = NULL;
+    runner->compositor_block = NULL;
+}
+
+// The view of `runner` and its compositor taken at the view of the game times the whole scale `scale`. Then the play
+// makes its drawn set at the scale. A view larger than `width_max` by `height_max` takes no cell. The answer is
+// REDDO2D_READ, REDDO2D_NO_CELL, or a refusal of the play
+static unsigned int run_view_begun(Reddo2dRunner *runner, unsigned int scale, unsigned int width_max,
+                                   unsigned int height_max)
+{
+    const unsigned int width = runner->play.game.view_width * scale;
+    const unsigned int height = runner->play.game.view_height * scale;
+    runner->view = (GuiRaster){.width = width, .height = height};
+    runner->scale = scale;
+    const int fits = (width_max >= width) && (height_max >= height);
+    runner->view.pixels = fits ? (GuiColor *)g_platform_guard->persistent_buf_alloc(
+                                     (unsigned long long)width * height * sizeof(GuiColor), runner->owner)
+                               : NULL;
+    return (runner->view.pixels != NULL) ? run_compositor_begun(runner, scale) : REDDO2D_NO_CELL;
+}
+
+unsigned int reddo2d_runner_scale(const Reddo2dRunnerCfg *args)
+{
+    const Reddo2dRunner *const runner = args->runner_read;
+    const unsigned int across = args->width / runner->play.game.view_width;
+    const unsigned int down = args->height / runner->play.game.view_height;
+    const unsigned int factor = (across < down) ? across : down;
+    return (factor == 0u) ? 1u : factor;
+}
+
+void reddo2d_runner_ended(const Reddo2dRunnerCfg *args)
+{
+    Reddo2dRunner *const runner = args->runner;
+    EMBED_CALL(audio_device.closed, AudioDeviceCfg, .device = &runner->device);
+    run_view_given(runner);
+    EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &runner->play, .owner = runner->owner);
+}
+
+unsigned int reddo2d_runner_begun(const Reddo2dRunnerCfg *args)
+{
+    Reddo2dRunner *const runner = args->runner;
+    Reddo2dPlay *const play = &runner->play;
+    runner->owner = args->owner;
+    unsigned int answer =
+        EMBED_CALL(reddo2d_play.made, Reddo2dPlayCfg, .play = play, .path = args->path, .owner = args->owner);
+    *args->path_out = play->path;
+    *args->line_out = play->line;
+    if (answer != REDDO2D_READ)
+    {
+        return answer;
+    }
+    *args->path_out = play->game_path;
+    answer = EMBED_CALL(reddo2d_world.begun, Reddo2dWorldCfg, .world = &runner->world, .game = &play->game,
+                        .sprites = play->scene.sprites, .sprites_count = play->scene.sprites_count,
+                        .maps = (play->game.count.maps != 0u) ? play->map_list : NULL, .line_out = args->line_out);
+    if (answer == REDDO2D_READ)
+    {
+        *args->line_out = 0u;
+        const unsigned int scale = EMBED_CALL(reddo2d_runner.scale, Reddo2dRunnerCfg, .runner_read = runner,
+                                              .width = args->width, .height = args->height);
+        answer = run_view_begun(runner, scale, args->width_max, args->height_max);
+        // a refusal of the show names its file and its line in the play
+        *args->path_out = (play->path[0] != '\0') ? play->path : play->game_path;
+        *args->line_out = (play->path[0] != '\0') ? play->line : 0u;
+    }
+    if (answer != REDDO2D_READ)
+    {
+        EMBED_CALL(reddo2d_runner.ended, Reddo2dRunnerCfg, .runner = runner);
+    }
+    return answer;
+}
+
+unsigned int reddo2d_runner_rescaled(const Reddo2dRunnerCfg *args)
+{
+    Reddo2dRunner *const runner = args->runner;
+    run_view_given(runner);
+    const unsigned int answer = run_view_begun(runner, args->scale, args->width_max, args->height_max);
+    if (answer != REDDO2D_READ)
+    {
+        EMBED_CALL(reddo2d_runner.ended, Reddo2dRunnerCfg, .runner = runner);
+    }
+    return answer;
+}
+
+void reddo2d_runner_started(const Reddo2dRunnerCfg *args)
+{
+    Reddo2dRunner *const runner = args->runner;
+    const unsigned int speed = (args->speed != 0u) ? args->speed : runner->play.game.speed;
+    runner->clock = (PhysicsClock){.step = 1.0F / (float)speed, .remaining = 0.0F, .cap = REDDO2D_RUNNER_STEPS_CAP};
+    runner->clock_ns = platform_clock_ns();
+    runner->steps = 0u;
+    EMBED_CALL(audio.mixer_begun, AudioCfg, .mixer = &runner->mixer, .sounds = runner->play.sounds,
+               .sounds_count = runner->play.sounds_read);
+    (void)EMBED_CALL(audio_device.opened, AudioDeviceCfg, .device = &runner->device, .mixer = &runner->mixer);
+}
+
+unsigned int reddo2d_runner_due(const Reddo2dRunnerCfg *args)
+{
+    Reddo2dRunner *const runner = args->runner;
+    const unsigned long long now = platform_clock_ns();
+    // the time between two reads is far below the range where a float loses a step
+    const float elapsed = (float)(now - runner->clock_ns) / (float)RUN_SECOND_NS;
+    runner->clock_ns = now;
+    return EMBED_CALL(physics_clock.steps, PhysicsCfg, .clock = &runner->clock, .elapsed = elapsed);
+}
+
+void reddo2d_runner_input(const Reddo2dRunnerCfg *args)
+{
+    Reddo2dRunner *const runner = args->runner;
+    const GuiInput *const input = args->input;
+    const int key =
+        ((input->type == GUI_INPUT_KEY_PRESSED) && (input->repeat == 0u)) || (input->type == GUI_INPUT_KEY_RELEASED);
+    if (key)
+    {
+        EMBED_CALL(reddo2d_world.keyed, Reddo2dWorldCfg, .world = &runner->world, .name = input->name,
+                   .down = (input->type == GUI_INPUT_KEY_PRESSED) ? 1u : 0u);
+    }
+    EMBED_CALL(reddo2d_pad.folded, Reddo2dPadCfg, .pads = &runner->pads, .input = input);
+}
+
+unsigned int reddo2d_runner_stepped(const Reddo2dRunnerCfg *args)
+{
+    Reddo2dRunner *const runner = args->runner;
+    const unsigned int ended =
+        EMBED_CALL(reddo2d_world.stepped, Reddo2dWorldCfg, .world = &runner->world, .pads = &runner->pads);
+    EMBED_CALL(reddo2d_pad.ticked, Reddo2dPadCfg, .pads = &runner->pads);
+    // a full ring drops a sound, and the step goes on
+    const unsigned int count = (runner->device.open != 0u) ? runner->world.sounds_played : 0u;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        (void)EMBED_CALL(audio.played, AudioCfg, .mixer = &runner->mixer, .sound = runner->world.sound_played[at],
+                         .gain = AUDIO_GAIN_ONE);
+    }
+    runner->steps += 1u;
+    return ended;
+}
+
+void reddo2d_runner_drawn(const Reddo2dRunnerCfg *args)
+{
+    Reddo2dRunner *const runner = args->runner;
+    // the rest of a step is below one step, and thus its share is below 65536
+    const embed_i32 alpha = (embed_i32)((runner->clock.remaining / runner->clock.step) * (float)PHYSICS_ONE);
+    (void)EMBED_CALL(reddo2d_scene.drawn, Reddo2dSceneCfg, .scene = &runner->play.scene, .world_read = &runner->world,
+                     .compositor = &runner->compositor, .surface = 0u, .alpha = alpha);
+    GuiCompositorRect texts = {0, 0, 0, 0};
+    (void)EMBED_CALL(reddo2d_scene.laid, Reddo2dSceneCfg, .scene = &runner->play.scene, .world_read = &runner->world,
+                     .compositor = &runner->compositor, .scale = runner->scale, .left = args->left, .top = args->top,
+                     .clip = args->clip, .box_out = &texts);
+    *args->box_out = texts;
+    if ((args->whole == 0u) && (texts.width > 0) && (texts.height > 0))
+    {
+        EMBED_CALL(gui_compositor.damage, GuiCompositorDamageCfg, .compositor = &runner->compositor, .surface = 0u,
+                   .rect = {texts.x - args->left, texts.y - args->top, texts.width, texts.height});
+    }
+    (void)EMBED_CALL(gui_compositor.compose, GuiCompositorComposeCfg, .compositor = &runner->compositor, .surface = 0u,
+                     .raster = &runner->view, .made_out = args->made_out);
+}

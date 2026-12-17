@@ -20,62 +20,37 @@
 // (main.c, game_frame.c)
 #ifndef REDDO2D_GAME_COMPOSITOR_H
 #define REDDO2D_GAME_COMPOSITOR_H
-#include "../../audio/audio_device.h"
-#include "../../compositor/compositor.h"
-#include "../../physics/physics.h"
 #include "../../window/system.h"
-#include "../pad.h"
-#include "../play.h"
 #include "../replay.h"
-#include "../world.h"
+#include "../runner.h"
 
 // what the game does with a replay file: nothing, a record, or a play again
 #define GAME_REPLAY_NONE 0u
 #define GAME_REPLAY_RECORD 1u
 #define GAME_REPLAY_PLAY 2u
 
-// the commands that a layer of the view records at most, and the rectangles of the clip ring of the view
-#define GAME_COMMANDS 16384u
-#define GAME_RING 64u
+// the color of the bands round the scaled view
+#define GAME_CLEAR REDDO2D_RUNNER_CLEAR
 
-// The side of a page of the atlas of the glyphs and its pages, and the glyphs that the atlas holds. Four pages of
-// 1024 pixels hold 64 glyphs at the largest size of a font
-#define GAME_ATLAS_SIDE 1024u
-#define GAME_ATLAS_PAGES 4u
-#define GAME_GLYPHS 1024u
-
-// the color of the bands round the scaled view, and of the view where nothing draws
-#define GAME_CLEAR 0xff000000u
-
-// A game in its window. It holds the path of its .game, the play, the world, the pads and the replay with what the game
-// does with it. Then it holds the compositor with its block, the raster of the view, and the frame with the most pixels
-// that its cell holds. The largest monitor, the steps of each second that `--speed` gives (0 for the speed of the
-// game) and the clock of the steps come next. Last, it holds the window, the pacer thread and the word that stops the
-// pacer. It also holds the end of the game with the step whose digest differs.
+// A game in its window. It holds the path of its .game, the runner of the game, and the replay with what the game does
+// with it. Then it holds the frame with the most pixels that its cell holds. The largest monitor and the steps of each
+// second that `--speed` gives come next, 0 for the speed of the game. Then it holds the window, the pacer thread and
+// the word that stops the pacer. It also holds the end of the game with the step whose digest differs.
 //
 // The watch sets `changed` at a save, and `refused` is 1 while the files of the game refuse. `whole` is 1 where the
-// next wake draws the whole frame: at the start of a run, and after the window changes its size. Last, it holds the
-// mixer of the sounds of the play and the device that plays it. The device closes before the play gives back its cells
+// next wake draws the whole frame: at the start of a run, and after the window changes its size
 typedef struct
 {
     const char *game_file;
-    Reddo2dPlay play;
-    Reddo2dWorld world;
-    Reddo2dPads pads;
+    Reddo2dRunner runner;
     Reddo2dReplay replay;
     unsigned int replay_mode;
     char replay_path[REDDO2D_MAP_PATH_BYTES];
-    GuiCompositor compositor;
-    void *compositor_block;
-    GuiRaster view;
     GuiRaster frame;
     unsigned long long frame_pixels;
     unsigned int monitor_width;
     unsigned int monitor_height;
     unsigned int speed;
-    PhysicsClock clock;
-    unsigned long long clock_ns;
-    unsigned long long steps;
     GuiSystem *system;
     PlatformWorker pacer;
     embed_atomic_u32 stopped;
@@ -85,8 +60,6 @@ typedef struct
     embed_atomic_u32 changed;
     unsigned int refused;
     unsigned int whole;
-    AudioMixer mixer;
-    AudioDevice device;
 } GameCompositor;
 
 // the events of the window of `game`, which game_frame.c answers

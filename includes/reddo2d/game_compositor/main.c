@@ -16,13 +16,6 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "game_compositor.h"
 
-// the side of a retained tile of the compositor, and the retained layers of the view: the far and the near layers
-#define GAME_TILE 64u
-#define GAME_RETAINED 2u
-
-// the steps of one wake at most, where the game falls behind its clock
-#define GAME_STEPS_CAP 8u
-
 // The pool of the game compositor, the regions of the temporary tier among them. The frames of a skeleton bake at the
 // scale of the window, and thus they take the square of the scale times their pixels. A game on a large monitor needs
 // more than the pool of the command line. The system gives a page only where the game writes it
@@ -108,140 +101,51 @@ static int game_words_read(GameCompositor *game, int word_count, char **words, c
     return read;
 }
 
-// The largest whole scale of the view of `game` in its window, 1 at least. Before the window has a size, it is the
-// scale that fits three quarters of the largest monitor, which the window opens at
+// The room of the view of `game` into `width` and `height`. It is the frame of the window. Before the window has a
+// size, it is three quarters of the largest monitor, which the window opens at
+static void game_room(const GameCompositor *game, unsigned int *width, unsigned int *height)
+{
+    const int sized = game->frame.width != 0u;
+    *width = sized ? game->frame.width : ((game->monitor_width * 3u) / 4u);
+    *height = sized ? game->frame.height : ((game->monitor_height * 3u) / 4u);
+}
+
+// The largest whole scale of the view of `game` in its room, 1 at least
 static unsigned int game_scale(const GameCompositor *game)
 {
-    const unsigned int width = game->play.game.view_width;
-    const unsigned int height = game->play.game.view_height;
-    const int sized = game->frame.width != 0u;
-    const unsigned int across = (sized ? game->frame.width : ((game->monitor_width * 3u) / 4u)) / width;
-    const unsigned int down = (sized ? game->frame.height : ((game->monitor_height * 3u) / 4u)) / height;
-    const unsigned int factor = (across < down) ? across : down;
-    return (factor == 0u) ? 1u : factor;
+    unsigned int width = 0u;
+    unsigned int height = 0u;
+    game_room(game, &width, &height);
+    return EMBED_CALL(reddo2d_runner.scale, Reddo2dRunnerCfg, .runner_read = &game->runner, .width = width,
+                      .height = height);
 }
 
-// The compositor of the view begun in a cell of its own, with its surface at the view times the whole scale `scale`.
-// Then the play makes its drawn set at the scale, and the compositor takes its images and the glyphs of its texts. No
-// layer of the view records a text, as the texts draw over the window. The answer is REDDO2D_READ, REDDO2D_NO_CELL
-// where the pool has no cell, or a refusal of the play
-static unsigned int game_compositor_begun(GameCompositor *game, unsigned int scale)
-{
-    const unsigned int width = game->play.game.view_width * scale;
-    const unsigned int height = game->play.game.view_height * scale;
-    const unsigned int tiles = ((width + GAME_TILE - 1u) / GAME_TILE) * ((height + GAME_TILE - 1u) / GAME_TILE);
-    const GuiCompositorLimitsCfg limits = {.width_max = width,
-                                           .height_max = height,
-                                           .commands_max = GAME_COMMANDS,
-                                           .ring_max = GAME_RING,
-                                           .tiles_max = tiles * GAME_RETAINED,
-                                           .atlas_side = GAME_ATLAS_SIDE,
-                                           .atlas_pages = GAME_ATLAS_PAGES,
-                                           .glyphs_max = GAME_GLYPHS,
-                                           .items_max = 1u};
-    const embed_u64 bytes = gui_compositor.bytes(&limits);
-    game->compositor_block = (bytes != 0u) ? g_platform_guard->persistent_buf_alloc(bytes, g_game_owner) : NULL;
-    const int begun = (game->compositor_block != NULL) &&
-                      EMBED_CALL(gui_compositor.init, GuiCompositorInitCfg, .compositor = &game->compositor,
-                                 .limits = limits, .block = game->compositor_block, .bytes = bytes) &&
-                      EMBED_CALL(gui_compositor_surface.open, GuiCompositorSurfaceCfg, .compositor = &game->compositor,
-                                 .surface = 0u, .width = width, .height = height, .clear = GAME_CLEAR,
-                                 .retained = (1u << REDDO2D_LAYER_FAR) | (1u << REDDO2D_LAYER_NEAR));
-    unsigned int answer = begun ? EMBED_CALL(reddo2d_play.scaled, Reddo2dPlayCfg, .play = &game->play, .scale = scale,
-                                             .owner = g_game_owner)
-                                : REDDO2D_NO_CELL;
-    answer = (answer == REDDO2D_READ)
-                 ? EMBED_CALL(reddo2d_play.shown, Reddo2dPlayCfg, .play = &game->play, .compositor = &game->compositor,
-                              .owner = g_game_owner, .scale = scale)
-                 : answer;
-    return answer;
-}
-
-// The cell of the view taken at the size of the view of the game times the whole scale `scale`. The answer is 1, or 0
-// where the view is larger than the largest monitor or the pool has no cell
-static int game_view_taken(GameCompositor *game, unsigned int scale)
-{
-    const unsigned int width = game->play.game.view_width * scale;
-    const unsigned int height = game->play.game.view_height * scale;
-    game->view = (GuiRaster){.width = width, .height = height};
-    const int fits = (game->monitor_width >= width) && (game->monitor_height >= height);
-    game->view.pixels = fits ? (GuiColor *)g_platform_guard->persistent_buf_alloc(
-                                   (unsigned long long)width * height * sizeof(GuiColor), g_game_owner)
-                             : NULL;
-    return game->view.pixels != NULL;
-}
-
-// the cells of the view of `game` and of its compositor given back
-static void game_view_given(GameCompositor *game)
-{
-    if (game->view.pixels != NULL)
-    {
-        g_platform_guard->buf_release(game->view.pixels, g_game_owner);
-    }
-    if (game->compositor_block != NULL)
-    {
-        g_platform_guard->buf_release(game->compositor_block, g_game_owner);
-    }
-    game->view.pixels = NULL;
-    game->compositor_block = NULL;
-}
-
-// The view of `game`, its compositor and the drawn set of its play made at the whole scale `scale`. The answer is
-// REDDO2D_READ, REDDO2D_NO_CELL, or a refusal of the play
-static unsigned int game_view_begun(GameCompositor *game, unsigned int scale)
-{
-    return game_view_taken(game, scale) ? game_compositor_begun(game, scale) : REDDO2D_NO_CELL;
-}
-
-// The cells of the play of `game` given back: the view, the compositor, then the play. The device of the sounds closes
-// first, as its thread reads the sounds of the play
-static void game_play_given(GameCompositor *game)
-{
-    EMBED_CALL(audio_device.closed, AudioDeviceCfg, .device = &game->device);
-    game_view_given(game);
-    EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &game->play, .owner = g_game_owner);
-}
-
-// The play of `game` made from its files, the world begun, the view and its compositor taken, and the replay read or
-// begun. The answer is REDDO2D_READ, or a refusal with its file in `path_out` and its line in `line_out`, 0 for none.
-// A refusal gives back each cell that the call took
+// The runner of `game` begun from its files, and the replay read or begun. The answer is REDDO2D_READ, or a refusal
+// with its file in `path_out` and its line in `line_out`, 0 for none. A refusal gives back each cell that the call took
 static unsigned int game_begun(GameCompositor *game, const char **path_out, unsigned int *line_out)
 {
-    Reddo2dPlay *const play = &game->play;
+    unsigned int width = 0u;
+    unsigned int height = 0u;
+    game_room(game, &width, &height);
     unsigned int answer =
-        EMBED_CALL(reddo2d_play.made, Reddo2dPlayCfg, .play = play, .path = game->game_file, .owner = g_game_owner);
-    *path_out = play->path;
-    *line_out = play->line;
-    if (answer != REDDO2D_READ)
-    {
-        return answer;
-    }
-    *path_out = play->game_path;
-    answer = EMBED_CALL(reddo2d_world.begun, Reddo2dWorldCfg, .world = &game->world, .game = &play->game,
-                        .sprites = play->scene.sprites, .sprites_count = play->scene.sprites_count,
-                        .maps = (play->game.count.maps != 0u) ? play->map_list : NULL, .line_out = line_out);
-    if (answer == REDDO2D_READ)
-    {
-        *line_out = 0u;
-        answer = game_view_begun(game, game_scale(game));
-        // a refusal of the show names its file and its line in the play
-        *path_out = (play->path[0] != '\0') ? play->path : play->game_path;
-        *line_out = (play->path[0] != '\0') ? play->line : 0u;
-    }
+        EMBED_CALL(reddo2d_runner.begun, Reddo2dRunnerCfg, .runner = &game->runner, .path = game->game_file,
+                   .owner = g_game_owner, .width = width, .height = height, .width_max = game->monitor_width,
+                   .height_max = game->monitor_height, .path_out = path_out, .line_out = line_out);
+    const Reddo2dGame *const read = &game->runner.play.game;
     if ((answer == REDDO2D_READ) && (game->replay_mode == GAME_REPLAY_PLAY))
     {
         *path_out = game->replay_path;
-        answer = EMBED_CALL(reddo2d_replay.read, Reddo2dReplayCfg, .replay = &game->replay, .game_read = &play->game,
+        answer = EMBED_CALL(reddo2d_replay.read, Reddo2dReplayCfg, .replay = &game->replay, .game_read = read,
                             .path = game->replay_path, .owner = g_game_owner, .line_out = line_out);
+        if (answer != REDDO2D_READ)
+        {
+            EMBED_CALL(reddo2d_runner.ended, Reddo2dRunnerCfg, .runner = &game->runner);
+        }
     }
     if ((answer == REDDO2D_READ) && (game->replay_mode == GAME_REPLAY_RECORD))
     {
-        EMBED_CALL(reddo2d_replay.begun, Reddo2dReplayCfg, .replay = &game->replay, .game_read = &play->game,
+        EMBED_CALL(reddo2d_replay.begun, Reddo2dReplayCfg, .replay = &game->replay, .game_read = read,
                    .owner = g_game_owner);
-    }
-    if (answer != REDDO2D_READ)
-    {
-        game_play_given(game);
     }
     game->whole = 1u;
     return answer;
@@ -253,8 +157,8 @@ static int game_window_opened(GameCompositor *game)
 {
     const unsigned int monitor_width = game->monitor_width;
     const unsigned int monitor_height = game->monitor_height;
-    const unsigned int width = game->play.game.view_width;
-    const unsigned int height = game->play.game.view_height;
+    const unsigned int width = game->runner.play.game.view_width;
+    const unsigned int height = game->runner.play.game.view_height;
     const unsigned int scale = game_scale(game);
     // a window at three quarters of a monitor at most has sides far below the range of an int
     const CliWindowPosition place = {(int)((monitor_width - (width * scale)) / 2u),
@@ -263,7 +167,7 @@ static int game_window_opened(GameCompositor *game)
     VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
     game->system =
         EMBED_CALL(gui_system_position_title.open, GuiSystemPositionTitleCfg, .place = &place,
-                   .title = game->play.game.name, .events = &g_game_events, .context = game, .err_msg = &why);
+                   .title = game->runner.play.game.name, .events = &g_game_events, .context = game, .err_msg = &why);
     if (game->system == NULL)
     {
         mmgr_line_ch(&why, '\n');
@@ -277,23 +181,11 @@ static int game_window_opened(GameCompositor *game)
     return 1;
 }
 
-// The clock of the steps of `game` begun at the speed of `--speed`, else at the speed of its game, with no step yet. A
-// step does the same work at each speed. A slow clock shows the same steps
-static void game_clock_begun(GameCompositor *game)
+// The clock of the steps of `game` begun at the speed of `--speed`, else at the speed of its game, with no step yet.
+// Its sound begins too. A step does the same work at each speed. A slow clock shows the same steps
+static void game_started(GameCompositor *game)
 {
-    const unsigned int speed = (game->speed != 0u) ? game->speed : game->play.game.speed;
-    game->clock = (PhysicsClock){.step = 1.0F / (float)speed, .remaining = 0.0F, .cap = GAME_STEPS_CAP};
-    game->clock_ns = platform_clock_ns();
-    game->steps = 0u;
-}
-
-// The mixer of `game` begun on the sounds of its play, and its device opened. A system with no device leaves the game
-// with no sound
-static void game_sound_begun(GameCompositor *game)
-{
-    EMBED_CALL(audio.mixer_begun, AudioCfg, .mixer = &game->mixer, .sounds = game->play.sounds,
-               .sounds_count = game->play.sounds_read);
-    (void)EMBED_CALL(audio_device.opened, AudioDeviceCfg, .device = &game->device, .mixer = &game->mixer);
+    EMBED_CALL(reddo2d_runner.started, Reddo2dRunnerCfg, .runner = &game->runner, .speed = game->speed);
 }
 
 // the call of the watch of the folder of the game at a save, on the thread of the watch
@@ -306,11 +198,11 @@ static void game_files_changed(void)
 // except in a play again
 static void game_run(GameCompositor *game)
 {
-    game_clock_begun(game);
-    game_sound_begun(game);
+    game_started(game);
     char folder[REDDO2D_MAP_PATH_BYTES];
     const int watched =
-        (game->replay_mode != GAME_REPLAY_PLAY) && (play_beside(folder, game->play.game_path, ".") == REDDO2D_READ) &&
+        (game->replay_mode != GAME_REPLAY_PLAY) &&
+        (play_beside(folder, game->runner.play.game_path, ".") == REDDO2D_READ) &&
         EMBED_CALL(cli_folder_watch_internal.start, CliFolderWatchCtx, .folder = folder, .changed = game_files_changed);
     const int paced = platform_worker_started(&game->pacer, game_paced, game);
     EMBED_CALL(gui_system_table.run, GuiSystemCfg, .system = game->system);
@@ -333,7 +225,7 @@ static void game_run_given(GameCompositor *game)
     {
         platform_text_ended(&game->replay.text);
     }
-    game_play_given(game);
+    EMBED_CALL(reddo2d_runner.ended, Reddo2dRunnerCfg, .runner = &game->runner);
 }
 
 void game_restarted(GameCompositor *game)
@@ -346,22 +238,22 @@ void game_restarted(GameCompositor *game)
     unsigned int line = 0u;
     const unsigned int answer = game_begun(game, &path, &line);
     game->refused = (answer != REDDO2D_READ) ? (unsigned int)game_refused(path, line, answer) : 0u;
-    game_clock_begun(game);
     if (game->refused == 0u)
     {
-        game_sound_begun(game);
+        game_started(game);
     }
 }
 
 void game_rescaled(GameCompositor *game, unsigned int scale)
 {
-    Reddo2dPlay *const play = &game->play;
-    game_view_given(game);
-    const unsigned int answer = game_view_begun(game, scale);
+    const Reddo2dPlay *const play = &game->runner.play;
+    const unsigned int answer =
+        EMBED_CALL(reddo2d_runner.rescaled, Reddo2dRunnerCfg, .runner = &game->runner, .scale = scale,
+                   .width_max = game->monitor_width, .height_max = game->monitor_height);
     game->refused = (answer != REDDO2D_READ) ? (unsigned int)game_refused(play->path, play->line, answer) : 0u;
-    if (game->refused != 0u)
+    if ((game->refused != 0u) && (game->replay_mode == GAME_REPLAY_RECORD))
     {
-        game_run_given(game);
+        platform_text_ended(&game->replay.text);
     }
 }
 
@@ -385,7 +277,7 @@ static int game_replay_ended(GameCompositor *game)
         char text[128];
         VerbaLinea said = mmgr_line_over(text, sizeof(text));
         mmgr_line_put(&said, (game->differs != 0u) ? "the digest differs at step " : "each digest is the same, steps ");
-        mmgr_line_decimal(&said, (game->differs != 0u) ? game->differs_step : game->steps, 1u);
+        mmgr_line_decimal(&said, (game->differs != 0u) ? game->differs_step : game->runner.steps, 1u);
         mmgr_line_ch(&said, '\n');
         (void)mmgr_line_finish(&said);
         game_said(text);
@@ -415,7 +307,7 @@ static int game_played(GameCompositor *game)
     int exit = 1;
     if (game->frame.pixels == NULL)
     {
-        exit = game_refused(game->play.game_path, 0u, REDDO2D_NO_CELL);
+        exit = game_refused(game->runner.play.game_path, 0u, REDDO2D_NO_CELL);
     }
     else if (game_window_opened(game))
     {
@@ -428,7 +320,7 @@ static int game_played(GameCompositor *game)
     }
     if (game->refused == 0u)
     {
-        game_play_given(game);
+        EMBED_CALL(reddo2d_runner.ended, Reddo2dRunnerCfg, .runner = &game->runner);
     }
     return exit;
 }

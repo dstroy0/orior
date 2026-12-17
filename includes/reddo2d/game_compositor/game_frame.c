@@ -2,29 +2,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // game_frame.c: the frames of the game compositor, on the thread of the window. An input of the window goes to the
 // world, and a record also puts it into the replay. A wake steps the world for the whole steps of the time since the
-// last wake, at most PHYSICS_STEPS. The sounds of each step go to the mixer. Then it draws the scene between the last
-// two steps and composes the view.
+// last wake, at most REDDO2D_RUNNER_STEPS_CAP. Then the runner draws the scene between the last two steps and composes
+// the view.
 //
 // The view is at the pixels of the window. The box of its dirty tiles goes into the frame, and the texts draw over it.
 // The system shows that box. A wake after a save begins the game again first, and a wake while the files refuse does
 // nothing
 #include "game_compositor.h"
 
-// the nanoseconds of a second, and the pause of the pacer where the system has no refresh to wait for
-#define GAME_SECOND_NS 1000000000ULL
+// the pause of the pacer where the system has no refresh to wait for
 #define GAME_PAUSE_MS 16ULL
 
 void game_input_applied(void *context, const GuiInput *input)
 {
     GameCompositor *const game = (GameCompositor *)context;
-    const int key =
-        ((input->type == GUI_INPUT_KEY_PRESSED) && (input->repeat == 0u)) || (input->type == GUI_INPUT_KEY_RELEASED);
-    if (key)
-    {
-        EMBED_CALL(reddo2d_world.keyed, Reddo2dWorldCfg, .world = &game->world, .name = input->name,
-                   .down = (input->type == GUI_INPUT_KEY_PRESSED) ? 1u : 0u);
-    }
-    EMBED_CALL(reddo2d_pad.folded, Reddo2dPadCfg, .pads = &game->pads, .input = input);
+    EMBED_CALL(reddo2d_runner.input, Reddo2dRunnerCfg, .runner = &game->runner, .input = input);
 }
 
 // an input of the window: to the world and to the record, but not in a play again, which takes its inputs from its file
@@ -37,72 +29,45 @@ static void game_input(const GuiEachInputCfg *args)
     }
     if (game->replay_mode == GAME_REPLAY_RECORD)
     {
-        EMBED_CALL(reddo2d_replay.input_put, Reddo2dReplayCfg, .replay = &game->replay, .step = game->steps,
+        EMBED_CALL(reddo2d_replay.input_put, Reddo2dReplayCfg, .replay = &game->replay, .step = game->runner.steps,
                    .input = args->input);
     }
     game_input_applied(game, args->input);
 }
 
-// The digest of the step `game->steps` put into the record, or checked against the play again. The answer is 1 where
-// the game goes on, or 0 where the digest differs
-static unsigned int game_digest_kept(GameCompositor *game)
+// The digest of the step `step` put into the record, or checked against the play again. The answer is 1 where the
+// game goes on, or 0 where the digest differs
+static unsigned int game_digest_kept(GameCompositor *game, unsigned long long step)
 {
     unsigned char digest[REDDO2D_DIGEST_BYTES];
-    EMBED_CALL(reddo2d_world.digest, Reddo2dWorldCfg, .world_read = &game->world, .digest_out = digest);
+    EMBED_CALL(reddo2d_world.digest, Reddo2dWorldCfg, .world_read = &game->runner.world, .digest_out = digest);
     if (game->replay_mode == GAME_REPLAY_RECORD)
     {
-        EMBED_CALL(reddo2d_replay.digest_put, Reddo2dReplayCfg, .replay = &game->replay, .step = game->steps,
+        EMBED_CALL(reddo2d_replay.digest_put, Reddo2dReplayCfg, .replay = &game->replay, .step = step,
                    .digest = digest);
         return 1u;
     }
-    const unsigned int same = EMBED_CALL(reddo2d_replay.checked, Reddo2dReplayCfg, .replay = &game->replay,
-                                         .step = game->steps, .digest = digest);
+    const unsigned int same =
+        EMBED_CALL(reddo2d_replay.checked, Reddo2dReplayCfg, .replay = &game->replay, .step = step, .digest = digest);
     game->differs = (same == 0u) ? 1u : game->differs;
-    game->differs_step = (same == 0u) ? game->steps : game->differs_step;
+    game->differs_step = (same == 0u) ? step : game->differs_step;
     return same;
 }
 
-// Each sound that the last step of the world of `game` played, put in the ring of the mixer at full gain. A game with
-// no device puts no order. A full ring drops the sound, and the step goes on
-static void game_sounds_put(GameCompositor *game)
-{
-    const unsigned int count = (game->device.open != 0u) ? game->world.sounds_played : 0u;
-    for (unsigned int at = 0u; at < count; at += 1u)
-    {
-        (void)EMBED_CALL(audio.played, AudioCfg, .mixer = &game->mixer, .sound = game->world.sound_played[at],
-                         .gain = AUDIO_GAIN_ONE);
-    }
-}
-
-// One step of the world, with the inputs of the play again before it and the digest after it. The sounds of the step
-// go to the mixer. The answer is 1 where the game goes on, else 0
+// One step of the world, with the inputs of the play again before it and the digest after it. The answer is 1 where
+// the game goes on, else 0
 static unsigned int game_stepped(GameCompositor *game)
 {
+    const unsigned long long step = game->runner.steps;
     if (game->replay_mode == GAME_REPLAY_PLAY)
     {
-        (void)EMBED_CALL(reddo2d_replay.given, Reddo2dReplayCfg, .replay = &game->replay, .step = game->steps,
+        (void)EMBED_CALL(reddo2d_replay.given, Reddo2dReplayCfg, .replay = &game->replay, .step = step,
                          .input_put = game_input_applied, .context = game);
     }
-    const unsigned int ended =
-        EMBED_CALL(reddo2d_world.stepped, Reddo2dWorldCfg, .world = &game->world, .pads = &game->pads);
-    EMBED_CALL(reddo2d_pad.ticked, Reddo2dPadCfg, .pads = &game->pads);
-    game_sounds_put(game);
-    const unsigned int going = (game->replay_mode == GAME_REPLAY_NONE) ? 1u : game_digest_kept(game);
-    game->steps += 1u;
-    const int past = (game->replay_mode == GAME_REPLAY_PLAY) && (game->steps > game->replay.last);
+    const unsigned int ended = EMBED_CALL(reddo2d_runner.stepped, Reddo2dRunnerCfg, .runner = &game->runner);
+    const unsigned int going = (game->replay_mode == GAME_REPLAY_NONE) ? 1u : game_digest_kept(game, step);
+    const int past = (game->replay_mode == GAME_REPLAY_PLAY) && (game->runner.steps > game->replay.last);
     return ((ended == 0u) && (going != 0u) && !past) ? 1u : 0u;
-}
-
-// The box `box` of the window marked dirty on the view, which shows at the pixels of the window with its top left at
-// `left`, `top`
-static void game_damaged(GameCompositor *game, GuiCompositorRect box, embed_i32 left, embed_i32 top)
-{
-    if ((box.width <= 0) || (box.height <= 0))
-    {
-        return;
-    }
-    EMBED_CALL(gui_compositor.damage, GuiCompositorDamageCfg, .compositor = &game->compositor, .surface = 0u,
-               .rect = {box.x - left, box.y - top, box.width, box.height});
 }
 
 // The view composed and shown in the frame, with the texts over it. The texts lay first, and a change of their glyphs
@@ -112,8 +77,8 @@ static void game_damaged(GameCompositor *game, GuiCompositorRect box, embed_i32 
 static void game_shown(GameCompositor *game)
 {
     GuiRaster *const frame = &game->frame;
-    const unsigned int width = game->play.game.view_width;
-    const unsigned int height = game->play.game.view_height;
+    const unsigned int width = game->runner.play.game.view_width;
+    const unsigned int height = game->runner.play.game.view_height;
     const unsigned int across = (frame->width >= width) ? (frame->width / width) : 0u;
     const unsigned int down = (frame->height >= height) ? (frame->height / height) : 0u;
     const unsigned int scale = (across < down) ? across : down;
@@ -121,7 +86,7 @@ static void game_shown(GameCompositor *game)
     {
         return;
     }
-    if ((scale != game->play.scene.drawn_scale) || (scale != game->play.scene.text_scale))
+    if ((scale != game->runner.play.scene.drawn_scale) || (scale != game->runner.play.scene.text_scale))
     {
         game_rescaled(game, scale);
         game->whole = 1u;
@@ -130,20 +95,16 @@ static void game_shown(GameCompositor *game)
     {
         return;
     }
-    const GuiRaster *const view = &game->view;
+    const GuiRaster *const view = &game->runner.view;
     // the sides of a frame and a view are far inside an int
     const embed_i32 left = (embed_i32)((frame->width - view->width) / 2u);
     const embed_i32 top = (embed_i32)((frame->height - view->height) / 2u);
     const GuiCompositorRect clip = {left, top, (embed_i32)view->width, (embed_i32)view->height};
-    GuiCompositorRect texts = {0, 0, 0, 0};
-    (void)EMBED_CALL(reddo2d_scene.laid, Reddo2dSceneCfg, .scene = &game->play.scene, .world_read = &game->world,
-                     .compositor = &game->compositor, .scale = scale, .left = left, .top = top, .clip = clip,
-                     .box_out = &texts);
     const int whole = game->whole != 0u;
-    game_damaged(game, whole ? (GuiCompositorRect){0, 0, 0, 0} : texts, left, top);
+    GuiCompositorRect texts = {0, 0, 0, 0};
     GuiCompositorRect made = {0, 0, 0, 0};
-    (void)EMBED_CALL(gui_compositor.compose, GuiCompositorComposeCfg, .compositor = &game->compositor, .surface = 0u,
-                     .raster = &game->view, .made_out = &made);
+    EMBED_CALL(reddo2d_runner.drawn, Reddo2dRunnerCfg, .runner = &game->runner, .left = left, .top = top, .clip = clip,
+               .whole = whole ? 1u : 0u, .box_out = &texts, .made_out = &made);
     if (!whole && ((made.width <= 0) || (made.height <= 0)))
     {
         return;
@@ -152,8 +113,8 @@ static void game_shown(GameCompositor *game)
     const GuiRect part = {made.x, made.y, made.width, made.height};
     (void)EMBED_CALL(gui_raster_scale.scaled, GuiRasterScaledCfg, .target = frame, .source = view, .clear = GAME_CLEAR,
                      .part = whole ? NULL : &part, .written_out = &written);
-    (void)EMBED_CALL(reddo2d_scene.shown, Reddo2dSceneCfg, .scene = &game->play.scene, .compositor = &game->compositor,
-                     .raster = frame,
+    (void)EMBED_CALL(reddo2d_scene.shown, Reddo2dSceneCfg, .scene = &game->runner.play.scene,
+                     .compositor = &game->runner.compositor, .raster = frame,
                      .clip = whole ? clip : (GuiCompositorRect){written.x, written.y, written.width, written.height});
     if (whole)
     {
@@ -179,11 +140,7 @@ static void game_woken(void *context)
     {
         return;
     }
-    const unsigned long long now = platform_clock_ns();
-    // the time between two wakes is far below the range where a float loses a step
-    const float elapsed = (float)(now - game->clock_ns) / (float)GAME_SECOND_NS;
-    game->clock_ns = now;
-    const unsigned int steps = EMBED_CALL(physics_clock.steps, PhysicsCfg, .clock = &game->clock, .elapsed = elapsed);
+    const unsigned int steps = EMBED_CALL(reddo2d_runner.due, Reddo2dRunnerCfg, .runner = &game->runner);
     for (unsigned int step = 0u; (step < steps) && (game->ended == 0u); step += 1u)
     {
         game->ended = (game_stepped(game) == 0u) ? 1u : 0u;
@@ -193,10 +150,6 @@ static void game_woken(void *context)
         EMBED_CALL(gui_system_table.close, GuiSystemCfg, .system = game->system);
         return;
     }
-    // the rest of a step is below one step, and thus its share is below 65536
-    const embed_i32 alpha = (embed_i32)((game->clock.remaining / game->clock.step) * (float)PHYSICS_ONE);
-    (void)EMBED_CALL(reddo2d_scene.drawn, Reddo2dSceneCfg, .scene = &game->play.scene, .world_read = &game->world,
-                     .compositor = &game->compositor, .surface = 0u, .alpha = alpha);
     game_shown(game);
 }
 
