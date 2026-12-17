@@ -8,10 +8,10 @@
 // movable cell. The store then takes the cells whole (servers_sheets.c)
 #include "servers_sheets_internal.h"
 
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/reddo2d/answer.h"
 #include "../builds/builds.h"
 #include "../command_line/cli_internal_calls.h"
-#include "../command_line/pool.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "servers_internal.h"

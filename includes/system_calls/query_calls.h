@@ -595,6 +595,17 @@ EMBED_TABLE_STORAGE QueryProcessNs query_process_internal EMBED_UNUSED = {
 
 typedef struct
 {
+    void (*terminal_write)(const QueryErrorsCtx *args);
+    void (*terminal_sink)(const QueryErrorsCtx *args);
+} QueryErrorsNs;
+EMBED_TABLE_LAYOUT(QueryErrorsNs, terminal_write, terminal_sink);
+EMBED_TABLE_STORAGE QueryErrorsNs query_errors_internal EMBED_UNUSED = {
+    .terminal_write = query_terminal_write,
+    .terminal_sink = query_terminal_sink,
+};
+
+typedef struct
+{
     int (*environment_read)(const QueryNameValueCtx *args);
 } QueryNameValueNs;
 EMBED_TABLE_LAYOUT(QueryNameValueNs, environment_read);

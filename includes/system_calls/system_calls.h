@@ -1456,6 +1456,15 @@ EMBED_TABLE_STORAGE CliCapacityNs cli_capacity_internal EMBED_UNUSED = {
 
 typedef struct
 {
+    int (*start)(const CliFolderWatchCtx *args);
+} CliFolderWatchNs;
+EMBED_TABLE_LAYOUT(CliFolderWatchNs, start);
+EMBED_TABLE_STORAGE CliFolderWatchNs cli_folder_watch_internal EMBED_UNUSED = {
+    .start = cli_folder_watch_start,
+};
+
+typedef struct
+{
     void (*temp_folder)(const CliFolderCtx *args);
     int (*home_folder)(const CliFolderCtx *args);
     int (*home_plugins)(const CliFolderCtx *args);

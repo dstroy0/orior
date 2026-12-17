@@ -6,10 +6,10 @@
 // it opens the window at the largest whole scale of the view that fits three quarters of that monitor, and runs it. A
 // save under the folder of the game gives back the cells of the play and takes them again. The frame and the window
 // stay. As the window closes, it writes the record and gives each cell back
-#include "../../../ui/cli/src/command_line/cli_internal_calls.h"
-#include "../../../ui/cli/src/command_line/pool.h"
-#include "../../../ui/query/src/query_internal.h"
 #include "../../arith/arith.h"
+#include "../../pool/pool.h"
+#include "../../system_calls/query_calls.h"
+#include "../../system_calls/system_calls.h"
 #include "../answer.h"
 #include "../game_internal.h"
 #include "../play_internal.h"

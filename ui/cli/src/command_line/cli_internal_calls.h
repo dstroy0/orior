@@ -361,15 +361,6 @@ EMBED_TABLE_STORAGE CliRootContextNs cli_root_context_internal EMBED_UNUSED = {
 
 typedef struct
 {
-    int (*start)(const CliFolderWatchCtx *args);
-} CliFolderWatchNs;
-EMBED_TABLE_LAYOUT(CliFolderWatchNs, start);
-EMBED_TABLE_STORAGE CliFolderWatchNs cli_folder_watch_internal EMBED_UNUSED = {
-    .start = cli_folder_watch_start,
-};
-
-typedef struct
-{
     void (*socket_wait)(const CliSockCtx *args);
     void (*socket_write_wait)(const CliSockCtx *args);
     void (*socket_end)(const CliSockCtx *args);

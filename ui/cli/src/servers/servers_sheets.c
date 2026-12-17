@@ -10,8 +10,8 @@
 // the cells of the sheet that it replaces. The count of every put is atomic, so that the preview loads it with no job
 #include "servers_sheets_internal.h"
 
-#include "../command_line/job_ring.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/job_ring/job_ring.h"
+#include "../../../../includes/pool/pool.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "servers_internal.h"
 

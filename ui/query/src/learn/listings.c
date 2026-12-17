@@ -6,8 +6,8 @@
 //
 // The call files the listing of each code beside it as `<number>.dis`. The codes stay in the run until the run ends.
 // Thus the call reads the run, and never the disk
-#include "../../../cli/src/messages/messages.h"
-#include "../../../cli/src/text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "../query_loops.h"
 
 typedef struct

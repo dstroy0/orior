@@ -117,17 +117,6 @@ EMBED_TABLE_STORAGE QueryCapacityLineNs query_capacity_line_internal EMBED_UNUSE
 
 typedef struct
 {
-    void (*terminal_write)(const QueryErrorsCtx *args);
-    void (*terminal_sink)(const QueryErrorsCtx *args);
-} QueryErrorsNs;
-EMBED_TABLE_LAYOUT(QueryErrorsNs, terminal_write, terminal_sink);
-EMBED_TABLE_STORAGE QueryErrorsNs query_errors_internal EMBED_UNUSED = {
-    .terminal_write = query_terminal_write,
-    .terminal_sink = query_terminal_sink,
-};
-
-typedef struct
-{
     void (*print)(const QueryTextCtx *args);
 } QueryTextNsTable;
 EMBED_TABLE_LAYOUT(QueryTextNsTable, print);

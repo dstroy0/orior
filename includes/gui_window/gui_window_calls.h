@@ -4,7 +4,6 @@
 // module of the command line includes it too
 #ifndef GUI_WINDOW_CALLS_H
 #define GUI_WINDOW_CALLS_H
-#include "../../../includes/gui_window/gui_window_calls.h"
 #include "../gui_menubar/gui_menubar_calls.h"
 #include "../system_calls/system_calls.h"
 #include "../window/base.h"
