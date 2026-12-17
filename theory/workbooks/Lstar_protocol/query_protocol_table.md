@@ -2617,6 +2617,10 @@ The pass asks each count below the least count that the `.ksc` answers. At each 
 - **Measured** live, `learn reach --leave none`, then `--leave all`. Counts 4 to 11 each answer at the first question, over 8 queries with no fault. At each count d, a code that names R(d − 1) stores the word in 32 threads of 32. Thus each count reaches 1 past. `sm_86.ksc` gains 8 rows, and its 244 rows of counts 12 to 255 stay.
 - **Open.** Counts 1 to 3 have no answer. The smallest code that stores names R3.
 - **Open.** `learn reach` has not asked counts 12 and above. There, pairs past answers 2 to 5 past. The highest register of each of its sets is even, and the reach pass walks n one register at a time.
+- **Measured** live, `pairs past --leave none`. The walk asks count 11, and the cross holds its chains off the part at byte 2304. Thus the walk has no answer at count 11.
+- **Built.** A count with no answer of the walk keeps its rows (`past_rows_written`). Thus the row of `learn reach` at count 11 stays. `ksc_check` holds it.
+- **Measured** live, `pairs past --leave none`. Each count is a question of its own, and each put writes a who line before its row. `sm_86.ksc` grew by 242 who lines, 8953 bytes.
+- **Built.** The writer of a k-file drops a who line that names the who in force (`kfile_lines_who_tidied`). Thus the 244 rows of pairs past stand under one who line.
 
 ## The first read keeps the old word
 
@@ -2663,3 +2667,13 @@ The branch word is the self branch of the `measuring_stick` with the distance se
   - The gate refuses the branch with write barrier 0 at its barrier.
 - **Built.** The distance field has one home, `branch_field.c`. The assembler, the vendor's writer, the teacher and the gate read it through `sass_branch_run` and `sass_branch_distance`. `khw_text_composed` prints the distance as its signed count of bytes, as the assembler reads it.
 - **Measured** `naming_check`, 54 checks, 0 failed. The self branch of the `measuring_stick` prints `BRA -0x10`, and a distance of 16 steps prints `BRA 0x40`. `chain_check.sh` passes, and `cubin_safe` holds 42 checks, 0 failed.
+
+## The leave step reads the files of the run
+
+**The writer places each file that the run filed.** At the end of a run, the writer places each record whose name is a file of the tree (`qry_name_file`). A step need not name the file. Thus a file that no step named reached the tree with no diff and no answer. A run of pairs past wrote `sm_86.krf` that way.
+
+**The leave step reads the records of the run** (Doug: "Leave walks every filed file"). `settle.c` first settles the files that the steps name. It then reads each record of the run, and takes each file that the writer places (`qry_record_file`). It sorts the names once, and settles each name that no step named. A file that differs from the tree shows and takes the answer in force.
+
+- **Built.** `test_settle` holds a run of four files, and no step names the fourth. The fourth shows, takes `all` after `all`, and goes back as the tree has it under `none`, 7 tests. `test_leaves` holds the diff, 8 tests. `chain_check.sh` passes.
+- **Measured** live, `pairs past --leave none`. The run filed 1848 records. `who.tsv` and the 726 `.bin` copies of the stick engine are files that no step names. Each is the same as the tree, and none shows. `sm_86.ksc` shows, and the tree keeps it.
+- **Open.** A refused file that the tree does not have goes to the tree as an empty file.
