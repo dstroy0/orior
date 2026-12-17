@@ -1887,3 +1887,57 @@ device & now & 2,220 & 776 & 118 & 2,583 & 374 & 2,609 & 141 & 2,104 & 11,561 \\
 }
 
 The side pass still takes each chunk in turn on the main thread, after its batch. The coder's code and decode are now the largest phases. Status: measured.
+
+\section{\texorpdfstring{The arto program mounts its crystals' parents (R3)}{The arto program mounts its crystals' parents (R3)}}
+
+\texttt{arto -\allowbreak{}F <folder> <crystals.\allowbreak{}.\allowbreak{}.\allowbreak{}>} shows each crystal's parent as files at \texttt{<folder>/\allowbreak{}<crystal>.\allowbreak{}parent}, read only. These are the names that \texttt{arto -\allowbreak{}d} writes. The list of files comes from each crystal's head and construction set, with no decode. The bridge writes a parent into a cache only when a reader opens one of its files. A read waits for its own bytes alone, a block of 64 KiB at a time. The mount ends at \texttt{fusermount3 -\allowbreak{}u}, and the program then removes the files that it wrote.
+
+The platform serves the tree through FUSE on Linux, with no libfuse and no C library (\texttt{platform\_\allowbreak{}mount.\allowbreak{}h}, \texttt{linux\_\allowbreak{}mount.\allowbreak{}c}). The program fusermount3 mounts the folder and hands the descriptor of \texttt{/\allowbreak{}dev/\allowbreak{}fuse} back over a pair of sockets. The platform's \texttt{kernel\_\allowbreak{}socketpair} makes the pair. The bridge hands each piece to \texttt{Entry\allowbreak{}File\allowbreak{}Heard} as the piece reaches the disk. Every request and reply holds to the kernel's \texttt{fuse.\allowbreak{}rst}, fuse(4), and \texttt{fs/\allowbreak{}fuse} of Linux 6.18.
+
+The runs below are on the Raspberry Pi 5, on its NVMe disk, with the host build:
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.3144\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3345\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1284\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2227\linewidth-2\tabcolsep\relax}}
+\toprule
+crystal & parent & files & through the mount \\
+\midrule
+\endhead
+\texttt{hst.\allowbreak{}kcr}, a shard & HST ACS \texttt{j6mf19qdq\_\allowbreak{}raw.\allowbreak{}fits}, 34,344,000 bytes & 1 & the same as the original \\
+\texttt{jwst.\allowbreak{}kcr}, a shard of 2 x 2 tiles at \texttt{-\allowbreak{}M 268435456} & JWST NIRCam, 100,716,480 bytes & 1 & the same as the original \\
+\texttt{b05.\allowbreak{}kcr} & \texttt{B05.\allowbreak{}tif}, 47,586,267 bytes & 1 & the same as the original \\
+\texttt{ljpeg12.\allowbreak{}kcr} & a DICOM series of 3 slices & 3 & the same as \texttt{arto -\allowbreak{}d} writes \\
+\texttt{signed16whole.\allowbreak{}kcr} & a DICOM series of 3 slices & 3 & the same as \texttt{arto -\allowbreak{}d} writes \\
+\bottomrule
+\end{longtable}
+}
+
+The program exits 0 after \texttt{fusermount3 -\allowbreak{}u}, and the cache holds no file after it. A build with ASan and UBSan gives the same run with no report. Each crystal stays the same as main's: 28 of 28 files of the recheck give main's crystal and come back byte for byte. \texttt{mount\_\allowbreak{}check.\allowbreak{}sh} passes 21 checks.
+
+A read waits for the pieces before it in the bridge's order. Each time below is a read of 1 MiB on a fresh mount, in milliseconds:
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.3319\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2766\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1850\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2066\linewidth-2\tabcolsep\relax}}
+\toprule
+parent & where the read starts, in bytes & ms & \texttt{arto -\allowbreak{}d} of the whole, ms \\
+\midrule
+\endhead
+JWST cube, 2 x 2 tiles & 0 & 4,010 & 8,050 \\
+JWST cube, 2 x 2 tiles & 50,356,224 & 8,090 & 8,050 \\
+\texttt{B05.\allowbreak{}tif} in tiles, \texttt{-\allowbreak{}M 67108864} & 0 & 9,304 & 9,085 \\
+\texttt{B05.\allowbreak{}tif} in tiles & 4,194,304 & 7,330 & 9,085 \\
+\texttt{B05.\allowbreak{}tif} in tiles & 13,631,488 & 1,044 & 9,085 \\
+\texttt{B05.\allowbreak{}tif} in tiles & 23,068,672 & 2,133 & 9,085 \\
+\texttt{B05.\allowbreak{}tif} in tiles & 32,505,856 & 4,742 & 9,085 \\
+\texttt{B05.\allowbreak{}tif} in tiles & 41,943,040 & 5,543 & 9,085 \\
+\texttt{B05.\allowbreak{}tif} in tiles & 46,137,344 & 7,007 & 9,085 \\
+\bottomrule
+\end{longtable}
+}
+
+Each JWST tile spans all 12 frames. The file runs frame by frame, and so its first MiB waits for the top row of tiles. A TIFF shard writes its full image's tiles in file order. In \texttt{B05.\allowbreak{}tif} the full image starts at byte 12,500,559, after the overviews. The bridge rebuilds the overviews from the image (\texttt{tiff\_\allowbreak{}derived.\allowbreak{}c}), and they reach the disk last. The first MiB thus waits for the whole file.
+
+\texttt{B05.\allowbreak{}tif} in tiles at \texttt{-\allowbreak{}M 67108864} takes 25,321,197 bytes. Its single crystal takes 24,642,252 bytes and its construction set 3,387, together 24,645,639. The tiles thus cost 675,558 bytes on this file.
+
+One gap remains, the same as libfuse's. The program fusermount3 mounts the folder before it hands the descriptor over, and a kill between the two leaves a folder that does not answer. Killed at the first sight of the mount in \texttt{/\allowbreak{}proc/\allowbreak{}self/\allowbreak{}mountinfo}, 13 of 20 servers left one. Killed once the mount answered, 0 of 20 did. Status: built and measured.

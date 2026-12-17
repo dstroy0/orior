@@ -1158,3 +1158,41 @@ The phases of `B05.tif` on the PC of the ledger of 16 December, in ms. Each numb
 | device | now | 2,220 | 776 | 118 | 2,583 | 374 | 2,609 | 141 | 2,104 | 11,561 |
 
 The side pass still takes each chunk in turn on the main thread, after its batch. The coder's code and decode are now the largest phases. Status: measured.
+
+## The arto program mounts its crystals' parents (R3)
+
+`arto -F <folder> <crystals...>` shows each crystal's parent as files at `<folder>/<crystal>.parent`, read only. These are the names that `arto -d` writes. The list of files comes from each crystal's head and construction set, with no decode. The bridge writes a parent into a cache only when a reader opens one of its files. A read waits for its own bytes alone, a block of 64 KiB at a time. The mount ends at `fusermount3 -u`, and the program then removes the files that it wrote.
+
+The platform serves the tree through FUSE on Linux, with no libfuse and no C library (`platform_mount.h`, `linux_mount.c`). The program fusermount3 mounts the folder and hands the descriptor of `/dev/fuse` back over a pair of sockets. The platform's `kernel_socketpair` makes the pair. The bridge hands each piece to `EntryFileHeard` as the piece reaches the disk. Every request and reply holds to the kernel's `fuse.rst`, fuse(4), and `fs/fuse` of Linux 6.18.
+
+The runs below are on the Raspberry Pi 5, on its NVMe disk, with the host build:
+
+| crystal | parent | files | through the mount |
+|---|---|---|---|
+| `hst.kcr`, a shard | HST ACS `j6mf19qdq_raw.fits`, 34,344,000 bytes | 1 | the same as the original |
+| `jwst.kcr`, a shard of 2 x 2 tiles at `-M 268435456` | JWST NIRCam, 100,716,480 bytes | 1 | the same as the original |
+| `b05.kcr` | `B05.tif`, 47,586,267 bytes | 1 | the same as the original |
+| `ljpeg12.kcr` | a DICOM series of 3 slices | 3 | the same as `arto -d` writes |
+| `signed16whole.kcr` | a DICOM series of 3 slices | 3 | the same as `arto -d` writes |
+
+The program exits 0 after `fusermount3 -u`, and the cache holds no file after it. A build with ASan and UBSan gives the same run with no report. Each crystal stays the same as main's: 28 of 28 files of the recheck give main's crystal and come back byte for byte. `mount_check.sh` passes 21 checks.
+
+A read waits for the pieces before it in the bridge's order. Each time below is a read of 1 MiB on a fresh mount, in milliseconds:
+
+| parent | where the read starts, in bytes | ms | `arto -d` of the whole, ms |
+|---|---|---|---|
+| JWST cube, 2 x 2 tiles | 0 | 4,010 | 8,050 |
+| JWST cube, 2 x 2 tiles | 50,356,224 | 8,090 | 8,050 |
+| `B05.tif` in tiles, `-M 67108864` | 0 | 9,304 | 9,085 |
+| `B05.tif` in tiles | 4,194,304 | 7,330 | 9,085 |
+| `B05.tif` in tiles | 13,631,488 | 1,044 | 9,085 |
+| `B05.tif` in tiles | 23,068,672 | 2,133 | 9,085 |
+| `B05.tif` in tiles | 32,505,856 | 4,742 | 9,085 |
+| `B05.tif` in tiles | 41,943,040 | 5,543 | 9,085 |
+| `B05.tif` in tiles | 46,137,344 | 7,007 | 9,085 |
+
+Each JWST tile spans all 12 frames. The file runs frame by frame, and so its first MiB waits for the top row of tiles. A TIFF shard writes its full image's tiles in file order. In `B05.tif` the full image starts at byte 12,500,559, after the overviews. The bridge rebuilds the overviews from the image (`tiff_derived.c`), and they reach the disk last. The first MiB thus waits for the whole file.
+
+`B05.tif` in tiles at `-M 67108864` takes 25,321,197 bytes. Its single crystal takes 24,642,252 bytes and its construction set 3,387, together 24,645,639. The tiles thus cost 675,558 bytes on this file.
+
+One gap remains, the same as libfuse's. The program fusermount3 mounts the folder before it hands the descriptor over, and a kill between the two leaves a folder that does not answer. Killed at the first sight of the mount in `/proc/self/mountinfo`, 13 of 20 servers left one. Killed once the mount answered, 0 of 20 did. Status: built and measured.
