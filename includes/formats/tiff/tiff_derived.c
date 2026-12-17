@@ -16,6 +16,7 @@
 // all in LEB128. The side bytes hold it ahead of the chunks' parts, and the leaf's stored word names it
 // (TIFF_STORED_DERIVED). A file with no derived pages thus holds no byte for them
 #include "../../platform/platform.h"
+#include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
 #include "tiff_internal.h"
 
@@ -23,30 +24,6 @@
 #define TIFF_TAG_GDAL_NODATA 42113ULL
 // the longest no-data text the read takes as a number
 #define TIFF_NODATA_TEXT 64u
-
-// A sample of the widths tiff_derived_begun takes, least byte first. Each width reads its bytes at once. A loop over
-// the bytes made each load wait on its counter, and the means spent most of their time there
-static unsigned long long tiff_derived_get(const unsigned char *at, unsigned int element_bytes)
-{
-    switch (element_bytes)
-    {
-    case 1u:
-        return at[0];
-    case 2u:
-        return (unsigned long long)at[0] | ((unsigned long long)at[1] << 8u);
-    default:
-        return (unsigned long long)at[0] | ((unsigned long long)at[1] << 8u) | ((unsigned long long)at[2] << 16u) |
-               ((unsigned long long)at[3] << 24u);
-    }
-}
-
-static void tiff_derived_set(unsigned char *at, unsigned int element_bytes, unsigned long long value)
-{
-    for (unsigned int byte = 0u; byte < element_bytes; byte += 1u)
-    {
-        at[byte] = (unsigned char)((value >> (8u * byte)) & 0xFFULL);
-    }
-}
 
 // The window along one axis of the derived sample at `place`: its first and last sample in a source of `extent`
 // samples, cut to the source
@@ -73,11 +50,14 @@ typedef struct
 } TiffDerivedBlock;
 
 // The samples of the level whose windows lie inside the block, under `rule` and `nodata` (the value plus 1, or 0).
-// A window that crosses the block's edge belongs to another block
-static void tiff_derived_block(const TiffDerivedBlock *block, unsigned int rule, unsigned long long nodata,
-                               unsigned int element_bytes, unsigned char *level, unsigned long long level_width,
-                               unsigned long long level_height)
+// A window that crosses the block's edge belongs to another block. Each sample is `width` bytes, which
+// tiff_derived_block passes as a constant
+EMBED_INLINE void tiff_derived_block_at(const TiffDerivedBlock *block, unsigned int rule, unsigned long long nodata,
+                                        mmgr_endian_width width, unsigned char *level, unsigned long long level_width,
+                                        unsigned long long level_height)
 {
+    // the enumerators of mmgr_endian_width are the byte counts
+    const unsigned long long element_bytes = (unsigned long long)width;
     const unsigned long long y_first = (block->top >= 2ULL) ? ((block->top / 2ULL) - 1ULL) : 0ULL;
     const unsigned long long y_reach = ((block->top + block->rows) / 2ULL) + 2ULL;
     const unsigned long long y_end = (y_reach < level_height) ? y_reach : level_height;
@@ -109,8 +89,10 @@ static void tiff_derived_block(const TiffDerivedBlock *block, unsigned int rule,
                 const unsigned char *const line = block->samples + ((row - block->top) * block->stride * element_bytes);
                 for (unsigned long long column = column_from; column <= column_to; column += 1ULL)
                 {
+                    // a sample is 1, 2 or 4 bytes, least byte first (tiff_derived_begun)
                     const unsigned long long value =
-                        tiff_derived_get(line + ((column - block->left) * element_bytes), element_bytes);
+                        EMBED_CALL(parva_extremitas.rd, EndianCfg,
+                                   .src = line + ((column - block->left) * element_bytes), .width = width);
                     const unsigned int kept = (nodata == 0ULL) || (value != (nodata - 1ULL));
                     sum += kept ? value : 0ULL;
                     count += kept ? 1ULL : 0ULL;
@@ -119,8 +101,29 @@ static void tiff_derived_block(const TiffDerivedBlock *block, unsigned int rule,
             const unsigned long long mean = (count != 0ULL)    ? ((sum + (count / 2ULL)) / count)
                                             : (nodata != 0ULL) ? (nodata - 1ULL)
                                                                : 0ULL;
-            tiff_derived_set(level + (((y * level_width) + x) * element_bytes), element_bytes, mean);
+            (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = level + (((y * level_width) + x) * element_bytes),
+                             .val = mean, .width = width);
         }
+    }
+}
+
+// tiff_derived_block_at for a sample of `element_bytes`, which tiff_derived_begun holds to 1, 2 or 4. The switch takes
+// the width once for the block. Each inlined copy then reads and writes a sample as one load or store
+static void tiff_derived_block(const TiffDerivedBlock *block, unsigned int rule, unsigned long long nodata,
+                               unsigned int element_bytes, unsigned char *level, unsigned long long level_width,
+                               unsigned long long level_height)
+{
+    switch (element_bytes)
+    {
+    case 1u:
+        tiff_derived_block_at(block, rule, nodata, MMGR_ENDIAN_8, level, level_width, level_height);
+        break;
+    case 2u:
+        tiff_derived_block_at(block, rule, nodata, MMGR_ENDIAN_16, level, level_width, level_height);
+        break;
+    default:
+        tiff_derived_block_at(block, rule, nodata, MMGR_ENDIAN_32, level, level_width, level_height);
+        break;
     }
 }
 
