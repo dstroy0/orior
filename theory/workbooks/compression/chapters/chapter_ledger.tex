@@ -3099,3 +3099,41 @@ Sentinel-2 B8A & 23,968,787 & af7ab73dc12c40f5 \\
 }
 
 The sims kept the RTX 3070 near full load during the run. This entry gives no seconds. Status: measured for size; the seconds are open until the device is free.
+
+\section{\texorpdfstring{The types of the bridges leave the engine config (R3)}{The types of the bridges leave the engine config (R3)}}
+
+The readers of includes/formats and the codecs of includes/codecs took their types from the engine config, a layer above them. The program arto thus could not link a reader without the engine's headers. Four moves cut those types out word for word into headers of their own in includes/. The engine config includes each new header in its place, and so the engine's code does not change.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2112\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.4093\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3795\linewidth-2\tabcolsep\relax}}
+\toprule
+commit & new header & its types \\
+\midrule
+\endhead
+e0bfac493 & \texttt{includes/\allowbreak{}error\_\allowbreak{}frame/\allowbreak{}error\_\allowbreak{}frame.\allowbreak{}h}, \texttt{error\_\allowbreak{}note.\allowbreak{}h} & the error codes, the module ids, the error frame and its checks, and the note \\
+519f01127 & \texttt{includes/\allowbreak{}ingest/\allowbreak{}ingest.\allowbreak{}h} & the decoders, the file's read and size, the extent, the array read and the side bytes \\
+71eb725ad & \texttt{includes/\allowbreak{}file\_\allowbreak{}defs/\allowbreak{}krep/\allowbreak{}krep\_\allowbreak{}sections.\allowbreak{}h} & the parent, the stream, the signum, the seal, the history and the bodies \\
+c95940ad0 & \texttt{includes/\allowbreak{}record/\allowbreak{}record.\allowbreak{}h} & the program format of the record machine \\
+\bottomrule
+\end{longtable}
+}
+
+The fields of an IEEE double moved to \texttt{double\_\allowbreak{}fields.\allowbreak{}h}, the one module that reads them. Each new header compiles alone, and so do the 23 headers that now include one in place of the engine config.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.4884\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2576\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2540\linewidth-2\tabcolsep\relax}}
+\toprule
+ & before, ed8211604 & after, c95940ad0 \\
+\midrule
+\endhead
+lines of includes/ that include a file of src/cu/engine & 47 & 13 \\
+files of includes/ that hold such a line & 45 & 12 \\
+\bottomrule
+\end{longtable}
+}
+
+Of the 13, krep\_\allowbreak{}io.c reaches the coder and ksg reaches the hash. The codec move takes both. The other 10 lie in krs, the parsers and the platform's tessera run.
+
+After each move the recheck passed. The checks are ksg 2, ljpeg 67, dicom\_\allowbreak{}write 53, fits\_\allowbreak{}read 288, tiff\_\allowbreak{}bridge 275, tiff\_\allowbreak{}shard 464 and tiff\_\allowbreak{}subfile 11, with 0 failed. On each of its 28 files, HEAD gives main's crystal byte for byte, and each file comes back byte for byte from both builds. The store check passed 58 checks, and the shard check 15. The device build passed on 71eb725ad with the six roots unchanged. Status: built; the crystals do not change.

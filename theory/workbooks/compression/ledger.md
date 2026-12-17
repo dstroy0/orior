@@ -2012,3 +2012,25 @@ Arto does not use the device pool. Its crystals must not move. The device build 
 | Sentinel-2 B8A | 23,968,787 | af7ab73dc12c40f5 |
 
 The sims kept the RTX 3070 near full load during the run. This entry gives no seconds. Status: measured for size; the seconds are open until the device is free.
+
+## The types of the bridges leave the engine config (R3)
+
+The readers of includes/formats and the codecs of includes/codecs took their types from the engine config, a layer above them. The program arto thus could not link a reader without the engine's headers. Four moves cut those types out word for word into headers of their own in includes/. The engine config includes each new header in its place, and so the engine's code does not change.
+
+| commit | new header | its types |
+|---|---|---|
+| e0bfac493 | `includes/error_frame/error_frame.h`, `error_note.h` | the error codes, the module ids, the error frame and its checks, and the note |
+| 519f01127 | `includes/ingest/ingest.h` | the decoders, the file's read and size, the extent, the array read and the side bytes |
+| 71eb725ad | `includes/file_defs/krep/krep_sections.h` | the parent, the stream, the signum, the seal, the history and the bodies |
+| c95940ad0 | `includes/record/record.h` | the program format of the record machine |
+
+The fields of an IEEE double moved to `double_fields.h`, the one module that reads them. Each new header compiles alone, and so do the 23 headers that now include one in place of the engine config.
+
+| | before, ed8211604 | after, c95940ad0 |
+|---|---|---|
+| lines of includes/ that include a file of src/cu/engine | 47 | 13 |
+| files of includes/ that hold such a line | 45 | 12 |
+
+Of the 13, krep_io.c reaches the coder and ksg reaches the hash. The codec move takes both. The other 10 lie in krs, the parsers and the platform's tessera run.
+
+After each move the recheck passed. The checks are ksg 2, ljpeg 67, dicom_write 53, fits_read 288, tiff_bridge 275, tiff_shard 464 and tiff_subfile 11, with 0 failed. On each of its 28 files, HEAD gives main's crystal byte for byte, and each file comes back byte for byte from both builds. The store check passed 58 checks, and the shard check 15. The device build passed on 71eb725ad with the six roots unchanged. Status: built; the crystals do not change.
