@@ -7,6 +7,7 @@
 #include "../../../../engine/engine_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "cubin_run_internal.h"
+#include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
 
 CubinRunClocks s_clocks;
@@ -426,13 +427,10 @@ void cubin_run_dry_written(unsigned long long code_size, unsigned int registers,
         {
             continue;
         }
-        unsigned long long low = 0ULL;
-        unsigned long long high = 0ULL;
-        for (unsigned int byte = 0u; byte < 8u; byte += 1u)
-        {
-            low |= (unsigned long long)s_code[place + byte] << (8u * byte);
-            high |= (unsigned long long)s_code[place + 8u + byte] << (8u * byte);
-        }
+        const unsigned long long low =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_code[place], .width = MMGR_ENDIAN_64);
+        const unsigned long long high =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_code[place + 8u], .width = MMGR_ENDIAN_64);
         char text[256];
         if (!sass_encoding_read(&s_machine, low, high, place, text, sizeof(text)))
         {
