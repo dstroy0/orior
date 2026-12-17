@@ -55,10 +55,11 @@ static int past_code_read(const char *engine, const char *number, unsigned int f
     return 1;
 }
 
-// The rows of the counts `first` to `last` put in the .ksc at `ksc`. The row of a count is row_of[count], and a count
-// whose row is NULL keeps no row. Each count is its own question, `register past <count>`. Thus a count that the walk
-// does not ask keeps the row that another pass wrote (khw_reach_run). The rows let go go in the .krf beside the .ksc.
-// The result is 1, or 0 where the .ksc did not read or write
+// The rows of the counts `first` to `last` put in the .ksc at `ksc`. A count whose row, row_of[count], is NULL has no
+// answer of the walk, and it keeps the rows that it has. Each count is its own question,
+// `register past <count>`. Thus a count that the walk does not answer keeps the row that another pass wrote
+// (khw_reach_run). The rows let go go in the .krf beside the .ksc. The result is 1, or 0 where the .ksc did not read or
+// write
 static int past_rows_written(const char *ksc, unsigned int first, unsigned int last, const char *const *row_of)
 {
     KscFile file = {};
@@ -68,6 +69,10 @@ static int past_rows_written(const char *ksc, unsigned int first, unsigned int l
     int written = ksc_read(&file, ksc);
     for (unsigned int count = first; written && (count <= last); count += 1u)
     {
+        if (row_of[count] == NULL)
+        {
+            continue;
+        }
         char question[64];
         VerbaLinea question_line = mmgr_line_over(question, sizeof(question));
         mmgr_line_put(&question_line, "register past ");
@@ -75,8 +80,7 @@ static int past_rows_written(const char *ksc, unsigned int first, unsigned int l
         (void)mmgr_line_finish(&question_line);
         const char *const rows[1] = {row_of[count]};
         KfileLineTable removed = {};
-        written =
-            ksc_rows_replaced_traced_by(&file, "run", question, rows, (row_of[count] != NULL) ? 1u : 0u, who, &removed);
+        written = ksc_rows_replaced_traced_by(&file, "run", question, rows, 1u, who, &removed);
         if (written && (removed.lines != 0u) &&
             !krf_removed_by(krf, "ksc", "replaced", removed.line, removed.lines, who))
         {
@@ -108,8 +112,8 @@ static int past_rows_written(const char *ksc, unsigned int first, unsigned int l
 // (run_channel.h).
 //
 // Each answered count goes to the .ksc as `run answers <past> register past <count>`. The rows replace the rows of the
-// counts that the walk asks, and no other (past_rows_written). The run's blob past.txt contains every query with what
-// came back
+// counts that the walk answers, and no other (past_rows_written). The run's blob past.txt contains every query with
+// what came back
 int identity_past(const char *engine, const char *answers, const char *ksc, const char *folder,
                   const char *const *carrier)
 {

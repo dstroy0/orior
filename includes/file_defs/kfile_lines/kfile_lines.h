@@ -128,8 +128,8 @@ extern "C"
     unsigned int kfile_lines_put_by(KfileLines *file, unsigned int at, const char *const *lines, unsigned int count,
                                     Who who);
 
-    // every who line that is over no line let go: one a who line or the file's end follows. 1, or 0 where a read or
-    // a put did not go in
+    // every who line that is over no line let go: one a who line or the file's end follows. A who line that names the
+    // who in force goes too. 1, or 0 where a read or a put did not go in
     int kfile_lines_who_tidied(KfileLines *file);
 
     // Each line of `file`, replaced by `lines`, `count` of them, written by `who`:

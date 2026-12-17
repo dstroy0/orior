@@ -319,6 +319,37 @@ int program_main(int count, char **words)
     check_that(counts_kept == 3u, "reach: the rows of counts 12 and 13 stay beside the row of count 1");
     ksc_free(&s_counts);
 
+    // One code puts each count's row again in its place, one count at a time. The rows then stand under one who line
+    // of that code, and the who line of no code follows them. A who line that names the who in force says nothing
+    static KscFile s_in_place;
+    ksc_line_add(&s_in_place, "ksc part");
+    ksc_line_add(&s_in_place, "run answers 00000002 register past 12");
+    ksc_line_add(&s_in_place, "run answers 00000003 register past 13");
+    ksc_line_add(&s_in_place, "run answers 00000002 register past 14");
+    ksc_line_add(&s_in_place, "field rd 16 8");
+    const Who in_place_who = WHO_HERE;
+    static const char *const s_in_place_rows[3][1] = {{"run answers 00000002 register past 12"},
+                                                      {"run answers 00000003 register past 13"},
+                                                      {"run answers 00000002 register past 14"}};
+    static const char *const s_in_place_questions[3] = {"register past 12", "register past 13", "register past 14"};
+    int in_place_put = 1;
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        in_place_put = in_place_put && ksc_rows_replaced_by(&s_in_place, "run", s_in_place_questions[at],
+                                                            s_in_place_rows[at], 1u, in_place_who);
+    }
+    unsigned int who_lines = 0u;
+    for (unsigned int at = 0u; at < s_in_place.lines; at += 1u)
+    {
+        who_lines += EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line_of(&s_in_place, at),
+                                .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "who ", .ci = EMBED_FALSE)
+                         ? 1u
+                         : 0u;
+    }
+    check_that(in_place_put && (who_lines == 2u) && (s_in_place.lines == 7u),
+               "who: rows put again one at a time by one code stand under one who line");
+    ksc_free(&s_in_place);
+
     if (count >= 3)
     {
         check_that(ksc_read(&s_file, words[2]) && (s_file.lines != 0u), "a part's .ksc reads");

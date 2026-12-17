@@ -356,6 +356,8 @@ int kfile_lines_who_tidied(KfileLines *file)
     KfileLinesWalk walk = {0};
     int ok = 1;
     unsigned int at = 0u;
+    // the who line in force, and none before the first who line
+    char in_force[KFILE_WHO_LINE] = {0};
     while (ok && (at < file->lines))
     {
         Who who;
@@ -382,6 +384,21 @@ int kfile_lines_who_tidied(KfileLines *file)
         if (ok && (dropped > at))
         {
             ok = kfile_lines_replaced(file, at, dropped, NULL, 0u);
+        }
+        // the who line that the run keeps. Where it names the who in force, it says nothing, and it goes
+        const char *const kept = (ok && (past < file->lines)) ? kfile_lines_line(file, &walk, at) : NULL;
+        ok = ok && ((past >= file->lines) || (kept != NULL));
+        if ((kept != NULL) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = kept, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                         .other = in_force, .ci = EMBED_FALSE))
+        {
+            ok = kfile_lines_replaced(file, at, at + 1u, NULL, 0u);
+            continue;
+        }
+        if (kept != NULL)
+        {
+            VerbaLinea in_force_line = mmgr_line_over(in_force, sizeof(in_force));
+            mmgr_line_put(&in_force_line, kept);
+            (void)mmgr_line_finish(&in_force_line);
         }
         at += 1u;
     }
