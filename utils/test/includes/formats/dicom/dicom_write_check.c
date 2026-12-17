@@ -26,6 +26,8 @@
 #define CHECK_COLUMNS 5u
 #define CHECK_MEMBER_BYTES 1024u
 #define CHECK_ZIP_BYTES 8192u
+// the widest element a refused series writes, 128 bits
+#define CHECK_WIDEST_BYTES 16u
 
 // one series: its image's words and the draw of its pixels
 typedef struct
@@ -50,6 +52,13 @@ static const CheckSeries s_series[] = {
     {"unsigned8", 8u, 8u, 7u, 0u, 0u, 0u, 0u, 0u},         {"signed8", 8u, 6u, 6u, 1u, 0u, 0u, 0u, 0u},
     {"ljpeg12", 16u, 12u, 11u, 0u, 0u, 12u, 1u, 0u},       {"ljpegsigned", 16u, 12u, 11u, 1u, 0u, 16u, 3u, 0u},
     {"ljpeg8in16", 16u, 8u, 7u, 0u, 0u, 8u, 2u, 0u},       {"ljpeg8stated", 8u, 8u, 7u, 0u, 0u, 8u, 2u, 1u}};
+
+// Series whose elements are wider than the 8 bytes of the engine's widest element. DICOM puts no bound on Bits
+// Allocated, and the parse refuses them. A signed one reached the sign extension, which shifted a 64-bit word by its
+// width
+static const CheckSeries s_refused[] = {{"signed128", 128u, 128u, 127u, 1u, 0u, 0u, 0u, 0u},
+                                        {"signed128low", 128u, 72u, 79u, 1u, 0u, 0u, 0u, 0u},
+                                        {"unsigned72", 72u, 70u, 69u, 0u, 0u, 0u, 0u, 0u}};
 
 static unsigned char s_members[CHECK_SLICES][CHECK_MEMBER_BYTES];
 static unsigned long long s_member_bytes[CHECK_SLICES];
@@ -314,8 +323,10 @@ static void check_member(const CheckSeries *series, unsigned int slice)
     at += put_us(bytes + at, 0x0102u, series->high_bit);
     at += put_us(bytes + at, 0x0103u, series->representation);
     const unsigned int element_bytes = series->bits_allocated / 8u;
-    unsigned char pixels[CHECK_ROWS * CHECK_COLUMNS * 2u];
-    for (unsigned int index = 0u; index < (CHECK_ROWS * CHECK_COLUMNS); index += 1u)
+    // an element wider than 8 bytes is one the describe refuses: its pixels stay zero, and no word holds them
+    unsigned char pixels[CHECK_ROWS * CHECK_COLUMNS * CHECK_WIDEST_BYTES];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = pixels, .bytes = sizeof(pixels), .val = 0);
+    for (unsigned int index = 0u; (element_bytes <= 8u) && (index < (CHECK_ROWS * CHECK_COLUMNS)); index += 1u)
     {
         put_word(pixels + (index * element_bytes), check_stored(series, slice, index), element_bytes);
     }
@@ -506,6 +517,37 @@ static void check_series(const CheckSeries *series, const char *folder)
     check_side_released(&side);
 }
 
+// a series of `series`, written as a zip in `folder`, whose describe must fail
+static void check_refused(const CheckSeries *series, const char *folder)
+{
+    for (unsigned int slice = 0u; slice < CHECK_SLICES; slice += 1u)
+    {
+        check_member(series, slice);
+    }
+    char path[512];
+    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    mmgr_line_put(&line, folder);
+    mmgr_line_ch(&line, '/');
+    mmgr_line_put(&line, series->name);
+    mmgr_line_put(&line, ".zip");
+    (void)mmgr_line_finish(&line);
+    const unsigned long long zip_bytes = check_zip(series->name);
+    if (!platform_file_written(path, s_zip, zip_bytes))
+    {
+        check_line(series->name, "the zip was not written", 0);
+        return;
+    }
+    EngineIngestTools tools;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &tools, .bytes = sizeof(tools), .val = 0);
+    tools.read = check_read;
+    tools.size = check_size;
+    EngineError error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EngineArrayExtent extent;
+    const EngineDescribeRequest describe = {path, series->name, &tools, &extent, &error};
+    check_line(series->name, "the describe refuses an element wider than 8 bytes", dicom_describe(&describe) != 0L);
+}
+
 int program_main(int count, char **words)
 {
     if (count != 2)
@@ -518,6 +560,10 @@ int program_main(int count, char **words)
     for (unsigned int at = 0u; at < (sizeof(s_series) / sizeof(s_series[0])); at += 1u)
     {
         check_series(&s_series[at], words[1]);
+    }
+    for (unsigned int at = 0u; at < (sizeof(s_refused) / sizeof(s_refused[0])); at += 1u)
+    {
+        check_refused(&s_refused[at], words[1]);
     }
     VerbaLinea *const out = platform_line_out();
     mmgr_line_put(out, "  dicom_write_check: ");

@@ -266,8 +266,11 @@ int dicom_parse(DicomSlice *slice, EngineError *error)
         }
         walk.at = element.value_at + element.value_length;
     }
+    // DICOM puts no bound on Bits Allocated. The read sign-extends and raises each element in one 64-bit word. An
+    // element of the engine is at most 8 bytes, as a zarr or TIFF one is
     if (!DICOM_CHECK((seen_pixels != 0u) && (seen_rows != 0u) && (seen_columns != 0u) && (seen_bits != 0u) &&
-                         (seen_samples != 0u) && ((slice->bits_allocated % 8u) == 0u) && (slice->bits_allocated != 0u),
+                         (seen_samples != 0u) && ((slice->bits_allocated % 8u) == 0u) &&
+                         (slice->bits_allocated != 0u) && (slice->bits_allocated <= 64u),
                      bytes, error, ENGINE_ERROR_REQUEST))
     {
         return 0;
