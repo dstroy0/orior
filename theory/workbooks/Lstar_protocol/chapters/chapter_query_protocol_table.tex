@@ -3807,7 +3807,19 @@ The line now carries on past a fault where the carrier ended clean. Each cause t
 \item \texttt{sm\_\allowbreak{}86.\allowbreak{}ksc} gains 244 rows, and the row with no count leaves.
 \end{itemize}
 \item \textbf{Measured} live, \texttt{learn stale -\allowbreak{}-\allowbreak{}leave none}, then \texttt{-\allowbreak{}-\allowbreak{}leave all}. Each stale question declares 26 registers, the smallest answered count that covers R21. The part answers each question with no fault.
-\item \textbf{Open.} Counts below 12 have no answer.
+\end{itemize}
+
+\textbf{The chains of pairs past name R10 at the least.} Each chain at its first register 2 names R10, and so pairs past asks no count below 12.
+
+\textbf{The reach pass composes the smallest code that stores} (Doug: “Composed reach question”). \texttt{learn reach} composes the code from the ruleset (\texttt{reach.\allowbreak{}c}). The code runs one block of 32 threads. R0 takes the index of the thread, and R2 and R3 take the address of its record. A word goes in R(n), R0 copies it, and the store writes R0 and R1. Thus the code names R0 to R3 and R(n), and no other register.
+
+The pass asks each count below the least count that the \texttt{.\allowbreak{}ksc} answers. At each count it walks n down from one less than the count. The first n where every thread stores the word is the highest register that the count reaches. Each count is a question of its own, \texttt{register past <count>}. Thus pairs past now replaces only the rows of the counts that it walks (\texttt{past\_\allowbreak{}rows\_\allowbreak{}written}).
+
+\begin{itemize}
+\item \textbf{Built.} \texttt{ksc\_\allowbreak{}check} holds that the question of count 1 lets go its own row and keeps the rows of counts 12 and 13, 26 checks. \texttt{chain\_\allowbreak{}check.\allowbreak{}sh} passes.
+\item \textbf{Measured} live, \texttt{learn reach -\allowbreak{}-\allowbreak{}leave none}, then \texttt{-\allowbreak{}-\allowbreak{}leave all}. Counts 4 to 11 each answer at the first question, over 8 queries with no fault. At each count d, a code that names R(d − 1) stores the word in 32 threads of 32. Thus each count reaches 1 past. \texttt{sm\_\allowbreak{}86.\allowbreak{}ksc} gains 8 rows, and its 244 rows of counts 12 to 255 stay.
+\item \textbf{Open.} Counts 1 to 3 have no answer. The smallest code that stores names R3.
+\item \textbf{Open.} \texttt{learn reach} has not asked counts 12 and above. There, pairs past answers 2 to 5 past. The highest register of each of its sets is even, and the reach pass walks n one register at a time.
 \end{itemize}
 
 \section{\texorpdfstring{The first read keeps the old word}{The first read keeps the old word}}

@@ -2606,7 +2606,17 @@ The line now carries on past a fault where the carrier ended clean. Each cause t
   - Counts 16 to 255: an even count reaches 4 past, an odd count 5. The highest register that a chain names at count C is C less 4 at an even count, C less 5 at an odd one.
   - `sm_86.ksc` gains 244 rows, and the row with no count leaves.
 - **Measured** live, `learn stale --leave none`, then `--leave all`. Each stale question declares 26 registers, the smallest answered count that covers R21. The part answers each question with no fault.
-- **Open.** Counts below 12 have no answer.
+
+**The chains of pairs past name R10 at the least.** Each chain at its first register 2 names R10, and so pairs past asks no count below 12.
+
+**The reach pass composes the smallest code that stores** (Doug: "Composed reach question"). `learn reach` composes the code from the ruleset (`reach.c`). The code runs one block of 32 threads. R0 takes the index of the thread, and R2 and R3 take the address of its record. A word goes in R(n), R0 copies it, and the store writes R0 and R1. Thus the code names R0 to R3 and R(n), and no other register.
+
+The pass asks each count below the least count that the `.ksc` answers. At each count it walks n down from one less than the count. The first n where every thread stores the word is the highest register that the count reaches. Each count is a question of its own, `register past <count>`. Thus pairs past now replaces only the rows of the counts that it walks (`past_rows_written`).
+
+- **Built.** `ksc_check` holds that the question of count 1 lets go its own row and keeps the rows of counts 12 and 13, 26 checks. `chain_check.sh` passes.
+- **Measured** live, `learn reach --leave none`, then `--leave all`. Counts 4 to 11 each answer at the first question, over 8 queries with no fault. At each count d, a code that names R(d − 1) stores the word in 32 threads of 32. Thus each count reaches 1 past. `sm_86.ksc` gains 8 rows, and its 244 rows of counts 12 to 255 stay.
+- **Open.** Counts 1 to 3 have no answer. The smallest code that stores names R3.
+- **Open.** `learn reach` has not asked counts 12 and above. There, pairs past answers 2 to 5 past. The highest register of each of its sets is even, and the reach pass walks n one register at a time.
 
 ## The first read keeps the old word
 
