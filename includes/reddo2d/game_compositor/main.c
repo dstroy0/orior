@@ -1,15 +1,17 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // main.c: the entry of the game compositor. Its words are the path of a .game, then `--record <file>` or `--replay
-// <file>`. It makes the play and begins the world, then takes the cells of the view and its compositor. It takes the
-// cell of the frame once, at the size of the largest monitor. Then it opens the window at the largest whole scale of
-// the view that fits three quarters of that monitor, and runs it. A save under the folder of the game gives back the
-// cells of the play and takes them again. The frame and the window stay. As the window closes, it writes the record
-// and gives each cell back
+// <file>`, and `--speed <steps>` for the steps of each second. It makes the play and begins the world, then takes the
+// cells of the view and its compositor. It takes the cell of the frame once, at the size of the largest monitor. Then
+// it opens the window at the largest whole scale of the view that fits three quarters of that monitor, and runs it. A
+// save under the folder of the game gives back the cells of the play and takes them again. The frame and the window
+// stay. As the window closes, it writes the record and gives each cell back
 #include "../../../ui/cli/src/command_line/cli_internal_calls.h"
 #include "../../../ui/cli/src/command_line/pool.h"
 #include "../../../ui/query/src/query_internal.h"
+#include "../../arith/arith.h"
 #include "../answer.h"
+#include "../game_internal.h"
 #include "../play_internal.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "game_compositor.h"
@@ -69,6 +71,18 @@ static int game_refused(const char *path, unsigned int line, unsigned int answer
     return 1;
 }
 
+// The steps of each second of `game` read from the word `word`, a whole number from 1 to 240 as the `speed` of a game.
+// The answer is 1, or 0 where the word does not read
+static int game_speed_read(GameCompositor *game, const char *word)
+{
+    double number = 0.0;
+    const int read = (statement_number(game_word(word), &number) == REDDO2D_READ) && (number >= 1.0) &&
+                     (number <= 240.0) && (number == arith_floor(number));
+    // a whole number from 1 to 240 lies inside 32 bits
+    game->speed = read ? (unsigned int)number : 0u;
+    return read;
+}
+
 // The words of the program read into `game`, with the path of the .game into `path_out`. The answer is 1, or 0 where
 // the words do not read
 static int game_words_read(GameCompositor *game, int word_count, char **words, const char **path_out)
@@ -79,6 +93,12 @@ static int game_words_read(GameCompositor *game, int word_count, char **words, c
     {
         const int record = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[at], .other = "--record", .cap = 16u);
         const int replay = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[at], .other = "--replay", .cap = 16u);
+        const int speed = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[at], .other = "--speed", .cap = 16u);
+        if (speed)
+        {
+            read = (at + 1 < word_count) && (game->speed == 0u) && game_speed_read(game, words[at + 1]);
+            continue;
+        }
         read = (record || replay) && (at + 1 < word_count) && (game->replay_mode == GAME_REPLAY_NONE);
         game->replay_mode = record ? GAME_REPLAY_RECORD : GAME_REPLAY_PLAY;
         VerbaLinea path = mmgr_line_over(game->replay_path, REDDO2D_MAP_PATH_BYTES);
@@ -255,10 +275,12 @@ static int game_window_opened(GameCompositor *game)
     return 1;
 }
 
-// the clock of the steps of `game` begun at the speed of its game, with no step yet
+// The clock of the steps of `game` begun at the speed of `--speed`, else at the speed of its game, with no step yet. A
+// step does the same work at each speed. A slow clock shows the same steps
 static void game_clock_begun(GameCompositor *game)
 {
-    game->clock = (PhysicsClock){.step = 1.0F / (float)game->play.game.speed, .remaining = 0.0F, .cap = GAME_STEPS_CAP};
+    const unsigned int speed = (game->speed != 0u) ? game->speed : game->play.game.speed;
+    game->clock = (PhysicsClock){.step = 1.0F / (float)speed, .remaining = 0.0F, .cap = GAME_STEPS_CAP};
     game->clock_ns = platform_clock_ns();
     game->steps = 0u;
 }

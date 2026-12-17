@@ -126,7 +126,7 @@ speed of the monitor.
 The game compositor runs a game in a window of its own:
 
 ```text
-reddo2d <game> [--record <replay> | --replay <replay>]
+reddo2d <game> [--record <replay> | --replay <replay>] [--speed <steps>]
 ```
 
 The window opens at the largest whole scale of the view that fits three quarters of the largest monitor. The game
@@ -136,6 +136,10 @@ closes, or where an action ends it.
 `--record` puts the inputs and the digest of each step into the replay file as the game ends. `--replay` takes the
 inputs from the replay file in place of the keys and the pads. It ends after the last step of the file, or at the
 first step whose digest differs, and it says which.
+
+`--speed` gives the steps of each second, from 1 to 240, in place of the `speed` of the game. A step does the same
+work at each speed, and the digests stay the same. A slow speed shows fast action one step at a time, and a replay at
+a slow speed shows each step of a record.
 
 A replay file is a text of lines. Its head names the game. Each input comes before its step, and the digest of the
 world comes after the step:

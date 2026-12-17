@@ -45,8 +45,9 @@
 
 // A game in its window. It holds the path of its .game, the play, the world, the pads and the replay with what the game
 // does with it. Then it holds the compositor with its block, the raster of the view, and the frame with the most pixels
-// that its cell holds. The largest monitor and the clock of the steps come next. Last, it holds the window, the pacer
-// thread and the word that stops the pacer. It also holds the end of the game with the step whose digest differs.
+// that its cell holds. The largest monitor, the steps of each second that `--speed` gives (0 for the speed of the
+// game) and the clock of the steps come next. Last, it holds the window, the pacer thread and the word that stops the
+// pacer. It also holds the end of the game with the step whose digest differs.
 //
 // The watch sets `changed` at a save, and `refused` is 1 while the files of the game refuse. `whole` is 1 where the
 // next wake draws the whole frame: at the start of a run, and after the window changes its size
@@ -66,6 +67,7 @@ typedef struct
     unsigned long long frame_pixels;
     unsigned int monitor_width;
     unsigned int monitor_height;
+    unsigned int speed;
     PhysicsClock clock;
     unsigned long long clock_ns;
     unsigned long long steps;
