@@ -69,7 +69,7 @@ target_link_libraries(orior_platform PUBLIC orior_platform_library)
 # The member of a run (includes/file_defs/qry/writer/qry_member.h). A target compiles it where it writes a file through
 # the run's writer. It holds the calls, the run's shared memory and file for each system, and the reader of a query
 # file
-set(ORIOR_QRY_MEMBER_SOURCES ${ORIOR_ROOT}/includes/file_defs/qry/writer/qry_member.c
+set(ORIOR_QRY_MEMBER_SOURCES ${ORIOR_ROOT}/includes/file_defs/qry/writer/qry_member.c ${ORIOR_ROOT}/includes/file_defs/ksg/ksg_seal.c ${ORIOR_ROOT}/includes/file_defs/ksg/ksg_writing.c
     ${ORIOR_PLATFORM_TOP}/windows/windows_qry_run.c ${ORIOR_PLATFORM_TOP}/posix/posix_qry_run.c
     ${ORIOR_ROOT}/includes/file_defs/qry/qry_read.c)
 

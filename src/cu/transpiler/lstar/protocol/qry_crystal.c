@@ -191,8 +191,8 @@ static int qry_crystal_written(const char *qry, const char *set)
     {
         const EngineSampleRecord *const record = &s_records[part];
         whole = (record->crystal_written != 0ULL) && (record->crystal_read != 0ULL) && (record->sealed != 0ULL) &&
-                (record->voxels_differ == 0ULL) && (record->pixels_differ == 0ULL) && (record->chunks_differ == 0ULL) &&
-                (record->roots_differ == 0ULL) && (record->extent_differ == 0ULL);
+                (record->voxels_differ == 0ULL) && (record->pixels_differ == 0ULL) && (record->roots_differ == 0ULL) &&
+                (record->extent_differ == 0ULL);
         unsigned long long extent[4] = {0ULL, 0ULL, 0ULL, 0ULL};
         unsigned short *lanes = NULL;
         EngineSignum root;

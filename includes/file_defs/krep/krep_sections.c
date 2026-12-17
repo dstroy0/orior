@@ -74,6 +74,11 @@ int krep_crystal_parse(KrepFileRead *crystal, EngineStream *stream, EngineSeal *
          KREP_CHECK(limb_table != NULL, &limb_table, error, ENGINE_ERROR_RESOURCE) &&
          KREP_IO(krep_limbs_read(crystal, limb_table, limbs) != 0, limb_table, error) &&
          KREP_CHECK(crystal->at == crystal->size, crystal, error, ENGINE_ERROR_LOGIC);
+    // The seal covers the stream's bits and no bit of the last limb past them. The writer leaves those bits 0, and
+    // the reader refuses any other. Then each byte of the file is one that the seal or the head fixes
+    const unsigned int tail = (unsigned int)(stream->bits % 32ULL);
+    ok = ok &&
+         KREP_CHECK((tail == 0u) || ((limb_table[limbs - 1u] >> tail) == 0u), limb_table, error, ENGINE_ERROR_LOGIC);
     for (unsigned long long chunk = 0ULL; ok && (chunk < stream->chunks); chunk += 1ULL)
     {
         offsets[chunk] = chunk * KREP_CRYSTAL_CHUNK_BITS;

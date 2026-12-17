@@ -436,7 +436,7 @@ static int arto_test(const char *crystal)
     char text[ARTO_LINE_BYTES];
     VerbaLinea line = mmgr_line_over(text, sizeof(text));
     mmgr_line_put(&line, crystal);
-    mmgr_line_put(&line, ": every node of its seal verifies, root ");
+    mmgr_line_put(&line, ": every root of its seal verifies, root ");
     entry_signum_text(&line, &root);
     mmgr_line_ch(&line, '\n');
     arto_say(0, &line);

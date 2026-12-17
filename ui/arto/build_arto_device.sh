@@ -66,7 +66,7 @@ for portable in "${PORTABLE[@]}"; do
         [ -f "$source" ] && SOURCES+=("$source")
     done
 done
-SOURCES+=("$TOP/includes/file_defs/qry/writer/qry_member.c" "$TOP/includes/file_defs/qry/qry_read.c"
+SOURCES+=("$TOP/includes/file_defs/qry/writer/qry_member.c" "$TOP/includes/file_defs/ksg/ksg_seal.c" "$TOP/includes/file_defs/ksg/ksg_writing.c" "$TOP/includes/file_defs/qry/qry_read.c"
           "${PLATFORM_QRY_RUN[@]}" "${EXACT_TYPES_INTEGERS[@]}" "${PLATFORM_MOUNT[@]}")
 for header in cu/engine/runtime/obsignatio engine/runtime/obsignatio engine/analysis/tower engine/analysis/compression \
               ../includes/formats/stack; do

@@ -165,10 +165,6 @@ extern "C"
         EngineSignum rebuilt_root;
         unsigned long long voxels_differ;
         unsigned long long pixels_differ;
-        unsigned long long rows_differ;
-        unsigned long long first_row_differ;
-        unsigned long long chunks_differ;
-        unsigned long long first_chunk_differ;
         unsigned long long roots_differ;
         unsigned long long extent_differ;
         unsigned long long root_rebuilt;

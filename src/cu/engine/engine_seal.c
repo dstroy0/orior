@@ -249,16 +249,12 @@ int entry_crystal_verify(const EngineStream *file, const EngineSideBytes *side, 
     int ok = entry_seal_open(file, &fresh, error);
     record->extent_differ =
         (ok && ((seal->lane_count != fresh.lane_count) || (seal->chunk_count != fresh.chunk_count))) ? 1ULL : 0ULL;
+    // The crystal holds no leaf and no node below its roots (krep_io.c). The stream and the decoded lanes give them
+    // again here, and each root that they make must match the stored one. The file's seal beside it names a place
+    // that differs
     ok = ok && ENGINE_CHECK(record->extent_differ == 0ULL, seal, error, ENGINE_ERROR_LOGIC) &&
-         entry_seal_chunks(file, fresh.chunk_leaves, error);
-    for (unsigned long long chunk = 0ULL; ok && (chunk < fresh.chunk_count); chunk += 1ULL)
-    {
-        const int differs = entry_signum_same(&fresh.chunk_leaves[chunk], &seal->chunk_leaves[chunk]) ? 0 : 1;
-        record->first_chunk_differ =
-            ((differs != 0) && (record->chunks_differ == 0ULL)) ? chunk : record->first_chunk_differ;
-        record->chunks_differ += (differs != 0) ? 1ULL : 0ULL;
-    }
-    ok = ok && entry_seal_stream(file, fresh.chunk_leaves, &fresh.roots[ENGINE_SEAL_STREAM], error);
+         entry_seal_chunks(file, fresh.chunk_leaves, error) &&
+         entry_seal_stream(file, fresh.chunk_leaves, &fresh.roots[ENGINE_SEAL_STREAM], error);
     if (ok)
     {
         record->roots_differ += entry_roots_differ(&fresh, seal, ENGINE_SEAL_STREAM);
@@ -278,32 +274,18 @@ int entry_crystal_verify(const EngineStream *file, const EngineSideBytes *side, 
         record->roots_differ +=
             entry_roots_differ(&fresh, seal, ENGINE_SEAL_SIDE) + entry_roots_differ(&fresh, seal, ENGINE_SEAL_MEMBERS);
     }
-    ok = ok &&
-         ENGINE_CHECK((record->chunks_differ == 0ULL) && (record->roots_differ == 0ULL), seal, error,
-                      ENGINE_ERROR_LOGIC) &&
+    ok = ok && ENGINE_CHECK(record->roots_differ == 0ULL, seal, error, ENGINE_ERROR_LOGIC) &&
          ENGINE_CHECK(samples != NULL, &samples, error, ENGINE_ERROR_RESOURCE) &&
          (entry_iapx_decode(file, source, samples, &record->voxels_differ, error) != 0) &&
-         entry_seal_lanes(samples, file->extent, fresh.lane_nodes, error);
-    const unsigned long long rows = file->extent[0] * file->extent[1] * file->extent[2];
-    for (unsigned long long node = 0ULL; ok && (node < fresh.lane_count); node += 1ULL)
-    {
-        const int differs = entry_signum_same(&fresh.lane_nodes[node], &seal->lane_nodes[node]) ? 0 : 1;
-        const int row = node < rows;
-        record->first_row_differ =
-            ((differs != 0) && row && (record->rows_differ == 0ULL)) ? node : record->first_row_differ;
-        record->rows_differ += ((differs != 0) && row) ? 1ULL : 0ULL;
-        record->roots_differ += ((differs != 0) && !row) ? 1ULL : 0ULL;
-    }
-    ok = ok && entry_seal_sample(file, &fresh, error);
+         entry_seal_lanes(samples, file->extent, fresh.lane_nodes, error) && entry_seal_sample(file, &fresh, error);
     if (ok)
     {
         record->rebuilt_root = fresh.roots[ENGINE_SEAL_SAMPLE];
         record->root_rebuilt = 1ULL;
         record->roots_differ += entry_roots_differ(&fresh, seal, ENGINE_SEAL_SAMPLE);
     }
-    ok = ok && ENGINE_CHECK((record->rows_differ == 0ULL) && (record->roots_differ == 0ULL) &&
-                                (record->voxels_differ == 0ULL),
-                            seal, error, ENGINE_ERROR_LOGIC);
+    ok = ok && ENGINE_CHECK((record->roots_differ == 0ULL) && (record->voxels_differ == 0ULL), seal, error,
+                            ENGINE_ERROR_LOGIC);
     krep_seal_release(&fresh);
     platform_cell_released(room, platform_place_g_program_owner);
     return ok;
@@ -385,31 +367,12 @@ void entry_seal_failure(VerbaLinea *line, const EngineSampleRecord *record)
         mmgr_line_put(line, "the head's extent disagrees with its seal's node counts, so no node was compared");
         return;
     }
-    mmgr_line_decimal(line, record->chunks_differ, 1u);
-    mmgr_line_put(line, " stored chunks differ");
-    if (record->chunks_differ != 0ULL)
-    {
-        mmgr_line_put(line, " (first chunk ");
-        mmgr_line_decimal(line, record->first_chunk_differ, 1u);
-        mmgr_line_ch(line, ')');
-    }
-    mmgr_line_put(line, ", ");
-    mmgr_line_decimal(line, record->rows_differ, 1u);
-    mmgr_line_put(line, " rows differ");
-    if ((record->rows_differ != 0ULL) && (record->extent[1] != 0ULL) && (record->extent[2] != 0ULL))
-    {
-        const unsigned long long row = record->first_row_differ;
-        mmgr_line_put(line, " (first at t ");
-        mmgr_line_decimal(line, row / (record->extent[1] * record->extent[2]), 1u);
-        mmgr_line_put(line, ", z ");
-        mmgr_line_decimal(line, (row / record->extent[2]) % record->extent[1], 1u);
-        mmgr_line_put(line, ", y ");
-        mmgr_line_decimal(line, row % record->extent[2], 1u);
-        mmgr_line_ch(line, ')');
-    }
-    mmgr_line_put(line, ", ");
+    // The crystal stores its roots alone. A root thus names the part that differs, and the file's seal beside it
+    // names the bytes
     mmgr_line_decimal(line, record->roots_differ, 1u);
-    mmgr_line_put(line, " other nodes differ; ");
+    mmgr_line_put(line, " roots differ, ");
+    mmgr_line_decimal(line, record->voxels_differ, 1u);
+    mmgr_line_put(line, " voxels differ from the source; the seal beside the crystal (.ksg) names the bytes; ");
     if (record->root_rebuilt == 0ULL)
     {
         mmgr_line_put(line, "the check stopped before a root was rebuilt, against the file's ");

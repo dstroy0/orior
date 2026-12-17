@@ -171,8 +171,7 @@ int program_main(int argc, char **argv)
     const EngineIngestRequest ingest = {source, set, samples, 1u, "tzyx", 0u, &error, &report};
     failed += codec_test_check((engine_ingest_set(&ingest) == 0L) && (record.crystal_written == 1ULL) &&
                                    (record.crystal_read == 1ULL) && (record.voxels_differ == 0ULL) &&
-                                   (record.pixels_differ == 0ULL) && (record.rows_differ == 0ULL) &&
-                                   (record.chunks_differ == 0ULL) && (record.roots_differ == 0ULL),
+                                   (record.pixels_differ == 0ULL) && (record.roots_differ == 0ULL),
                                "the ingest encodes, seals, writes, reads back and verifies the crystal");
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
@@ -181,7 +180,7 @@ int program_main(int argc, char **argv)
     report.samples = &record;
     const EngineSetRequest prove = {set, samples, 1u, &error, &report};
     failed += codec_test_check((engine_iapx_prove_set(&prove) == 0L) && (record.voxels_differ == 0ULL) &&
-                                   (record.rows_differ == 0ULL) && (record.roots_differ == 0ULL),
+                                   (record.roots_differ == 0ULL),
                                "the proof of the set verifies the crystal from the disk");
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);

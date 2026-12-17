@@ -109,7 +109,7 @@ for portable in cu/engine/nbody/body_overlap cu/engine/analysis/shift_agreement 
 done
 # the member reader of a query file, which the ruleset reader reads the blob of a ruleset through
 PORTABLE_SOURCES+=("$ENGINE"/engine_{files,zarr,source,listing,seal,crystal,error}.c)
-PORTABLE_SOURCES+=("$TOP/includes/file_defs/qry/writer/qry_member.c" "${PLATFORM_QRY_RUN[@]}"
+PORTABLE_SOURCES+=("$TOP/includes/file_defs/qry/writer/qry_member.c" "$TOP/includes/file_defs/ksg/ksg_seal.c" "$TOP/includes/file_defs/ksg/ksg_writing.c" "${PLATFORM_QRY_RUN[@]}"
     "$TOP/includes/file_defs/qry/qry_read.c" "${EXACT_TYPES_PLATFORM[@]}")
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*)

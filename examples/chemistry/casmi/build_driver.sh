@@ -111,7 +111,7 @@ for name in exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash,line}; do
 done
 # the member reader of a query file, which the ruleset reader reads the blob of a ruleset through
 PORTABLE+=("$ENGINE"/engine_{files,zarr,source,listing,seal,crystal,error}.c)
-PORTABLE+=("$ROOT/src/parquet/parquet.c" "$ROOT/src/mass/mass.c" "$TOP/includes/file_defs/qry/writer/qry_member.c"
+PORTABLE+=("$ROOT/src/parquet/parquet.c" "$ROOT/src/mass/mass.c" "$TOP/includes/file_defs/qry/writer/qry_member.c" "$TOP/includes/file_defs/ksg/ksg_seal.c" "$TOP/includes/file_defs/ksg/ksg_writing.c"
     "${PLATFORM_QRY_RUN[@]}" "$TOP/includes/file_defs/qry/qry_read.c"
     "${EXACT_TYPES_PLATFORM[@]}")
 case "$(uname -s)" in

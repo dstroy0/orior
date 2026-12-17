@@ -70,24 +70,6 @@ extern "C"
     // one binary decision at even odds, which no model learns
     unsigned int kcr_range_even(KcrRange *range, unsigned int bit);
 
-    // The coder of a run of signa, each ENGINE_SIGNUM_BYTES. Each signum codes as the one before it, as a new one at
-    // even odds, or as a signum that came before. The last takes its distance back among the distinct signa. A seal's
-    // nodes repeat where the samples repeat, and the code then holds each distinct signum once.
-    //
-    // The bytes of the code of `count` signa at `signa` into `bytes`, which hold `capacity`. The answer is the bytes
-    // that the code takes, or ~0 where the pool refuses the cells of the search. A code past `capacity` writes no byte
-    // past it, and the answer then passes `capacity`
-    unsigned long long kcr_signa_encode(const unsigned char *signa, unsigned long long count, unsigned char *bytes,
-                                        unsigned long long capacity);
-
-    // the most bytes that the code of `count` signa takes
-    unsigned long long kcr_signa_bound(unsigned long long count);
-
-    // `count` signa into `signa` from the `length` bytes of their code. 1, or 0 where the code names a signum that no
-    // signum before it gave, or the pool refuses a cell
-    int kcr_signa_decode(const unsigned char *bytes, unsigned long long length, unsigned char *signa,
-                         unsigned long long count);
-
     // The coder of a run of bytes (kcr_bytes.c): the matches of deflate's matcher, coded in adaptive contexts by the
     // range coder. The answer is the bytes of the code of the `count` bytes at `in` into `out`, which holds
     // `capacity`. It is ~0 where the pool refuses a cell. A code past `capacity` writes no byte past it, and the answer
