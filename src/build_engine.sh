@@ -86,7 +86,8 @@ INGEST=(../includes/formats/cfg_json ../includes/formats/zarr ../includes/codecs
         ../includes/codecs/deflate ../includes/codecs/lz4 ../includes/codecs/snappy ../includes/codecs/blosc
         ../includes/formats/tiff ../includes/formats/hdf5 ../includes/codecs/zip ../includes/formats/dicom ../includes/codecs/ljpeg
         ../includes/formats/npy ../includes/formats/nrrd ../includes/formats/nifti
-        ../includes/formats/parquet ../includes/formats/fits)
+        ../includes/formats/parquet ../includes/formats/fits ../includes/codecs/rice ../includes/codecs/plio
+        ../includes/codecs/hcompress)
 MODULES+=("${INGEST[@]}")
 MODULE_INCLUDES=(-I "$TOP/src/cu/engine" -I "$TOP/includes/codecs/crc")
 # MMgr's line, which the engine writes its text through: its flags for every source, its sources built with the C ones
