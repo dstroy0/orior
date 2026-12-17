@@ -1739,3 +1739,36 @@ Two other tests of the generated set:
 - Each value of palette and of labels mapped to its rank among the values gives 5,097,182 and 535,284 bytes, against 8,193,245 and 1,030,736. xz takes 811,428 and 63,256. The byte coders find runs of equal values, which the tower does not model. The ranks alone thus do not close the gap.
 
 Status: measured. A count of floors for each crystal, a stored crystal and a common factor are not in arto.
+
+## Three OME-Zarr pyramids of the IDR, and no bridge for any of them (R8)
+
+`fetch_ngff.py`, on the bench, copies an OME-Zarr image of zarr v2 from the IDR file for file. The sample list is the IDR's OME-NGFF page. The fetch keeps each store's own bytes, and a chunk that the store does not hold stays out of the copy. Three of four stores came whole. The fourth, `idr0001A/2551`, is a plate: its top group has no `multiscales`, and the fetch stopped there. Each store's chunks are blosc with lz4 and a byte shuffle.
+
+| store | axes | levels | bytes on the disk | what arto did |
+|---|---|---|---|---|
+| idr0101A/13457539 (v0.4) | t 18, c 6, z 11, y 189, x 190 | 2 | 30,376,121 | a crystal of channel 0 of level 0, 2,312,709 bytes; `-d` refuses |
+| idr0054A/5025553 (v0.4) | c 27, y 2500, x 2500, uint8 | 5 | 142,113,120 | a crystal of channel 0 of level 0, 4,628,365 bytes; `-d` refuses |
+| v0.2/6001240 | t 1, c 2, z 236, y 275, x 271 | 3 | 45,283,230 | refused: the store names no axes |
+
+Three gaps cause these ends:
+
+- The store walk (`entry_zarr_node`, `engine_zarr.c`) takes a node by its `zarr.json`, which zarr v3 writes. A zarr v2 store holds `.zgroup` and `.zarray`, and so the walk finds no image in it. The engine then takes the store as one array, a crystal of its first channel, and that crystal has no bridge.
+- The shard's writer (`zarr_shard.c`) writes a chunk back raw or as zstd. A chunk of blosc with lz4 has no writer yet. An lz4 block is its sequences written in turn, and so the parse that the read records gives the block back byte for byte.
+- OME-NGFF 0.1 and 0.2 name no axes. Their arrays are all 5-dimensional, in the order (t, c, z, y, x). The axes field came in 0.3. The engine can thus take the axes from the store's version.
+
+`-d` on the two crystals says that the parent "has no shape". A crystal whose parent has no bridge should say so in those words.
+
+Status: measured. Each gap is open.
+
+## The platform's read past the cache, first run on Linux (R8)
+
+The device session put each of the engine's reads of a file through one call of the platform, `platform_file_read_uncached`, in 171a260ef. On POSIX it opens the file with O_DIRECT. Its first run on Linux was on the Pi. A build from before it and a build of it each took the same sources in folders of their own:
+
+- `Blackmagic_(16:9).dng` and `café.fits`;
+- two Keck FITS files of 9,221,760 bytes;
+- three DICOM files of 1,934, 84,256 and 527,370 bytes, whose ends fall off the alignment of O_DIRECT;
+- the organoid store of 56 files.
+
+Each crystal, construction set and seal of the two builds is the same byte for byte. Each parent comes back byte for byte through `-t` and `-d`. Both builds refuse two TIFFs of GDAL's tests at the same site: one cut short, one of complex samples. Each check script of the format readers passes.
+
+Status: measured.
