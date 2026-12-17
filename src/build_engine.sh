@@ -146,7 +146,7 @@ for portable in cu/engine/nbody/body_overlap cu/engine/nbody/heaviest_matching c
 done
 # the crystal's pieces, C so that arto links them too (engine_crystal.h)
 C_SOURCES+=("$TOP/src/cu/engine"/engine_{files,zarr,source,listing,seal,crystal,error}.c)
-C_SOURCES+=("$TOP/includes/file_defs/qry/writer/qry_member.c" "$TOP/includes/file_defs/ksg/ksg_seal.c" "$TOP/includes/file_defs/ksg/ksg_writing.c" "${PLATFORM_QRY_RUN[@]}"
+C_SOURCES+=("$TOP/includes/file_defs/qry/writer"/*.c "$TOP/includes/file_defs/ksg/ksg_seal.c" "$TOP/includes/file_defs/ksg/ksg_writing.c" "${PLATFORM_QRY_RUN[@]}"
     "$TOP/includes/file_defs/qry/qry_read.c" "${EXACT_TYPES_PLATFORM_LIBRARY[@]}" "${PLATFORM_PROGRAMS[@]}")
 shared_objects_built C_WORDS "${C_SOURCES[@]}" || exit 1
 OBJECTS+=("${SHARED_OBJECTS[@]}")

@@ -6,8 +6,11 @@
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
-extern void test_a_gsm_written_in_pieces_holds_its_bytes(void);
-extern void test_the_seal_adjacent_it_holds_the_root_of_those_bytes(void);
+extern void test_a_file_read_gives_its_bytes_and_their_count(void);
+extern void test_a_file_that_is_not_there_reads_as_unread(void);
+extern void test_with_no_run_the_member_has_no_run_and_no_path(void);
+extern void test_the_process_is_the_id_that_the_system_gives_this_process(void);
+extern void test_the_clock_does_not_go_back(void);
 
 
 /*=======Mock Management=====*/
@@ -77,9 +80,15 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
     {
       UnityPrint("utils/test/includes/file_defs/qry/writer/test_qry_member/test_qry_member.");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_a_gsm_written_in_pieces_holds_its_bytes");
+      UnityPrint("  test_a_file_read_gives_its_bytes_and_their_count");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_the_seal_adjacent_it_holds_the_root_of_those_bytes");
+      UnityPrint("  test_a_file_that_is_not_there_reads_as_unread");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_with_no_run_the_member_has_no_run_and_no_path");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_process_is_the_id_that_the_system_gives_this_process");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_clock_does_not_go_back");
       UNITY_PRINT_EOL();
       return 0;
     }
@@ -87,8 +96,11 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/includes/file_defs/qry/writer/test_qry_member/test_qry_member.c");
-  run_test(test_a_gsm_written_in_pieces_holds_its_bytes, "test_a_gsm_written_in_pieces_holds_its_bytes", 80);
-  run_test(test_the_seal_adjacent_it_holds_the_root_of_those_bytes, "test_the_seal_adjacent_it_holds_the_root_of_those_bytes", 85);
+  run_test(test_a_file_read_gives_its_bytes_and_their_count, "test_a_file_read_gives_its_bytes_and_their_count", 24);
+  run_test(test_a_file_that_is_not_there_reads_as_unread, "test_a_file_that_is_not_there_reads_as_unread", 33);
+  run_test(test_with_no_run_the_member_has_no_run_and_no_path, "test_with_no_run_the_member_has_no_run_and_no_path", 40);
+  run_test(test_the_process_is_the_id_that_the_system_gives_this_process, "test_the_process_is_the_id_that_the_system_gives_this_process", 46);
+  run_test(test_the_clock_does_not_go_back, "test_the_clock_does_not_go_back", 51);
 
   return UNITY_END();
 }

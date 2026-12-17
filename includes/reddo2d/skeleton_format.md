@@ -283,9 +283,10 @@ names them. The direction is `forward`, `reverse` or `pingpong`.
 
 The Outline of the editor shows a skeleton as Spine's tree shows it (`tree.h`). Each root bone comes first. Under a
 bone come its slots, then its child bones, and under a `slot` come its attachments, skin by skin. Then come the groups
-Skins, Constraints, Events and Animations. A bone and a `slot` show the last link of their chain. A press on a row puts
-the cursor on its statement, and the row of the statement that holds the cursor is lit. A text that does not read keeps
-the tree of its last read.
+Skins, Constraints, Events and Animations. A bone and a `slot` show the last link of their chain.
+
+A press on a row puts the cursor on its statement, and the row of the statement that holds the cursor is lit. A text
+that does not read keeps the tree of its last read.
 
 ## The answers
 

@@ -32,7 +32,7 @@ for portable in "${PORTABLE[@]}"; do
 done
 # krep keeps its sections as members of a query file, and DICOM reads its decimals as exact integers. A k-file that
 # goes to the disk takes its seal beside it (ksg_writing.h)
-SOURCES+=("$TOP/includes/file_defs/qry/writer/qry_member.c" "$TOP/includes/file_defs/qry/qry_read.c"
+SOURCES+=("$TOP/includes/file_defs/qry/writer"/*.c "$TOP/includes/file_defs/qry/qry_read.c"
           "$TOP/includes/file_defs/ksg/ksg_seal.c" "$TOP/includes/file_defs/ksg/ksg_writing.c"
           "${PLATFORM_QRY_RUN[@]}" "${EXACT_TYPES_INTEGERS[@]}" "${PLATFORM_MOUNT[@]}")
 # the engine's runtime folders whose headers the crystal's pieces read

@@ -775,7 +775,6 @@ utils/test/includes/embedded_types/atomic_device_test.cu	10
 utils/test/includes/file_defs/ksg/ksg_check.c	2
 utils/test/includes/file_defs/ksg/ksg_check.sh	2
 utils/test/includes/file_defs/ksg/test_ksg_seal/test_ksg_seal.c	2
-utils/test/includes/file_defs/qry/writer/test_qry_member/test_qry_member.c	3
 utils/test/includes/platform/posix/linux/test_linux_transfer/test_linux_transfer.c	8
 utils/test/includes/platform/posix/test_posix_compile_db/test_posix_compile_db.c	3
 utils/test/includes/platform/posix/test_posix_qry_run/test_posix_qry_run.c	2

@@ -7,7 +7,7 @@
 #include "tools_internal.h"
 
 // the sources of the file definitions, which every program of a run links (includes/file_defs)
-const char *const g_query_file_defs[] = {"includes/file_defs/qry/writer/qry_member.c",
+const char *const g_query_file_defs[] = {"includes/file_defs/qry/writer/*.c",
                                          "includes/platform/windows/windows_qry_run.c",
                                          "includes/platform/posix/posix_qry_run.c",
                                          "includes/parsers/line_read.c",
@@ -249,7 +249,7 @@ static const char *const s_gsm_write[] = {"includes/file_defs/gsm/gsm_write.c",
                                           "includes/file_defs/vendor_writer_run.c", NULL};
 
 static const char *const s_member_c[] = {
-    "includes/file_defs/qry/writer/qry_member.c", "includes/platform/windows/windows_qry_run.c",
+    "includes/file_defs/qry/writer/*.c", "includes/platform/windows/windows_qry_run.c",
     "includes/platform/posix/posix_qry_run.c", "includes/file_defs/qry/qry_read.c", NULL};
 
 // the regular expressions the table's tools read their texts by (table_regexp.h)

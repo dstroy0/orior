@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // qry_writer_internal.h: what the run's writer, its members and their platforms share. That is the run's shared memory,
 // the members' rings, the writer's schedule and the run's records. It is also the calls that each platform makes by
-// its own means (platform/windows.c, platform/posix.c)
+// its own means (windows_qry_run.c, posix_qry_run.c)
 #ifndef QRY_WRITER_INTERNAL_H
 #define QRY_WRITER_INTERNAL_H
 
@@ -122,6 +122,9 @@ static inline unsigned char *qry_shared_records(QryShared *shared)
 {
     return (unsigned char *)shared + shared->records_at;
 }
+
+// the places of `run`'s schedule its writer filled, no more than the schedule holds. It is 0 where there is no run
+unsigned long long qry_member_scheduled(const QryShared *run);
 
 // the shared memory of the run, made under the name that `path` gives, `bytes` whole, zeros. NULL where the make failed
 QryShared *qry_writer_shared_made(const char *path, unsigned long long bytes);
