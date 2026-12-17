@@ -16,5 +16,4 @@ head 13	krep_crystal_write	parent_channel	1 word	the channel that the lanes hold
 seal 0	krep_seal_write	roots	ENGINE_SEAL_ROOTS signums	the seal's roots: the sample, the stream, the construction set's side bytes and its members
 seal 1	krep_seal_write	lane_nodes	lane_nodes signums	the seal's lane nodes
 seal 2	krep_seal_write	chunk_leaves	chunks signums	the seal's chunk leaves
-stream 0	krep_crystal_write	offsets	chunks words	the stream's offsets
-stream 1	krep_crystal_write	stream	(bits + 31) / 32 limbs	the stream: the context code of the tower's coefficients (compression_context.c), each limb its bytes least first
+stream 0	krep_crystal_write	stream	(bits + 31) / 32 limbs	the stream: the context code of the tower's coefficients (compression_context.c), each limb its bytes least first. Chunk k starts at bit k times KREP_CRYSTAL_CHUNK_BITS

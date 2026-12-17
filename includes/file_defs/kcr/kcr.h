@@ -8,6 +8,10 @@
 
 #define KREP_CRYSTAL_HEAD_WORDS 14u
 
+// The bits of one chunk of the stream, the span that the seal hashes as one leaf. The last chunk is shorter. Chunk k
+// starts at bit k times this. The crystal thus holds no offset of a chunk, and its reader gives each one again
+#define KREP_CRYSTAL_CHUNK_BITS 32768ULL
+
 // The crystal holds the samples alone. What rebuilds the parent's file around them is its construction set (kcs.h), a
 // file of its own beside it. The leaves word counts the parent's members that the construction set rebuilds, 0 where
 // the crystal has none. The seal's side and members roots are the construction set's, and the sample root seals them.

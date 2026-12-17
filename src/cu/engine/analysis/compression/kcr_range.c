@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // kcr_range.c: the range coder, its adaptive probabilities, the mixer of the token models, and the code of one value
 #include "kcr_internal.h"
+#include "memoria_operor/memoria_operor.h"
 
 #define KCR_PROB_ONE 65536u
 #define KCR_PROB_HALF 32768u
@@ -16,6 +17,11 @@
 
 static void kcr_range_put(KcrRange *range, unsigned char byte)
 {
+    if (range->lead != 0)
+    {
+        range->lead = 0;
+        return;
+    }
     if (range->at < range->capacity)
     {
         range->bytes[range->at] = byte;
@@ -66,9 +72,11 @@ void kcr_range_start(KcrRange *range, unsigned int role, unsigned char *bytes, u
     range->capacity = capacity;
     range->at = 0ULL;
     range->overflow = 0;
+    range->lead = (role == KCR_ROLE_ENCODE) ? 1 : 0;
     if (role == KCR_ROLE_DECODE)
     {
-        for (unsigned int count = 0u; count < 5u; count += 1u)
+        // the code's first byte is the 0 that the stream does not hold
+        for (unsigned int count = 0u; count < 4u; count += 1u)
         {
             range->code = (range->code << 8) | kcr_range_take(range);
         }
@@ -79,9 +87,26 @@ unsigned long long kcr_range_finish(KcrRange *range)
 {
     if (range->role == KCR_ROLE_ENCODE)
     {
+        // the value from low up to low + range - 1 with the most low zero bits
+        const unsigned long long last = range->low + (unsigned long long)range->range - 1ULL;
+        for (unsigned int zeros = 32u; zeros > 0u; zeros -= 1u)
+        {
+            const unsigned long long mask = (1ULL << zeros) - 1ULL;
+            const unsigned long long value = (range->low + mask) & ~mask;
+            if (value <= last)
+            {
+                range->low = value;
+                break;
+            }
+        }
         for (unsigned int count = 0u; count < 5u; count += 1u)
         {
             kcr_range_shift(range);
+        }
+        if ((range->overflow == 0) && (range->at != 0ULL))
+        {
+            range->at -= EMBED_CALL(memor.run_last, MemoriaCfg, .src = range->bytes, .bytes = (size_t)range->at,
+                                    .val = 0u);
         }
     }
     return range->at;
@@ -316,6 +341,24 @@ void kcr_model_reset(KcrModel *model, unsigned int mix)
     }
     kcr_stretch_fill(model->stretch);
     model->mix = mix;
+}
+
+void kcr_model_class_taken(KcrModel *into, const KcrModel *from, unsigned int class_at)
+{
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = into->token[class_at], .src = from->token[class_at],
+               .bytes = sizeof(into->token[class_at]));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = into->weight[class_at], .src = from->weight[class_at],
+               .bytes = sizeof(into->weight[class_at]));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = into->mantissa[class_at], .src = from->mantissa[class_at],
+               .bytes = sizeof(into->mantissa[class_at]));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = into->sign[class_at], .src = from->sign[class_at],
+               .bytes = sizeof(into->sign[class_at]));
+}
+
+void kcr_model_shared_taken(KcrModel *into, const KcrModel *from)
+{
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = into->second, .src = from->second, .bytes = sizeof(into->second));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = into->third, .src = from->third, .bytes = sizeof(into->third));
 }
 
 unsigned int kcr_bit_length(unsigned long long value)

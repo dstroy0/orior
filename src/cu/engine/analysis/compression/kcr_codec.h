@@ -48,13 +48,16 @@ extern "C"
         unsigned long long capacity;
         unsigned long long at;
         int overflow;
+        // 1 until the encode puts its first byte, which is always 0 and which the stream does not hold
+        int lead;
     } KcrRange;
 
     // An encode writes into `bytes`, and a decode reads from them. An encode past `capacity` sets `overflow` and
-    // writes no byte past it
+    // writes no byte past it. A decode reads 0 for each byte past `capacity`
     void kcr_range_start(KcrRange *range, unsigned int role, unsigned char *bytes, unsigned long long capacity);
 
-    // The bytes written. An encode must finish before a decode reads its bytes
+    // The bytes written. An encode must finish before a decode reads its bytes. The encode ends on the value of the
+    // range with the most low zero bits. The bytes stop before the zero bytes at its end, since a decode reads 0 there
     unsigned long long kcr_range_finish(KcrRange *range);
 
 // The context coder's model. A class is a floor class and a subband orientation on the tower path, and an activity
@@ -127,6 +130,40 @@ extern "C"
     // contexts, and it cannot drift from them
     void kcr_context_walk(const unsigned long long extent[4], unsigned int floors, int *values,
                           const KcrContextSource *source, KcrContextVisit visit, void *user);
+
+    // One subband of one floor of the walk. `level` is the floor, 1 the finest. The root takes the count of floors
+    // plus 1. `parent_ok` is 1 where the band reads a parent on the floor above
+    typedef struct
+    {
+        unsigned long long origin[4];
+        unsigned long long size[4];
+        int parent_ok;
+        unsigned long long parent_origin[4];
+        unsigned long long parent_size[4];
+        unsigned int class_at;
+        unsigned int level;
+    } KcrBand;
+
+    // The bands of the walk in its order, the root first, then each floor's subbands, coarse floor first. Writes at
+    // most `capacity` bands into `bands`, and gives back the count of the whole walk. A call with capacity 0 counts
+    // them
+    unsigned int kcr_context_bands(const unsigned long long extent[4], unsigned int floors, KcrBand *bands,
+                                   unsigned int capacity);
+
+    // the values of one band
+    unsigned long long kcr_band_lanes(const KcrBand *band);
+
+    // Codes one band of the lattice `values` of `extent` through `range` with `model`, as kcr_context_code codes it.
+    // A band reads its own values and its parent band's values. A band on the same floor reads none of these
+    void kcr_context_band_code(const unsigned long long extent[4], const KcrBand *band, int *values,
+                               const KcrContextSource *source, KcrModel *model, KcrRange *range);
+
+    // The cells of the class `class_at` from `from` into `into`: its tokens, weights, mantissas and signs. No other
+    // class reads these cells
+    void kcr_model_class_taken(KcrModel *into, const KcrModel *from, unsigned int class_at);
+
+    // the cells that every class reads, the second and the third models, from `from` into `into`
+    void kcr_model_shared_taken(KcrModel *into, const KcrModel *from);
 
 // The plane path's predictors. The weighted predictor weighs the subpredictors, each by the inverse square of its
 // recent error at the coded neighbors

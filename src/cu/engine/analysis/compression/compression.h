@@ -15,7 +15,7 @@ extern "C"
 #define COMPRESSION_ERROR (-1L)
 
 // The bits of one chunk of the crystal's stream, the span that the seal hashes as one leaf. The last chunk is shorter
-#define COMPRESSION_CONTEXT_CHUNK_BITS 32768ULL
+#define COMPRESSION_CONTEXT_CHUNK_BITS KREP_CRYSTAL_CHUNK_BITS
 
     // The host cells of an encode's answer, which the caller owns. The offsets and the stream stay readable until the
     // next encode into the same cells. The cells grow and never shrink until compression_cells_release. Two threads

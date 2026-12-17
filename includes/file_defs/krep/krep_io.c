@@ -202,7 +202,7 @@ static unsigned long long krep_seal_nodes(const EngineSeal *seal)
 unsigned long long krep_crystal_bytes(const EngineStream *stream, const EngineSeal *seal)
 {
     return KREP_HEAD_BYTES + (8ULL * KREP_CRYSTAL_HEAD_WORDS) + (ENGINE_SIGNUM_BYTES * krep_seal_nodes(seal)) +
-           (8ULL * stream->chunks) + (4ULL * ((stream->bits + 31ULL) / 32ULL));
+           (4ULL * ((stream->bits + 31ULL) / 32ULL));
 }
 
 static void krep_crystal_head_words(const EngineStream *stream, const EngineSeal *seal,
@@ -262,11 +262,14 @@ int krep_crystal_put(VerbaLinea *crystal, const EngineStream *stream, const Engi
     unsigned long long head[KREP_CRYSTAL_HEAD_WORDS];
     krep_crystal_head_words(stream, seal, head);
     const size_t limbs = (size_t)((stream->bits + 31ULL) / 32ULL);
-    return KREP_CHECK(seal->chunk_count == stream->chunks, seal, error, ENGINE_ERROR_REQUEST) &&
+    // the chunks of the stream start at the bits that KREP_CRYSTAL_CHUNK_BITS sets, and the file holds no offset
+    return KREP_CHECK((seal->chunk_count == stream->chunks) &&
+                          (stream->chunks ==
+                           ((stream->bits + KREP_CRYSTAL_CHUNK_BITS - 1ULL) / KREP_CRYSTAL_CHUNK_BITS)),
+                      seal, error, ENGINE_ERROR_REQUEST) &&
            KREP_IO(krep_head_write(crystal, KREP_TYPE_CRYSTAL) != 0, crystal, error) &&
            KREP_IO(krep_words_write(crystal, head, KREP_CRYSTAL_HEAD_WORDS) != 0, head, error) &&
            krep_seal_write(crystal, seal, error) &&
-           KREP_IO(krep_words_write(crystal, stream->offsets, (size_t)stream->chunks) != 0, stream->offsets, error) &&
            KREP_IO(krep_limbs_write(crystal, stream->stream, limbs) != 0, stream->stream, error);
 }
 
