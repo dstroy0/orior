@@ -9,7 +9,7 @@
 #include "ksg.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include "../../../src/cu/engine/runtime/obsignatio/obsignatio_internal.h"
+#include "../../codecs/obsignatio/obsignatio_internal.h"
 
 // `size` bytes signed with `key`, as obsignatio's keyed signum on the host, into `out`: 1
 static int ksg_signed(const unsigned char *key, const void *bytes, unsigned long long size, unsigned char *out)

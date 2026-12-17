@@ -5,7 +5,7 @@
 // and the cloud that the host counts flip by flip. The signum of both must equal the signum of the device path
 #include "../../../../../../../src/cu/engine/analysis/entropy_history/entropy_history.h"
 #include "../../../../../../../src/cu/engine/engine.h"
-#include "../../../../../../../src/cu/engine/runtime/obsignatio/obsignatio.h"
+#include "../../../../../../../includes/codecs/obsignatio/obsignatio.h"
 #include "../../../../../../../includes/platform/platform.h"
 
 #include "memoria_operor/memoria_operor.h"

@@ -20,7 +20,7 @@
 // tessera_history_test checks the history's seal, since a test cannot end the system's daemon.
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/engine/runtime/daemon/tessera.h"
-#include "../../../../../../../src/cu/engine/runtime/obsignatio/obsignatio.h"
+#include "../../../../../../../includes/codecs/obsignatio/obsignatio.h"
 
 #include "../../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"

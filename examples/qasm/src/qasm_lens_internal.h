@@ -4,7 +4,7 @@
 #ifndef QASM_LENS_INTERNAL_H
 #define QASM_LENS_INTERNAL_H
 
-#include "../../../src/cu/engine/runtime/obsignatio/obsignatio.h"
+#include "../../../includes/codecs/obsignatio/obsignatio.h"
 #include "qasm.h"
 
 #define QASM_LENS_STATE_WORDS 8u

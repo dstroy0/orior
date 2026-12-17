@@ -11,6 +11,7 @@
 #include "../../../includes/codecs/blosc/blosc.h"
 #include "../../../includes/codecs/inflate/inflate.h"
 #include "../../../includes/codecs/lz4/lz4.h"
+#include "../../../includes/codecs/obsignatio/obsignatio.h"
 #include "../../../includes/codecs/snappy/snappy.h"
 #include "../../../includes/codecs/zip/zip.h"
 #include "../../../includes/codecs/zstd/zstd.h"
@@ -29,7 +30,6 @@
 #include "analysis/compression/compression.h"
 #include "analysis/tower/tower.h"
 #include "crc.h"
-#include "runtime/obsignatio/obsignatio.h"
 #include "verba_scribo/verba_linea.h"
 
 #ifdef _WIN32

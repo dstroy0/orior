@@ -4,7 +4,7 @@
 #ifndef QASM_CHAIN_INTERNAL_H
 #define QASM_CHAIN_INTERNAL_H
 
-#include "../../../src/cu/engine/runtime/obsignatio/obsignatio.h"
+#include "../../../includes/codecs/obsignatio/obsignatio.h"
 #include "qasm.h"
 
 #define QASM_CHECK(condition_, evacaddr_, error_, type_)                                                               \

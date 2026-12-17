@@ -7,8 +7,8 @@
 #if !defined(_WIN32)
 // fork, exec, the affinity mask, the pid descriptor, waitid, flock, gmtime_r and the clock are outside strict C11
 #endif
+#include "../../../../../includes/codecs/obsignatio/obsignatio.h"
 #include "../../../../../includes/platform/platform.h"
-#include "../obsignatio/obsignatio.h"
 #include "tessera.h"
 
 #if defined(_WIN32)

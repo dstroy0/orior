@@ -6,7 +6,7 @@
 // the signum of their magnitudes must equal those of the device path
 #include "../../../../../../../src/cu/engine/engine.h"
 #include "../../../../../../../src/cu/engine/nbody/flatten/flatten.h"
-#include "../../../../../../../src/cu/engine/runtime/obsignatio/obsignatio.h"
+#include "../../../../../../../includes/codecs/obsignatio/obsignatio.h"
 #include "../../../../../../../includes/platform/platform.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"

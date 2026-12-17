@@ -8,7 +8,7 @@
 // the answer that the device path gives
 #include "../../../../../../../src/cu/engine/analysis/noise_detector/noise_detector.h"
 #include "../../../../../../../src/cu/engine/engine.h"
-#include "../../../../../../../src/cu/engine/runtime/obsignatio/obsignatio.h"
+#include "../../../../../../../includes/codecs/obsignatio/obsignatio.h"
 #include "../../../../../../../includes/platform/platform.h"
 
 #include "memoria_operor/memoria_operor.h"

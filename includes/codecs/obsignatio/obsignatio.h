@@ -3,7 +3,7 @@
 #ifndef OBSIGNATIO_H
 #define OBSIGNATIO_H
 
-#include "../../engine_config.h"
+#include "../../error_frame/error_frame.h"
 
 #ifdef __cplusplus
 extern "C"

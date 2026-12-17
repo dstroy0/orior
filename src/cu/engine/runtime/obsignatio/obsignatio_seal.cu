@@ -5,7 +5,7 @@
 #include "../../../../../includes/platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include "obsignatio_internal.h"
+#include "../../../../../includes/codecs/obsignatio/obsignatio_internal.h"
 #if defined(__CUDACC__)
 #include "../daemon/tessera_job.h"
 #endif

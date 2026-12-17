@@ -16,7 +16,7 @@
 #include "../../../../src/cu/engine/nbody/print_pair/print_pair.h"
 #include "../../../../src/cu/engine/nbody/velocity/velocity.h"
 #include "../../../../src/cu/engine/runtime/daemon/tessera.h"
-#include "../../../../src/cu/engine/runtime/obsignatio/obsignatio.h"
+#include "../../../../includes/codecs/obsignatio/obsignatio.h"
 #include "../../../../src/cu/engine/runtime/schedule/schedule.h"
 #include "crc.h"
 #include "embed_types.h"

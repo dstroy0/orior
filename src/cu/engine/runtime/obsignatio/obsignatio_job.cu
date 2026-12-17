@@ -7,7 +7,7 @@
 #include "../../../../../includes/platform/platform_device.h"
 #include "../daemon/tessera_job.h"
 #include "memoria_operor/memoria_operor.h"
-#include "obsignatio_internal.h"
+#include "../../../../../includes/codecs/obsignatio/obsignatio_internal.h"
 
 // the threads of each block of a job
 #define OBSIGNATIO_JOB_THREADS 256u

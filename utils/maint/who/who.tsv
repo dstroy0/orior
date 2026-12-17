@@ -3428,3 +3428,5 @@ number	source
 0x0d66	includes/reddo2d/edit.c
 0x0d67	includes/reddo2d/edit.h
 0x0d68	utils/test/src/includes/reddo2d/edit_test.c
+0x0d69	includes/codecs/obsignatio/obsignatio.h
+0x0d6a	includes/codecs/obsignatio/obsignatio_internal.h

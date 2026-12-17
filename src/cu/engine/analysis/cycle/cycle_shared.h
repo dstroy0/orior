@@ -18,7 +18,7 @@
 
 // the CRC that seals a program's block, and the signum that names its program
 #include "../../../../../includes/codecs/crc/crc.h"
-#include "../../runtime/obsignatio/obsignatio.h"
+#include "../../../../../includes/codecs/obsignatio/obsignatio.h"
 
 // the code generator, which writes the lane of a program as PTX or C source for the target named here. Then the launch
 // that it reads. Then its assembly printer, which the device runs to write the text of the lane again

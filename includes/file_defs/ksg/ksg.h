@@ -27,7 +27,7 @@
 #ifndef KSG_H
 #define KSG_H
 
-#include "../../../src/cu/engine/runtime/obsignatio/obsignatio.h"
+#include "../../codecs/obsignatio/obsignatio.h"
 #include "../krep/krep_head.h"
 
 #ifdef __cplusplus

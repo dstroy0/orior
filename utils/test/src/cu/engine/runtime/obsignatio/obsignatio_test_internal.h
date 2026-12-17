@@ -4,7 +4,7 @@
 #ifndef OBSIGNATIO_TEST_INTERNAL_H
 #define OBSIGNATIO_TEST_INTERNAL_H
 
-#include "../../../../../../../src/cu/engine/runtime/obsignatio/obsignatio.h"
+#include "../../../../../../../includes/codecs/obsignatio/obsignatio.h"
 #include "verba_scribo/verba_linea.h"
 
 #define TEST_PATTERN_PERIOD 251u

@@ -6,7 +6,7 @@
 // disagreement, and the signum of the counts must equal the signum of the device path
 #include "../../../../../../../src/cu/engine/engine.h"
 #include "../../../../../../../src/cu/engine/nbody/box_history/box_history.h"
-#include "../../../../../../../src/cu/engine/runtime/obsignatio/obsignatio.h"
+#include "../../../../../../../includes/codecs/obsignatio/obsignatio.h"
 #include "../../../../../../../includes/platform/platform.h"
 
 #include "memoria_operor/memoria_operor.h"

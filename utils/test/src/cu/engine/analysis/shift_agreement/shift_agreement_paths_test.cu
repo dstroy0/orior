@@ -7,7 +7,7 @@
 // of the device must equal those of the host, and their signum must equal the signum of the device path
 #include "../../../../../../../src/cu/engine/analysis/shift_agreement/shift_agreement.h"
 #include "../../../../../../../src/cu/engine/engine.h"
-#include "../../../../../../../src/cu/engine/runtime/obsignatio/obsignatio.h"
+#include "../../../../../../../includes/codecs/obsignatio/obsignatio.h"
 #include "../../../../../../../includes/platform/platform.h"
 
 #include "memoria_operor/memoria_operor.h"

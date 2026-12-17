@@ -63,7 +63,7 @@ MODULES=(../includes/formats/stack ../includes/file_defs/krep cu/engine/analysis
          cu/engine/runtime/schedule cu/engine/analysis/keymath cu/engine/analysis/key_schedule
          cu/engine/analysis/cycle cu/engine/rmc ../includes/parsers ../includes/file_defs/krs/ruleset_flat ../includes/file_defs/klq
          cu/engine/runtime/radix_keys
-         cu/engine/analysis/unit_sweep cu/engine/runtime/obsignatio cu/engine/analysis/residual
+         cu/engine/analysis/unit_sweep cu/engine/runtime/obsignatio ../includes/codecs/obsignatio cu/engine/analysis/residual
          cu/engine/nbody/max_tree cu/engine/nbody/flatten cu/engine/analysis/golden_bands
          cu/engine/analysis/residual_survey cu/engine/nbody/grow cu/engine/analysis/shift_agreement
          cu/engine/nbody/climb_machine cu/engine/nbody/body_overlap cu/engine/nbody/fingerprint

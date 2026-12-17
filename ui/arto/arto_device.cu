@@ -11,7 +11,7 @@
 #include "../../includes/platform/platform_device.h"
 #include "../../src/cu/engine/analysis/tower/tower_lifting.h"
 #include "../../src/cu/engine/engine_crystal.h"
-#include "../../src/cu/engine/runtime/obsignatio/obsignatio_internal.h"
+#include "../../includes/codecs/obsignatio/obsignatio_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
 // The stack of each device thread of arto. The system keeps it for every thread that the part holds at once. The widest

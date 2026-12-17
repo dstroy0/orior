@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // engine_seal.c: the seal of a crystal and its construction set, and their verification
+#include "../../../includes/codecs/obsignatio/obsignatio_internal.h"
 #include "../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "engine_crystal.h"
-#include "runtime/obsignatio/obsignatio_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
 int entry_side_same(const EngineSideBytes *one, const EngineSideBytes *other)

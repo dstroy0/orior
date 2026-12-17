@@ -49,7 +49,8 @@ train a model.
 - **Search**: the [sift](docs/sift.md), the [permutation test](docs/method.md), and shift agreement.
 - **Compression.** The engine removes noise of known types that it can reproduce exactly, such as pink,
   Poisson, photon and Johnson–Nyquist noise. See [Compression](theory/workbooks/compression).
-- **Error detection and correction** ([`src/cu/engine/runtime/obsignatio/`](src/cu/engine/runtime/obsignatio)).
+- **Error detection and correction** ([`includes/codecs/obsignatio/`](includes/codecs/obsignatio), and its device kernels in
+  [`src/cu/engine/runtime/obsignatio/`](src/cu/engine/runtime/obsignatio)).
   A BLAKE3 hash of each line of a file goes into a Merkle DAG. A flipped bit shows as one line with a
   bad hash, and the engine repairs that line.
 - **Data larger than memory.** Data that does not fit in memory stays on disk, and the engine reads it

@@ -4,8 +4,8 @@
 #ifndef OBSIGNATIO_INTERNAL_H
 #define OBSIGNATIO_INTERNAL_H
 
-#include "../../../../../includes/platform/platform.h"
-#include "../../../../../includes/platform/platform_device.h"
+#include "../../platform/platform.h"
+#include "../../platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "obsignatio.h"
 
