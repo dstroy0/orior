@@ -3043,3 +3043,34 @@ SDSS cube & 4,190,161 & 3,872,993 & 503,312 \\
 The larger numbers of 16 and 17 December came from the PC with \texttt{-\allowbreak{}M} set. Those runs coded each file in tiles, and so they are not whole crystals.
 
 The \texttt{.\allowbreak{}ksg} files are the growth. The seal's nodes left the crystal on 17 December, and the \texttt{.\allowbreak{}ksg} beside each file now holds the seal. A \texttt{.\allowbreak{}ksg} leaf ends at a line feed or at 1,024 bytes. On the JWST ramp the \texttt{.\allowbreak{}ksg} takes 5,599,856 bytes. The crystal and set fell 1,720,204 bytes. Status: measured; the size of the \texttt{.\allowbreak{}ksg} is open.
+
+\section{\texorpdfstring{The device codes the floors of a batch of tiles in one launch (device)}{The device codes the floors of a batch of tiles in one launch (device)}}
+
+The device arto codes a grid in batches of tiles (af60cc94d). The batch reads and lifts each of its tiles, and the heads of each code on the host's ring. Its planes then wait in slots on the persistent tier of the pool of the device. One launch codes the large floors of every slot of the batch. Each tile then seals, puts its crystal and begins its decode, and one more launch decodes the floors of them all. The tiles then go to the writer in the grid's order.
+
+A batch takes tiles while two bounds hold. The host's budget of \texttt{-\allowbreak{}M} holds each tile of the batch at 8 bytes a lane. The device keeps room for a lift or a lower, at 12 bytes a lane, beside the slots.
+
+The device's crystals are the host's byte for byte on all six files, and the roots are those of the entries above. The build with one launch for each plane writes the SDSS cube, B05 and B8A with other bytes than the host. Its crystals are larger by 9,401, 47,082 and 44,950 bytes.
+
+Every number below comes from the PC (Intel Core i7-5960X, 64 GB, RTX 3070). The seconds of an encode with its read back, then of \texttt{arto -\allowbreak{}t}. The two device builds ran one after the other on the same load, and the host build ran after them:
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2626\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2581\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2551\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2242\linewidth-2\tabcolsep\relax}}
+\toprule
+file & device, one launch a plane & device, a batch a launch & host \\
+\midrule
+\endhead
+SDSS cube & 3.61, 1.84 & 2.86, 1.53 & 4.27, 2.07 \\
+Keck LRIS & 3.43, 1.77 & 2.59, 1.84 & 4.46, 2.15 \\
+HST ACS & 10.86, 5.12 & 8.13, 5.21 & 14.66, 7.03 \\
+JWST NIRCam & 28.93, 12.86 & 21.53, 12.46 & 42.44, 18.79 \\
+Sentinel-2 B05 & 37.89, 19.52 & 19.96, 12.05 & 28.57, 14.01 \\
+Sentinel-2 B8A & 37.37, 19.15 & 20.17, 11.81 & 28.56, 14.13 \\
+\bottomrule
+\end{longtable}
+}
+
+Five general archivers at their strongest take each crystal: xz -9e, zstd --ultra -22 --long=27, brotli -q 11, bzip2 -9 and 7-Zip PPMd -mx=9. No archiver makes a crystal smaller. Brotli comes closest, and it adds 11 to 77 bytes.
+
+Status: measured. \texttt{arto -\allowbreak{}t} reads a shard one crystal at a time, and its decode does not take batches yet.
