@@ -1527,3 +1527,29 @@ What the modes show:
 f53 is also under the tower by 816,806 bytes on channel 0 and 854,531 on channel 1. The tower lifts z and t too, and it codes all floors in one walk with one model. Which of these costs the bytes is open. No other set tests it yet, and two channels of one store set no constant.
 
 Status: measured. The shard does not hold pyramid floors yet. The coder that codes them is the host's, and not the device's strip coder of the crystals above.
+
+## The lift on t and z helps on some sets and costs on others (R3)
+
+On the organoid store, the 5/3 on y and x alone coded under the tower in one walk (above). `coder_split.c`, on the bench, splits the gap in two parts. It codes each set three ways with kcr's coder on the host:
+
+- A: `tower_host_lift` over every floor, then one walk with one model, as a crystal codes it on the host.
+- B: A's coefficients, each band of `kcr_context_bands` with a model of its own.
+- C: the 5/3 on y and x alone, A's count of floors or fewer, each high band flat with a model of its own. The coarse floor goes through `tower_host_lift`.
+
+A against B tests one model for all bands. B against C is the lift on t and z, with the layout of the floors.
+
+| set | lanes (t, z, y, x) | A | B | C | C against A |
+|---|---|---|---|---|---|
+| organoid, level 0, channel 0 | 5, 76, 389, 610 | 32,907,532 | 32,897,031 | 32,089,005 | 818,527 under |
+| sdss_cube | 10, 1, 800, 800 | 3,892,206 | 3,893,424 | 3,813,369 | 78,837 under |
+| ccd_light | 2, 1, 4109, 4096 | 26,086,094 | 26,085,688 | 25,783,747 | 302,347 under |
+| hst_acs | 8, 1, 4144, 2068 | 57,815,614 | 57,816,863 | 50,479,387 | 7,336,227 under |
+| ct_torso | 1, 107, 512, 512 | 14,089,211 | 14,086,426 | 15,771,140 | 1,681,929 over |
+| keck_lris | 4, 1, 2248, 2048 | 22,362,826 | 22,361,163 | 23,035,088 | 672,262 over |
+| jwst_nircam | 12, 1, 2048, 2048 | 49,971,186 | 49,972,843 | 70,477,304 | 20,506,118 over |
+
+A and B differ by 10,501 bytes at most. One model for all bands thus costs nothing. The lift on t and z holds the whole gap, and its sign depends on the set.
+
+The 8 HST frames are separate exposures. The lift on t then mixes frames that share little, and C is 7,336,227 bytes under A. The JWST ramp reads the same pixels 12 times. Its lift on t takes most of each read away, and C is 20,506,118 bytes over A. The CT slices are near neighbors on z, and C is over there too.
+
+No fixed choice of the axes is right for every set. An encoder can code a crystal both ways and keep the smaller, as the flat code keeps the smaller of two. That choice reads the file alone and sets no constant. On these 7 sets it gains 8,535,938 bytes, and it costs nothing where the lift wins. Status: measured. arto does not make this choice yet, and the head holds no word for it.
