@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // latex_symbols.h: the math symbols of the LaTeX2e reference manual, each with its character and its class. Also the
 // math alphabets of Unicode, each with the first character of its Latin, Greek and digit runs (latex_symbols.c)
 #ifndef CLI_LATEX_SYMBOLS_H

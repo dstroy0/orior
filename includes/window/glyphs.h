@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // glyphs.h: the text of the window. Its faces come through the tree's own TrueType reader from the files of the
 // caller's system. They are the code face in its four styles, the sans of the interface and the reading serif. A glyph
 // draws once at a pixel size, and a cache of coverage masks keeps it by face, glyph and size. Also the width of a text

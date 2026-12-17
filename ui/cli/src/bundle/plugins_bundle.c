@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // plugins_bundle.c: the program that builds into the command line what comes with orior. That is first the plugins:
 // each folder under ui/plugins that holds a plugin.json by the folder's name. The program writes them as
 // plugins_bundled.c, with the table g_cli_bundled of each one's id and bytes. It reads a coded plugin's code as the
@@ -589,7 +589,8 @@ int program_main(int count, char **words)
     // the plugins found, which the program keeps for its run
     CliBundleFound found = {NULL, 0ULL, 0u};
     static const char s_head[] =
-        "// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational\n"
+        "// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR "
+        "LicenseRef-Educational\n"
         "// plugins_bundled.c: the plugins that come with orior, each one's id and the bytes of its "
         "plugin.json, and the bytes\n// of toolchains.json, commands.json and scripts/host.js, written by "
         "bundle/plugins_bundle.c as the program is built\n"

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // preview.h: the live preview of the displayed view, as the window draws it beside the text or alone over it. It holds
 // the type of preview that a file's path has, and the mode, chosen once for every file and saved. Also the view that
 // the preview is bound to. Then the step that sets the view's text out again as it changes, at max once a look. A

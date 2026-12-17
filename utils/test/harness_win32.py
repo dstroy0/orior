@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 """The Windows calls that the harness's window commands make, through ctypes alone. They read the processes that run,
 and each one's program, memory and job. They find a process's main window and its place, and move it to a display.
 They write a picture of the screen as PNG. Every call here answers on Windows only; the window commands say so

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // view_cursors.c: the cursors that a view holds beside its own, as VS Code's editor holds them. Add Cursor Above and
 // Add Cursor Below add a cursor a line up or down from each cursor. Add Next Occurrence adds the next place of the
 // selection's text as a selection, and Select All Occurrences selects every place of it.

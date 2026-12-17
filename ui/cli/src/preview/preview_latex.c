@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // preview_latex.c: a LaTeX text as the preview's items, set as LaTeX sets an article on its pages. The text's own
 // macros expand first. Then a walk of the expanded text reads its commands and environments, and puts each character
 // into a word of the open paragraph. A paragraph's lines break as TeX breaks them, by the least sum of demerits over

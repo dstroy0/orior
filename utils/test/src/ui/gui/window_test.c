@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // window_test.c: the window's check on a tree of its own. The check starts the window as the view starts it. It drives
 // the window as the command line and the system drive it. It opens files and sends commands through the interface. It
 // gives keys and text as the system passes them.

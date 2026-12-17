@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // job_runs.h: the Run pane as the CLI carries it. It lists the tree's jobs by their group, with each group open or
 // closed. It lists only those whose id, title or about contain the typed filter. Under the chosen job go its file and
 // about, a field for each param, and the choices of the focused param under it. Then a row for each run of the job, and

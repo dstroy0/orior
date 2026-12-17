@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // font_inverse.c: the inverse-mapped matrix rasterizer of the fonts (font_inverse.h). Each pixel goes back through the
 // inverse of each curve's matrix. The draw then measures the curve itself at that point, in the curve's own units.
 //

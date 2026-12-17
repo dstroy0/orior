@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #
 # pen_trace: glyphs for a font from the print of a page. The capture cuts the em box of each glyph from a PDF or an
 # image. The fit brings the pieces of a seed onto the printed centerlines and takes their widths. The trace gives

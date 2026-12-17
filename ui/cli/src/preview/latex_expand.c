@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // latex_expand.c: a LaTeX text with its own macros expanded, before the layout reads it. A first walk reads each
 // definition of the text into a table, sorted once by name. The later of two definitions of a name wins. A second walk
 // writes the text with each use of a macro in its place, its arguments in the places of its parameters.

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // bookmarks.h: the tree's bookmarked lines, a list in order, each a file's path under the tree and its line from 0.
 // Ctrl+F11 turns the bookmark of the cursor's line, and Ctrl+Shift+F11 lists them. The table is the process's own, at
 // a fixed bound, and it holds the bookmarks of one tree. Each change goes into orior's folder under the tree's key as a

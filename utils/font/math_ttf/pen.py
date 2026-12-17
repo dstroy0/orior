@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 """pen.py: the strokes of a glyph made into closed contours. A stroke is a path of lines and cubic curves in font
 units with y up. A nib moves along it. The nib is broad: its width across the path is `thick` where the path goes
 straight up or down, and `thin` where it goes straight across, with the share between them by the sine of the path's
