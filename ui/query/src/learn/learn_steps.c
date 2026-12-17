@@ -91,7 +91,7 @@ EMBED_INLINE int query_learn_clock(const LearnStepsCtx *args)
     return (int)code;
 }
 
-// a live pass: discover, turns, registers, costs, stale or late, or a discover seeded from a listing
+// a live pass: discover, turns, registers, costs, stale, late or branch, or a discover seeded from a listing
 EMBED_INLINE int query_learn_pass(const LearnStepsCtx *args)
 {
     QueryContext *context = args->context;
@@ -122,11 +122,13 @@ EMBED_INLINE int query_learn_pass(const LearnStepsCtx *args)
     mmgr_line_finish(&step_line);
     EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_words,
                .word_text = step_word);
-    // the stale and late passes take the schema's ruleset, whose fixed registers fill the forms of the part's ruleset
+    // the stale, late and branch passes take the schema's ruleset, whose fixed registers fill the forms of the part's
+    // ruleset
     static char s_schema[QUERY_PATH_MAX_LEN];
     if ((args->step->type == QUERY_LEARN_PASS) &&
         (cellul.eq(&(CatenaFinitaCfg){.src = args->step->word_text, .other = "stale", .cap = CLI_POOL_BYTES}) ||
-         cellul.eq(&(CatenaFinitaCfg){.src = args->step->word_text, .other = "late", .cap = CLI_POOL_BYTES})))
+         cellul.eq(&(CatenaFinitaCfg){.src = args->step->word_text, .other = "late", .cap = CLI_POOL_BYTES}) ||
+         cellul.eq(&(CatenaFinitaCfg){.src = args->step->word_text, .other = "branch", .cap = CLI_POOL_BYTES})))
     {
         EMBED_CALL(query_context_under_internal.at, QueryContextUnderCtx, .context_read = context,
                    .under = QUERY_TABLE "/sass.krs", .path_out = s_schema);

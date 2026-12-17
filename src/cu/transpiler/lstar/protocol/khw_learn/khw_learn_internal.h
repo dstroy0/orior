@@ -456,4 +456,10 @@ int khw_stale_run(const char *ksc_path, const char *krs_path, const char *schema
 // the exit code of the program
 int khw_late_run(const char *ksc_path, const char *krs_path, const char *schema_path);
 
+// The branch pass (learn branch). A whole code sets a register, branches with no guard, and sets it again at the place
+// after the branch. The branch word is the self branch of the `measuring_stick` with its distance set. A distance of 0
+// runs the second set, and a distance over that place skips it. The texts come as for khw_late_run, and each row goes
+// in the .ksc at `ksc_path`: `run answers <taken> branch <distance> <reads>`. The result is the exit code of the program
+int khw_branch_run(const char *ksc_path, const char *krs_path, const char *schema_path);
+
 #endif
