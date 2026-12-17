@@ -5,6 +5,8 @@
 #include "../../../../../includes/platform/platform_device.h"
 #include "tower_internal.h"
 
+static_assert(sizeof(size_t) == sizeof(unsigned long long), "tower_reserve_bytes gives a count of lanes to a size_t");
+
 static int tower_reserve(size_t lanes, EngineError *error)
 {
     TowerResident *const resident = &g_tower_resident;

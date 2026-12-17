@@ -254,7 +254,7 @@ the history deliberately.
 
 - **Signum:** the host BLAKE3 of the part's name, a zero byte, then the effective .cfg.
 - **Declaration:** what the part holds on the device for its largest sample (`run_job_lattice_bytes`). The lattice
-  in 16-bit lanes, rounded to the 2 MiB page, for every part but iapx-prove, which holds none of its own. And, for
+  in 16-bit lanes, for every part but iapx-prove, which holds none of its own. And, for
   every part that lifts or lowers a lattice (all but schedule and fingerprint), the tower's pool
   (`tower_reserve_bytes`: the coefficients and scratch as ints, 8 bytes a voxel), retained for the largest lattice.
   The crystal's code runs on the host and takes no device memory. The seal's passing buffers are left to the retained
