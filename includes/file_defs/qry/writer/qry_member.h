@@ -258,6 +258,10 @@ extern "C"
     // The result is the time of the record, or 0 where the path is outside the top or the record did not go in
     unsigned long long qry_member_let_go(const char *path);
 
+    // Whether the run holds a record of the file at `path`: a whole write, a stream, an addition or a let-go. The
+    // result is 1, or 0 where the run holds none, where there is no run, or where the path is outside the top
+    int qry_member_file_held(const char *path);
+
     // The `size` bytes at `bytes`, written as the file at `path`. In a run, the call appends them as qry_member_filed
     // does. With no run, the call writes the file whole on the disk where it lies. The result is the time of the write,
     // or 0 where the bytes did not go in

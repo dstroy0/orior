@@ -875,6 +875,19 @@ unsigned long long qry_member_let_go(const char *path)
                : 0ULL;
 }
 
+int qry_member_file_held(const char *path)
+{
+    char name[QRY_NAME_MAX_LEN + 1u];
+    if ((qry_member_run() == NULL) || !qry_member_file_name(path, name, sizeof(name)))
+    {
+        return 0;
+    }
+    QryMemberLatest latest;
+    qry_member_file_latest(
+        name, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR), &latest);
+    return (latest.whole != NULL) || latest.additions || latest.let_go;
+}
+
 int qry_member_file_stream(const char *path, char *whole, size_t room)
 {
     if (qry_member_run() == NULL)

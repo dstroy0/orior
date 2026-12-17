@@ -125,24 +125,13 @@ static unsigned long long filed_given(const char *path, const void *bytes, unsig
 // whether a program of the run filed the file that the writer leaves
 static int s_filed_by_program;
 
-static int file_name_given(const char *path, char *name, size_t room)
+static int held_given(const char *path)
 {
     if (!s_stand)
     {
-        return qry_member_file_name(path, name, room);
+        return qry_member_file_held(path);
     }
-    called("named");
-    name[0] = '\0';
-    return 1;
-}
-
-static int latest_given(const char *name, const QryRecord **record, unsigned long long *place)
-{
-    if (!s_stand)
-    {
-        return qry_member_latest(name, record, place);
-    }
-    called("latest");
+    called("held");
     return s_filed_by_program;
 }
 
@@ -225,8 +214,7 @@ static const QueryMillisecondsNs s_test_pause = {.pause = pause_given};
 #define qry_member_append append_given
 #define qry_member_settled settled_given
 #define qry_member_filed filed_given
-#define qry_member_file_name file_name_given
-#define qry_member_latest latest_given
+#define qry_member_file_held held_given
 #define query_name_internal s_test_environment
 #define query_started_internal s_test_start
 #define query_process_piece_internal s_test_piece
@@ -242,8 +230,7 @@ static const QueryMillisecondsNs s_test_pause = {.pause = pause_given};
 #undef qry_member_append
 #undef qry_member_settled
 #undef qry_member_filed
-#undef qry_member_file_name
-#undef qry_member_latest
+#undef qry_member_file_held
 #undef query_name_internal
 #undef query_started_internal
 #undef query_process_piece_internal
@@ -714,7 +701,7 @@ void test_a_file_left_goes_through_the_run_as_it_is_on_the_disk(void)
     stood_up(1);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.writer_leave, QueryPathBytesSizeCtx, .writer = &s_stood,
                                 .path = path, .err_msg = &s_err));
-    TEST_ASSERT_EQUAL_STRING(" named latest filed written settled", s_calls);
+    TEST_ASSERT_EQUAL_STRING(" held filed written settled", s_calls);
     s_err.at = 0ULL;
     TEST_ASSERT_FALSE(EMBED_CALL(query_path_bytes_size_internal.writer_leave, QueryPathBytesSizeCtx, .writer = &s_stood,
                                  .path = "/no/such/left.txt", .err_msg = &s_err));
@@ -727,7 +714,7 @@ void test_a_file_left_that_a_program_of_the_run_filed_keeps_its_record(void)
     s_filed_by_program = 1;
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.writer_leave, QueryPathBytesSizeCtx, .writer = &s_stood,
                                 .path = "/no/such/engine.tsv", .err_msg = &s_err));
-    TEST_ASSERT_EQUAL_STRING(" named latest", s_calls);
+    TEST_ASSERT_EQUAL_STRING(" held", s_calls);
 }
 
 // a program teed by `name` with the words `program`: whether it ran, its code into `code`

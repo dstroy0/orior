@@ -205,13 +205,12 @@ int query_writer_let_go(const QueryPathBytesSizeCtx *args)
     return 1;
 }
 
-// The file at `path` filed to the run as the run leaves it. A program of the run that filed the file keeps its record,
-// and the call files nothing. Else the call files the file as the tree holds it
+// The file at `path` filed to the run as the run leaves it. Where the run holds a record of the file of any kind
+// (qry_member_file_held), the run keeps its file, and the call files nothing. Else the call files the file as the tree
+// holds it
 int query_writer_leave(const QueryPathBytesSizeCtx *args)
 {
-    char name[QRY_NAME_MAX_LEN + 1u];
-    const QryRecord *record = NULL;
-    if (qry_member_file_name(args->path, name, sizeof(name)) && qry_member_latest(name, &record, NULL))
+    if (qry_member_file_held(args->path))
     {
         return 1;
     }

@@ -171,6 +171,7 @@ int program_main(int count, char **words)
         check_that(!platform_file_size(gone, &gone_size), "placed: the writer places no file that the run let go");
         check_that(file_reads(revived, "disk\nafter\n"),
                    "placed: a file let go, then added to, is the disk's and after");
+        check_that(!qry_member_file_held(added), "placed: with no run, the run holds no file");
         char whole[1400];
         check_that(qry_member_file_stream(added, whole, sizeof(whole)) &&
                        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = whole, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -281,6 +282,12 @@ int program_main(int count, char **words)
                        (qry_member_added(revived, "after\n", 6ULL, QRY_ORDINARY) != 0ULL),
                    "revived: a whole write, the file let go, then an addition, go into the run");
         check_that(file_reads(revived, "disk\nafter\n"), "revived: the file is the disk's, then the addition");
+        // each kind of record holds a file of the run
+        check_that(qry_member_file_held(replaced), "held: the run holds a file of a whole write");
+        check_that(qry_member_file_held(paged), "held: the run holds a file of a stream");
+        check_that(qry_member_file_held(added), "held: the run holds a file of additions alone");
+        check_that(qry_member_file_held(gone), "held: the run holds a file that it lets go");
+        check_that(!qry_member_file_held(missing), "held: the run holds no file that it never took");
     }
     platform_cell_released(bytes, platform_place_g_program_owner);
     {
