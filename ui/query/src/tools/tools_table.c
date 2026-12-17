@@ -135,11 +135,15 @@ static const char *const s_bus_clock[] = {"src/cu/transpiler/vendor_bin_layouts/
 static const char *const s_bus_clock_headers[] = {"src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding",
                                                   "src/cu/transpiler/lstar/protocol/query", NULL};
 
-static const char *const s_qry_writer[] = {
-    "includes/file_defs/qry/qry_writer.c",         "includes/file_defs/qry/writer/*.c",
-    "includes/platform/windows/windows_qry_run.c", "includes/platform/posix/posix_qry_run.c",
-    "includes/file_defs/qry/qry_read.c",           "includes/file_defs/ksg/ksg_seal.c",
-    "includes/file_defs/ksg/ksg_writing.c",        NULL};
+static const char *const s_qry_writer[] = {"includes/file_defs/qry/qry_writer.c",
+                                           "includes/file_defs/qry/qry_writer_files.c",
+                                           "includes/file_defs/qry/writer/*.c",
+                                           "includes/platform/windows/windows_qry_run.c",
+                                           "includes/platform/posix/posix_qry_run.c",
+                                           "includes/file_defs/qry/qry_read.c",
+                                           "includes/file_defs/ksg/ksg_seal.c",
+                                           "includes/file_defs/ksg/ksg_writing.c",
+                                           NULL};
 
 static const char *const s_protocol[] = {"src/cu/transpiler/lstar/protocol", NULL};
 

@@ -3415,3 +3415,6 @@ number	source
 0x0d59	utils/test/src/ui/gui/preview_game_test.c
 0x0d5a	utils/test/ui/cli/src/command_line/test_command_line_programs/test_command_line_programs.c
 0x0d5b	utils/test/ui/cli/src/command_line/test_command_line_programs/unity_runner.c
+0x0d5c	includes/file_defs/qry/qry_writer_files.c
+0x0d5d	utils/test/includes/file_defs/qry/test_qry_writer_files/test_qry_writer_files.c
+0x0d5e	utils/test/includes/file_defs/qry/test_qry_writer_files/unity_runner.c

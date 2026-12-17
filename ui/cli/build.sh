@@ -175,7 +175,8 @@ SOURCES+=("$TOP/ui/gui/src/input_event.c")
 for source in "$TOP/includes/file_defs/qry/writer"/*.c; do
     [[ -f "$source" ]] && SOURCES+=("$source")
 done
-SOURCES+=("$TOP/includes/file_defs/qry/qry_read.c" "$TOP/includes/formats/cfg_json/cfg_json.c"
+SOURCES+=("$TOP/includes/file_defs/qry/qry_read.c" "$TOP/includes/file_defs/qry/qry_writer_files.c"
+          "$TOP/includes/formats/cfg_json/cfg_json.c"
           "$TOP/includes/parsers/line_read.c" "$TOP/includes/file_defs/ksg/ksg_seal.c"
           "$TOP/includes/file_defs/ksg/ksg_writing.c")
 # the codecs of the remote link: BLAKE3 names each payload, and zstd packs it and reads it back

@@ -168,4 +168,12 @@ unsigned long long qry_writer_input_read(unsigned char *bytes, unsigned long lon
 int qry_writer_stream_put(const char *qry, const char *name, unsigned int name_length, const unsigned char *bytes,
                           unsigned long long size);
 
+// Each file that the run holds, in its place under the top of the tree: 1, or 0 where one did not go. A file is its
+// latest whole write, and the call reads the schedule from its end back to find it. That write is a record of the
+// name, or one that names a stream of the .qry at `qry_path` (QRY_HANDED). The additions after that write follow it
+// (QRY_ADDED), and a file with additions alone is the disk's file, then its additions. A let-go in place of the latest
+// whole write (QRY_LET_GO) ends what the run holds before it. The file is then the disk's file and the additions after
+// the let-go (qry_writer_files.c)
+int qry_writer_files_placed(QryShared *shared, const char *qry_path);
+
 #endif
