@@ -5,6 +5,7 @@
 #include "../../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "cubin_safe_internal.h"
+#include "endian/endian.h"
 
 // the register that the operand whose run starts at `run_first` names, read from its whole fixed eight-bit field. It
 // is the number in the field that holds the bit. It is RZ where the run lies in none of them, and then has no bound
@@ -79,16 +80,6 @@ static const SassForm *cubin_key_form(const SassMachine *machine, unsigned long 
     return NULL;
 }
 
-static unsigned long long cubin_word(const unsigned char *bytes)
-{
-    unsigned long long value = 0ULL;
-    for (unsigned int byte = 0u; byte < 8u; byte += 1u)
-    {
-        value |= (unsigned long long)bytes[byte] << (8u * byte);
-    }
-    return value;
-}
-
 // 1 where `machine` has a form under the operation key of `low` and none of its forms there transfers control or
 // waits
 static int cubin_key_straight(const SassMachine *machine, unsigned long long low)
@@ -156,8 +147,10 @@ unsigned int cubin_safe(const SassMachine *machine, const unsigned char *code, u
     for (unsigned long long place = 0ULL; place < code_size; place += 16ULL)
     {
         *at = place;
-        const unsigned long long low = cubin_word(&code[place]);
-        const unsigned long long high = cubin_word(&code[place + 8u]);
+        const unsigned long long low =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &code[place], .width = MMGR_ENDIAN_64);
+        const unsigned long long high =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &code[place + 8u], .width = MMGR_ENDIAN_64);
         const unsigned long long stall = (high >> CUBIN_STALL_SHIFT) & 0xfULL;
         // the verdict of the vendor, where the gate has one (a launch, never a dry read). The gate blocks an encoding
         // that its reader called illegal from the part, whatever our own gate reads it as

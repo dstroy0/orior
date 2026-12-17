@@ -5,6 +5,7 @@
 // the size, the max bytes of a leaf and the top node
 #include "../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "endian/endian.h"
 #include "ksg.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -24,16 +25,6 @@ static int ksg_joined(const KsgSeal *seal, const unsigned char *left, const unsi
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = both, .src = left, .bytes = KSG_SIGNUM_BYTES);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = both + KSG_SIGNUM_BYTES, .src = right, .bytes = KSG_SIGNUM_BYTES);
     return ksg_signed(seal->node_key, both, sizeof(both), out);
-}
-
-// `value` as eight bytes, low byte first, at `out`
-static void ksg_word(unsigned long long value, unsigned char *out)
-{
-    for (unsigned int at = 0u; at < 8u; at += 1u)
-    {
-        // a word shifted down to its low byte retains only that byte
-        out[at] = (unsigned char)(value >> (8u * at));
-    }
 }
 
 // the line carried sealed as a leaf, passed on and joined with those before it, the line emptied: 1, or 0 where it
@@ -109,16 +100,17 @@ int ksg_seal_ended(KsgSeal *seal, unsigned char *root, unsigned char *trailer)
         }
     }
     unsigned char rooted[16u + KSG_SIGNUM_BYTES];
-    ksg_word(seal->size, rooted);
-    ksg_word(KSG_LINE_MAX, rooted + 8u);
+    (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = rooted, .val = seal->size, .width = MMGR_ENDIAN_64);
+    (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = rooted + 8u, .val = KSG_LINE_MAX, .width = MMGR_ENDIAN_64);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rooted + 16u, .src = top, .bytes = KSG_SIGNUM_BYTES);
     if (!ksg_signed(seal->file_key, rooted, sizeof(rooted), root))
     {
         return 0;
     }
-    ksg_word(seal->size, trailer);
-    ksg_word(KSG_LINE_MAX, trailer + 8u);
-    ksg_word(seal->leaves, trailer + 16u);
+    (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = trailer, .val = seal->size, .width = MMGR_ENDIAN_64);
+    (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = trailer + 8u, .val = KSG_LINE_MAX, .width = MMGR_ENDIAN_64);
+    (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = trailer + 16u, .val = seal->leaves,
+                     .width = MMGR_ENDIAN_64);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = trailer + 24u, .src = root, .bytes = KSG_SIGNUM_BYTES);
     return 1;
 }
@@ -163,9 +155,6 @@ void ksg_head(unsigned char *head)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = head, .src = KREP_MAGIC, .bytes = 8u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = head + 8u, .src = KSG_TYPE, .bytes = 4u);
-    for (unsigned int at = 0u; at < 4u; at += 1u)
-    {
-        // the version is one 32-bit limb, low byte first, each byte shifted down to its own
-        head[12u + at] = (unsigned char)(KREP_VERSION >> (8u * at));
-    }
+    // the version is one 32-bit limb, low byte first
+    (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = head + 12u, .val = KREP_VERSION, .width = MMGR_ENDIAN_32);
 }

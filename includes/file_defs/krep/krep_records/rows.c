@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// rows.c: the rows and the texts. It holds a number's halves, and the read, the measure, the put and the add of a
-// number. It holds the hash, a row passed to the run with its who, and the row of a record and of a text. For the
-// texts it begins the written texts, and it finds, takes and copies a text by its span
+// rows.c: the rows and the texts. It holds the read, the measure, the put and the add of a number. It holds the hash, a
+// row passed to the run with its who, and the row of a record and of a text. For the texts it begins the written texts,
+// and it finds, takes and copies a text by its span
 #include "../../../parsers/who.h"
 #include "../../../platform/platform.h"
 #include "krep_records_internal.h"
@@ -11,22 +11,6 @@
 // the texts of the written spans that one read takes, and the bytes of a written text that one compare reads
 #define KREP_SPANS_READ 64u
 #define KREP_COMPARED_BYTES 4096u
-
-// the 32-bit word of the four little-endian bytes at `bytes`, the head's version
-unsigned int krep_half_of(const unsigned char *bytes)
-{
-    return (unsigned int)bytes[0] | ((unsigned int)bytes[1] << 8u) | ((unsigned int)bytes[2] << 16u) |
-           ((unsigned int)bytes[3] << 24u);
-}
-
-// `half` as four little-endian bytes into `bytes`, the head's version
-void krep_half_put(unsigned char *bytes, unsigned int half)
-{
-    for (unsigned int at = 0u; at < 4u; at += 1u)
-    {
-        bytes[at] = (unsigned char)(half >> (8u * at));
-    }
-}
 
 // the number at `*at` of the `size` bytes at `bytes` into `value`, `*at` moved past it: 1, or 0 where it runs past
 // the end or past ten bytes. Each byte is a step of the number, seven bits of it
@@ -47,11 +31,12 @@ int krep_number_read(const unsigned char *bytes, unsigned long long size, unsign
     return 0;
 }
 
-// the bytes that `value` takes, seven bits a byte
+// the bytes that `value` takes, seven bits a byte. The loop tests the count before the shift. A value of 2^63 or more
+// reaches 10 bytes, and a shift of 70 bits is past the 64 of the word
 unsigned int krep_number_bytes(unsigned long long value)
 {
     unsigned int taken = 1u;
-    while ((value >> (7u * taken)) != 0ULL && (taken < KREP_NUMBER_MAX))
+    while ((taken < KREP_NUMBER_MAX) && ((value >> (7u * taken)) != 0ULL))
     {
         taken += 1u;
     }

@@ -5,6 +5,7 @@
 #include "../../../../engine/engine_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "cubin_run_internal.h"
+#include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_linea.h"
 
@@ -14,25 +15,6 @@ typedef struct
     const char *part;
     const char *cause;
 } CubinRunCauseName;
-
-// one word of an instruction in `code` at `byte`, read and written back
-static unsigned long long cubin_run_word(const unsigned char *code, unsigned int byte)
-{
-    unsigned long long value = 0ULL;
-    for (unsigned int at = 0u; at < 8u; at += 1u)
-    {
-        value |= (unsigned long long)code[byte + at] << (8u * at);
-    }
-    return value;
-}
-
-static void cubin_run_word_set(unsigned char *code, unsigned int byte, unsigned long long value)
-{
-    for (unsigned int at = 0u; at < 8u; at += 1u)
-    {
-        code[byte + at] = (unsigned char)((value >> (8u * at)) & 0xffULL);
-    }
-}
 
 // the bits `first` to `last` of the instruction `low` and `high` make set to `value`
 static void cubin_run_bits_set(unsigned long long *low, unsigned long long *high, unsigned int first, unsigned int last,
@@ -64,8 +46,10 @@ static void cubin_run_safe_word(unsigned char *code, unsigned long long code_siz
     const unsigned int places = (unsigned int)(code_size / 16ULL);
     for (unsigned int place = 0u; place < places; place += 1u)
     {
-        unsigned long long low = cubin_run_word(code, place * 16u);
-        unsigned long long high = cubin_run_word(code, (place * 16u) + 8u);
+        unsigned long long low =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = code + place * 16u, .width = MMGR_ENDIAN_64);
+        unsigned long long high =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = code + (place * 16u) + 8u, .width = MMGR_ENDIAN_64);
         cubin_run_bits_set(&low, &high, SASS_WAIT_FIRST, SASS_WAIT_FIRST + 5u, SASS_WAIT_EVERY);
         if (place == probe_place)
         {
@@ -80,8 +64,10 @@ static void cubin_run_safe_word(unsigned char *code, unsigned long long code_siz
             cubin_run_bits_set(&low, &high, SASS_STALL_FIRST, SASS_STALL_FIRST + 3u,
                                cubin_safe_stall_longest(low, high));
         }
-        cubin_run_word_set(code, place * 16u, low);
-        cubin_run_word_set(code, (place * 16u) + 8u, high);
+        (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = code + place * 16u, .val = low,
+                         .width = MMGR_ENDIAN_64);
+        (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = code + (place * 16u) + 8u, .val = high,
+                         .width = MMGR_ENDIAN_64);
     }
 }
 
@@ -283,8 +269,13 @@ void cubin_run_refusal_written(VerbaLinea *answers, int panicked, const char *co
     cubin_run_account_given(answers, call, panicked);
     // the probe instruction as the gate read it, the safety word positioned on, where the code contains a probe
     const int placed = (((unsigned long long)probe_place * 16ULL) + 16ULL) <= code_size;
-    const unsigned long long low = placed ? cubin_run_word(s_code, probe_place * 16u) : 0ULL;
-    const unsigned long long high = placed ? cubin_run_word(s_code, (probe_place * 16u) + 8u) : 0ULL;
+    const unsigned long long low =
+        placed ? EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = s_code + probe_place * 16u, .width = MMGR_ENDIAN_64)
+               : 0ULL;
+    const unsigned long long high = placed
+                                        ? EMBED_CALL(parva_extremitas.rd, EndianCfg,
+                                                     .src = s_code + (probe_place * 16u) + 8u, .width = MMGR_ENDIAN_64)
+                                        : 0ULL;
     mmgr_line_put(call, "gate: the code read ");
     mmgr_line_put(call, cubin_safe_name(verdict));
     if (verdict != CUBIN_SAFE)

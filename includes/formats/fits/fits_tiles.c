@@ -221,14 +221,10 @@ static unsigned int fits_descriptor(const FitsTiling *tiling, const FitsColumn *
 {
     const unsigned char *const at = table + (row * tiling->row_bytes) + column->at;
     const unsigned int width = column->descriptor;
-    unsigned long long words[2] = {0ULL, 0ULL};
-    for (unsigned int word = 0u; word < 2u; word += 1u)
-    {
-        for (unsigned int byte = 0u; byte < width; byte += 1u)
-        {
-            words[word] = (words[word] << 8u) | (unsigned long long)at[(word * width) + byte];
-        }
-    }
+    // a descriptor's two words are big-endian, of 4 bytes for P and 8 for Q (fits.c)
+    const unsigned long long words[2] = {
+        EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = at, .width = (mmgr_endian_width)width),
+        EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = at + width, .width = (mmgr_endian_width)width)};
     // a 32-bit descriptor is a signed integer, and one below zero is broken
     const unsigned long long top = (width == 4u) ? 0x80000000ULL : 0x8000000000000000ULL;
     if (((words[0] & top) != 0ULL) || ((words[1] & top) != 0ULL))
@@ -296,11 +292,9 @@ static void fits_element_put(unsigned char *image, unsigned long long offset, un
                              unsigned int flip, long long value)
 {
     unsigned char *const element = image + (offset * element_bytes);
-    const unsigned long long word = (unsigned long long)value;
-    for (unsigned int byte = 0u; byte < element_bytes; byte += 1u)
-    {
-        element[byte] = (unsigned char)((word >> (8u * byte)) & 0xFFULL);
-    }
+    // ZBITPIX holds an element to 1, 2, 4 or 8 bytes (fits.c)
+    (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = element, .val = (unsigned long long)value,
+                     .width = (mmgr_endian_width)element_bytes);
     element[element_bytes - 1u] = (unsigned char)(element[element_bytes - 1u] ^ flip);
 }
 
@@ -311,11 +305,8 @@ static unsigned int fits_element_got(const unsigned char *pixels, unsigned long 
                                      unsigned int element_bytes, unsigned int flip, int *value)
 {
     const unsigned char *const element = pixels + (offset * element_bytes);
-    unsigned long long word = 0ULL;
-    for (unsigned int byte = element_bytes; byte > 0u; byte -= 1u)
-    {
-        word = (word << 8u) | (unsigned long long)element[byte - 1u];
-    }
+    unsigned long long word =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = element, .width = (mmgr_endian_width)element_bytes);
     word ^= (unsigned long long)flip << (8u * (element_bytes - 1u));
     const unsigned int bits = 8u * ((element_bytes < 4u) ? element_bytes : 4u);
     const unsigned long long top = (element_bytes == 1u) ? 0ULL : (1ULL << (bits - 1u));
@@ -347,11 +338,9 @@ static unsigned int fits_tile_words(const FitsTiling *tiling, const unsigned cha
     }
     for (unsigned long long pixel = 0ULL; pixel < count; pixel += 1ULL)
     {
-        unsigned long long word = 0ULL;
-        for (unsigned int byte = 0u; byte < element_bytes; byte += 1u)
-        {
-            word = (word << 8u) | (unsigned long long)words[(pixel * element_bytes) + byte];
-        }
+        const unsigned long long word =
+            EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = words + (pixel * element_bytes),
+                       .width = (mmgr_endian_width)element_bytes);
         fits_element_put(image, offsets[pixel], element_bytes, flip, (long long)word);
     }
     return 1u;
@@ -372,10 +361,11 @@ static long long fits_tile_raw(const FitsTiling *tiling, const unsigned char *pi
     {
         const unsigned char *const element = pixels + (offsets[pixel] * element_bytes);
         unsigned char *const word = out + (pixel * element_bytes);
-        for (unsigned int byte = 0u; byte < element_bytes; byte += 1u)
-        {
-            word[element_bytes - 1u - byte] = element[byte];
-        }
+        // the image's little-endian element, written back big-endian
+        (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = word,
+                         .val = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = element,
+                                           .width = (mmgr_endian_width)element_bytes),
+                         .width = (mmgr_endian_width)element_bytes);
         word[0] = (unsigned char)(word[0] ^ flip);
     }
     return (long long)(count * element_bytes);
@@ -524,7 +514,8 @@ static void fits_list_in(const unsigned char *bytes, unsigned long long words, s
 {
     for (unsigned long long word = 0ULL; word < words; word += 1ULL)
     {
-        const unsigned int value = ((unsigned int)bytes[2ULL * word] << 8u) | (unsigned int)bytes[(2ULL * word) + 1ULL];
+        const unsigned int value = (unsigned int)EMBED_CALL(magna_extremitas.rd, EndianCfg,
+                                                            .src = bytes + (2ULL * word), .width = MMGR_ENDIAN_16);
         list[word] = (short)((value >= 0x8000u) ? ((int)value - 0x10000) : (int)value);
     }
 }
@@ -533,9 +524,8 @@ static void fits_list_out(const short *list, unsigned long long words, unsigned 
 {
     for (unsigned long long word = 0ULL; word < words; word += 1ULL)
     {
-        const unsigned int value = (unsigned int)list[word] & 0xFFFFu;
-        bytes[2ULL * word] = (unsigned char)(value >> 8u);
-        bytes[(2ULL * word) + 1ULL] = (unsigned char)(value & 0xFFu);
+        (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = bytes + (2ULL * word),
+                         .val = (unsigned long long)((unsigned int)list[word] & 0xFFFFu), .width = MMGR_ENDIAN_16);
     }
 }
 
@@ -651,11 +641,8 @@ static unsigned int fits_tile_decoded(const FitsTiling *tiling, const FitsCards 
         const long long most = (1LL << (bits - 1u)) - 1LL;
         for (unsigned long long pixel = 0ULL; pixel < count; pixel += 1ULL)
         {
-            unsigned long long word = 0ULL;
-            for (unsigned long long byte = 0ULL; byte < width; byte += 1ULL)
-            {
-                word = (word << 8u) | (unsigned long long)words[(pixel * width) + byte];
-            }
+            const unsigned long long word = EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = words + (pixel * width),
+                                                       .width = (mmgr_endian_width)width);
             const unsigned long long top = 1ULL << ((8ULL * width) - 1ULL);
             const unsigned long long span = (width == 8ULL) ? 0ULL : (1ULL << (8ULL * width));
             const long long value =

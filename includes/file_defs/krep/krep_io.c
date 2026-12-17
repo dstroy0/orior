@@ -6,14 +6,6 @@
 #include "memoria_operor/memoria_operor.h"
 #include "../../../src/cu/engine/analysis/compression/kcr_codec.h"
 
-static int krep_host_little(void)
-{
-    const unsigned int probe = 1u;
-    unsigned char first = 0u;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &first, .src = &probe, .bytes = 1u);
-    return (first == 1u) ? 1 : 0;
-}
-
 int krep_bytes_write(VerbaLinea *line, const void *bytes, size_t count)
 {
     return (mmgr_line_put_n(line, (const char *)bytes, count) == count) ? 1 : 0;
@@ -30,19 +22,18 @@ int krep_bytes_read(KrepFileRead *read, void *to, size_t count)
     return 1;
 }
 
+// A k-file holds its words and limbs low byte first. A little-endian host holds them so in memory, and it writes or
+// reads them all in one copy. A big-endian host puts each through MMgr endian
 int krep_words_write(VerbaLinea *line, const unsigned long long *words, size_t count)
 {
-    if (krep_host_little() != 0)
+    if (EMBED_BIG_ENDIAN == 0)
     {
         return krep_bytes_write(line, words, count * sizeof(unsigned long long));
     }
     for (size_t at = 0u; at < count; at += 1u)
     {
-        unsigned char bytes[8];
-        for (unsigned int place = 0u; place < 8u; place += 1u)
-        {
-            bytes[place] = (unsigned char)((words[at] >> (8u * place)) & 0xFFULL);
-        }
+        uint8_t bytes[8];
+        (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = bytes, .val = words[at], .width = MMGR_ENDIAN_64);
         if (krep_bytes_write(line, bytes, 8u) == 0)
         {
             return 0;
@@ -53,39 +44,32 @@ int krep_words_write(VerbaLinea *line, const unsigned long long *words, size_t c
 
 int krep_words_read(KrepFileRead *read, unsigned long long *words, size_t count)
 {
-    if (krep_host_little() != 0)
+    if (EMBED_BIG_ENDIAN == 0)
     {
         return krep_bytes_read(read, words, count * sizeof(unsigned long long));
     }
     for (size_t word = 0u; word < count; word += 1u)
     {
-        unsigned char bytes[8];
+        uint8_t bytes[8];
         if (krep_bytes_read(read, bytes, 8u) == 0)
         {
             return 0;
         }
-        words[word] = 0ULL;
-        for (unsigned int place = 0u; place < 8u; place += 1u)
-        {
-            words[word] |= (unsigned long long)bytes[place] << (8u * place);
-        }
+        words[word] = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = bytes, .width = MMGR_ENDIAN_64);
     }
     return 1;
 }
 
 int krep_limbs_write(VerbaLinea *line, const unsigned int *limbs, size_t count)
 {
-    if (krep_host_little() != 0)
+    if (EMBED_BIG_ENDIAN == 0)
     {
         return krep_bytes_write(line, limbs, count * sizeof(unsigned int));
     }
     for (size_t at = 0u; at < count; at += 1u)
     {
-        unsigned char bytes[4];
-        for (unsigned int place = 0u; place < 4u; place += 1u)
-        {
-            bytes[place] = (unsigned char)((limbs[at] >> (8u * place)) & 0xFFu);
-        }
+        uint8_t bytes[4];
+        (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = bytes, .val = limbs[at], .width = MMGR_ENDIAN_32);
         if (krep_bytes_write(line, bytes, 4u) == 0)
         {
             return 0;
@@ -96,22 +80,19 @@ int krep_limbs_write(VerbaLinea *line, const unsigned int *limbs, size_t count)
 
 int krep_limbs_read(KrepFileRead *read, unsigned int *limbs, size_t count)
 {
-    if (krep_host_little() != 0)
+    if (EMBED_BIG_ENDIAN == 0)
     {
         return krep_bytes_read(read, limbs, count * sizeof(unsigned int));
     }
     for (size_t limb = 0u; limb < count; limb += 1u)
     {
-        unsigned char bytes[4];
+        uint8_t bytes[4];
         if (krep_bytes_read(read, bytes, 4u) == 0)
         {
             return 0;
         }
-        limbs[limb] = 0u;
-        for (unsigned int place = 0u; place < 4u; place += 1u)
-        {
-            limbs[limb] |= (unsigned int)bytes[place] << (8u * place);
-        }
+        // a read of 4 bytes is below 2^32 and fits an unsigned int
+        limbs[limb] = (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = bytes, .width = MMGR_ENDIAN_32);
     }
     return 1;
 }

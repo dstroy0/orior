@@ -5,6 +5,7 @@
 #include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
 #include "unprinted_internal.h"
 
@@ -76,26 +77,6 @@ unsigned long long unprinted_bits_read(unsigned long long low, unsigned long lon
     return value;
 }
 
-// the eight bytes at `bytes` as one word, the lowest first
-static unsigned long long unprinted_word_read(const unsigned char *bytes)
-{
-    unsigned long long word = 0ULL;
-    for (unsigned int at = 0u; at < 8u; at += 1u)
-    {
-        word |= (unsigned long long)bytes[at] << (8u * at);
-    }
-    return word;
-}
-
-static void unprinted_word_write(unsigned char *bytes, unsigned long long word)
-{
-    for (unsigned int at = 0u; at < 8u; at += 1u)
-    {
-        // each byte is the word's next eight bits, which a byte stores
-        bytes[at] = (unsigned char)(word >> (8u * at));
-    }
-}
-
 // `value` written as `bits` binary digits, the highest first, into `text`
 void unprinted_binary(unsigned long long value, unsigned int bits, char *text)
 {
@@ -156,8 +137,10 @@ unsigned int unprinted_find(const unsigned char *code, unsigned int count, unsig
     unsigned int matches = 0u;
     for (unsigned int number = 0u; number < count; number += 1u)
     {
-        const unsigned long long one = unprinted_word_read(&code[16u * number]);
-        const unsigned long long other = unprinted_word_read(&code[(16u * number) + 8u]);
+        const unsigned long long one =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &code[16u * number], .width = MMGR_ENDIAN_64);
+        const unsigned long long other =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &code[(16u * number) + 8u], .width = MMGR_ENDIAN_64);
         if ((one == low) && ((other & UNPRINTED_OPERATION_HIGH) == (high & UNPRINTED_OPERATION_HIGH)))
         {
             if (matches < room)
@@ -175,15 +158,18 @@ unsigned int unprinted_find(const unsigned char *code, unsigned int count, unsig
 void unprinted_place_write(unsigned char *code, unsigned int place, const UnprintedFixed *fixed,
                            unsigned int fixed_count, unsigned int first, unsigned int bits, unsigned long long value)
 {
-    unsigned long long low = unprinted_word_read(&code[16u * place]);
-    unsigned long long high = unprinted_word_read(&code[(16u * place) + 8u]);
+    unsigned long long low =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &code[16u * place], .width = MMGR_ENDIAN_64);
+    unsigned long long high =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &code[(16u * place) + 8u], .width = MMGR_ENDIAN_64);
     for (unsigned int number = 0u; number < fixed_count; number += 1u)
     {
         unprinted_bits_write(&low, &high, fixed[number].first, fixed[number].bits, fixed[number].value);
     }
     unprinted_bits_write(&low, &high, first, bits, value);
-    unprinted_word_write(&code[16u * place], low);
-    unprinted_word_write(&code[(16u * place) + 8u], high);
+    (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = &code[16u * place], .val = low, .width = MMGR_ENDIAN_64);
+    (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = &code[(16u * place) + 8u], .val = high,
+                     .width = MMGR_ENDIAN_64);
 }
 
 // the cubin of `code`, run on the part over the case. The return is 1 with the four words that it answered in

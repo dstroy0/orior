@@ -29,16 +29,6 @@ typedef struct
     long long field_id;
 } ParquetThriftFrame;
 
-unsigned long long parquet_little(const unsigned char *bytes, unsigned int count)
-{
-    unsigned long long value = 0ULL;
-    for (unsigned int byte = 0u; byte < count; byte += 1u)
-    {
-        value |= (unsigned long long)bytes[byte] << (8u * byte);
-    }
-    return value;
-}
-
 unsigned int parquet_byte_read(ParquetCursor *cursor)
 {
     if ((cursor->broken != 0u) || (cursor->position >= cursor->byte_count))

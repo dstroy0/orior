@@ -9,6 +9,7 @@
 
 #include "../../qry/qry.h"
 #include "../krep_head.h"
+#include "endian/endian.h"
 #include "verba_scribo/verba_scribo.h"
 
 // the max bytes a number takes, seven bits a byte
@@ -29,8 +30,6 @@
 // `context` is the caller's
 typedef const QryRecord *(*KrepBaseFound)(const void *context, unsigned long long time);
 
-unsigned int krep_half_of(const unsigned char *bytes);
-void krep_half_put(unsigned char *bytes, unsigned int half);
 int krep_number_read(const unsigned char *bytes, unsigned long long size, unsigned long long *at,
                      unsigned long long *value);
 unsigned int krep_number_bytes(unsigned long long value);

@@ -16,6 +16,7 @@
 // approval succeeded. It is 1 where one failed, and 2 where the words are none of the above
 #include "../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "endian/endian.h"
 #include "ksg_tool.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -95,17 +96,6 @@ int ksg_path_with(const char *path, const char *suffix, char *out)
     size_t at = verba_textus.put(&(VerbaTextusCfg){.out = out, .cap = KSG_PATH_MAX_LEN, .at = 0u, .text = path});
     at = verba_textus.put(&(VerbaTextusCfg){.out = out, .cap = KSG_PATH_MAX_LEN, .at = at, .text = suffix});
     return verba_finis.finish(&(VerbaFinisCfg){.out = out, .cap = KSG_PATH_MAX_LEN, .at = at}) != 0u;
-}
-
-// eight bytes low byte first as a word
-static unsigned long long ksg_word_read(const unsigned char *bytes)
-{
-    unsigned long long word = 0ULL;
-    for (unsigned int at = 0u; at < 8u; at += 1u)
-    {
-        word |= (unsigned long long)bytes[at] << (8u * at);
-    }
-    return word;
 }
 
 // the seal beside `path` opened, its head checked against ksg's and its trailer read into `stored_trailer`: the file,
@@ -258,9 +248,15 @@ static int ksg_checked(const char *path, const KsaApproval *required, unsigned i
     (void)platform_file_close(seal);
     // A file that the call cannot read gives no trailer, and the call compares none. A compare against a trailer that
     // no read wrote would print bytes that no file gave
-    const int size_matches = sealed && (ksg_word_read(trailer) == ksg_word_read(stored_trailer));
-    const int count_matches = sealed && (ksg_word_read(trailer + 16u) == ksg_word_read(stored_trailer + 16u)) &&
-                              (ksg_word_read(stored_trailer + 8u) == KSG_LINE_MAX);
+    const int size_matches =
+        sealed && (EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = trailer, .width = MMGR_ENDIAN_64) ==
+                   EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = stored_trailer, .width = MMGR_ENDIAN_64));
+    const int count_matches =
+        sealed &&
+        (EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = trailer + 16u, .width = MMGR_ENDIAN_64) ==
+         EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = stored_trailer + 16u, .width = MMGR_ENDIAN_64)) &&
+        (EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = stored_trailer + 8u, .width = MMGR_ENDIAN_64) ==
+         KSG_LINE_MAX);
     const int root_matches = sealed && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = trailer + 24u,
                                                    .other = stored_trailer + 24u, .bytes = KSG_SIGNUM_BYTES) == 0);
     const int seal_matches = sealed && (checking.differ == 0ULL) && size_matches && count_matches && root_matches;

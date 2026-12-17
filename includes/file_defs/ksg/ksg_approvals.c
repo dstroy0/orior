@@ -10,6 +10,7 @@
 #if !defined(_WIN32)
 #endif
 #include "../../platform/platform.h"
+#include "endian/endian.h"
 #include "ksg_tool.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -32,26 +33,6 @@ typedef struct
 } KsgList;
 
 static KsgList s_list;
-
-// eight bytes, low byte first, at `out`
-static void ksg_word_put(unsigned long long value, unsigned char *out)
-{
-    for (unsigned int at = 0u; at < 8u; at += 1u)
-    {
-        // a word shifted down to its low byte retains only that byte
-        out[at] = (unsigned char)(value >> (8u * at));
-    }
-}
-
-static unsigned long long ksg_word_got(const unsigned char *bytes)
-{
-    unsigned long long word = 0ULL;
-    for (unsigned int at = 0u; at < 8u; at += 1u)
-    {
-        word |= (unsigned long long)bytes[at] << (8u * at);
-    }
-    return word;
-}
 
 // the k-file head of `type` into `head`
 static void ksg_head_of(const char *type, unsigned char *head)
@@ -223,7 +204,8 @@ static int ksg_list_read(const char *path)
     int whole = (platform_file_read_items(stored_head, 1u, sizeof(stored_head), file) == sizeof(stored_head)) &&
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = stored_head, .other = head, .bytes = sizeof(head)) == 0) &&
                 (platform_file_read_items(word, 1u, sizeof(word), file) == sizeof(word));
-    const unsigned long long count = whole ? ksg_word_got(word) : 0ULL;
+    const unsigned long long count =
+        whole ? EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = word, .width = MMGR_ENDIAN_64) : 0ULL;
     whole = whole && (count <= KSA_APPROVALS_MAX);
     for (unsigned long long at = 0ULL; whole && (at < count); at += 1ULL)
     {
@@ -231,8 +213,10 @@ static int ksg_list_read(const char *path)
         unsigned char sizes[16];
         whole = (platform_file_read_items(approval->tag, 1u, KSA_TAG_BYTES, file) == KSA_TAG_BYTES) &&
                 (platform_file_read_items(sizes, 1u, sizeof(sizes), file) == sizeof(sizes));
-        const unsigned long long key_bytes = whole ? ksg_word_got(sizes) : 0ULL;
-        const unsigned long long signature_bytes = whole ? ksg_word_got(sizes + 8u) : 0ULL;
+        const unsigned long long key_bytes =
+            whole ? EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = sizes, .width = MMGR_ENDIAN_64) : 0ULL;
+        const unsigned long long signature_bytes =
+            whole ? EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = sizes + 8u, .width = MMGR_ENDIAN_64) : 0ULL;
         whole = whole && (key_bytes <= KSA_KEY_MAX) && (signature_bytes <= KSA_SIGNATURE_MAX) &&
                 (platform_file_read_items(approval->key, 1u, (size_t)key_bytes, file) == key_bytes) &&
                 (platform_file_read_items(approval->signature, 1u, (size_t)signature_bytes, file) == signature_bytes);
@@ -258,15 +242,17 @@ static int ksg_list_written(const char *path)
     unsigned long long at = 0ULL;
     ksg_head_of(KSA_TYPE, s_bytes);
     at += KREP_HEAD_BYTES;
-    ksg_word_put(s_list.count, s_bytes + at);
+    (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = s_bytes + at, .val = s_list.count, .width = MMGR_ENDIAN_64);
     at += 8u;
     for (unsigned long long one = 0ULL; one < s_list.count; one += 1ULL)
     {
         const KsaApproval *const approval = &s_list.approval[one];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_bytes + at, .src = approval->tag, .bytes = KSA_TAG_BYTES);
         at += KSA_TAG_BYTES;
-        ksg_word_put(approval->key_bytes, s_bytes + at);
-        ksg_word_put(approval->signature_bytes, s_bytes + at + 8u);
+        (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = s_bytes + at, .val = approval->key_bytes,
+                         .width = MMGR_ENDIAN_64);
+        (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = s_bytes + at + 8u, .val = approval->signature_bytes,
+                         .width = MMGR_ENDIAN_64);
         at += 16u;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_bytes + at, .src = approval->key, .bytes = approval->key_bytes);
         at += approval->key_bytes;
