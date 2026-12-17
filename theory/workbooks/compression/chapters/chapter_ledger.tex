@@ -2499,3 +2499,43 @@ What the losses show:
 \end{itemize}
 
 Status: measured. Each loss is a test of a change to the coder. arto has none of these changes yet.
+
+\section{\texorpdfstring{Mutated parents through arto with ASan and UBSan (R8)}{Mutated parents through arto with ASan and UBSan (R8)}}
+
+\texttt{fuzz\_\allowbreak{}arto.\allowbreak{}py} mutates 36 parent files and puts each mutant through arto built with ASan and UBSan (\texttt{arto\_\allowbreak{}asan.\allowbreak{}sh}). The seeds are 8 TIFF, 8 FITS, 3 DNG, 3 DICOM files, 6 zips of one DICOM series, and 2 each of HDF5, npy, Parquet and PNG that arto refuses. Each seed gives itself and 40 mutants. The mutations:
+
+\begin{itemize}
+\item a cut end;
+\item bits flipped in the first 4,096 bytes, or anywhere;
+\item a field of 1, 2 or 4 bytes set to an edge value;
+\item bytes put in, or taken out;
+\item a run of zeros.
+\end{itemize}
+
+A seed fixes them, and thus each mutant comes back the same.
+
+A mutant ends well in one of two ways. Either arto refuses it with an error, or arto takes it, \texttt{-\allowbreak{}t} passes and \texttt{-\allowbreak{}d} writes the mutant back byte for byte. Of 1,476 runs:
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.7023\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2977\linewidth-2\tabcolsep\relax}}
+\toprule
+end & runs \\
+\midrule
+\endhead
+refused & 1,263 \\
+taken, \texttt{-\allowbreak{}t} passes, back byte for byte & 189 \\
+taken, no bridge for its parent (\texttt{-\allowbreak{}d} says so) & 6 \\
+a zip of one DICOM series: the member comes back byte for byte & 7 \\
+\texttt{-\allowbreak{}d} writes no parent & 11 \\
+a sanitizer report, a signal, or past 120 s & 0 \\
+a parent back with other bytes & 0 \\
+\bottomrule
+\end{longtable}
+}
+
+The 11 runs that write no parent are one DNG seed and 10 of its mutants. The file is raw.pixls.us's \texttt{Blackmagic\_\allowbreak{}-\allowbreak{}\_\allowbreak{}Micro\_\allowbreak{}Cinema\_\allowbreak{}Camera\_\allowbreak{}-\allowbreak{}\_\allowbreak{}12bit\_\allowbreak{}(16:9).\allowbreak{}dng}. arto takes it, its own read back rebuilds the parent, and \texttt{-\allowbreak{}t} passes. Then \texttt{-\allowbreak{}d} refuses, and says that it did not write the parent.
+
+The same bytes under the name \texttt{bm.\allowbreak{}dng} come back byte for byte, and under \texttt{x:y.\allowbreak{}dng} they fail. \texttt{entry\_\allowbreak{}member\_\allowbreak{}name\_\allowbreak{}kept} (\texttt{engine\_\allowbreak{}crystal.\allowbreak{}c}) refuses a member name with a colon in it, which keeps a name from a crystal under its folder on Windows. On Linux a colon is a plain character of a name. The ingest keeps the name, and the bridge refuses to write it. arto thus makes a crystal whose parent \texttt{-\allowbreak{}d} does not give back.
+
+Status: measured. The colon is open: the ingest and the bridge do not agree on which names a parent may have.

@@ -1586,3 +1586,33 @@ What the losses show:
 - The seal takes about an eighth of the samples' bytes wherever the crystal is large: 1,093,680 on 8,388,608 for noise16.
 
 Status: measured. Each loss is a test of a change to the coder. arto has none of these changes yet.
+
+## Mutated parents through arto with ASan and UBSan (R8)
+
+`fuzz_arto.py` mutates 36 parent files and puts each mutant through arto built with ASan and UBSan (`arto_asan.sh`). The seeds are 8 TIFF, 8 FITS, 3 DNG, 3 DICOM files, 6 zips of one DICOM series, and 2 each of HDF5, npy, Parquet and PNG that arto refuses. Each seed gives itself and 40 mutants. The mutations:
+
+- a cut end;
+- bits flipped in the first 4,096 bytes, or anywhere;
+- a field of 1, 2 or 4 bytes set to an edge value;
+- bytes put in, or taken out;
+- a run of zeros.
+
+A seed fixes them, and thus each mutant comes back the same.
+
+A mutant ends well in one of two ways. Either arto refuses it with an error, or arto takes it, `-t` passes and `-d` writes the mutant back byte for byte. Of 1,476 runs:
+
+| end | runs |
+|---|---|
+| refused | 1,263 |
+| taken, `-t` passes, back byte for byte | 189 |
+| taken, no bridge for its parent (`-d` says so) | 6 |
+| a zip of one DICOM series: the member comes back byte for byte | 7 |
+| `-d` writes no parent | 11 |
+| a sanitizer report, a signal, or past 120 s | 0 |
+| a parent back with other bytes | 0 |
+
+The 11 runs that write no parent are one DNG seed and 10 of its mutants. The file is raw.pixls.us's `Blackmagic_-_Micro_Cinema_Camera_-_12bit_(16:9).dng`. arto takes it, its own read back rebuilds the parent, and `-t` passes. Then `-d` refuses, and says that it did not write the parent.
+
+The same bytes under the name `bm.dng` come back byte for byte, and under `x:y.dng` they fail. `entry_member_name_kept` (`engine_crystal.c`) refuses a member name with a colon in it, which keeps a name from a crystal under its folder on Windows. On Linux a colon is a plain character of a name. The ingest keeps the name, and the bridge refuses to write it. arto thus makes a crystal whose parent `-d` does not give back.
+
+Status: measured. The colon is open: the ingest and the bridge do not agree on which names a parent may have.
