@@ -3831,6 +3831,13 @@ The line now carries on past a fault where the carrier ended clean. Each cause t
 \item Two reads, both loads: 32 of 64 stale at each count in both runs, but one. \texttt{LD.\allowbreak{}E} at 1024 links reads 0 of 64 in the first run. The stale block is block 0, but \texttt{LD.\allowbreak{}E} at 512 links reads block 1 in the first run.
 \item \texttt{-\allowbreak{}-\allowbreak{}leave all} writes 52 rows to \texttt{sm\_\allowbreak{}86.\allowbreak{}ksc}.
 \end{itemize}
-\item \textbf{Read.} The delay that the other block's store takes to reach a load is more than 2 links and not more than 4. \texttt{LD.\allowbreak{}E} and \texttt{LD.\allowbreak{}E.\allowbreak{}CONSTANT} show the same bound at these counts. After a first read, the second read gets the old word at each delay to 2048 links, through either load. Thus a load that reads a line again in the same block gets the copy of the first read.
-\item \textbf{Open.} The counts of links double, and the pass asks no count between 2 and 4. The bound of each load inside that span stays open.
+\item \textbf{Built.} The pass asks each count of links from 0 to 4, then doubles the count (\texttt{KHW\_\allowbreak{}STALE\_\allowbreak{}STEPS}). \texttt{chain\_\allowbreak{}check.\allowbreak{}sh} passes.
+\item \textbf{Measured} live, \texttt{learn stale -\allowbreak{}-\allowbreak{}leave none}, then \texttt{-\allowbreak{}-\allowbreak{}leave all}, with the counts 0 to 4. The part answers 56 questions of 56 in each run, with no fault.
+
+\begin{itemize}
+\item One read, both loads: 32 of 64 stale at 0, 1 and 2 links, and 0 of 64 from 3 links to 2048, in both runs.
+\item Two reads, both loads: 32 of 64 stale at each count in both runs.
+\item \texttt{-\allowbreak{}-\allowbreak{}leave all} writes 56 rows to \texttt{sm\_\allowbreak{}86.\allowbreak{}ksc}.
+\end{itemize}
+\item \textbf{Read.} The other block's store reaches a load after more than 2 links and not more than 3. \texttt{LD.\allowbreak{}E} and \texttt{LD.\allowbreak{}E.\allowbreak{}CONSTANT} have the same bound. After a first read, the second read gets the old word at each delay to 2048 links, through either load. Thus a load that reads a line again in the same block gets the copy of the first read.
 \end{itemize}
