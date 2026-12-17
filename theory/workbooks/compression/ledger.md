@@ -1412,3 +1412,37 @@ Three runs of each:
 | `arto -t` | 31,270, 31,310, 31,380 | 803,840 to 804,352 |
 
 In the ingest, the chunks' zstd takes 4,829 to 4,874 ms of the write back. Next, levels 1 to 4 go as residuals against a downsample of the level above, with no lift. Status: built and measured.
+
+## Each level of the organoid pyramid is a bilinear resample of the level above (R8)
+
+The organoid store's levels do not halve the one above by one rule. On y they run 389, 194, 96, 47 and 23 pixels. A rule that resamples to any size thus has to make each level from the one above. Three rules, each in exact integers and rounded half up, made each level of each channel from the level above. Each residual is the level less the rule's level. kcr coded each one alone, once with no lift and once lifted over every floor.
+
+The three rules:
+
+- mean: the 2 x 2 mean of the level above, cut to the level's size, where the level is at most half the one above
+- area: each pixel of the level above, by the overlap of its span with the pixel of the level
+- linear: bilinear at the centers of the level's pixels, with the edge pixels kept
+
+The residual of the linear rule is 0 or -1 at each pixel. A -1 falls only where the weighted sum lies at an exact half. The store's tool rounded such a half up at most pixels and down at the rest. On level 1 of channel 0 at t 0, it rounded 1,471 of 278,466 halves down. Round half to even matches fewer pixels. The rule thus keeps half up, and the residual codes the rest.
+
+Channel 0, in bytes:
+
+| level | crystal now | mean, order 0 | area, no lift | linear, no lift | linear, lifted |
+|---|---|---|---|---|---|
+| 1 | 7,001,343 | 4,685,959 | 3,048,357 | 15,796 | 27,427 |
+| 2 | 1,550,222 | 1,417,728 | 916,083 | 747 | 865 |
+| 3 | 331,000 | 266,041 | 131,734 | 6,192 | 9,059 |
+| 4 | 75,850 | 44,303 | 25,343 | 2,737 | 5,558 |
+
+Channel 1, in bytes:
+
+| level | crystal now | linear, no lift | linear, lifted |
+|---|---|---|---|
+| 1 | 6,820,599 | 16,278 | 28,393 |
+| 2 | 1,513,998 | 750 | 910 |
+| 3 | 322,216 | 4,098 | 6,238 |
+| 4 | 71,314 | 2,557 | 4,824 |
+
+Levels 1 to 4 of both channels take 17,686,542 bytes as crystals and 49,155 bytes as linear residuals with no lift. A lift spreads a residual of a few -1s over every floor. With no lift, the coder reads each -1 in its neighbors' context. The run of `resid_code` on level 1's residual, both codes and its read, takes 3,280 ms and 132,096 KB at most on the Raspberry Pi 5.
+
+A crystal of a residual names its rule and its reference crystal, and so the shard decodes the level above first. The next step builds that into the shard. Status: measured.
