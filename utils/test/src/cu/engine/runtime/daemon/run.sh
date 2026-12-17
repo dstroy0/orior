@@ -233,11 +233,12 @@ if [ "${TESSERA_DEVICE:-1}" = "1" ]; then
         OBJECTS+=("$object")
     done
     SEAL_OBJECTS=()
-    for name in obsignatio_{hash,seal}; do
+    for seal in "$TOP/../includes/codecs/obsignatio/obsignatio_hash.cu" "$OBSIGNATIO_CU/obsignatio_seal.cu"; do
+        name="$(basename "$seal" .cu)"
         object="$OUT/${name}_tessera.$OBJECT"
         rm -f "$object"
         SEAL_OBJECT=""
-        build_seal "$OBSIGNATIO_CU/$name.cu" -o "$object"
+        build_seal "$seal" -o "$object"
         SEAL_OBJECTS+=("${SEAL_OBJECT:-$object}")
     done
     # the client starts the system's daemon through the programs of the platform, and joins it through its link. The

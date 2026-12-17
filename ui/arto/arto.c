@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// arto.c: the compressor of a source into its crystal, on the host. It links the engine's crystal pieces, which are C,
-// and runs the bodies the engine runs: the same read, code, seal, read back and bridge. It links no C library.
+// arto.c: the compressor of a source into its crystal, on the host. It links the crystal's bridges of C in
+// includes/entry. It runs the bodies that the engine runs: the same read, code, seal, read back and bridge. It links no
+// C library.
 //
 // `arto [-f] [-o <out.kcr>] [-m <member>] [-a <axes>] [-n <channel>] [-M <bytes>] <source>` compresses a source, a
 // file or a folder that is one store, such as a zarr.
@@ -24,9 +25,9 @@
 // pool of the device is the budget, and a large image there goes into tiles too. A decode or a check on the device
 // takes the -M of the compress. The lower of a crystal takes its lanes on the device.
 // Each call above takes a .ksh where it takes a .kcr
+#include "../../includes/entry/entry_crystal.h"
 #include "../../includes/platform/platform.h"
 #include "../../includes/platform/platform_mount.h"
-#include "../../src/cu/engine/engine_crystal.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_atomic.h"
 #include "memoria_operor/memoria_operor.h"

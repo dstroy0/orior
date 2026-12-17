@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tower_format.h: the format of the tower. It gives the lift and the lower on the host, the placement of the
 // subbands and the rulesets of the wave transform. A crystal holds the coefficients in this placement. The coder,
-// arto and the engine's device kernels read this one format. The calls of the device stay in the engine (tower.h)
+// arto and the engine's device kernels read this one format. The jobs of a device lie in tower_device.h
 #ifndef TOWER_FORMAT_H
 #define TOWER_FORMAT_H
 
@@ -15,6 +15,22 @@
 extern "C"
 {
 #endif
+
+// A reversible lookup edge is between two tower floors. It permutes the low `index_bits` of every
+// approximation coefficient at floor `floor` through `forward`, a permutation of [0, 1 << index_bits);
+// the high bits pass through. The map is a bijection on the coefficient word and tower_lower replays
+// its inverse in reverse order. This is the nonlinear edge of the engine (kolmogorov_arnold.md) in the reversible
+// tower. The tower keeps the crystal exactly invertible, and the edge makes it universal over the coefficient
+// alphabet. `floor` runs 0..floors: floor k acts on the approximation just before the lifting of level k, and
+// floor == floors acts on the fully collapsed floor.
+#define TOWER_EDGE_INDEX_BITS_MAX 20u
+
+    typedef struct
+    {
+        unsigned int floor;
+        unsigned int index_bits;
+        const unsigned int *forward;
+    } TowerEdge;
 
     // The most lines the host lifts at once along an axis other than x, neighbors along x. Their values share cache
     // lines, and one gather of them all reads each cache line once: 16 ints are 64 bytes

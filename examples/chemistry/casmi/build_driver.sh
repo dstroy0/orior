@@ -57,11 +57,12 @@ EXACT_FLAGS=(-I "$EXACT_ROOT" "-DORIOR_EXACT_LIMBS=${FITTED_LIMBS}u" "-DORIOR_EX
 
 # the engine's core reaches every module here; the reader formats are its sources
 MODULES=(../includes/formats/cfg_json ../includes/formats/stack ../includes/file_defs/krep
-         cu/engine/analysis/compression cu/engine/analysis/tower
+         ../includes/codecs/kcr cu/engine/analysis/tower
          cu/engine/analysis/entropy_history cu/engine/analysis/noise_detector cu/engine/runtime/schedule
          cu/engine/analysis/keymath cu/engine/analysis/key_schedule cu/engine/analysis/cycle
          cu/engine/rmc ../includes/parsers ../includes/file_defs/krs/ruleset_flat ../includes/file_defs/klq
          cu/engine/runtime/radix_keys cu/engine/analysis/unit_sweep cu/engine/runtime/obsignatio
+         ../includes/codecs/obsignatio ../includes/entry
          cu/engine/analysis/residual cu/engine/nbody/max_tree cu/engine/nbody/flatten cu/engine/analysis/golden_bands
          cu/engine/analysis/residual_survey cu/engine/nbody/grow cu/engine/analysis/shift_agreement
          cu/engine/nbody/climb_machine cu/engine/nbody/body_overlap cu/engine/nbody/fingerprint
@@ -76,7 +77,7 @@ INGEST=(../includes/formats/zarr ../includes/codecs/zstd ../includes/codecs/infl
         ../includes/codecs/rice ../includes/codecs/plio ../includes/codecs/hcompress)
 MODULES+=("${INGEST[@]}")
 INCLUDES=(-I "$ENGINE" -I "$ENGINE/../../../includes/codecs/crc" -I "$TOP/src/sims/cu" -I "$ROOT/src")
-SOURCES=("$ENGINE"/engine_{record,residual,report,history,device}.cu)
+SOURCES=("$ENGINE"/engine_{record,residual,report,history}.cu)
 for module in "${MODULES[@]}"; do
     folder="$(build_path "$module")"
     [ -d "$folder" ] || { echo "  build failed: no $module"; exit 1; }
@@ -110,7 +111,7 @@ for name in exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash,line}; do
     PORTABLE+=("$EXACT_ROOT/$name.c")
 done
 # the member reader of a query file, which the ruleset reader reads the blob of a ruleset through
-PORTABLE+=("$ENGINE"/engine_{files,zarr,source,listing,seal,crystal,error}.c)
+PORTABLE+=("$ENGINE/../../../includes/entry"/entry_{files,zarr,source,listing,seal,crystal,error}.c)
 PORTABLE+=("$ROOT/src/parquet/parquet.c" "$ROOT/src/mass/mass.c" "$TOP/includes/file_defs/qry/writer"/*.c "$TOP/includes/file_defs/ksg/ksg_seal.c" "$TOP/includes/file_defs/ksg/ksg_writing.c"
     "${PLATFORM_QRY_RUN[@]}" "$TOP/includes/file_defs/qry/qry_read.c"
     "${EXACT_TYPES_PLATFORM[@]}")

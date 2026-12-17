@@ -10,7 +10,7 @@
 // out at the end of the call
 #include "../../includes/platform/platform_device.h"
 #include "../../includes/codecs/tower/tower_lifting.h"
-#include "../../src/cu/engine/engine_crystal.h"
+#include "../../includes/entry/entry_crystal.h"
 #include "../../includes/codecs/obsignatio/obsignatio_internal.h"
 #include "memoria_operor/memoria_operor.h"
 

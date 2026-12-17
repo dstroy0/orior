@@ -1,12 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// engine_crystal.c: one crystal by its path: a source ingested into it, its load, its view, and its parent written
+// entry_crystal.c: one crystal by its path: a source ingested into it, its load, its view, and its parent written
 // again. The engine's set calls name a crystal by its set and its sample; arto names it by a path of its own. Both
 // run these. One body thus writes, checks and reads a crystal
-#include "engine_crystal.h"
-#include "../../../includes/error_frame/error_note.h"
-#include "../../../includes/platform/platform.h"
-#include "engine_names.h"
+#include "entry_crystal.h"
+#include "../error_frame/error_note.h"
+#include "../platform/platform.h"
+#include "entry_names.h"
 #include "memoria_operor/memoria_operor.h"
 
 int entry_crystal_ingest(const EntryCrystalIngest *ingest)
@@ -246,7 +246,7 @@ typedef struct
 
 // 1 where a member's name stays under the folder. No name from a crystal may write outside it. The call thus refuses a
 // name that starts at a root, or that has a part "..". A colon stays. Linux takes it in a name. The Windows bridge
-// writes it as another character (engine_names.h), and there it names no drive or stream
+// writes it as another character (entry_names.h), and there it names no drive or stream
 static int entry_member_name_kept(const char *name, unsigned long long length)
 {
     int kept = (length != 0ULL) && !engine_name_parts(name[0]);

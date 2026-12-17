@@ -1,8 +1,8 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-# engine_zarr_stores.py: zarr v2 stores that zarr-python 2 itself writes, for engine_zarr_check to put through arto.
+# entry_zarr_stores.py: zarr v2 stores that zarr-python 2 itself writes, for entry_zarr_check to put through arto.
 #
-#     python3 -I engine_zarr_stores.py <folder>
+#     python3 -I entry_zarr_stores.py <folder>
 #
 # Each store is an OME-NGFF image in <folder>/<name>.zarr. The file stores.txt there names each with what arto must do
 # with it. The word bridge means that every file must come back byte for byte, and none that the store has no

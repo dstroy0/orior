@@ -179,6 +179,7 @@
       "script": "utils/test/src/cu/engine/runtime/daemon/run.sh",
       "src": [
         "+<cu/engine/runtime/obsignatio/*>",
+        "+<../includes/codecs/obsignatio/obsignatio_hash.cu>",
         "+<cu/engine/runtime/daemon/*>",
         "+<../includes/mmgr/src/verba_scribo/*>"
       ],
@@ -325,6 +326,7 @@
       "script": "utils/test/src/cu/engine/runtime/obsignatio/run.sh",
       "src": [
         "+<cu/engine/runtime/obsignatio/*>",
+        "+<../includes/codecs/obsignatio/obsignatio_hash.cu>",
         "+<../includes/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
@@ -1450,16 +1452,13 @@
       "desc": "The codec of the engine from end to end, with the engine linked into the program. A seeded .npy sample is ingested: the lift and the seal run as jobs of the device, the code runs on the host, and the crystal is written, read back and verified. The proof of the set verifies it again, the load gives the samples back, and the bits of a lattice of ints equal the bits of the host's tower and the crystal's code.",
       "script": "utils/test/src/cu/engine/engine_codec_test.sh",
       "src": [
-        "+<cu/engine/engine_listing.c>",
-        "+<cu/engine/engine_seal.c>",
-        "+<cu/engine/engine_crystal.h>",
-        "+<cu/engine/engine_device.cu>",
+        "+<../includes/entry/*>",
         "+<cu/engine/engine_report.cu>",
         "+<cu/engine/analysis/tower/*>",
         "+<../includes/codecs/tower/*>",
-        "+<cu/engine/analysis/compression/*>",
         "+<../includes/codecs/kcr/*>",
         "+<cu/engine/runtime/obsignatio/*>",
+        "+<../includes/codecs/obsignatio/obsignatio_hash.cu>",
         "+<cu/engine/runtime/daemon/tessera_job.*>",
         "+<../includes/platform/platform_device.*>"
       ],
@@ -1472,6 +1471,7 @@
       "script": "utils/test/src/cu/engine/runtime/obsignatio/obsignatio_job_test.sh",
       "src": [
         "+<cu/engine/runtime/obsignatio/*>",
+        "+<../includes/codecs/obsignatio/obsignatio_hash.cu>",
         "+<cu/engine/runtime/daemon/tessera_job.*>",
         "+<../includes/platform/platform_device.*>"
       ],

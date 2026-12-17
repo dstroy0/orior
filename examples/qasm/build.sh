@@ -113,7 +113,7 @@ qasm_build()
     # the program links
     shared_objects_built c_words "${PLATFORM_PROGRAMS[@]}" "${PLATFORM_TESSERA_LINK[@]}" || return 1
     OBJECTS+=("${SHARED_OBJECTS[@]}")
-    exact_types_split_built cu_words "$OBSIGNATIO_CU"/obsignatio_{hash,seal}.cu || return 1
+    exact_types_split_built cu_words "$TOP/includes/codecs/obsignatio/obsignatio_hash.cu" "$OBSIGNATIO_CU/obsignatio_seal.cu" || return 1
     SEAL_OBJECTS=("${SHARED_OBJECTS[@]}")
     OBJECTS+=("${SEAL_OBJECTS[@]}")
     DAEMON="$OUT/tessera_daemon$EXECUTABLE"

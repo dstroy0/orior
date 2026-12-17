@@ -6,27 +6,13 @@
 #include "../../engine_config.h"
 // the tower's format: the host's lift and lower, the subbands and the rulesets
 #include "../../../../../includes/codecs/tower/tower_format.h"
+// the requests of the tower's jobs on a device
+#include "../../../../../includes/codecs/tower/tower_device.h"
 
 #ifdef __cplusplus
 extern "C"
 {
 #endif
-
-// A reversible lookup edge is between two tower floors. It permutes the low `index_bits` of every
-// approximation coefficient at floor `floor` through `forward`, a permutation of [0, 1 << index_bits);
-// the high bits pass through. The map is a bijection on the coefficient word and tower_lower replays
-// its inverse in reverse order. This is the nonlinear edge of the engine (kolmogorov_arnold.md) in the reversible
-// tower. The tower keeps the crystal exactly invertible, and the edge makes it universal over the coefficient
-// alphabet. `floor` runs 0..floors: floor k acts on the approximation just before the lifting of level k, and
-// floor == floors acts on the fully collapsed floor.
-#define TOWER_EDGE_INDEX_BITS_MAX 20u
-
-    typedef struct
-    {
-        unsigned int floor;
-        unsigned int index_bits;
-        const unsigned int *forward;
-    } TowerEdge;
 
     // The lift reads the lattice `device_lanes`, 16-bit samples. Where `device_values` is not NULL, it reads that
     // lattice of ints in their place, such as a residual below zero. Its values past ENGINE_COEFFICIENT_LIMIT error
@@ -55,8 +41,9 @@ extern "C"
 
     // The cells of tower_reserve_bytes, taken once for `lanes` values, and the edge table taken once for `edge_entries`
     // entries where that is not 0. A lift or a lower takes each at its own count where nothing holds it. A job over
-    // several lattices or edge widths calls this first, with the largest of each. A call that needs more than the cells
-    // contain is refused, and nothing is taken again. 1, or 0 where the pool cannot meet them or they contain less
+    // several lattices or edge widths calls this first, with the largest of each. The call refuses a request that needs
+    // more than the cells contain, and it takes nothing again. 1, or 0 where the pool cannot meet them or they contain
+    // less
     int tower_reserve(unsigned long long lanes, unsigned int edge_entries, EngineError *error);
 
     // gives back the cells and the edge table that the tower keeps between calls
@@ -75,42 +62,6 @@ extern "C"
     } TowerLowerRequest;
 
     long tower_lower(const TowerLowerRequest *request);
-
-    // A lift as one job of the device (tessera_job.h). The lattice, `lanes` or `values` on the host, and the tables of
-    // the edges cross in. One cooperative launch lifts the lattice on the device, the scratch a cell that the job takes
-    // there. The coefficients cross out into `coefficients`, a room of the lanes of the extent on the host. A value
-    // past ENGINE_COEFFICIENT_LIMIT errors as tower_lift errors on it.
-    typedef struct
-    {
-        const unsigned short *lanes;
-        const int *values;
-        unsigned long long extent[4];
-        const TowerEdge *edges;
-        unsigned int edge_count;
-        int *coefficients;
-        unsigned int *floors;
-        EngineError *error;
-    } TowerLiftJobRequest;
-
-    long tower_lift_job(const TowerLiftJobRequest *request);
-
-    // A lower as one job of the device. The crystal `coefficients` of the lanes of the extent and the tables of the
-    // edges cross in, and `lanes` too where it is not NULL. The job inverts each table and lowers the crystal in one
-    // cooperative launch. The rebuilt samples cross out into `rebuilt`, and the count of the samples that differ from
-    // `lanes` into `mismatches`. A rebuilt value outside 16 bits errors as tower_lower errors on it.
-    typedef struct
-    {
-        const int *coefficients;
-        const unsigned short *lanes;
-        unsigned long long extent[4];
-        const TowerEdge *edges;
-        unsigned int edge_count;
-        unsigned long long *mismatches;
-        unsigned short *rebuilt;
-        EngineError *error;
-    } TowerLowerJobRequest;
-
-    long tower_lower_job(const TowerLowerJobRequest *request);
 
     // T and T^-1 as record floors (engine_table.md item 8, A13). The call writes the ruleset over the extent into the
     // program of the caller, one record step at a time. A program runs T, T^-1 or an operation read through T^-1 as

@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// engine_error.c: the engine's latch of its first error. It is C so that every program that links the crystal's C
+// entry_error.c: the latch of a program's first error. It is C so that every program that links the crystal's C
 // pieces, arto among them, latches through the one copy
-#include "engine_crystal.h"
+#include "entry_crystal.h"
 #include "memoria_operor/memoria_operor.h"
 
 static EngineError s_engine_error;

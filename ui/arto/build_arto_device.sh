@@ -2,8 +2,8 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # Builds the device arto into build/arto_device/arto. It links the sources of the host arto (build_arto.sh). In it,
-# engine_device.cu takes the place of engine_no_device.c. Also arto_device.cu takes the place of the engine's jobs. The
-# device arto is no job of tessera, and the link takes no part of tessera and no other part of the engine.
+# entry_device.cu takes the place of entry_no_device.c, and arto_device.cu holds the jobs of the device. The device
+# arto is no job of tessera. Its link takes no part of tessera, and it reads no header and links no file of the engine.
 #
 # Where the host reaches a device, the crystal's pieces lift, lower and seal on it. Where the host reaches none, they
 # run on the host, as they do in the host arto. The architectures are the words of the call, or the part's own where
@@ -58,8 +58,8 @@ PORTABLE=(../includes/codecs/tower ../includes/codecs/kcr ../includes/file_defs/
           ../includes/formats/tiff ../includes/formats/hdf5 ../includes/codecs/zip ../includes/formats/dicom ../includes/codecs/ljpeg
           ../includes/formats/npy ../includes/formats/nrrd ../includes/formats/nifti ../includes/formats/parquet
           ../includes/formats/fits ../includes/codecs/rice ../includes/codecs/plio ../includes/codecs/hcompress)
-INCLUDES=(-I "$TOP/src/cu/engine" -I "$TOP/includes/codecs/crc" -I "$TOP")
-SOURCES=("$HERE/arto.c" "$TOP/src/cu/engine"/engine_{files,zarr,source,listing,seal,crystal,error}.c)
+INCLUDES=(-I "$TOP/includes/codecs/crc" -I "$TOP/includes/formats/stack" -I "$TOP")
+SOURCES=("$HERE/arto.c" "$TOP/includes/entry"/entry_{files,zarr,source,listing,seal,crystal,error}.c)
 for portable in "${PORTABLE[@]}"; do
     INCLUDES+=(-I "$TOP/src/$portable")
     for source in "$TOP/src/$portable"/*.c; do
@@ -68,19 +68,15 @@ for portable in "${PORTABLE[@]}"; do
 done
 SOURCES+=("$TOP/includes/file_defs/qry/writer"/*.c "$TOP/includes/file_defs/ksg/ksg_seal.c" "$TOP/includes/file_defs/ksg/ksg_writing.c" "$TOP/includes/file_defs/qry/qry_read.c"
           "${PLATFORM_QRY_RUN[@]}" "${EXACT_TYPES_INTEGERS[@]}" "${PLATFORM_MOUNT[@]}")
-for header in cu/engine/runtime/obsignatio engine/runtime/obsignatio engine/analysis/tower engine/analysis/compression \
-              ../includes/formats/stack; do
-    INCLUDES+=(-I "$TOP/src/$header")
-done
 
 # the process stage, the pool and the system calls of the platform, with no run of tessera
 PLATFORM_SOURCES=()
 for source in "${EXACT_TYPES_PLATFORM[@]}"; do
     [[ "$source" == *tessera* ]] || PLATFORM_SOURCES+=("$source")
 done
-CU_SOURCES=("$TOP/src/cu/engine/engine_device.cu" "$HERE/arto_device.cu"
-            "$TOP/src/cu/engine/runtime/obsignatio/obsignatio_hash.cu"
-            "$TOP/src/cu/engine/analysis/compression/compression_floors.cu")
+CU_SOURCES=("$TOP/includes/entry/entry_device.cu" "$HERE/arto_device.cu"
+            "$TOP/includes/codecs/obsignatio/obsignatio_hash.cu"
+            "$TOP/includes/codecs/kcr/compression_floors.cu")
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}")
 rm -f "$BINARY"
 

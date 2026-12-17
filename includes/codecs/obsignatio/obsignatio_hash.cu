@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // obsignatio_hash.cu: the hash, the chunks and their kernel, and the walks of the levels and of a stream of bits. It
 // uses no part of tessera, and so arto's device links it alone
-#include "../../../../../includes/platform/platform_device.h"
-#include "../../../../../includes/codecs/obsignatio/obsignatio_internal.h"
+#include "../../platform/platform_device.h"
+#include "obsignatio_internal.h"
 
 extern "C" long obsignatio_signum(const ObsignatioSignumRequest *request)
 {

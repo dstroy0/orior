@@ -2076,3 +2076,32 @@ At the same `-M` the two builds write the same crystal. At 50,327,272 bytes the 
 | 67,108,864, device | 43,934,953 | 88fbddb7098247f4 |
 
 Each build reads the crystal of the other, and every root of its seal verifies. Status: measured. A comparison of the device with the host must give both builds the same `-M`.
+
+## The crystal's bridges leave the engine (R3)
+
+The user directed that arto stand alone, with no file of the engine in its build. The program arto linked eight files of src/cu/engine, and the engine calls the same files. Shared code belongs below both of them. This move thus puts the bridges in includes/entry, and the engine includes them from there, as arto does.
+
+| moved | to |
+|---|---|
+| `engine_{files,zarr,source,listing,seal,crystal,error,no_device}.c`, `engine_crystal.h`, `engine_names.h`, `engine_device.cu` | `includes/entry/entry_*` |
+| the records and calls of the bridges in `engine.h` | `includes/entry/entry.h` |
+| `compression_floors.{cu,h}` | `includes/codecs/kcr` |
+| `obsignatio_hash.cu` | `includes/codecs/obsignatio` |
+| `TowerEdge` | `includes/codecs/tower/tower_format.h` |
+| the requests of the tower's device jobs | `includes/codecs/tower/tower_device.h` |
+| `ENGINE_ERROR` | `includes/error_frame/error_frame.h` |
+
+The files obsignatio_seal.cu and obsignatio_job.cu stay in the engine. They take their cells through the job cells of tessera, and arto links neither of them.
+
+The measure counts the files under src/ that the compiler reads for arto and its bridges, from `cc -MM`.
+
+| | main, 7d3190f55 | after |
+|---|---|---|
+| files under src/ that the build of arto reads | 16 | 0 |
+| their bytes | 318,953 | 0 |
+
+The first run of the measure on main hung at no load and gave no output. Two later runs finished in under 90 s each, with the counts above. The cause of the hang remains open.
+
+The two checks that moved first kept their old climb to the top of the repository, five folders up. They wrote their output to the home folder, and the name check did not compile. Both now climb four folders, and the stray output no longer exists.
+
+The recheck passed: ksg 2, ljpeg 67, dicom_write 53, fits_read 288, tiff_bridge 275, tiff_shard 464 and tiff_subfile 11, with 0 failed. On each of its 28 files, HEAD gives main's crystal byte for byte, and each file comes back byte for byte from both builds. The store check passed 58 checks, the name check 12 with each map, the level check 22 and the shard check 15. The CLI builds. The Pi has no nvcc, and so the device build waits on the device host. Status: built; the crystals do not change.

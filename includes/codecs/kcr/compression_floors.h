@@ -5,7 +5,7 @@
 #ifndef COMPRESSION_FLOORS_H
 #define COMPRESSION_FLOORS_H
 
-#include "../../../../../includes/codecs/kcr/compression.h"
+#include "compression.h"
 
 #ifdef __cplusplus
 extern "C"

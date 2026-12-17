@@ -1,35 +1,36 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// What the engine's crystal pieces share. They read a source and its side bytes, code and seal the crystal, and
-// bridge it back to the parent. These pieces are C. A C program such as arto links them with no part of the device, and
-// the engine links the same objects. The header includes no header of C++, and every call here has C linkage
-#ifndef ENGINE_CRYSTAL_H
-#define ENGINE_CRYSTAL_H
+// entry_crystal.h: what the crystal's bridges share. They read a source and its side bytes, code and seal the
+// crystal, and bridge it back to the parent. The bridges are C. A C program such as arto links them with no part of
+// the device, and the engine links the same objects. The header includes no header of C++, and every call here has C
+// linkage
+#ifndef ENTRY_CRYSTAL_H
+#define ENTRY_CRYSTAL_H
 
-#include "engine.h"
+#include "entry.h"
 
-#include "../../../includes/codecs/blosc/blosc.h"
-#include "../../../includes/codecs/inflate/inflate.h"
-#include "../../../includes/codecs/kcr/compression.h"
-#include "../../../includes/codecs/lz4/lz4.h"
-#include "../../../includes/codecs/obsignatio/obsignatio.h"
-#include "../../../includes/codecs/snappy/snappy.h"
-#include "../../../includes/codecs/zip/zip.h"
-#include "../../../includes/codecs/zstd/zstd.h"
-#include "../../../includes/file_defs/krep/krep.h"
-#include "../../../includes/formats/cfg_json/cfg_json.h"
-#include "../../../includes/formats/dicom/dicom.h"
-#include "../../../includes/formats/fits/fits.h"
-#include "../../../includes/formats/hdf5/hdf5.h"
-#include "../../../includes/formats/nifti/nifti.h"
-#include "../../../includes/formats/npy/npy.h"
-#include "../../../includes/formats/nrrd/nrrd.h"
-#include "../../../includes/formats/parquet/parquet.h"
-#include "../../../includes/formats/stack/stack.h"
-#include "../../../includes/formats/tiff/tiff.h"
-#include "../../../includes/formats/zarr/zarr.h"
-#include "analysis/tower/tower.h"
-#include "crc.h"
+#include "../codecs/blosc/blosc.h"
+#include "../codecs/crc/crc.h"
+#include "../codecs/inflate/inflate.h"
+#include "../codecs/kcr/compression.h"
+#include "../codecs/lz4/lz4.h"
+#include "../codecs/obsignatio/obsignatio.h"
+#include "../codecs/snappy/snappy.h"
+#include "../codecs/tower/tower_device.h"
+#include "../codecs/zip/zip.h"
+#include "../codecs/zstd/zstd.h"
+#include "../file_defs/krep/krep.h"
+#include "../formats/cfg_json/cfg_json.h"
+#include "../formats/dicom/dicom.h"
+#include "../formats/fits/fits.h"
+#include "../formats/hdf5/hdf5.h"
+#include "../formats/nifti/nifti.h"
+#include "../formats/npy/npy.h"
+#include "../formats/nrrd/nrrd.h"
+#include "../formats/parquet/parquet.h"
+#include "../formats/stack/stack.h"
+#include "../formats/tiff/tiff.h"
+#include "../formats/zarr/zarr.h"
 #include "verba_scribo/verba_linea.h"
 
 #ifdef __cplusplus
@@ -169,7 +170,7 @@ extern "C"
 
     unsigned long long entry_lanes(const unsigned long long extent[4]);
 
-    // The bridge from a crystal to its parent (engine_source.c), the reverse of engine_source_read. The shape gives
+    // The bridge from a crystal to its parent (entry_source.c), the reverse of engine_source_read. The shape gives
     // the parent's axes in their own order with their sizes. The array `placed` names the parent's axis of each of
     // t z y x, -1 where it has none. 1, or 0 with the error set
     int entry_parent_shape(const EngineStream *stream, unsigned int *rank, unsigned long long sizes[ENGINE_ARRAY_RANK],

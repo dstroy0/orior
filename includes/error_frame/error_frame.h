@@ -8,6 +8,9 @@
 #include "../platform/platform.h"
 #include "embed_types.h"
 
+// the return of a call of a bridge, a codec or the engine that failed
+#define ENGINE_ERROR (-1L)
+
 #ifdef __cplusplus
 extern "C"
 {

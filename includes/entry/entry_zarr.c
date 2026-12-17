@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// engine_zarr.c: zarr v2 and v3, n5, and their description
-#include "../../../includes/error_frame/error_note.h"
+// entry_zarr.c: zarr v2 and v3, n5, and their description
+#include "../error_frame/error_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "engine_crystal.h"
+#include "entry_crystal.h"
 #include "memoria_operor/memoria_operor.h"
 
 // The level and checksum flag of a zstd codec's `configuration` into `chain`. A level may be below 0, and the JSON

@@ -453,8 +453,8 @@ static inline long obsignatio_host_key(ObsignatioLevel level, unsigned char *key
 }
 
 // The host's half of the seal lives here beside the digest. C and C++ callers thus run one body each, and every
-// build of the seal keeps its one set of sources. The externs of obsignatio_hash.cu and obsignatio_seal.cu call these, and
-// the crystal's C seal (engine_seal.c) calls them directly
+// build of the seal keeps its one set of sources. The externs of obsignatio_hash.cu and obsignatio_seal.cu call these,
+// and the crystal's C seal (entry_seal.c) calls them directly
 
 // the signa of the lanes' nodes: the rows, the planes, the volumes and one for the lanes, or 0 for an empty extent
 static inline unsigned long long obsignatio_host_lanes_nodes(const unsigned long long *extent)

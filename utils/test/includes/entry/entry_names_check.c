@@ -1,14 +1,14 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// engine_names_check.c: the names that the bridge writes (engine_names.h), on both sides of ENGINE_NAMES_WINDOWS.
+// entry_names_check.c: the names that the bridge writes (entry_names.h), on both sides of ENGINE_NAMES_WINDOWS.
 // The script builds the check once with the Windows map and once without it. With the map, each name of the check
 // and each name of one byte 1 to 127 among other bytes must hold no byte that Windows refuses. No part may end in a
 // dot or a space, save a part of one dot. Cygwin's reverse must read each name back to the crystal's bytes, and the
 // named cases must give their bytes as written here. Without the map, every name must stay as it is.
 //
-//     utils/test/src/cu/engine/engine_names_check.sh
-#include "../../../../../includes/platform/platform.h"
-#include "../../../../../src/cu/engine/engine_names.h"
+//     utils/test/includes/entry/entry_names_check.sh
+#include "../../../../includes/entry/entry_names.h"
+#include "../../../../includes/platform/platform.h"
 
 #define CHECK_NAME_BYTES 64u
 
@@ -185,7 +185,7 @@ int program_main(int count, char **words)
     check_line("every byte", "1 to 127 in four places of a name", check_every_byte());
 
     VerbaLinea *const out = platform_line_out();
-    mmgr_line_put(out, ENGINE_NAMES_WINDOWS ? "  engine_names_check, Windows: " : "  engine_names_check: ");
+    mmgr_line_put(out, ENGINE_NAMES_WINDOWS ? "  entry_names_check, Windows: " : "  entry_names_check: ");
     mmgr_line_decimal(out, s_passed + s_failed, 1u);
     mmgr_line_put(out, " checks, ");
     mmgr_line_decimal(out, s_failed, 1u);

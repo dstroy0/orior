@@ -58,7 +58,7 @@ EXACT_DIGITS=$(( (EXACT_LIMBS * 32 * 1000 - 1) / 3322 ))
 [ "$EXACT_DIGITS" -gt 1024 ] && EXACT_DIGITS=1024
 EXACT_FLAGS=(-I "$EXACT_ROOT" "-DORIOR_EXACT_LIMBS=${EXACT_LIMBS}u" "-DORIOR_EXACT_DIGITS=${EXACT_DIGITS}u")
 
-MODULES=(../includes/formats/stack ../includes/file_defs/krep cu/engine/analysis/compression ../includes/codecs/kcr
+MODULES=(../includes/formats/stack ../includes/file_defs/krep ../includes/codecs/kcr ../includes/entry
          cu/engine/analysis/tower
          cu/engine/analysis/entropy_history cu/engine/analysis/noise_detector
          cu/engine/runtime/schedule cu/engine/analysis/keymath cu/engine/analysis/key_schedule
@@ -80,7 +80,7 @@ INGEST=(../includes/formats/cfg_json ../includes/formats/zarr ../includes/codecs
         ../includes/codecs/rice ../includes/codecs/plio ../includes/codecs/hcompress)
 MODULES+=("${INGEST[@]}")
 INCLUDES=(-I "$ENGINE" -I "$ENGINE/../../../includes/codecs/crc" -I "$ENGINE/runtime/daemon")
-SOURCES=("$HERE/knee_period.cu" "$ENGINE"/engine_{record,residual,report,history,device}.cu)
+SOURCES=("$HERE/knee_period.cu" "$ENGINE"/engine_{record,residual,report,history}.cu)
 for module in "${MODULES[@]}"; do
     folder="$(build_path "$module")"
     [ -d "$folder" ] || { echo "  build failed: no $module"; exit 1; }
@@ -109,7 +109,7 @@ for portable in cu/engine/nbody/body_overlap cu/engine/analysis/shift_agreement 
     PORTABLE_SOURCES+=("$(build_path "$portable")"/*.c)
 done
 # the member reader of a query file, which the ruleset reader reads the blob of a ruleset through
-PORTABLE_SOURCES+=("$ENGINE"/engine_{files,zarr,source,listing,seal,crystal,error}.c)
+PORTABLE_SOURCES+=("$ENGINE/../../../includes/entry"/entry_{files,zarr,source,listing,seal,crystal,error}.c)
 PORTABLE_SOURCES+=("$TOP/includes/file_defs/qry/writer"/*.c "$TOP/includes/file_defs/ksg/ksg_seal.c" "$TOP/includes/file_defs/ksg/ksg_writing.c" "${PLATFORM_QRY_RUN[@]}"
     "$TOP/includes/file_defs/qry/qry_read.c" "${EXACT_TYPES_PLATFORM[@]}")
 case "$(uname -s)" in

@@ -63,14 +63,15 @@ echo "  exact integer: $((EXACT_LIMBS * 32)) bits, $EXACT_DIGITS digits, for a q
 
 FUNCTIONALS=(cell_tracking/src/run_cfg ../includes/formats/cfg_json cell_tracking/src/run_log
              ../includes/formats/stack ../includes/file_defs/krep
-             cu/engine/analysis/compression cu/engine/analysis/tower
+             ../includes/codecs/kcr cu/engine/analysis/tower
              cu/engine/analysis/entropy_history
              cu/engine/analysis/noise_detector cu/engine/runtime/schedule
              cu/engine/analysis/keymath
              cu/engine/analysis/key_schedule cu/engine/analysis/cycle
              cu/engine/rmc ../includes/parsers ../includes/file_defs/krs/ruleset_flat ../includes/file_defs/klq
              cu/engine/runtime/radix_keys cu/engine/analysis/unit_sweep
-             cu/engine/runtime/obsignatio cu/engine/analysis/residual
+             cu/engine/runtime/obsignatio ../includes/codecs/obsignatio ../includes/entry
+             cu/engine/analysis/residual
              cu/engine/nbody/max_tree cu/engine/nbody/flatten
              cell_tracking/src/track cu/engine/analysis/golden_bands
              cell_tracking/src/answer_key cu/engine/analysis/residual_survey
@@ -103,7 +104,7 @@ EXACT_TYPES_DEVICE_EXTRA=(-fmad=false)
 # the exact sources reach MMgr and embedded_types through their own headers
 EXACT_FLAGS+=("${FILE_DEFS_MMGR_FLAGS[@]}")
 FUNCTIONAL_INCLUDES+=("${FILE_DEFS_MMGR_FLAGS[@]}")
-FUNCTIONAL_SOURCES=("$ENGINE/../../cu/engine"/engine_{record,residual,report,history,device}.cu)
+FUNCTIONAL_SOURCES=("$ENGINE/../../cu/engine"/engine_{record,residual,report,history}.cu)
 for functional in "${FUNCTIONALS[@]}"; do
     folder="$(build_path "$functional")"
     [ -d "$folder" ] || { echo "  build failed: no $functional"; exit 1; }
@@ -123,7 +124,7 @@ for portable in cu/engine/nbody/body_overlap cu/engine/analysis/shift_agreement 
     PORTABLE_SOURCES+=("$(build_path "$portable")"/*.c)
 done
 # the member reader of a query file, which the ruleset reader reads the blob of a ruleset through
-PORTABLE_SOURCES+=("$ENGINE/../../cu/engine"/engine_{files,zarr,source,listing,seal,crystal,error}.c)
+PORTABLE_SOURCES+=("$ENGINE/../../../includes/entry"/entry_{files,zarr,source,listing,seal,crystal,error}.c)
 PORTABLE_SOURCES+=("$ENGINE/../../../includes/file_defs/qry/writer"/*.c "$ENGINE/../../../includes/file_defs/ksg/ksg_seal.c" "$ENGINE/../../../includes/file_defs/ksg/ksg_writing.c"
     "${PLATFORM_QRY_RUN[@]}" "$ENGINE/../../../includes/file_defs/qry/qry_read.c")
 case "$(uname -s)" in
@@ -180,7 +181,7 @@ DAEMON="$OUT/tessera_daemon$SUFFIX"
 rm -f "$DAEMON"
 # the seal's device objects link with the line's, and so they take its EXACT_TYPES_DEVICE_EXTRA, as tessera_build's do
 SEAL_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${HOST_FLAGS[@]}" -std=c++20 -O2 -rdc=true "${EXACT_TYPES_DEVICE_EXTRA[@]+"${EXACT_TYPES_DEVICE_EXTRA[@]}"}" "${GENCODE[@]}" "${FUNCTIONAL_INCLUDES[@]}")
-exact_types_split_built SEAL_WORDS "$ENGINE/../../cu/engine/runtime/obsignatio"/obsignatio_{hash,seal}.cu || exit 1
+exact_types_split_built SEAL_WORDS "$ENGINE/../../../includes/codecs/obsignatio/obsignatio_hash.cu" "$ENGINE/../../cu/engine/runtime/obsignatio/obsignatio_seal.cu" || exit 1
 SEAL_OBJECTS=("${SHARED_OBJECTS[@]}")
 EXACT_TYPES_PROGRAM_FLAGS=()
 exact_types_split_link "$DAEMON" "${LINK_FLAGS[@]}" "${TESSERA_DAEMON_OBJECTS[@]}" "${LINEA_OBJECTS[@]}" "${PLATFORM_OBJECTS[@]}" "${SEAL_OBJECTS[@]}" "${DAEMON_LIBRARIES[@]}" "${EXACT_TYPES_LIBRARIES[@]}"

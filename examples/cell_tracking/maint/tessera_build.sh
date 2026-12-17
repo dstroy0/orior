@@ -85,7 +85,7 @@ tessera_build()
     shared_objects_built words "${PLATFORM_TESSERA_SERVE[@]}" || return 1
     daemon_objects+=("${SHARED_OBJECTS[@]}")
     local seal_words=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${HOST_FLAGS[@]}" -std=c++20 -O2 -rdc=true "${GENCODE[@]}" "${includes[@]}")
-    exact_types_split_built seal_words "$ENGINE/../../cu/engine/runtime/obsignatio"/obsignatio_{hash,seal}.cu || return 1
+    exact_types_split_built seal_words "$ENGINE/../../../includes/codecs/obsignatio/obsignatio_hash.cu" "$ENGINE/../../cu/engine/runtime/obsignatio/obsignatio_seal.cu" || return 1
     TESSERA_SEAL=("${SHARED_OBJECTS[@]}")
     # the caller's objects stay as the caller compiled them
     local caller_objects=("${EXACT_TYPES_OBJECTS[@]+"${EXACT_TYPES_OBJECTS[@]}"}")

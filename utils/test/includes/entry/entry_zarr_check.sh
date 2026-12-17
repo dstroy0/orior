@@ -1,25 +1,25 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-# Puts the zarr v2 stores of engine_zarr_stores.py through arto: each into a shard, through -t, and back through -d.
+# Puts the zarr v2 stores of entry_zarr_stores.py through arto: each into a shard, through -t, and back through -d.
 #
-#     utils/test/src/cu/engine/engine_zarr_check.sh <arto> <python of zarr-python 2>
+#     utils/test/includes/entry/entry_zarr_check.sh <arto> <python of zarr-python 2>
 #
 # A store that stores.txt marks "bridge" must come back file for file and byte for byte. A store marked "none" has no
 # bridge, and -d must refuse it and write no file. The stores come from zarr-python and its c-blosc, outside this tree.
 set -u
 
 if [ "$#" -ne 2 ]; then
-    echo "usage: engine_zarr_check.sh <arto> <python of zarr-python 2>"
+    echo "usage: entry_zarr_check.sh <arto> <python of zarr-python 2>"
     exit 2
 fi
 ARTO="$1"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-TOP="$(cd "$HERE/../../../../.." && pwd)"
-OUT="$TOP/build/engine_zarr_check"
+TOP="$(cd "$HERE/../../../.." && pwd)"
+OUT="$TOP/build/entry_zarr_check"
 rm -rf "$OUT"
 mkdir -p "$OUT/stores" "$OUT/shards"
-"$2" -I "$HERE/engine_zarr_stores.py" "$OUT/stores" || { echo "  stores failed: engine_zarr_stores.py wrote none"; exit 2; }
+"$2" -I "$HERE/entry_zarr_stores.py" "$OUT/stores" || { echo "  stores failed: entry_zarr_stores.py wrote none"; exit 2; }
 passed=0
 failed=0
 say() {
@@ -54,5 +54,5 @@ while read -r name answer; do
             say "$name" fail "-d left files of a store with no bridge"
     fi
 done < "$OUT/stores/stores.txt"
-echo "  engine_zarr_check: $((passed + failed)) checks, $failed failed"
+echo "  entry_zarr_check: $((passed + failed)) checks, $failed failed"
 [ "$failed" -eq 0 ]

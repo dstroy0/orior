@@ -1,11 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// engine_names.h: the name that a member of a parent takes on the file system the bridge writes to. A crystal holds
+// entry_names.h: the name that a member of a parent takes on the file system the bridge writes to. A crystal holds
 // each member's name as its source had it. Windows refuses some characters in a name that Linux takes. The Windows
 // bridge thus writes each of them as the character U+F000 plus its value, as Cygwin and WSL do. Those tools read the
 // name back as the crystal holds it, and the map loses no character
-#ifndef ENGINE_NAMES_H
-#define ENGINE_NAMES_H
+#ifndef ENTRY_NAMES_H
+#define ENTRY_NAMES_H
 
 // 1 where the bridge writes names for Windows. A check of the map sets it on any host
 #ifndef ENGINE_NAMES_WINDOWS

@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-# Builds arto into build/arto/arto with cc alone. arto links the engine's crystal pieces, which are C. It also links
-# the readers of every source format the engine reads, krep, the coder and the host's tower. In place of the device it
-# links engine_no_device.c, since arto reaches none. It lifts, lowers and seals on the host, and links no C library.
+# Builds arto into build/arto/arto with cc alone. arto links the crystal's bridges in includes/entry, which are C. It
+# also links the readers of every source format, krep, the coder and the host's tower. It reads no header and links no
+# file of the engine. In place of the device it links entry_no_device.c, since arto reaches none. It lifts, lowers and
+# seals on the host, and links no C library.
 #
 #     ui/arto/build_arto.sh
 set -u
@@ -22,8 +23,8 @@ PORTABLE=(../includes/codecs/tower ../includes/codecs/kcr ../includes/file_defs/
           ../includes/formats/tiff ../includes/formats/hdf5 ../includes/codecs/zip ../includes/formats/dicom ../includes/codecs/ljpeg
           ../includes/formats/npy ../includes/formats/nrrd ../includes/formats/nifti ../includes/formats/parquet
           ../includes/formats/fits ../includes/codecs/rice ../includes/codecs/plio ../includes/codecs/hcompress)
-INCLUDES=(-I "$TOP/src/cu/engine" -I "$TOP/includes/codecs/crc")
-SOURCES=("$HERE/arto.c" "$TOP/src/cu/engine"/engine_{files,zarr,source,listing,seal,crystal,error,no_device}.c)
+INCLUDES=(-I "$TOP/includes/codecs/crc" -I "$TOP/includes/formats/stack")
+SOURCES=("$HERE/arto.c" "$TOP/includes/entry"/entry_{files,zarr,source,listing,seal,crystal,error,no_device}.c)
 for portable in "${PORTABLE[@]}"; do
     INCLUDES+=(-I "$TOP/src/$portable")
     for source in "$TOP/src/$portable"/*.c; do
@@ -35,12 +36,6 @@ done
 SOURCES+=("$TOP/includes/file_defs/qry/writer"/*.c "$TOP/includes/file_defs/qry/qry_read.c"
           "$TOP/includes/file_defs/ksg/ksg_seal.c" "$TOP/includes/file_defs/ksg/ksg_writing.c"
           "${PLATFORM_QRY_RUN[@]}" "${EXACT_TYPES_INTEGERS[@]}" "${PLATFORM_MOUNT[@]}")
-# the engine's runtime folders whose headers the crystal's pieces read
-for header in cu/engine/runtime/obsignatio engine/runtime/obsignatio engine/analysis/tower engine/analysis/compression \
-              ../includes/formats/stack; do
-    INCLUDES+=(-I "$TOP/src/$header")
-done
-
 case "$(uname -s)" in
 MINGW* | MSYS* | CYGWIN*)
     # On Windows arto compiles with clang for the target of MSVC. Then lld optimizes it whole through thin LTO, as it

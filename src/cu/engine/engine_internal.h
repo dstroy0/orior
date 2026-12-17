@@ -1,11 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // What the engine_*.cu pieces share: its includes, types and the functions one piece calls in another. The crystal's
-// pieces, which are C, are in engine_crystal.h
+// bridges, which are C, are in includes/entry/entry_crystal.h
 #ifndef ENGINE_INTERNAL_H
 #define ENGINE_INTERNAL_H
 
-#include "engine_crystal.h"
+#include "../../../includes/entry/entry_crystal.h"
 
 #include "analysis/cycle/cycle.h"
 #include "analysis/entropy_history/entropy_history.h"

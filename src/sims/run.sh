@@ -173,7 +173,7 @@ if [ "$SIM" = "chaitin_omega" ] || [ "$SIM" = "pi_tower" ]; then
     OBJECTS+=("${SHARED_OBJECTS[@]}")
 fi
 SEAL_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${HOST_FLAGS[@]}" -std=c++20 -O2 -rdc=true "${GENCODE[@]}" "${WIDTH[@]}" "${INCLUDES[@]}")
-exact_types_split_built SEAL_WORDS "$OBSIGNATIO_CU"/obsignatio_{hash,seal}.cu || exit 1
+exact_types_split_built SEAL_WORDS "$TOP/../includes/codecs/obsignatio/obsignatio_hash.cu" "$OBSIGNATIO_CU/obsignatio_seal.cu" || exit 1
 SEAL_OBJECTS=("${SHARED_OBJECTS[@]}")
 
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")

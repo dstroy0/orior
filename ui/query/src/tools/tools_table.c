@@ -163,7 +163,7 @@ static const char *const s_tessera_client[] = {"src/cu/engine/runtime/daemon/tes
                                                "includes/platform/posix/macos/platform_macos_programs.c",
                                                NULL};
 
-static const char *const s_tessera_seal[] = {"src/cu/engine/runtime/obsignatio/obsignatio_hash.cu",
+static const char *const s_tessera_seal[] = {"includes/codecs/obsignatio/obsignatio_hash.cu",
                                              "src/cu/engine/runtime/obsignatio/obsignatio_seal.cu", NULL};
 
 // The platform of the device and the job interface of tessera, which nvcc compiles in two passes. Then the defaults of

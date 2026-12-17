@@ -62,7 +62,7 @@ EXACT_FLAGS=(-I "$EXACT_ROOT" "-DORIOR_EXACT_LIMBS=${EXACT_LIMBS}u" "-DORIOR_EXA
 DEFINES=(-DBODY_OVERLAP_BUILD_DLL=1 -DHEAVIEST_MATCHING_BUILD_DLL=1
          -DSHIFT_AGREEMENT_BUILD_DLL=1)
 MODULES=(engine/formats/stack ../includes/formats/stack ../includes/file_defs/krep
-         engine/analysis/compression cu/engine/analysis/compression engine/analysis/tower
+         engine/analysis/compression ../includes/codecs/kcr engine/analysis/tower
          cu/engine/analysis/tower
          engine/analysis/entropy_history cu/engine/analysis/entropy_history engine/analysis/noise_detector
          cu/engine/analysis/noise_detector engine/runtime/schedule cu/engine/runtime/schedule
@@ -70,7 +70,8 @@ MODULES=(engine/formats/stack ../includes/formats/stack ../includes/file_defs/kr
          cu/engine/analysis/key_schedule engine/compiler/cycle cu/engine/analysis/cycle
          engine/compiler/codegen cu/engine/rmc ../includes/parsers ../includes/file_defs/krs/ruleset_flat ../includes/file_defs/klq engine/runtime/radix_keys
          engine/analysis/unit_sweep cu/engine/analysis/unit_sweep engine/runtime/obsignatio
-         cu/engine/runtime/obsignatio engine/analysis/residual cu/engine/analysis/residual
+         cu/engine/runtime/obsignatio ../includes/codecs/obsignatio ../includes/entry engine/analysis/residual
+         cu/engine/analysis/residual
          engine/nbody/max_tree cu/engine/nbody/max_tree engine/nbody/flatten cu/engine/nbody/flatten
          engine/analysis/golden_bands cu/engine/analysis/golden_bands engine/analysis/residual_survey
          cu/engine/analysis/residual_survey engine/nbody/grow cu/engine/nbody/grow
@@ -98,7 +99,7 @@ EXACT_TYPES_DEVICE_EXTRA=(-fmad=false)
 # the exact sources reach MMgr and embedded_types through their own headers
 EXACT_FLAGS+=("${FILE_DEFS_MMGR_FLAGS[@]}")
 MODULE_INCLUDES+=("${FILE_DEFS_MMGR_FLAGS[@]}")
-MODULE_SOURCES=("$TOP/src/cu/engine"/engine_{record,residual,report,history,device}.cu)
+MODULE_SOURCES=("$TOP/src/cu/engine"/engine_{record,residual,report,history}.cu)
 for module in "${MODULES[@]}"; do
     MODULE_INCLUDES+=(-I "$TOP/src/$module")
     for source in "$TOP/src/$module"/*.cu; do
@@ -144,8 +145,8 @@ for portable in cu/engine/nbody/body_overlap cu/engine/nbody/heaviest_matching c
         [ -f "$source" ] && C_SOURCES+=("$source")
     done
 done
-# the crystal's pieces, C so that arto links them too (engine_crystal.h)
-C_SOURCES+=("$TOP/src/cu/engine"/engine_{files,zarr,source,listing,seal,crystal,error}.c)
+# the crystal's bridges, which arto links too (includes/entry). entry_device.cu comes in through MODULES
+C_SOURCES+=("$TOP/includes/entry"/entry_{files,zarr,source,listing,seal,crystal,error}.c)
 C_SOURCES+=("$TOP/includes/file_defs/qry/writer"/*.c "$TOP/includes/file_defs/ksg/ksg_seal.c" "$TOP/includes/file_defs/ksg/ksg_writing.c" "${PLATFORM_QRY_RUN[@]}"
     "$TOP/includes/file_defs/qry/qry_read.c" "${EXACT_TYPES_PLATFORM_LIBRARY[@]}" "${PLATFORM_PROGRAMS[@]}")
 shared_objects_built C_WORDS "${C_SOURCES[@]}" || exit 1
