@@ -13,7 +13,7 @@
    </properties>
   </tile>
  </tileset>
- <imagelayer id="1" name="dusk">
+ <imagelayer id="1" name="checker">
   <image source="stage.svg" width="320" height="192"/>
  </imagelayer>
  <layer id="2" name="floor" width="20" height="12">
