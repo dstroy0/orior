@@ -476,7 +476,7 @@ static int entry_writer_begun(EntryShardWriter *writer, unsigned int parent, con
     writer->parent = parent;
     if (parent == KREP_PARENT_TIFF)
     {
-        return tiff_shard_begun(&writer->tiff, side, sink, context, error) == 0L;
+        return tiff_shard_begun(&writer->tiff, side, sink, context, entry_ingest_tools()->each, error) == 0L;
     }
     return ENGINE_CHECK(parent == KREP_PARENT_FITS, &parent, error, ENGINE_ERROR_LOGIC) &&
            (fits_shard_begun(&writer->fits, side, NULL, 0ULL, sink, context, error) == 0L);
