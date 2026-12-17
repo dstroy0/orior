@@ -3779,11 +3779,7 @@ The question names R0 to R11 under 12 registers, the shape that \texttt{pairs pa
 \item \textbf{Measured} live, \texttt{learn late}. The part refused a question that named R20:R21 under 22 registers with \texttt{CUDA\_\allowbreak{}ERROR\_\allowbreak{}ILLEGAL\_\allowbreak{}INSTRUCTION}. The listener read Xid 13, an out of range register, at offset 0x60 of the code, the place of the load. The part answered the question with R0 to R11 under 12 registers twice alike: \texttt{LD.\allowbreak{}64} is late, 256 of 256 reads before the load was back. \texttt{-\allowbreak{}-\allowbreak{}leave all} wrote \texttt{run answers 00000100 late LD.\allowbreak{}64 00000100}.
 \item \textbf{Measured} live, \texttt{stick engine} and \texttt{pairs stick} with \texttt{LD.\allowbreak{}64} late. Chain 0272 sets write barrier 0 on \texttt{LD.\allowbreak{}64} at place 12, and \texttt{IMAD.\allowbreak{}WIDE.\allowbreak{}U32} at place 13 waits on it.
 \item \textbf{Measured} live, \texttt{pairs past -\allowbreak{}-\allowbreak{}leave all}. Chains 0272, 0273 and 0411 name R10 and answer alike at 12 registers: a code reaches 2 past the highest register that it names, over 6 queries, with no fault. \texttt{sm\_\allowbreak{}86.\allowbreak{}ksc} gains \texttt{run answers 00000002 register past}.
-\item \textbf{Open.}
-
-\begin{itemize}
-\item The gate's walk ends at the unguarded \texttt{EXIT}, and no rule of it reads the register that a code names against the count that it declares.
-\end{itemize}
+\item \textbf{Read.} The gate's walk ends at the unguarded \texttt{EXIT}, because no place after it runs. A branch past that \texttt{EXIT} is a control transfer. Rule 6 reads each register that a code names against the reach of the count that the code declares (\texttt{ksc\_\allowbreak{}reach\_\allowbreak{}covers}).
 \end{itemize}
 
 \section{\texorpdfstring{The reach of each count}{The reach of each count}}
@@ -3872,5 +3868,6 @@ The branch word is the self branch of the \texttt{measuring\_\allowbreak{}stick}
 \item The self branch, the guarded branch, the branch back, the branch past the \texttt{EXIT} and the branch past the code are control transfers.
 \item The gate refuses the branch with write barrier 0 at its barrier.
 \end{itemize}
-\item \textbf{Open.} \texttt{khw\_\allowbreak{}text\_\allowbreak{}composed} prints the distance of a branch as raw steps, and the assembler reads it in bytes. The two agree at 0 only, and the machine file holds the form at 0 only.
+\item \textbf{Built.} The distance field has one home, \texttt{branch\_\allowbreak{}field.\allowbreak{}c}. The assembler, the vendor's writer, the teacher and the gate read it through \texttt{sass\_\allowbreak{}branch\_\allowbreak{}run} and \texttt{sass\_\allowbreak{}branch\_\allowbreak{}distance}. \texttt{khw\_\allowbreak{}text\_\allowbreak{}composed} prints the distance as its signed count of bytes, as the assembler reads it.
+\item \textbf{Measured} \texttt{naming\_\allowbreak{}check}, 54 checks, 0 failed. The self branch of the \texttt{measuring\_\allowbreak{}stick} prints \texttt{BRA -\allowbreak{}0x10}, and a distance of 16 steps prints \texttt{BRA 0x40}. \texttt{chain\_\allowbreak{}check.\allowbreak{}sh} passes, and \texttt{cubin\_\allowbreak{}safe} holds 42 checks, 0 failed.
 \end{itemize}

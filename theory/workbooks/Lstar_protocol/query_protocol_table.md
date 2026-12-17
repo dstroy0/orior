@@ -2583,8 +2583,7 @@ The question names R0 to R11 under 12 registers, the shape that `pairs past` ran
 - **Measured** live, `learn late`. The part refused a question that named R20:R21 under 22 registers with `CUDA_ERROR_ILLEGAL_INSTRUCTION`. The listener read Xid 13, an out of range register, at offset 0x60 of the code, the place of the load. The part answered the question with R0 to R11 under 12 registers twice alike: `LD.64` is late, 256 of 256 reads before the load was back. `--leave all` wrote `run answers 00000100 late LD.64 00000100`.
 - **Measured** live, `stick engine` and `pairs stick` with `LD.64` late. Chain 0272 sets write barrier 0 on `LD.64` at place 12, and `IMAD.WIDE.U32` at place 13 waits on it.
 - **Measured** live, `pairs past --leave all`. Chains 0272, 0273 and 0411 name R10 and answer alike at 12 registers: a code reaches 2 past the highest register that it names, over 6 queries, with no fault. `sm_86.ksc` gains `run answers 00000002 register past`.
-- **Open.**
-  - The gate's walk ends at the unguarded `EXIT`, and no rule of it reads the register that a code names against the count that it declares.
+- **Read.** The gate's walk ends at the unguarded `EXIT`, because no place after it runs. A branch past that `EXIT` is a control transfer. Rule 6 reads each register that a code names against the reach of the count that the code declares (`ksc_reach_covers`).
 
 ## The reach of each count
 
@@ -2652,4 +2651,5 @@ The branch word is the self branch of the `measuring_stick` with the distance se
   - The branch to the next place and the branch over one place are safe.
   - The self branch, the guarded branch, the branch back, the branch past the `EXIT` and the branch past the code are control transfers.
   - The gate refuses the branch with write barrier 0 at its barrier.
-- **Open.** `khw_text_composed` prints the distance of a branch as raw steps, and the assembler reads it in bytes. The two agree at 0 only, and the machine file holds the form at 0 only.
+- **Built.** The distance field has one home, `branch_field.c`. The assembler, the vendor's writer, the teacher and the gate read it through `sass_branch_run` and `sass_branch_distance`. `khw_text_composed` prints the distance as its signed count of bytes, as the assembler reads it.
+- **Measured** `naming_check`, 54 checks, 0 failed. The self branch of the `measuring_stick` prints `BRA -0x10`, and a distance of 16 steps prints `BRA 0x40`. `chain_check.sh` passes, and `cubin_safe` holds 42 checks, 0 failed.
