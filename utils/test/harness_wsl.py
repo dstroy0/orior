@@ -5,8 +5,8 @@
     harness.py wsl mount                  the volume's state: mounted, made and not mounted, or not made
     harness.py wsl mount --create         the volume made as WSL's root: a 64 GB ext4 image on the distro's disk
     harness.py wsl mount --attach         the volume made before mounted again, as after a WSL restart
-    harness.py wsl sync                   the working tree copied onto the volume with rsync, build/ and .git left out, a
-                                          repository of its own there: git tells the program what a checkout has
+    harness.py wsl sync                   the working tree put on the volume: HEAD checked out there by its own git, and
+                                          only the paths that git lists as changed, untracked or deleted carried across
     harness.py wsl run -- COMMAND...      a command run in the volume's tree under bash -lc, the tree copied first
 
 The repository sits on a Windows drive, which WSL reaches through its 9p mount; a build there spends its time in the
@@ -109,15 +109,96 @@ def cmd_wsl_mount(a):
     return 1
 
 
+def git_listed(root, *arguments):
+    """The paths that git on Windows lists for `arguments` in the repository at `root`, as bytes, or None where git
+    fails."""
+    r = subprocess.run(["git", "-C", root] + list(arguments), capture_output=True)
+    if r.returncode != 0:
+        return None
+    return [path for path in r.stdout.split(b"\0") if path]
+
+
+def gitlinks(root):
+    """The paths of the repository at `root` that git records as other repositories, as bytes."""
+    staged = git_listed(root, "ls-files", "-s", "-z") or []
+    return [entry.split(b"\t", 1)[1] for entry in staged if entry.startswith(b"160000 ")]
+
+
+def repository_synced(root, tree, state_name):
+    """The repository at `root` put on the volume at `tree`: the first exit code that is not zero.
+
+    The tree on the volume is a repository of its own. Its git fetches HEAD from the repository on Windows and checks
+    it out on ext4, so a commit crosses the 9p mount as one pack. Then the mount carries only the paths that git on
+    Windows lists: a change to a tracked file, an untracked file that no ignore names, and a path that the last sync
+    carried and this one does not. A deleted path goes from the volume. An ignored file never crosses, so a cache such
+    as a Lean package folder stays on Windows. A file copied takes WSL's clock, which runs apart from the system's, so
+    a build on the volume sees it as newer than what it built. Each repository that `root` records goes on the volume
+    the same way, at its own path."""
+    links = gitlinks(root)
+    head = subprocess.run(["git", "-C", root, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    changed = git_listed(root, "diff", "--name-only", "--no-renames", "-z", "--diff-filter=d", "HEAD")
+    removed = git_listed(root, "diff", "--name-only", "--no-renames", "-z", "--diff-filter=D", "HEAD")
+    untracked = git_listed(root, "ls-files", "-o", "--exclude-standard", "-z")
+    if not head or changed is None or removed is None or untracked is None:
+        print("git on Windows did not list the working tree of %s" % root)
+        return 1
+    state = os.path.join(ROOT, "build", "harness", "wsl_sync")
+    os.makedirs(state, exist_ok=True)
+    carried_file = os.path.join(state, state_name + "_carried.txt")
+    listed_file = os.path.join(state, state_name + "_listed.txt")
+    gone_file = os.path.join(state, state_name + "_gone.txt")
+    # a recorded repository goes across as a repository, and never as a path of this one
+    carried = (set(changed) | set(untracked)) - set(links)
+    before = set()
+    if os.path.exists(carried_file):
+        with open(carried_file, "rb") as handle:
+            before = {path for path in handle.read().split(b"\0") if path}
+    # a path that the last sync carried and this one does not is now as HEAD has it, or gone
+    stale = before - carried
+    restored = {path for path in stale if os.path.lexists(os.path.join(root, os.fsdecode(path)))}
+    gone = set(removed) | (stale - restored)
+    with open(listed_file, "wb") as handle:
+        handle.write(b"\0".join(sorted(carried | restored)))
+    with open(gone_file, "wb") as handle:
+        handle.write(b"\0".join(sorted(gone)))
+    source = wsl_path(root)
+    # The test is for a folder: a tree below the volume's own repository finds that repository's git as its own. An
+    # index that git cannot read goes, and the checkout then writes every tracked file again. WSL can stop its machine
+    # as soon as the command ends, and a write that the volume holds in memory is then lost, so the command ends with a
+    # flush of every file system.
+    command = (
+        "set -o pipefail; export P=%(tree)s; mkdir -p \"$P\" && cd \"$P\" && "
+        "{ [ -d .git ] || { c=.git; rm -f -- \"${P:?}/${c:?}\"; git init -q; }; } && "
+        "current=$(git rev-parse -q --verify HEAD 2>/dev/null || true) && "
+        "{ git ls-files >/dev/null 2>&1 || { c=.git/index; rm -f -- \"${P:?}/${c:?}\"; current=; }; } && "
+        "git -c safe.directory='*' fetch -q --depth 1 file://%(source)s HEAD && "
+        "fetched=$(git rev-parse FETCH_HEAD) && "
+        "{ [ \"$current\" = \"$fetched\" ] || git checkout -q -f --detach FETCH_HEAD; } && "
+        "rsync -a --from0 --files-from=%(listed)s --ignore-missing-args --out-format=%%n %(source)s/ \"$P\"/ "
+        "| sed '/\\/$/d' | xargs -r -d '\\n' touch -c -- && "
+        "xargs -0 -r -a %(gone)s sh -c 'for c; do rm -f -- \"${P:?}/${c:?}\"; done' sh && "
+        "sync"
+    ) % {"tree": shlex.quote(tree), "source": shlex.quote(source), "listed": shlex.quote(wsl_path(listed_file)),
+         "gone": shlex.quote(wsl_path(gone_file))}
+    code = ran(command)
+    if code != 0:
+        return code
+    with open(carried_file, "wb") as handle:
+        handle.write(b"\0".join(sorted(carried)))
+    for link in links:
+        path = os.fsdecode(link)
+        if not os.path.exists(os.path.join(root, path, ".git")):
+            continue
+        code = repository_synced(os.path.join(root, path), tree + "/" + path,
+                                 state_name + "_" + path.replace("/", "_"))
+        if code != 0:
+            return code
+    return 0
+
+
 def synced():
-    """The working tree copied onto the volume, build/ and .git left out, and a repository of its own there: the first
-    exit code that is not zero. A file copied is stamped with WSL's clock, which runs apart from the system's, and a build
-    on the volume sees it as newer than what it built; `-c` retains a deleted file's name from being made again."""
-    copied = ran(
-        "set -o pipefail; rsync -a --delete --exclude /build/ --exclude /.git/ --out-format=%%n %s/ %s/ "
-        "| sed '/\\/$/d' | (cd %s && xargs -r -d '\\n' touch -c --)" % (wsl_path(ROOT), TREE, TREE)
-    )
-    return copied or ran("git -C %s init -q" % TREE)
+    """The working tree put on the volume: the first exit code that is not zero (repository_synced)."""
+    return repository_synced(ROOT, TREE, "tree")
 
 
 def cmd_wsl_sync(a):
