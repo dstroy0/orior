@@ -92,6 +92,7 @@ static void ragdoll_started(PhysicsRagdoll *ragdoll, const Reddo2dLive *live)
         ragdoll->target_x_previous[at] = ragdoll->target_x[at];
         ragdoll->target_y_previous[at] = ragdoll->target_y[at];
     }
+    EMBED_CALL(physics_ragdoll.batched, PhysicsCfg, .ragdoll = ragdoll);
 }
 
 // Each point of `ragdoll` takes the speed of the row `row` where `fell` is 1, the step where the row goes limp. Thus

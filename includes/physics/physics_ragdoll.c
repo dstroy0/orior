@@ -13,58 +13,62 @@
 // whole strength. Thus the limbs hang looser than the body. The springs hold the body against the share of the gravity
 // that their strength gives, and a slack ragdoll falls.
 //
-// The links then go back to their lengths in a fixed count of passes, the parents first. A root with a strong spring is
-// heavy, and the point takes the most of the change. Last, the tiles and the floor stop each point
-#include "physics_internal.h"
+// The links then go back to their lengths in a fixed count of passes. A root with a strong spring is heavy, and the
+// point takes the most of the change. Last, the tiles and the floor stop each point. The joints and the links go in
+// the order of their batches. The vector form solves a batch in lanes, and the scalar form solves it one joint at a
+// time, with the same places
+#include "physics_ragdoll_internal.h"
 
-// the most of a part of a bone in 1/64 of a pixel, 512 pixels
-#define RAGDOLL_COARSE_MOST 32767
-
-// the share `share` in 16.16 of `value`, rounded toward 0
-static embed_i32 ragdoll_share(embed_i32 value, embed_i32 share)
+// The tables of the step of `ragdoll` into `step`, the parents first. A root, a joint on a root and an upright point
+// have the whole stiffness. Each other joint has the share `falloff` of the strength of the joint above it. The share
+// that a strength holds against the stiffness takes off that share of the gravity and of the damping
+static void ragdoll_tabled(const PhysicsRagdoll *ragdoll, unsigned int count, RagdollStep *step, const PhysicsCfg *args)
 {
-    // a value inside 32768 pixels times a share of at most 65536 fits 64 bits, and the quotient fits the value
-    return (embed_i32)(((embed_i64)value * (embed_i64)share) / PHYSICS_ONE);
-}
-
-// a part of a bone in 16.16 as 1/64 of a pixel, kept inside 512 pixels
-static embed_i64 ragdoll_coarse(embed_i32 value)
-{
-    const embed_i64 coarse = (embed_i64)(value / 1024);
-    const embed_i64 most = RAGDOLL_COARSE_MOST;
-    return (coarse > most) ? most : ((coarse < -most) ? -most : coarse);
+    embed_i32 strength[PHYSICS_POINTS];
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const unsigned int parent = ragdoll->parent[at];
+        const int jointed = parent < at;
+        const int above = jointed && (ragdoll->parent[parent] < parent);
+        const int whole = !above || (ragdoll->upright[at] != 0u);
+        strength[at] = whole ? args->stiffness : ragdoll_share(strength[jointed ? parent : at], args->falloff);
+        // a joint with a bone above it keeps the tone, and a joint on a root turns free
+        const embed_i32 least = above ? PHYSICS_TONE : 0;
+        step->strength[at] = (strength[at] > least) ? strength[at] : least;
+        step->halves[at] = above ? 2 : 1;
+        step->given[at] = (PHYSICS_ONE - (above ? 0 : args->stiffness)) / 2;
+        // a strength is at most the stiffness, and the share that it holds is at most PHYSICS_ONE
+        const embed_i32 held =
+            (args->stiffness > 0) ? (embed_i32)(((embed_i64)strength[at] * PHYSICS_ONE) / args->stiffness) : 0;
+        step->gravity[at] = args->pull - ragdoll_share(args->pull, held);
+        step->damping_kept[at] = PHYSICS_ONE - ragdoll_share(PHYSICS_ONE - args->damping_kept, held);
+        step->pull[at] = jointed ? 0 : args->stiffness;
+    }
+    step->landed = 0u;
 }
 
 // The point `at` moved one step. The move is the speed of its target and the kept share of the rest of its speed. The
-// pull of the spring of a root adds to it. The strength `strength` of its joint holds a share against the whole
-// stiffness. The damping takes off that share of its damping, and the gravity adds the share that it does not hold
-static void ragdoll_moved(PhysicsRagdoll *ragdoll, unsigned int at, embed_i32 strength, const PhysicsCfg *args)
+// pull of the spring of a root and the gravity add to it
+static void ragdoll_moved(PhysicsRagdoll *ragdoll, const RagdollStep *step, unsigned int at)
 {
-    // a strength is at most the stiffness, and the share that it holds is at most PHYSICS_ONE
-    const embed_i32 held =
-        (args->stiffness > 0) ? (embed_i32)(((embed_i64)strength * PHYSICS_ONE) / args->stiffness) : 0;
-    const embed_i32 gravity = args->pull - ragdoll_share(args->pull, held);
-    const embed_i32 damping_kept = PHYSICS_ONE - ragdoll_share(PHYSICS_ONE - args->damping_kept, held);
     const embed_i32 speed_x = ragdoll->x[at] - ragdoll->x_previous[at];
     const embed_i32 speed_y = ragdoll->y[at] - ragdoll->y_previous[at];
     const embed_i32 target_speed_x = ragdoll->target_x[at] - ragdoll->target_x_previous[at];
     const embed_i32 target_speed_y = ragdoll->target_y[at] - ragdoll->target_y_previous[at];
-    const embed_i32 kept_x = target_speed_x + ragdoll_share(speed_x - target_speed_x, damping_kept);
-    const embed_i32 kept_y = target_speed_y + ragdoll_share(speed_y - target_speed_y, damping_kept);
-    const embed_i32 stiffness = (ragdoll->parent[at] < at) ? 0 : args->stiffness;
-    const embed_i32 pull_x = ragdoll_share(ragdoll->target_x[at] - ragdoll->x[at], stiffness);
-    const embed_i32 pull_y = ragdoll_share(ragdoll->target_y[at] - ragdoll->y[at], stiffness) + gravity;
+    const embed_i32 kept_x = target_speed_x + ragdoll_share(speed_x - target_speed_x, step->damping_kept[at]);
+    const embed_i32 kept_y = target_speed_y + ragdoll_share(speed_y - target_speed_y, step->damping_kept[at]);
+    const embed_i32 pull_x = ragdoll_share(ragdoll->target_x[at] - ragdoll->x[at], step->pull[at]);
+    const embed_i32 pull_y = ragdoll_share(ragdoll->target_y[at] - ragdoll->y[at], step->pull[at]) + step->gravity[at];
     ragdoll->x_previous[at] = ragdoll->x[at];
     ragdoll->y_previous[at] = ragdoll->y[at];
     ragdoll->x[at] += kept_x + pull_x;
     ragdoll->y[at] += kept_y + pull_y;
 }
 
-// The spring of the joint of the point `at`, at the strength `strength`. The turn takes the bone above the joint in the
-// pose onto the same bone in the ragdoll. A joint on a root has no bone above it, and its bone keeps the turn of the
-// pose. The point and its parent each move by half of the pull. A root does not move: its point takes all of the pull,
-// and the root follows its own spring
-static void ragdoll_bent(PhysicsRagdoll *ragdoll, unsigned int at, embed_i32 strength)
+// The spring of the joint of the point `at`. The turn takes the bone above the joint in the pose onto the same bone in
+// the ragdoll. A joint on a root has no bone above it, and its bone keeps the turn of the pose. The point and its
+// parent each move by half of the pull. A root does not move: its point takes all of the pull
+static void ragdoll_bent(PhysicsRagdoll *ragdoll, const RagdollStep *step, unsigned int at)
 {
     const unsigned int parent = ragdoll->parent[at];
     const unsigned int above = ragdoll->parent[parent];
@@ -87,20 +91,18 @@ static void ragdoll_bent(PhysicsRagdoll *ragdoll, unsigned int at, embed_i32 str
     // keeps its length
     const embed_i32 aimed_x = ragdoll->x[parent] + (embed_i32)(((cosine * bone_x) - (sine * bone_y)) / divisor);
     const embed_i32 aimed_y = ragdoll->y[parent] + (embed_i32)(((sine * bone_x) + (cosine * bone_y)) / divisor);
-    const embed_i32 halves = (above < parent) ? 2 : 1;
-    const embed_i32 move_x = ragdoll_share(aimed_x - ragdoll->x[at], strength) / halves;
-    const embed_i32 move_y = ragdoll_share(aimed_y - ragdoll->y[at], strength) / halves;
-    const embed_i32 kept = halves - 1;
+    const embed_i32 move_x = ragdoll_share(aimed_x - ragdoll->x[at], step->strength[at]) / step->halves[at];
+    const embed_i32 move_y = ragdoll_share(aimed_y - ragdoll->y[at], step->strength[at]) / step->halves[at];
+    const embed_i32 kept = step->halves[at] - 1;
     ragdoll->x[at] += move_x;
     ragdoll->y[at] += move_y;
     ragdoll->x[parent] -= move_x * kept;
     ragdoll->y[parent] -= move_y * kept;
 }
 
-// The link of the point `at` back to its length. The point and its parent each move by half of the change. A root
-// is heavy by the stiffness `stiffness`. It moves by the share of its half that the stiffness does not hold, and the
-// point takes the rest
-static void ragdoll_linked(PhysicsRagdoll *ragdoll, unsigned int at, embed_i32 stiffness)
+// The link of the point `at` back to its length. The parent takes its `given` share of the change, and the point takes
+// the rest. A root is heavy by the stiffness, and takes less than half
+static void ragdoll_linked(PhysicsRagdoll *ragdoll, const RagdollStep *step, unsigned int at)
 {
     const unsigned int parent = ragdoll->parent[at];
     const embed_i64 across = (embed_i64)ragdoll->x[at] - (embed_i64)ragdoll->x[parent];
@@ -112,81 +114,117 @@ static void ragdoll_linked(PhysicsRagdoll *ragdoll, unsigned int at, embed_i32 s
     // a change of a link inside 16384 pixels fits 32 bits
     const embed_i32 whole_x = (embed_i32)((across * change) / divisor);
     const embed_i32 whole_y = (embed_i32)((down * change) / divisor);
-    const embed_i32 held = (ragdoll->parent[parent] < parent) ? 0 : stiffness;
-    const embed_i32 given = (PHYSICS_ONE - held) / 2;
-    const embed_i32 parent_x = ragdoll_share(whole_x, given);
-    const embed_i32 parent_y = ragdoll_share(whole_y, given);
+    const embed_i32 parent_x = ragdoll_share(whole_x, step->given[at]);
+    const embed_i32 parent_y = ragdoll_share(whole_y, step->given[at]);
     ragdoll->x[at] -= whole_x - parent_x;
     ragdoll->y[at] -= whole_y - parent_y;
     ragdoll->x[parent] += parent_x;
     ragdoll->y[parent] += parent_y;
 }
 
-// The point `at` moved from its place before the step against the tiles, then kept above the floor. A point that
-// stops on a floor loses half of its speed across
-static void ragdoll_stopped(PhysicsRagdoll *ragdoll, unsigned int at, const PhysicsCfg *args)
+// The point `at` moved from its place before the step against the tiles. A point that stops on the bottom of a tile
+// sets its bit in `landed`
+static void ragdoll_tiled(PhysicsRagdoll *ragdoll, RagdollStep *step, unsigned int at, const PhysicsTiles *tiles)
 {
-    unsigned int hit = 0u;
-    if (args->tiles != NULL)
-    {
-        PhysicsBox box = {.left = ragdoll->x_previous[at],
-                          .top = ragdoll->y_previous[at],
-                          .right = ragdoll->x_previous[at] + 1,
-                          .bottom = ragdoll->y_previous[at] + 1,
-                          .body = at};
-        hit =
-            EMBED_CALL(physics_tiles.moved, PhysicsCfg, .tiles = args->tiles, .box = &box,
-                       .dx = ragdoll->x[at] - ragdoll->x_previous[at], .dy = ragdoll->y[at] - ragdoll->y_previous[at]);
-        ragdoll->x[at] = box.left;
-        ragdoll->y[at] = box.top;
-    }
-    const int below = (args->floor != 0) && (ragdoll->y[at] > args->floor);
-    ragdoll->y[at] = below ? args->floor : ragdoll->y[at];
-    const int landed = below || ((hit & PHYSICS_HIT_BOTTOM) != 0u);
+    PhysicsBox box = {.left = ragdoll->x_previous[at],
+                      .top = ragdoll->y_previous[at],
+                      .right = ragdoll->x_previous[at] + 1,
+                      .bottom = ragdoll->y_previous[at] + 1,
+                      .body = at};
+    const unsigned int hit =
+        EMBED_CALL(physics_tiles.moved, PhysicsCfg, .tiles = tiles, .box = &box,
+                   .dx = ragdoll->x[at] - ragdoll->x_previous[at], .dy = ragdoll->y[at] - ragdoll->y_previous[at]);
+    ragdoll->x[at] = box.left;
+    ragdoll->y[at] = box.top;
+    step->landed |= ((hit & PHYSICS_HIT_BOTTOM) != 0u) ? (1u << at) : 0u;
+}
+
+// The point `at` kept above the floor `floor`, 0 for none. A point that stops on a floor or a tile loses half of its
+// speed across
+static void ragdoll_floored(PhysicsRagdoll *ragdoll, const RagdollStep *step, unsigned int at, embed_i32 floor)
+{
+    const int below = (floor != 0) && (ragdoll->y[at] > floor);
+    ragdoll->y[at] = below ? floor : ragdoll->y[at];
+    const int landed = below || (((step->landed >> at) & 1u) != 0u);
     const embed_i32 rubbed = ragdoll->x[at] - ((ragdoll->x[at] - ragdoll->x_previous[at]) / 2);
     ragdoll->x_previous[at] = landed ? rubbed : ragdoll->x_previous[at];
 }
 
-void physics_ragdoll_stepped(const PhysicsCfg *args)
+// One step of the ragdoll of `args`, in lanes where `lanes` is 1 and the target has vectors, else one joint and one
+// point at a time
+static void ragdoll_step(const PhysicsCfg *args, int lanes)
 {
     PhysicsRagdoll *const ragdoll = args->ragdoll;
     const unsigned int count = (ragdoll->count < PHYSICS_POINTS) ? ragdoll->count : PHYSICS_POINTS;
-    // the strength of each joint, the parents first: a root, a joint on a root and an upright point have the whole
-    // stiffness
-    embed_i32 strength[PHYSICS_POINTS];
-    for (unsigned int at = 0u; at < count; at += 1u)
+    const unsigned int batches = (ragdoll->batches < PHYSICS_POINTS) ? ragdoll->batches : PHYSICS_POINTS;
+    const int vector = RAGDOLL_VECTOR && lanes;
+    RagdollStep step;
+    ragdoll_tabled(ragdoll, count, &step, args);
+    unsigned int at = 0u;
+#if RAGDOLL_VECTOR
+    for (; vector && ((at + PHYSICS_LANES) <= count); at += PHYSICS_LANES)
     {
-        const unsigned int parent = ragdoll->parent[at];
-        const int jointed = parent < at;
-        const int whole = !jointed || (ragdoll->parent[parent] >= parent) || (ragdoll->upright[at] != 0u);
-        strength[at] = whole ? args->stiffness : ragdoll_share(strength[jointed ? parent : at], args->falloff);
+        physics_ragdoll_moved_lanes(ragdoll, &step, at);
     }
-    for (unsigned int at = 0u; at < count; at += 1u)
+#endif
+    for (; at < count; at += 1u)
     {
-        ragdoll_moved(ragdoll, at, strength[at], args);
+        ragdoll_moved(ragdoll, &step, at);
     }
-    for (unsigned int at = 0u; at < count; at += 1u)
+    for (unsigned int pass = 0u; pass <= PHYSICS_PASSES; pass += 1u)
     {
-        const unsigned int parent = ragdoll->parent[at];
-        // a joint with a bone above it keeps the tone, and a joint on a root turns free
-        const embed_i32 least = ((parent < at) && (ragdoll->parent[parent] < parent)) ? PHYSICS_TONE : 0;
-        if (parent < at)
+        unsigned int first = 0u;
+        for (unsigned int batch = 0u; batch < batches; batch += 1u)
         {
-            ragdoll_bent(ragdoll, at, (strength[at] > least) ? strength[at] : least);
-        }
-    }
-    for (unsigned int pass = 0u; pass < PHYSICS_PASSES; pass += 1u)
-    {
-        for (unsigned int at = 0u; at < count; at += 1u)
-        {
-            if (ragdoll->parent[at] < count)
+            const unsigned int end = ragdoll->batch_end[batch];
+#if RAGDOLL_VECTOR
+            if (vector && (pass == 0u))
             {
-                ragdoll_linked(ragdoll, at, args->stiffness);
+                physics_ragdoll_bent_lanes(ragdoll, &step, first, end);
             }
+            if (vector && (pass != 0u))
+            {
+                physics_ragdoll_linked_lanes(ragdoll, &step, first, end);
+            }
+#endif
+            // the first pass bends each joint, and each pass after it puts each link back to its length
+            for (unsigned int joint = first; !vector && (joint < end); joint += 1u)
+            {
+                if (pass == 0u)
+                {
+                    ragdoll_bent(ragdoll, &step, ragdoll->order[joint]);
+                }
+                else
+                {
+                    ragdoll_linked(ragdoll, &step, ragdoll->order[joint]);
+                }
+            }
+            first = end;
         }
     }
-    for (unsigned int at = 0u; at < count; at += 1u)
+    for (unsigned int point = 0u; (args->tiles != NULL) && (point < count); point += 1u)
     {
-        ragdoll_stopped(ragdoll, at, args);
+        ragdoll_tiled(ragdoll, &step, point, args->tiles);
     }
+    at = 0u;
+#if RAGDOLL_VECTOR
+    for (; vector && ((at + PHYSICS_LANES) <= count); at += PHYSICS_LANES)
+    {
+        physics_ragdoll_floored_lanes(ragdoll, &step, at, args->floor);
+    }
+#endif
+    for (; at < count; at += 1u)
+    {
+        ragdoll_floored(ragdoll, &step, at, args->floor);
+    }
+}
+
+void physics_ragdoll_stepped(const PhysicsCfg *args)
+{
+    ragdoll_step(args, 1);
+}
+
+void physics_ragdoll_stepped_scalar(const PhysicsCfg *args)
+{
+    ragdoll_step(args, 0);
 }

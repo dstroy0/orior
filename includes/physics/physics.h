@@ -99,6 +99,8 @@ typedef struct
 #define PHYSICS_POINTS 32u
 #define PHYSICS_NO_PARENT 255u
 #define PHYSICS_PASSES 4u
+// The lanes of one vector of the ragdoll step, and so the most joints of one batch
+#define PHYSICS_LANES 8u
 // The least strength of the spring of a joint with a bone above it, in 16.16. A limp ragdoll keeps a loose shape by it,
 // and a wall does not press its points into one line. A joint on a root has no least strength. Thus a limp body turns
 // free
@@ -109,7 +111,10 @@ typedef struct
 // it.
 //
 // Each point links to its parent, PHYSICS_NO_PARENT for none, and the parent comes first. The link keeps the length
-// `rest`. A point is upright, 1, on the line of the body from the root up. Each value is in 16.16
+// `rest`. A point is upright, 1, on the line of the body from the root up. Each value is in 16.16.
+//
+// Last are the batches of the joints that physics_ragdoll_batched gives. `order` holds the point of each joint, in the
+// order of the batches. Each batch ends at its `batch_end` in `order`, and `batches` counts them
 typedef struct
 {
     embed_i32 x[PHYSICS_POINTS];
@@ -124,6 +129,9 @@ typedef struct
     unsigned char parent[PHYSICS_POINTS];
     unsigned char upright[PHYSICS_POINTS];
     unsigned int count;
+    unsigned char order[PHYSICS_POINTS];
+    unsigned char batch_end[PHYSICS_POINTS];
+    unsigned int batches;
 } PhysicsRagdoll;
 
 // The `elapsed` seconds added to `clock`. The answer is the count of whole steps in the time not yet stepped, at most
@@ -184,8 +192,16 @@ unsigned int physics_tiles_moved(const PhysicsCfg *args);
 // to PHYSICS_ONE.
 //
 // A point must stay inside 16384 pixels of its parent, or the square of a link wraps. A bone of a pose must stay
-// inside 512 pixels. The turn of a joint holds the bone above it inside 512 pixels
+// inside 512 pixels. The turn of a joint holds the bone above it inside 512 pixels.
+//
+// The joints and the links go in the order of the batches. Where the target has vectors, the vector form solves the
+// joints of a batch in PHYSICS_LANES lanes at once. It also moves and stops PHYSICS_LANES points at once
 void physics_ragdoll_stepped(const PhysicsCfg *args);
+// the same step, one joint and one point at a time: the reference that the check holds the vector form to
+void physics_ragdoll_stepped_scalar(const PhysicsCfg *args);
+// The batches of the joints of `ragdoll`, from its parents and its count. A caller batches a ragdoll once after it sets
+// the parents, and before its first step. A ragdoll with no batches solves no joint and no link
+void physics_ragdoll_batched(const PhysicsCfg *args);
 
 struct PhysicsCfg
 {
@@ -273,10 +289,14 @@ EMBED_TABLE_STORAGE PhysicsTilesNs physics_tiles EMBED_UNUSED = {
 typedef struct
 {
     void (*stepped)(const PhysicsCfg *args);
+    void (*stepped_scalar)(const PhysicsCfg *args);
+    void (*batched)(const PhysicsCfg *args);
 } PhysicsRagdollNs;
-EMBED_TABLE_LAYOUT(PhysicsRagdollNs, stepped);
+EMBED_TABLE_LAYOUT(PhysicsRagdollNs, stepped, stepped_scalar, batched);
 EMBED_TABLE_STORAGE PhysicsRagdollNs physics_ragdoll EMBED_UNUSED = {
     .stepped = physics_ragdoll_stepped,
+    .stepped_scalar = physics_ragdoll_stepped_scalar,
+    .batched = physics_ragdoll_batched,
 };
 
 #endif
