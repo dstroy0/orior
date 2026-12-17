@@ -282,7 +282,8 @@ OBSIGNATIO_SHARED static inline void obsignatio_digest(const unsigned int *key, 
         (source->count == 0ULL) ? 1ULL : ((source->count + OBSIGNATIO_CHUNK_BYTES - 1ULL) >> OBSIGNATIO_CHUNK_SHIFT);
     unsigned int stack[OBSIGNATIO_DEPTH][OBSIGNATIO_CHAINING_WORDS];
     unsigned int depth = 0u;
-    ObsignatioNode node;
+    // chunks is 1 at least. Thus the first chunk fills the node. The compiler cannot prove it, and the node starts at 0
+    ObsignatioNode node = {0};
     for (unsigned long long chunk = 0ULL; chunk < chunks; chunk += 1ULL)
     {
         const unsigned long long start = chunk << OBSIGNATIO_CHUNK_SHIFT;
