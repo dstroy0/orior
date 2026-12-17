@@ -408,6 +408,8 @@ void reddo2d_world_digest(const Reddo2dWorldCfg *args)
     blake3_taken(&hash, &world->room, sizeof(world->room));
     blake3_taken(&hash, world->ragdolls, sizeof(world->ragdolls));
     blake3_taken(&hash, &world->ragdolls_limp, sizeof(world->ragdolls_limp));
+    blake3_taken(&hash, world->plant_place, sizeof(world->plant_place));
+    blake3_taken(&hash, world->reaches_planted, sizeof(world->reaches_planted));
     blake3_taken(&hash, &world->step, sizeof(world->step));
     blake3_digest(&hash, args->digest_out);
 }

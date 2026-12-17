@@ -160,6 +160,11 @@ A game plays a skeleton live where each region draws strokes alone: a `line`, `q
 `boundingbox` or a `point`. The bake keeps the joints of each frame and paints no pixels. Each frame of the game
 draws each stroke as a line with round ends. The joints of the line are between two frames and between two steps of the game.
 
+An `ik` of 1 or 2 bones of a skeleton that plays live is also a reach of its ragdoll. The first bone and the end of
+the last bone must have points. The second bone of 2 must have a point of its own at its origin. A skeleton keeps
+8 reaches at most. The reach keeps the `softness` and `bendPositive` of the `ik`. Its target bone is the name that a
+game gives to `skeleton_bone_state_set`.
+
 `vertices` and its numbers give x and y of each point. More lines of `vertices` add more points. Each list of a body is
 one run of lines, and another list must not come between two of its lines.
 

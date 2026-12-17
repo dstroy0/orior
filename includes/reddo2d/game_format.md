@@ -225,6 +225,15 @@ The `damping` takes a part of the speed that the pose does not give. A low `damp
 and back. The live limbs draw from the points of the ragdoll, each bone turned from the pose to its bone in the
 ragdoll. A game has 16 ragdolls at most, and an instance past them draws its pose.
 
+Each `ik` of the skeleton is a reach of its limb, as `skeleton_format.md` gives it. In each step, before the springs,
+the reach turns the pose of the limb toward a place. The end goes to the place, and the joint keeps the length of each
+bone. A place that `skeleton_bone_state_set` gives holds for one step. A relative place goes from the place of `self`,
+mirrored by its `image_xscale`. The reach takes the whole mix, and the mix of the `ik` holds for the bake alone.
+
+A foot stays where it lands. The end of a reach is on the floor where a solid tile stopped the bottom of the
+instance, and the strength is above 0. The pose must also put the end inside 2 pixels of the bottom of the mask. The
+foot then stays at that place while its pose stays inside 6 pixels of it. Past that, it lifts and lands at its pose.
+
 An object name must not begin with a word of the game: `self`, `other`, `instance`, `view`, `room`, `game`, `layer`
 or `draw_text`.
 
@@ -325,6 +334,7 @@ These actions name no instance.
 | `layer.<layer>.hspeed.set(<speed>)`, `.add` | the layer of the room moves across by the speed in each step |
 | `layer.<layer>.vspeed.set(<speed>)`, `.add` | the layer of the room moves down by the speed in each step |
 | `physics_apply_impulse(px <x> <y>)` | the ragdoll of `self` takes the speed across and down |
+| `skeleton_bone_state_set(<bone> [relative] px <x> <y>)` | the limb of the `ik` whose target is the bone reaches the place for one step |
 | `room.goto(<map>)` | the game goes to the room of the map |
 | `game.end` | the game ends |
 | `draw_text(<value> px <x> <y>)` | the value draws with its top left at the place in the view |

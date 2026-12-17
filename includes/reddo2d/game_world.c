@@ -87,17 +87,15 @@ unsigned int game_healthbar_read(const Reddo2dGame *game, const Reddo2dRule *rul
     return (answer == REDDO2D_READ) ? statement_fixed(number, &action->value[0]) : answer;
 }
 
-// The object and the place of an instance that an action makes: `<object> [relative] [px] <x> <y>`. A relative place
-// is from the place of `self`, which the event of the rule `rule` must have. The answer is REDDO2D_READ, or a refusal
-static unsigned int world_create_read(const Reddo2dGame *game, const Reddo2dRule *rule, const Reddo2dChain *chain,
-                                      Reddo2dAction *action)
+// The words of a place after a name: `<name> [relative] [px] <x> <y>`. A relative place is from the place of `self`,
+// which the event of the rule `rule` must have. The answer is REDDO2D_READ, or a refusal
+static unsigned int world_place_read(const Reddo2dRule *rule, const Reddo2dChain *chain, Reddo2dAction *action)
 {
     const unsigned int count = chain->arguments;
     if ((count < 3u) || (count > 5u))
     {
         return REDDO2D_WORD_COUNT;
     }
-    action->object = game_named(game, chain->argument[0], REDDO2D_GAME_OBJECT);
     action->relative = statement_word_is(game_word(chain->argument[1]), "relative") ? 1u : 0u;
     // the words between the object and the place are `relative`, then `px`, each where the line gives it
     const unsigned int between = count - 3u;
@@ -105,11 +103,28 @@ static unsigned int world_create_read(const Reddo2dGame *game, const Reddo2dRule
     const int fits = (between == action->relative) ||
                      ((between == (action->relative + 1u)) && statement_word_is(game_word(chain->argument[px]), "px"));
     const int self = (rule->object != REDDO2D_NONE) || (rule->subject != REDDO2D_NONE);
-    if (!fits || ((action->relative != 0u) && !self))
-    {
-        return REDDO2D_UNKNOWN;
-    }
-    return (action->object != REDDO2D_NONE) ? REDDO2D_READ : REDDO2D_NAME_UNKNOWN;
+    return (!fits || ((action->relative != 0u) && !self)) ? REDDO2D_UNKNOWN : REDDO2D_READ;
+}
+
+// The object and the place of an instance that an action makes: `<object> [relative] [px] <x> <y>`. The answer is
+// REDDO2D_READ, or a refusal
+static unsigned int world_create_read(const Reddo2dGame *game, const Reddo2dRule *rule, const Reddo2dChain *chain,
+                                      Reddo2dAction *action)
+{
+    const unsigned int answer = world_place_read(rule, chain, action);
+    action->object = game_named(game, chain->argument[0], REDDO2D_GAME_OBJECT);
+    return ((answer == REDDO2D_READ) && (action->object == REDDO2D_NONE)) ? REDDO2D_NAME_UNKNOWN : answer;
+}
+
+// The bone and the place of a target of `skeleton_bone_state_set`: `<bone> [relative] [px] <x> <y>`. The bone is the
+// target of an `ik` of the sprite of `self`, which the event of the rule `rule` must have. The world finds it by its
+// chain. The answer is REDDO2D_READ, or a refusal
+static unsigned int world_bone_read(const Reddo2dRule *rule, const Reddo2dChain *chain, Reddo2dAction *action)
+{
+    const unsigned int answer = world_place_read(rule, chain, action);
+    const int self = (rule->object != REDDO2D_NONE) || (rule->subject != REDDO2D_NONE);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = action->name, .src = chain->argument[0], .bytes = REDDO2D_CHAIN_BYTES);
+    return ((answer == REDDO2D_READ) && !self) ? REDDO2D_UNKNOWN : answer;
 }
 
 // The values of an action of the game of the rule `rule`. The answer is REDDO2D_READ, or a refusal
@@ -123,6 +138,14 @@ unsigned int game_world_read(const Reddo2dGame *game, const Reddo2dRule *rule, c
     {
     case REDDO2D_VERB_INSTANCE_CREATE:
         answer = world_create_read(game, rule, chain, action);
+        if (answer != REDDO2D_READ)
+        {
+            return answer;
+        }
+        first = count - 2u;
+        break;
+    case REDDO2D_VERB_SKELETON_BONE_STATE_SET:
+        answer = world_bone_read(rule, chain, action);
         if (answer != REDDO2D_READ)
         {
             return answer;

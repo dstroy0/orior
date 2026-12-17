@@ -198,6 +198,45 @@ static void live_tips_put(LiveRig *made, const Reddo2dSkeleton *skeleton)
     }
 }
 
+// The reaches of the rig, one for each `ik` constraint of 1 or 2 bones in the order of the file. The first bone and the
+// end of the last bone must have points. The second bone of 2 must have a point of its own at its origin
+static void live_reaches_put(LiveRig *made, const Reddo2dSkeleton *skeleton)
+{
+    Reddo2dLiveRig *const rig = made->rig;
+    for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
+    {
+        const Reddo2dConstraint *const constraint = &skeleton->constraints[at];
+        const unsigned int bones = constraint->links;
+        if ((constraint->kind != REDDO2D_CONSTRAINT_IK) || (bones == 0u) || (bones > 2u) ||
+            (rig->reaches == REDDO2D_LIVE_REACHES))
+        {
+            continue;
+        }
+        const unsigned int *const links = &skeleton->links[constraint->first_link];
+        const unsigned int first = REDDO2D_SKELETON_INDEX(links[0]);
+        const unsigned int last = REDDO2D_SKELETON_INDEX(links[bones - 1u]);
+        const unsigned int root = made->origin[first];
+        const unsigned int joint = (bones == 2u) ? made->origin[last] : REDDO2D_LIVE_NO_POINT;
+        const unsigned int end = made->tip[last];
+        const int joined = (bones == 1u) || ((joint != REDDO2D_LIVE_NO_POINT) && (joint != root) && (joint != end));
+        if ((root == REDDO2D_LIVE_NO_POINT) || (end == REDDO2D_LIVE_NO_POINT) || (end == root) || !joined)
+        {
+            continue;
+        }
+        Reddo2dLiveReach *const reach = &rig->reach[rig->reaches];
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = reach->bone, .src = constraint->target_name,
+                   .bytes = REDDO2D_CHAIN_BYTES);
+        // a point is below REDDO2D_LIVE_POINTS or REDDO2D_LIVE_NO_POINT, which a byte holds
+        reach->root = (unsigned char)root;
+        reach->joint = (unsigned char)joint;
+        reach->end = (unsigned char)end;
+        // a softness of a skeleton is far inside the 16 bits of a whole part of 16.16
+        reach->softness = live_fixed((float)constraint->value[REDDO2D_IK_SOFTNESS]);
+        reach->bend = (constraint->value[REDDO2D_IK_BEND_POSITIVE] != 0.0) ? 1 : -1;
+        rig->reaches += 1u;
+    }
+}
+
 // The rig of the ragdoll of the skeleton, and the body of each `slot`. The root of the drawn bones is the last bone in
 // the order of the bones that holds each drawn bone below it. A rig past REDDO2D_LIVE_POINTS points, or a parent after
 // its child, gives a rig of 0 points
@@ -238,9 +277,11 @@ static void live_rig_made(Bake *bake)
     {
         live_origins_put(&made, skeleton, top);
         live_tips_put(&made, skeleton);
+        live_reaches_put(&made, skeleton);
     }
     const int whole = rigged && (made.full == 0u);
     live->rig->points = whole ? live->rig->points : 0u;
+    live->rig->reaches = whole ? live->rig->reaches : 0u;
     for (unsigned int slot = 0u; slot < skeleton->count.slots; slot += 1u)
     {
         const unsigned int bone = skeleton->slots[slot].bone;

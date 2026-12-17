@@ -9,6 +9,7 @@
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/reddo2d/bake.h"
 #include "../../ui/cli/cli_check.h"
+#include "memoria_operor/memoria_operor.h"
 
 // the cell of the tables of the skeleton, and of the live limbs, at the alignment of a double
 #define CHECK_CELL_DOUBLES (1u << 16u)
@@ -32,8 +33,10 @@ static const char s_stick[] = "skeleton stick\n"
                               "fps 2\n"
                               "bone root\n"
                               "bone root.arm\n"
+                              "bone root.target x 20\n"
                               "slot root.arm.art attachment limb\n"
                               "slot root.head attachment ball\n"
+                              "ik root.arm.ik bones root.arm target root.target mix 0 softness 2 bendPositive false\n"
                               "skin default\n"
                               "attachment root.arm.art.limb region x 1\n"
                               "line 0 0 10 0 color ff0000ff stroke 2\n"
@@ -186,6 +189,11 @@ static void rig_checked(void)
                   near(second[4], 509750) && near(second[4], (second[5] < 0) ? -second[5] : second[5]) &&
                   near(s_live.rests[REDDO2D_LIVE_POINTS + 2u], 11 << 16),
               "the end of the arm turns an eighth in the second frame, and its link keeps 11 units");
+    const Reddo2dLiveReach *const reach = &rig->reach[0];
+    const int named = EMBED_CALL(memor.cmp, MemoriaCfg, .src = reach->bone, .other = "root.target", .bytes = 12u) == 0;
+    cli_check((rig->reaches == 1u) && named && (reach->root == 0u) && (reach->joint == REDDO2D_LIVE_NO_POINT) &&
+                  (reach->end == 2u) && (reach->softness == (2 << 16)) && (reach->bend == -1),
+              "the ik of the arm is a reach of one bone from the root to the end of the arm, toward root.target");
 }
 
 int program_main(int word_count, char **words)

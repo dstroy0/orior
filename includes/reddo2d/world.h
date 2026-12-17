@@ -51,11 +51,14 @@ _Static_assert(REDDO2D_WORLD_DRAW_GUI == (REDDO2D_WORLD_KINDS - 1u), "the draw o
 #define REDDO2D_IMPULSE_REACH REDDO2D_FIXED(12)
 _Static_assert(REDDO2D_LIVE_POINTS == PHYSICS_POINTS, "a ragdoll of the world must hold each point of a rig");
 _Static_assert(REDDO2D_RAGDOLLS <= 32u, "the ragdolls in use must fit the bits of a word");
+_Static_assert(REDDO2D_LIVE_REACHES == PHYSICS_REACHES, "a ragdoll of the world must take each reach of a rig");
 
 // The bits of the flags of an instance: it is in the world, it draws, and the solid tiles stop it
 #define REDDO2D_ALIVE 1u
 #define REDDO2D_VISIBLE 2u
 #define REDDO2D_SOLID 4u
+// the bit of an instance that the bottom of a solid tile stopped in its last step
+#define REDDO2D_LANDED 8u
 
 // A sprite of a game as the caller gives it: its name, `<atlas>.<region>`, and the count of its frames. Then the
 // frames that one step moves at an image speed of 1, in 16.16. Then the box of its first frame from its origin, in
@@ -95,7 +98,8 @@ _Static_assert(REDDO2D_EVENTS <= 65535u, "the place of a rule must fit a run");
 //
 // The ragdolls follow, a bit for each ragdoll in use, and a bit for each ragdoll with a strength of 0. Then come the
 // live limbs that each one has its points from. A ragdoll whose sprite has other live limbs starts again at the pose of
-// its sprite.
+// its sprite. Each ragdoll then keeps the place of each reach that an action sets for the next step, with a bit for
+// each. Then come the place of each planted foot and a bit for each.
 //
 // Then the view, with its place before the step, the room and the step. Last are the keys, and what the world works
 // out once from its game. That is the objects that each object descends from, and the rules of each kind of each
@@ -144,6 +148,10 @@ typedef struct
     embed_u32 ragdolls_used;
     embed_u32 ragdolls_limp;
     const Reddo2dLive *ragdoll_live[REDDO2D_RAGDOLLS];
+    embed_i32 reach_place[REDDO2D_RAGDOLLS][REDDO2D_LIVE_REACHES][2];
+    embed_u32 reaches_set[REDDO2D_RAGDOLLS];
+    embed_i32 plant_place[REDDO2D_RAGDOLLS][REDDO2D_LIVE_REACHES][2];
+    embed_u32 reaches_planted[REDDO2D_RAGDOLLS];
     embed_i32 alarm[REDDO2D_ALARMS][REDDO2D_INSTANCES];
     embed_i32 variable[REDDO2D_VARIABLES][REDDO2D_INSTANCES];
     embed_i32 view_x;

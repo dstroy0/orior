@@ -297,20 +297,37 @@ typedef struct
     int held;
 } DrawBody;
 
-// The place of the point `point` of `ragdoll` the share of the way between the two steps, from its place when `aimed`
-// is 0, else from its target. The answer is across where `down` is 0, else down
-static embed_i32 draw_point(const SceneDraw *draw, const PhysicsRagdoll *ragdoll, unsigned int point, int aimed,
-                            int down)
+// The place of the point `point` of `ragdoll` the share of the way between the two steps. The answer is across where
+// `down` is 0, else down
+static embed_i32 draw_point(const SceneDraw *draw, const PhysicsRagdoll *ragdoll, unsigned int point, int down)
 {
-    const embed_i32 *const before = aimed ? (down ? ragdoll->target_y_previous : ragdoll->target_x_previous)
-                                          : (down ? ragdoll->y_previous : ragdoll->x_previous);
-    const embed_i32 *const after =
-        aimed ? (down ? ragdoll->target_y : ragdoll->target_x) : (down ? ragdoll->y : ragdoll->x);
+    const embed_i32 *const before = down ? ragdoll->y_previous : ragdoll->x_previous;
+    const embed_i32 *const after = down ? ragdoll->y : ragdoll->x;
     return draw_between(before[point], after[point], draw->alpha) - (down ? draw->view_y : draw->view_x);
 }
 
+// The place of the point `point` in the pose that the capsules draw, from the root of the frame and mirrored by the
+// instance. It takes the share of the way between the two steps. Then it takes the share of the blend from its start,
+// as the matrices of draw_joint take them. The answer is across where `down` is 0, else down
+static embed_i32 draw_pose_point(const SceneDraw *draw, const DrawLive *instance, unsigned int point, unsigned int down)
+{
+    const Reddo2dLive *const live = instance->live;
+    const DrawPose *const poses[3] = {&instance->start, &instance->before, &instance->after};
+    embed_i32 place[3] = {0, 0, 0};
+    for (unsigned int pose = 0u; pose < 3u; pose += 1u)
+    {
+        const size_t at = ((size_t)point * 2u) + down;
+        const embed_i32 from = live->targets[((size_t)poses[pose]->from * REDDO2D_LIVE_POINTS * 2u) + at];
+        const embed_i32 to = live->targets[((size_t)poses[pose]->to * REDDO2D_LIVE_POINTS * 2u) + at];
+        place[pose] = draw_between(from, to, poses[pose]->share);
+    }
+    const embed_i32 sign = (down != 0u) ? instance->down : instance->across;
+    return sign * draw_between(place[0], draw_between(place[1], place[2], draw->alpha), instance->blend);
+}
+
 // The body of the joint `slot` of a live instance. The turn takes the bone from its origin to its end in the pose
-// onto the same bone in the ragdoll. A body with no end does not turn
+// that its capsules draw onto the same bone in the ragdoll. A reach moves the targets of the ragdoll and not that
+// pose, and so the turn holds the turn of the reach too. A body with no end does not turn
 static DrawBody draw_body(const SceneDraw *draw, const DrawLive *instance, unsigned int slot)
 {
     const PhysicsRagdoll *const ragdoll = instance->ragdoll;
@@ -319,15 +336,17 @@ static DrawBody draw_body(const SceneDraw *draw, const DrawLive *instance, unsig
     {
         return (DrawBody){0, 0, 1.0f, 0.0f, 0};
     }
-    const embed_i32 x = draw_point(draw, ragdoll, body.origin, 0, 0);
-    const embed_i32 y = draw_point(draw, ragdoll, body.origin, 0, 1);
+    const embed_i32 x = draw_point(draw, ragdoll, body.origin, 0);
+    const embed_i32 y = draw_point(draw, ragdoll, body.origin, 1);
     const int ends = body.tip < ragdoll->count;
     const unsigned int tip = ends ? body.tip : body.origin;
     // a bone of a ragdoll lies inside 32767 pixels, which a float holds close enough for its turn
-    const float aimed_x = (float)(draw_point(draw, ragdoll, tip, 1, 0) - draw_point(draw, ragdoll, body.origin, 1, 0));
-    const float aimed_y = (float)(draw_point(draw, ragdoll, tip, 1, 1) - draw_point(draw, ragdoll, body.origin, 1, 1));
-    const float held_x = (float)(draw_point(draw, ragdoll, tip, 0, 0) - x);
-    const float held_y = (float)(draw_point(draw, ragdoll, tip, 0, 1) - y);
+    const float aimed_x =
+        (float)(draw_pose_point(draw, instance, tip, 0u) - draw_pose_point(draw, instance, body.origin, 0u));
+    const float aimed_y =
+        (float)(draw_pose_point(draw, instance, tip, 1u) - draw_pose_point(draw, instance, body.origin, 1u));
+    const float held_x = (float)(draw_point(draw, ragdoll, tip, 0) - x);
+    const float held_y = (float)(draw_point(draw, ragdoll, tip, 1) - y);
     const float lengths =
         arith_root_f32(((aimed_x * aimed_x) + (aimed_y * aimed_y)) * ((held_x * held_x) + (held_y * held_y)));
     const int turns = ends && (lengths > 0.0f);

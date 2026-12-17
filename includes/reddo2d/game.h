@@ -125,6 +125,9 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 // The verb that adds a speed across and down to each point of the ragdoll of `self`, as GameMaker applies an impulse.
 // The speed across turns to the side that `other` faces in a collision, else to the side that `self` faces
 #define REDDO2D_VERB_PHYSICS_APPLY_IMPULSE 16u
+// The verb that puts the target bone of an `ik` of the sprite of `self` at a place of the room for one step. GameMaker
+// sets the state of a bone in the same way. A relative place goes from the place of `self`, across to the side it faces
+#define REDDO2D_VERB_SKELETON_BONE_STATE_SET 17u
 
 // whether the verb `verb` is an action of the game, which names no instance
 #define REDDO2D_VERB_OF_GAME(verb_) (((verb_) >= REDDO2D_VERB_INSTANCE_CREATE) && ((verb_) != REDDO2D_VERB_MULTIPLY))

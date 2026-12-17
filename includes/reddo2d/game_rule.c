@@ -22,7 +22,7 @@ static const char s_links_end[] = " \t\r(";
 #define GAME_LAYER_VERBS 4u
 
 // The rows of the verbs, in the order of their bytes, which the check of the rows holds
-#define GAME_VERBS 20u
+#define GAME_VERBS 21u
 static const Reddo2dVerbRow s_verbs[GAME_VERBS] = {{"*.above", REDDO2D_VERB_ABOVE},
                                                    {"*.add", REDDO2D_VERB_ADD},
                                                    {"*.below", REDDO2D_VERB_BELOW},
@@ -41,6 +41,7 @@ static const Reddo2dVerbRow s_verbs[GAME_VERBS] = {{"*.above", REDDO2D_VERB_ABOV
                                                    {"layer.*.vspeed.set", GAME_VERB_LAYER + 3u},
                                                    {"physics_apply_impulse", REDDO2D_VERB_PHYSICS_APPLY_IMPULSE},
                                                    {"room.goto", REDDO2D_VERB_ROOM_GOTO},
+                                                   {"skeleton_bone_state_set", REDDO2D_VERB_SKELETON_BONE_STATE_SET},
                                                    {"view.follow", REDDO2D_VERB_VIEW_FOLLOW},
                                                    {"view.set", REDDO2D_VERB_VIEW_SET}};
 

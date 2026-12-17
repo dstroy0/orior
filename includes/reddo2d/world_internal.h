@@ -68,5 +68,11 @@ void world_ragdolls_stepped(Reddo2dWorld *world, unsigned int count);
 // The impulse `x`, `y` in 16.16 added to the ragdoll of the row `row`, from the row `other`, REDDO2D_NONE for none
 // (world_ragdoll.c)
 void world_ragdoll_pushed(Reddo2dWorld *world, unsigned int row, unsigned int other, embed_i32 x, embed_i32 y);
+// The place `x`, `y` of the room in 16.16 for one step of the target bone `bone` of an ik of the ragdoll of the row
+// `row`. A row with no ragdoll, or a bone that is the target of no reach of its rig, takes nothing (world_ragdoll.c)
+void world_ragdoll_reach_set(Reddo2dWorld *world, unsigned int row, const char *bone, embed_i32 x, embed_i32 y);
+// The box of the mask of the row `row` at the place `x`, `y` in 16.16. A row with no mask has a box of no size at its
+// place. A scale of -1 mirrors the box across its origin (world_step.c)
+PhysicsBox world_box(const Reddo2dWorld *world, unsigned int row, embed_i32 x, embed_i32 y);
 
 #endif

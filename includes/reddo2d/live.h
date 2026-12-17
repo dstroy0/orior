@@ -48,6 +48,23 @@ typedef struct
 #define REDDO2D_LIVE_POINTS 32u
 #define REDDO2D_LIVE_NO_POINT 255u
 
+// The most reaches of the ragdoll of a skeleton
+#define REDDO2D_LIVE_REACHES 8u
+
+// A reach of a rig: an `ik` constraint of the skeleton on the points of its bones. `bone` is the chain of its target
+// bone. `root` is the point at the origin of its first bone. `joint` is the point at the origin of its second bone,
+// REDDO2D_LIVE_NO_POINT for a limb of one bone. `end` is the point at the end of its last bone. `softness` is in the
+// units of the skeleton in 16.16, and `bend` is 1 for `bendPositive`, else -1
+typedef struct
+{
+    char bone[REDDO2D_CHAIN_BYTES];
+    unsigned char root;
+    unsigned char joint;
+    unsigned char end;
+    embed_i32 softness;
+    embed_i32 bend;
+} Reddo2dLiveReach;
+
 // The rig of the ragdoll of a skeleton: the count of its points, and the parent of each point, REDDO2D_LIVE_NO_POINT
 // for the root. A parent comes before its child. Each point is a place on a bone: its bone, and its place in the units
 // of the bone in 16.16.
@@ -57,7 +74,10 @@ typedef struct
 // capsules. A count of 0 points is a skeleton with no ragdoll.
 //
 // A point is upright, 1, where its parent is the root or an upright point. Its bone in the first frame also goes up
-// more than it goes across. The upright points are the line of the body from the root to the head
+// more than it goes across. The upright points are the line of the body from the root to the head.
+//
+// Then come its reaches, one for each `ik` constraint of 1 or 2 bones whose bones have their own points. A rig keeps
+// REDDO2D_LIVE_REACHES at most, the first in the order of the constraints
 typedef struct
 {
     unsigned int points;
@@ -65,6 +85,8 @@ typedef struct
     unsigned char bone[REDDO2D_LIVE_POINTS];
     unsigned char upright[REDDO2D_LIVE_POINTS];
     embed_i32 local[REDDO2D_LIVE_POINTS][2];
+    unsigned int reaches;
+    Reddo2dLiveReach reach[REDDO2D_LIVE_REACHES];
 } Reddo2dLiveRig;
 
 // The body of a `slot` in the ragdoll: the point at the origin of its bone, and the point at the end of its bone. Each

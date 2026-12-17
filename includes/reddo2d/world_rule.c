@@ -125,22 +125,33 @@ static void rule_put(Reddo2dWorld *world, unsigned int rule, unsigned int row, e
                                                                  : value);
 }
 
-// The instance of the action `action` made, from the place of the row `self` where the action is relative. The
-// `image_xscale` of `self` mirrors its place across, and the new instance takes that `image_xscale`
+// The place of the action `action` into `place`, from the place of the row `self` where the action is relative. The
+// `image_xscale` of `self` mirrors the place across. The answer is the side that `self` faces, REDDO2D_FIXED(1) for a
+// place of the room
+static embed_i32 rule_placed(const Reddo2dWorld *world, const Reddo2dAction *action, unsigned int self,
+                             embed_i32 *place)
+{
+    const int relative = action->relative != 0u;
+    const embed_i32 facing = relative ? world->image_xscale[self] : REDDO2D_FIXED(1);
+    const embed_i32 across = (facing < 0) ? -action->value[0] : action->value[0];
+    // a place and an offset each keep inside 16 bits of whole pixels, and their sum wraps as the motion adds
+    place[0] = relative ? (embed_i32)((embed_u32)world->x[self] + (embed_u32)across) : action->value[0];
+    place[1] = relative ? (embed_i32)((embed_u32)world->y[self] + (embed_u32)action->value[1]) : action->value[1];
+    return facing;
+}
+
+// The instance of the action `action` made, at the place of rule_placed. The new instance takes the `image_xscale` of
+// `self` where the action is relative
 static void rule_created(Reddo2dWorld *world, const Reddo2dAction *action, unsigned int self)
 {
     if ((action->relative != 0u) && (self == REDDO2D_NONE))
     {
         return;
     }
+    embed_i32 place[2] = {0, 0};
+    const embed_i32 facing = rule_placed(world, action, self, place);
     const int relative = action->relative != 0u;
-    const embed_i32 facing = relative ? world->image_xscale[self] : REDDO2D_FIXED(1);
-    const embed_i32 across = (facing < 0) ? -action->value[0] : action->value[0];
-    // a place and an offset each keep inside 16 bits of whole pixels, and their sum wraps as the motion adds
-    const embed_i32 x = relative ? (embed_i32)((embed_u32)world->x[self] + (embed_u32)across) : action->value[0];
-    const embed_i32 y =
-        relative ? (embed_i32)((embed_u32)world->y[self] + (embed_u32)action->value[1]) : action->value[1];
-    const unsigned int row = world_made(world, action->object, x, y);
+    const unsigned int row = world_made(world, action->object, place[0], place[1]);
     if (row == REDDO2D_NONE)
     {
         return;
@@ -184,6 +195,14 @@ static void rule_world_put(Reddo2dWorld *world, unsigned int rule, unsigned int 
         break;
     case REDDO2D_VERB_PHYSICS_APPLY_IMPULSE:
         world_ragdoll_pushed(world, self, other, action->value[0], action->value[1]);
+        break;
+    case REDDO2D_VERB_SKELETON_BONE_STATE_SET:
+        if (self != REDDO2D_NONE)
+        {
+            embed_i32 place[2] = {0, 0};
+            (void)rule_placed(world, action, self, place);
+            world_ragdoll_reach_set(world, self, action->name, place[0], place[1]);
+        }
         break;
     case REDDO2D_VERB_ROOM_GOTO:
         world->room_next = (world->maps != NULL) ? action->object : REDDO2D_NONE;

@@ -7,9 +7,8 @@
 #include "memoria_operor/memoria_operor.h"
 #include "world_internal.h"
 
-// The box of the mask of the row at the place `x`, `y` in 16.16. A row with no mask has a box of no size at its place.
-// A scale of -1 mirrors the box across its origin
-static PhysicsBox step_box(const Reddo2dWorld *world, unsigned int row, embed_i32 x, embed_i32 y)
+// The box of the mask of the row at the place `x`, `y` in 16.16
+PhysicsBox world_box(const Reddo2dWorld *world, unsigned int row, embed_i32 x, embed_i32 y)
 {
     const unsigned int mask = world->mask[row];
     const Reddo2dSprite *const sprite = (mask != REDDO2D_NONE) ? &world->sprites[mask] : NULL;
@@ -59,7 +58,7 @@ static void step_alarms(Reddo2dWorld *world, unsigned int count)
 static PhysicsBox step_pushbox(const Reddo2dWorld *world, unsigned int row)
 {
     const embed_i32 width = world->game->objects[world->object[row]].value[REDDO2D_OBJECT_PUSHBOX];
-    const PhysicsBox mask = step_box(world, row, world->x[row], world->y[row]);
+    const PhysicsBox mask = world_box(world, row, world->x[row], world->y[row]);
     const embed_i32 left = world->x[row] - (width / 2);
     return (PhysicsBox){.left = left, .top = mask.top, .right = left + width, .bottom = mask.bottom, .body = row};
 }
@@ -97,7 +96,7 @@ static void step_pushes(Reddo2dWorld *world, unsigned int count)
 }
 
 // Each solid row moved again from its place before the motion, against the solid tiles of the room. A side that stops
-// takes the speed of its axis to 0
+// takes the speed of its axis to 0. A row that a bottom stops has the landed bit until a step where no bottom stops it
 static void step_walls(Reddo2dWorld *world, unsigned int count)
 {
     for (unsigned int row = 0u; (world->tiles != NULL) && (row < count); row += 1u)
@@ -106,7 +105,7 @@ static void step_walls(Reddo2dWorld *world, unsigned int count)
         {
             continue;
         }
-        PhysicsBox box = step_box(world, row, world->xprevious[row], world->yprevious[row]);
+        PhysicsBox box = world_box(world, row, world->xprevious[row], world->yprevious[row]);
         const embed_i32 left = box.left - world->xprevious[row];
         const embed_i32 top = box.top - world->yprevious[row];
         const unsigned int hits =
@@ -116,6 +115,8 @@ static void step_walls(Reddo2dWorld *world, unsigned int count)
         world->y[row] = box.top - top;
         world->hspeed[row] = ((hits & (PHYSICS_HIT_LEFT | PHYSICS_HIT_RIGHT)) != 0u) ? 0 : world->hspeed[row];
         world->vspeed[row] = ((hits & (PHYSICS_HIT_TOP | PHYSICS_HIT_BOTTOM)) != 0u) ? 0 : world->vspeed[row];
+        world->flags[row] = ((hits & PHYSICS_HIT_BOTTOM) != 0u) ? (world->flags[row] | REDDO2D_LANDED)
+                                                                : (world->flags[row] & ~REDDO2D_LANDED);
     }
 }
 
@@ -174,7 +175,7 @@ static void step_collisions(Reddo2dWorld *world, unsigned int count)
     unsigned int boxes = 0u;
     for (unsigned int row = 0u; row < count; row += 1u)
     {
-        world->boxes[boxes] = step_box(world, row, world->x[row], world->y[row]);
+        world->boxes[boxes] = world_box(world, row, world->x[row], world->y[row]);
         boxes += (step_alive(world, row) && (world->mask[row] != REDDO2D_NONE)) ? 1u : 0u;
     }
     unsigned int pairs = 0u;
@@ -207,7 +208,7 @@ static void step_bounds(Reddo2dWorld *world, unsigned int count)
 {
     for (unsigned int row = 0u; row < count; row += 1u)
     {
-        const PhysicsBox box = step_box(world, row, world->x[row], world->y[row]);
+        const PhysicsBox box = world_box(world, row, world->x[row], world->y[row]);
         if (step_alive(world, row) && step_outside(box, 0, 0, world->room_width, world->room_height))
         {
             world_kind_run(world, row, world_kind(REDDO2D_EVENT_OUTSIDE_ROOM, 0u));
@@ -242,7 +243,7 @@ static void step_tiles(Reddo2dWorld *world, unsigned int count)
     const embed_i32 rows = (embed_i32)map->height;
     for (unsigned int row = 0u; row < count; row += 1u)
     {
-        const PhysicsBox box = step_box(world, row, world->x[row], world->y[row]);
+        const PhysicsBox box = world_box(world, row, world->x[row], world->y[row]);
         const embed_i32 left = step_inside(box.left / size, columns - 1);
         const embed_i32 right = step_inside((box.right - 1) / size, columns - 1);
         const embed_i32 top = step_inside(box.top / size, rows - 1);

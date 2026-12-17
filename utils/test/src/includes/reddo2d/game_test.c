@@ -219,6 +219,7 @@ static const char s_grown[] = "game g\n"
                               "pad.1.dpleft.down a.x.add(px 1)\n"
                               "pad.a.down a.x.add(px 1)\n"
                               "step.a instance.create(b relative px 8 -4)\n"
+                              "step.a skeleton_bone_state_set(a.foot relative px 12 -3)\n"
                               "draw_gui.a draw_healthbar(self.h px 4 4 104 12)\n"
                               "draw_gui draw_healthbar(50 4 20 104 28)\n";
 
@@ -254,6 +255,11 @@ static void grown_checked(void)
     cli_check((multiply != NULL) && (multiply->action.source == REDDO2D_SOURCE_NUMBER) &&
                   (multiply->action.value[0] == -(REDDO2D_FIXED(1) / 2)),
               "a multiply takes a number with no unit");
+    const Reddo2dRule *const bone = verb_of(REDDO2D_VERB_SKELETON_BONE_STATE_SET);
+    cli_check((bone != NULL) && (bone->action.relative == 1u) && (bone->action.value[0] == REDDO2D_FIXED(12)) &&
+                  (bone->action.value[1] == REDDO2D_FIXED(-3)) && (bone->action.name[0] == 'a') &&
+                  (bone->action.name[5] == 't') && (bone->action.name[6] == '\0'),
+              "a bone state takes the chain of its bone and a relative place");
     const Reddo2dRule *const add = verb_of(REDDO2D_VERB_ADD);
     cli_check((add != NULL) && (add->event == REDDO2D_EVENT_COLLISION) &&
                   (add->action.source == REDDO2D_SOURCE_OTHER) && (add->action.source_object == b),
@@ -358,6 +364,8 @@ static void refusals_checked(void)
               "a value from a sprite is a refusal");
     cli_check(refused("game g\nobject a\nstep.a self.x.multiply(px 2)\n", REDDO2D_UNKNOWN, 3u),
               "a multiply with a unit is a refusal");
+    cli_check(refused("game g\nobject a\ncreate skeleton_bone_state_set(a.foot 1 2)\n", REDDO2D_UNKNOWN, 3u),
+              "a bone state in an event with no instance is a refusal");
     cli_check(refused("game g\nobject a\ncreate instance.create(a relative 1 2)\n", REDDO2D_UNKNOWN, 3u),
               "a relative make in an event with no instance is a refusal");
     cli_check(refused("game g\nobject a\npad.9.dpleft.down a.destroy\n", REDDO2D_UNKNOWN, 3u),
