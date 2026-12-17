@@ -236,11 +236,9 @@ static int lz4_frame(Lz4Frames *frames)
     {
         return 0;
     }
-    unsigned long long content_size = 0ULL;
-    for (unsigned int byte = 0u; sized && (byte < 8u); byte += 1u)
-    {
-        content_size |= (unsigned long long)frame[6u + byte] << (8u * byte);
-    }
+    // An unsized frame holds no content size, and its descriptor can end before the eight bytes
+    const unsigned long long content_size =
+        sized ? EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = frame + 6u, .width = MMGR_ENDIAN_64) : 0ULL;
     if (sized && (content_size > (request->out_capacity - frames->written)))
     {
         return 0;
