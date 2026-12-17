@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+# orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+# Builds the device arto into build/arto_device/arto. It links the sources of the host arto (build_arto.sh). In it,
+# engine_device.cu takes the place of engine_no_device.c. Also arto_device.cu takes the place of the engine's jobs. The
+# device arto is no job of tessera, and the link takes no part of tessera and no other part of the engine.
+#
+# Where the host reaches a device, the crystal's pieces lift, lower and seal on it. Where the host reaches none, they
+# run on the host, as they do in the host arto. The architectures are the words of the call, or the part's own where
+# there are none.
+#
+#     ui/arto/build_arto_device.sh [sm_86 ...]
+set -u
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+TOP="$(cd "$HERE/../.." && pwd)"
+source "$TOP/utils/maint/engine/build_stamp.sh"
+BUILD_OUT="$TOP/build/arto_device"
+build_stamp arto_device
+
+# the words of the host compiler and of the link. On Windows the link writes the program's symbols beside it
+HOST_FLAGS=()
+LINK_FLAGS=()
+case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*)
+        BINARY="$OUT/arto.exe"
+        MSVC_BIN="$(toolchain_folder msvc cl)"
+        if [ -z "$MSVC_BIN" ]; then
+            echo "  no host compiler nvcc accepts on this platform was found."
+            exit 1
+        fi
+        HOST_FLAGS=(-ccbin "$MSVC_BIN" -Xcompiler /Zc:preprocessor -Xcompiler -Z7)
+        LINK_FLAGS=(-Xlinker -DEBUG -Xlinker -OPT:REF -Xlinker -OPT:ICF)
+        ;;
+    *)
+        BINARY="$OUT/arto"
+        HOST_FLAGS=(-Xcompiler -fPIC)
+        ;;
+esac
+
+ARCHES="${*:-}"
+if [ -z "$ARCHES" ]; then
+    CAP="$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | head -1 | tr -d ' .')"
+    ARCHES="sm_${CAP:-86}"
+fi
+GENCODE=()
+for one in $ARCHES; do
+    GENCODE+=(-gencode "arch=compute_${one#sm_},code=${one}")
+done
+
+source "$TOP/includes/file_defs/file_defs.sh"
+source "$TOP/includes/exact_types/exact_types.sh"
+
+# the folders whose C arto links, as build_arto.sh names them
+PORTABLE=(cu/engine/analysis/tower cu/engine/analysis/compression ../includes/file_defs/krep ../includes/formats/stack
+          ../includes/formats/cfg_json ../includes/formats/zarr ../includes/codecs/zstd ../includes/codecs/inflate
+          ../includes/codecs/deflate ../includes/codecs/lz4 ../includes/codecs/snappy ../includes/codecs/blosc
+          ../includes/formats/tiff ../includes/formats/hdf5 ../includes/codecs/zip ../includes/formats/dicom ../includes/codecs/ljpeg
+          ../includes/formats/npy ../includes/formats/nrrd ../includes/formats/nifti ../includes/formats/parquet
+          ../includes/formats/fits ../includes/codecs/rice ../includes/codecs/plio ../includes/codecs/hcompress)
+INCLUDES=(-I "$TOP/src/cu/engine" -I "$TOP/includes/codecs/crc" -I "$TOP")
+SOURCES=("$HERE/arto.c" "$TOP/src/cu/engine"/engine_{files,zarr,source,listing,seal,crystal,error}.c)
+for portable in "${PORTABLE[@]}"; do
+    INCLUDES+=(-I "$TOP/src/$portable")
+    for source in "$TOP/src/$portable"/*.c; do
+        [ -f "$source" ] && SOURCES+=("$source")
+    done
+done
+SOURCES+=("$TOP/includes/file_defs/qry/writer/qry_member.c" "$TOP/includes/file_defs/qry/qry_read.c"
+          "${PLATFORM_QRY_RUN[@]}" "${EXACT_TYPES_INTEGERS[@]}")
+for header in cu/engine/runtime/obsignatio engine/runtime/obsignatio engine/analysis/tower engine/analysis/compression \
+              ../includes/formats/stack; do
+    INCLUDES+=(-I "$TOP/src/$header")
+done
+
+# the process stage, the pool and the system calls of the platform, with no run of tessera
+PLATFORM_SOURCES=()
+for source in "${EXACT_TYPES_PLATFORM[@]}"; do
+    [[ "$source" == *tessera* ]] || PLATFORM_SOURCES+=("$source")
+done
+CU_SOURCES=("$TOP/src/cu/engine/engine_device.cu" "$HERE/arto_device.cu"
+            "$TOP/src/cu/engine/runtime/obsignatio/obsignatio_hash.cu")
+EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}")
+rm -f "$BINARY"
+
+case "$(uname -s)" in
+MINGW* | MSYS* | CYGWIN*)
+    # On Windows the C of arto and of the platform compiles with clang to bitcode. Then lld optimizes it whole through
+    # thin LTO at the link. nvcc accepts MSVC alone as its host compiler. Thus the host pass of each .cu stays
+    # MSVC's, as plain objects that lld links beside the bitcode
+    CC=clang
+    source "$TOP/ui/cli/lto_words.sh"
+    TARGET=x86_64-pc-windows-msvc
+    EXACT_TYPES_COMPILE_WORDS=(clang "--target=$TARGET" -std=c11 -O2 -g "${LTO_WORDS[@]}")
+    EXACT_TYPES_EXTRA=("${INCLUDES[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}")
+    exact_types_compile "${SOURCES[@]}" "${PLATFORM_SOURCES[@]}" || exit 1
+    C_OBJECTS=("${EXACT_TYPES_OBJECTS[@]}")
+    EXACT_TYPES_EXTRA=()
+    # the line of MMgr, the cellblock and the device hooks of the platform, with no job of tessera
+    exact_types_device_platform || exit 1
+    DEVICE_OBJECTS=("${EXACT_TYPES_DEVICE_LINE[@]}")
+    CU_WORDS=(nvcc "${EXACT_TYPES_PROGRAM_FLAGS[@]}" "${EXACT_TYPES_FLAGS[@]}")
+    exact_types_split_built CU_WORDS "${CU_SOURCES[@]}" || exit 1
+    CU_OBJECTS=("${SHARED_OBJECTS[@]}")
+    # the cubin of each architecture, from the device objects of the line and of the .cu sources
+    exact_types_split_arches
+    stem="${BINARY%.*}"
+    for arch in "${EXACT_TYPES_ARCHES[@]}"; do
+        cubins=()
+        for object in "${DEVICE_OBJECTS[@]}" "${CU_OBJECTS[@]}"; do
+            key="$arch|$object"
+            [ -n "${EXACT_TYPES_SPLIT_DEVICE_OF["$key"]+set}" ] && cubins+=("${EXACT_TYPES_SPLIT_DEVICE_OF["$key"]}")
+        done
+        nvcc "${HOST_FLAGS[@]}" -dlink -dlto -cubin "-arch=sm_$arch" -o "$stem.sm_$arch.cubin" "${cubins[@]}" || exit 1
+    done
+    clang "--target=$TARGET" -g "${LINK_WORDS[@]}" -Wl,/OPT:REF -Wl,/OPT:ICF -o "$BINARY" "${C_OBJECTS[@]}" \
+        "${DEVICE_OBJECTS[@]}" "${CU_OBJECTS[@]}" "${EXACT_TYPES_LIBRARIES[@]}" || exit 1
+    ;;
+*)
+    EXACT_TYPES_EXTRA=("${INCLUDES[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}")
+    exact_types_compile "${SOURCES[@]}" || exit 1
+    ARTO_OBJECTS=("${EXACT_TYPES_OBJECTS[@]}")
+    exact_types_compile "${PLATFORM_SOURCES[@]}" || exit 1
+    PLATFORM_OBJECTS=("${EXACT_TYPES_OBJECTS[@]}")
+    EXACT_TYPES_EXTRA=()
+    # the line of MMgr, the cellblock and the device hooks of the platform, with no job of tessera
+    exact_types_device_platform || exit 1
+    DEVICE_OBJECTS=("${EXACT_TYPES_DEVICE_LINE[@]}")
+    exact_types_split_link "$BINARY" "${LINK_FLAGS[@]+"${LINK_FLAGS[@]}"}" "${ARTO_OBJECTS[@]}" \
+        "${PLATFORM_OBJECTS[@]}" "${DEVICE_OBJECTS[@]}" "${CU_SOURCES[@]}" "${EXACT_TYPES_LIBRARIES[@]}"
+    ;;
+esac
+[ -f "$BINARY" ] || { echo "  build failed: the device arto did not link"; exit 1; }
+echo "  built $BINARY"

@@ -412,6 +412,10 @@ extern "C"
     // else 0. The platform runs on one device. The call gives 1
     PLATFORM_DEVICE_EXPORT int platform_device_counted(int *count);
 
+    // The bytes of the host pool that the staging region of the device takes, its page of alignment among them. A
+    // program that bounds its host pool counts them against its budget. The call takes no memory
+    PLATFORM_DEVICE_EXPORT unsigned long long platform_device_stage_held(void);
+
     // The facts of the device written into `facts`, which the take of the pool measured. No kernel runs. 1, or 0 where
     // the pool refuses
     PLATFORM_DEVICE_EXPORT int platform_device_facts_read(PlatformDeviceFacts *facts);

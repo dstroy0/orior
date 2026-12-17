@@ -12,6 +12,11 @@
 // The flag -M is the memory arto works in. The platform places a pool of that many bytes, and the pool refuses a take
 // past it. A FITS image whose crystal does not fit it goes into a shard as a grid of square tiles. A tile that is not
 // one value throughout has a crystal.
+//
+// A build that links the device (build_arto_device.sh) keeps the device's staging region in the host pool. Its tiles
+// thus fit -M less that region, and the pool of the device takes the same bytes. Where -M names none, the default
+// pool of the device is the budget, and a large image there goes into tiles too. A decode or a check on the device
+// takes the -M of the compress. The lower of a crystal takes its lanes on the device.
 // Each call above takes a .ksh where it takes a .kcr
 #include "../../includes/platform/platform.h"
 #include "../../src/cu/engine/engine_crystal.h"
@@ -529,6 +534,8 @@ int program_main(int argc, char **argv)
         arto_usage();
         return 2;
     }
+    // the budget of the run, and the pool of the device at it where the program reaches one
+    args.memory = entry_memory_budget(args.memory);
     if (args.mode == ARTO_COMPRESS)
     {
         return arto_compress(&args) ? 0 : 1;

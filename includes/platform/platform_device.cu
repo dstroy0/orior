@@ -1265,6 +1265,13 @@ extern "C" int platform_device_counted(int *count)
     return 1;
 }
 
+// the bytes of the cell that platform_device_storage_taken takes for the staging region
+extern "C" unsigned long long platform_device_stage_held(void)
+{
+    return PLATFORM_DEVICE_STAGE_HEAD + PLATFORM_DEVICE_STAGE_BYTES + (unsigned long long)sizeof(PlatformDeviceNote) +
+           PLATFORM_DEVICE_PAGE_BYTES;
+}
+
 extern "C" int platform_device_facts_read(PlatformDeviceFacts *facts)
 {
     if (!platform_device_storage_taken())

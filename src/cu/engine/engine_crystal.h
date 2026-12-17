@@ -191,6 +191,13 @@ extern "C"
     // part of the device links a version that gives 0
     int entry_on_device(void);
 
+    // The memory budget of a program's crystals from the `memory` bytes that it names, 0 where it names none. A
+    // program that reaches a device declares the pool of the device at the budget, before the first job. The device
+    // gives no page only when the program touches it. Thus a program that names no budget takes the default pool of
+    // the device as its budget. A named budget loses the bytes of the device's staging region, which the host pool
+    // holds. A program with no part of the device gives `memory` back
+    unsigned long long entry_memory_budget(unsigned long long memory);
+
     // Joins the reader of each span that an archive reads ahead, and gives back the spans' bytes
     void entry_spans_released(void);
 

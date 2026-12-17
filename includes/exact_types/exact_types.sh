@@ -69,13 +69,18 @@ exact_types_compile()
     local extra=("${EXACT_TYPES_EXTRA[@]+"${EXACT_TYPES_EXTRA[@]}"}")
     local host=("${HOST_FLAGS[@]+"${HOST_FLAGS[@]}"}")
     local words
-    case "$(uname -s)" in
-    MINGW* | MSYS* | CYGWIN*)
-        words=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${host[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2 /experimental:c11atomics"
-            "${extra[@]}" "${EXACT_TYPES_FLAGS[@]}")
-        ;;
-    *) words=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" -O2 -fPIC "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" "${extra[@]}" "${EXACT_TYPES_FLAGS[@]}") ;;
-    esac
+    # A caller that sets EXACT_TYPES_COMPILE_WORDS gives the compiler and its words, in place of those of the system
+    if [ -n "${EXACT_TYPES_COMPILE_WORDS[*]+set}" ] && [ "${#EXACT_TYPES_COMPILE_WORDS[@]}" -gt 0 ]; then
+        words=("${EXACT_TYPES_COMPILE_WORDS[@]}" "${extra[@]+"${extra[@]}"}" "${EXACT_TYPES_FLAGS[@]}")
+    else
+        case "$(uname -s)" in
+        MINGW* | MSYS* | CYGWIN*)
+            words=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${host[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2 /experimental:c11atomics"
+                "${extra[@]}" "${EXACT_TYPES_FLAGS[@]}")
+            ;;
+        *) words=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" -O2 -fPIC "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" "${extra[@]}" "${EXACT_TYPES_FLAGS[@]}") ;;
+        esac
+    fi
     shared_objects_built words "$@" || return 1
     EXACT_TYPES_OBJECTS=("${SHARED_OBJECTS[@]}")
     return 0
@@ -236,16 +241,22 @@ exact_types_split_device_added()
     return 0
 }
 
-# exact_types_device_line: the line of MMgr, the cellblock, the device hooks of the platform (platform_device.cu) and
-# the job interface of tessera (tessera_job.cu), in both passes. The defaults of the device's settings come on the host
-# alone. The host pass compiles the line and the cellblock as
-# C11, and the two .cu as C++. The device pass compiles all four groups to cubins, which the link of each program
-# that links the host objects takes. The interface of tessera crosses the bytes of a job in and out of the pool of the
-# device.
+# exact_types_device_line: exact_types_device_platform with the job interface of tessera (tessera_job.cu). The interface
+# of tessera crosses the bytes of a job in and out of the pool of the device. 0, or 1 where a source did not compile
+exact_types_device_line()
+{
+    exact_types_device_platform "$EXACT_TYPES_REPO/src/cu/engine/runtime/daemon/tessera_job.cu"
+}
+
+# exact_types_device_platform [SOURCE.cu ...]: the line of MMgr, the cellblock, the device hooks of the platform
+# (platform_device.cu) and each .cu of the call, in both passes. The defaults of the device's settings come on the host
+# alone. The host pass compiles the line and the cellblock as C11, and each .cu as C++. The device pass compiles all of
+# them to cubins, which the link of each program that links the host objects takes. A program with no tessera job, as
+# arto is, names no .cu.
 #
 # The compile takes the caller's HOST_FLAGS and GENCODE, and the caller's EXACT_TYPES_EXTRA where set, such as the
 # define that marks a library. EXACT_TYPES_DEVICE_LINE holds the host objects. 0, or 1 where a source did not compile
-exact_types_device_line()
+exact_types_device_platform()
 {
     local extra=("${EXACT_TYPES_EXTRA[@]+"${EXACT_TYPES_EXTRA[@]}"}")
     local caller=("${EXACT_TYPES_OBJECTS[@]+"${EXACT_TYPES_OBJECTS[@]}"}")
@@ -255,8 +266,7 @@ exact_types_device_line()
     local words=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${extra[@]+"${extra[@]}"}" "${EXACT_TYPES_DEVICE_EXTRA[@]+"${EXACT_TYPES_DEVICE_EXTRA[@]}"}" "${EXACT_TYPES_FLAGS[@]}") # NOSONAR: the function it goes to reads it through its name
     exact_types_split_device_added words "${line_objects[@]}" -- "${FILE_DEFS_LINEA[@]}" "${EXACT_TYPES_CARCER[@]}" ||
         return 1
-    exact_types_split_built words "$PLATFORM_TOP/platform_device.cu" \
-        "$EXACT_TYPES_REPO/src/cu/engine/runtime/daemon/tessera_job.cu" || return 1
+    exact_types_split_built words "$PLATFORM_TOP/platform_device.cu" "$@" || return 1
     local device_objects=("${SHARED_OBJECTS[@]}")
     # the defaults of the device's settings, a unit of C on the host alone (platform_device_defaults.c)
     caller=("${EXACT_TYPES_OBJECTS[@]+"${EXACT_TYPES_OBJECTS[@]}"}")

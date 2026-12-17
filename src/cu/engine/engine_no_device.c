@@ -11,6 +11,11 @@ int entry_on_device(void)
     return 0;
 }
 
+unsigned long long entry_memory_budget(unsigned long long memory)
+{
+    return memory;
+}
+
 long tower_lift_job(const TowerLiftJobRequest *request)
 {
     return ENGINE_CHECK(0, request, request->error, ENGINE_ERROR_RESOURCE) ? 0L : ENGINE_ERROR;
