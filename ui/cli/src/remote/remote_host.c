@@ -54,6 +54,12 @@ static struct
     RemoteHostWaiting waiting[CLI_REMOTE_SESSIONS];
 } s_host;
 
+// The thread of the host where a serve began it, whether that thread lives, and the wake that its end moves. They stay
+// out of s_host, which the host's end clears before the thread ends
+static CliThread s_host_thread;
+static embed_atomic_u32 s_host_thread_live;
+static CliWake s_host_thread_wake = CLI_WAKE_INIT;
+
 // the bytes of a session's stream read, the bytes of its hello first
 static long long host_read(void *context, unsigned char *bytes, unsigned long long capacity)
 {
@@ -451,6 +457,42 @@ int cli_remote_host(const CliRemoteCfg *args)
     return 1;
 }
 
+// the host run on the thread that a serve began, then the mark that the thread ended, and the wake of its wait
+static void host_thread_run(void *context)
+{
+    host_run(context);
+    EMBED_ATOMIC_STORE(&s_host_thread_live, 0u);
+    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_host_thread_wake);
+}
+
+// the wait until the host's thread ended, where a serve began one. The wake is read before the test, so an end between
+// the two ends the wait
+static void host_thread_waited(void)
+{
+    for (;;)
+    {
+        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_host_thread_wake);
+        if (EMBED_ATOMIC_LOAD(&s_host_thread_live) == 0u)
+        {
+            return;
+        }
+        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_host_thread_wake, .seen = seen);
+    }
+}
+
+// the host's thread begun, with its mark set first. The return is 1, or 0 where it could not start
+static int host_thread_started(void)
+{
+    s_host_thread = (CliThread){host_thread_run, NULL, PLATFORM_PRIORITY_WORK, {0}, 0u};
+    EMBED_ATOMIC_STORE(&s_host_thread_live, 1u);
+    if (EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_host_thread))
+    {
+        return 1;
+    }
+    EMBED_ATOMIC_STORE(&s_host_thread_live, 0u);
+    return 0;
+}
+
 // What one call of cli_remote_serve works in, a cell of the temporary tier that the call takes and gives back
 typedef struct
 {
@@ -472,11 +514,12 @@ static int cli_remote_serve_with(const CliRemoteCfg *args, CliRemoteServeCell *c
     // Where no host listens, this process is the host, on a thread of its own. The host outlives the passes of this
     // serve until it holds no session for CLI_REMOTE_HOST_IDLE_MS. Thus a session outlives a link that drops. A serve
     // that cannot listen joins the host that another serve began in the same moment
-    PlatformWorker worker;
-    memor.set(&(MemoriaCfg){.dst = &worker, .val = 0, .bytes = sizeof(worker)});
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea held_err = {why, sizeof(why), 0ULL};
-    if (!joined && host_held(path, args->tree, &held_err) && !platform_worker_started(&worker, host_run, NULL))
+    // a serve waits at its end only for the thread that it began itself
+    const int held = !joined && host_held(path, args->tree, &held_err);
+    const int began = held && host_thread_started();
+    if (held && !began)
     {
         cli_remote_host_ended();
         mmgr_line_put(args->err_msg, cli_message("remote-host.thread-host-remote-mode"));
@@ -497,7 +540,10 @@ static int cli_remote_serve_with(const CliRemoteCfg *args, CliRemoteServeCell *c
             mmgr_line_put(args->err_msg, ": ");
             mmgr_line_put(args->err_msg, why);
         }
-        platform_worker_joined(&worker);
+        if (began)
+        {
+            host_thread_waited();
+        }
         return 0;
     }
     // the bytes on the way each way: from the input to the host, and from the host to the output
@@ -542,8 +588,11 @@ static int cli_remote_serve_with(const CliRemoteCfg *args, CliRemoteServeCell *c
         }
     }
     platform_stream_closed(host);
-    // the host of this process, where it is one, ends once it holds no session
-    platform_worker_joined(&worker);
+    // the host of this process, where this serve began it, ends once it holds no session
+    if (began)
+    {
+        host_thread_waited();
+    }
     return 1;
 }
 

@@ -14,11 +14,12 @@
 
 // The mode: whether it runs, what it joins and the way it joins it, its link, and its ssh. Over docker, wsl or this
 // machine, the program of the way carries the link on its pipes, and `piped_ended` is 1 once a pipe ended. Then the
-// moment of its next join, and its thread. The mode's thread alone reads and writes the link, the ssh and the program
-// while it runs
+// moment of its next join, its thread, and whether that thread lives. The mode's thread alone reads and writes the link,
+// the ssh and the program while it runs
 static struct
 {
     embed_atomic_u32 running;
+    embed_atomic_u32 thread_live;
     unsigned int way;
     char host[CLI_PATH_MAX_LEN];
     char user[64];
@@ -32,7 +33,7 @@ static struct
     int piped_ended;
     int joined;
     unsigned long long retry_ms;
-    PlatformWorker worker;
+    CliThread thread;
     char key_path[CLI_PATH_MAX_LEN];
     char known_path[CLI_PATH_MAX_LEN];
 } s_mode;
@@ -55,7 +56,8 @@ static embed_u32 s_out_taken;
 static CliWake s_out_wake = CLI_WAKE_INIT;
 static const CarcerMovableEntry *s_out_waiting;
 
-// the wake that the mode's thread rests on: a push of a message and the end of the mode move it
+// the wake that the mode's thread rests on: a push of a message and the end of the mode move it. The end of the mode's
+// thread moves it too, for the wait of cli_remote_mode_ended
 static CliWake s_mode_wake = CLI_WAKE_INIT;
 
 // One message's cell: its channel and its bytes, then the bytes
@@ -426,6 +428,23 @@ static void mode_thread(void *context)
                              .milliseconds_u64 = CLI_REMOTE_MODE_REST_MS);
         }
     }
+    // the last act of the thread: the mark that it ended, and the wake for the wait of cli_remote_mode_ended
+    EMBED_ATOMIC_STORE(&s_mode.thread_live, 0u);
+    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_mode_wake);
+}
+
+// the wait until the mode's thread ended. The wake is read before the test, so an end between the two ends the wait
+static void mode_thread_waited(void)
+{
+    for (;;)
+    {
+        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_mode_wake);
+        if (EMBED_ATOMIC_LOAD(&s_mode.thread_live) == 0u)
+        {
+            return;
+        }
+        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_mode_wake, .seen = seen);
+    }
 }
 
 int cli_remote_mode_begun(const CliRemoteModeCfg *args)
@@ -495,8 +514,11 @@ int cli_remote_mode_begun(const CliRemoteModeCfg *args)
     // the ask for the far tree waits in the link until the far host takes it
     (void)cli_remote_tree_asked(&s_mode.link);
     EMBED_CALL(cli_remote_programs_linked, CliRemoteProgramsCfg, .link = &s_mode.link);
-    if (!platform_worker_started(&s_mode.worker, mode_thread, NULL))
+    s_mode.thread = (CliThread){mode_thread, NULL, PLATFORM_PRIORITY_WORK, {0}, 0u};
+    EMBED_ATOMIC_STORE(&s_mode.thread_live, 1u);
+    if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_mode.thread))
     {
+        EMBED_ATOMIC_STORE(&s_mode.thread_live, 0u);
         EMBED_ATOMIC_STORE(&s_mode.running, 0u);
         EMBED_CALL(cli_remote_programs_linked, CliRemoteProgramsCfg, .link = NULL);
         mode_way_ended();
@@ -516,7 +538,7 @@ void cli_remote_mode_ended(void)
     // the mode ends at the end of the turn under way, and every part ends once the mode's thread ended
     EMBED_ATOMIC_STORE(&s_mode.running, 0u);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_mode_wake);
-    platform_worker_joined(&s_mode.worker);
+    mode_thread_waited();
     EMBED_CALL(cli_remote_programs_linked, CliRemoteProgramsCfg, .link = NULL);
     mode_out_dropped();
     cli_remote_programs_fresh();

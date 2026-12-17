@@ -7,9 +7,9 @@
 //
 // The C library lays the storage of each thread, and the sanitizer follows only the threads that it starts. Thus a
 // thread starts here through pthread_create, in the place of the platform's own clone. The link keeps this file's
-// kernel_thread_started and kernel_thread_joined ahead of the library's, as this object comes first
+// kernel_thread_started and kernel_thread_joined ahead of the library's, as this object comes first. The record of a
+// thread comes from pages of its own, as the platform's record does (linux_process_calls.c)
 #include <pthread.h>
-#include <stdlib.h>
 #include <sys/auxv.h>
 
 #include "../../includes/platform/posix/linux/linux_runtime.h"
@@ -27,13 +27,19 @@ struct KernelThread
 // the least stack of a thread here: the sanitizer's checks take more stack than the plain build's frames
 #define SANITIZE_STACK_BYTES (4u << 20u)
 
+// the pages of a thread's record given back
+static void sanitize_record_released(KernelThread *thread)
+{
+    (void)kernel_munmap(thread, sizeof(*thread));
+}
+
 static void *sanitize_thread_began(void *record)
 {
     KernelThread *const thread = record;
     thread->run(thread->context);
     if (thread->detached)
     {
-        free(thread);
+        sanitize_record_released(thread);
     }
     return NULL;
 }
@@ -41,11 +47,13 @@ static void *sanitize_thread_began(void *record)
 int kernel_thread_started(KernelThread **thread, void (*run)(void *context), void *context, size_t stack_bytes,
                           int detached)
 {
-    KernelThread *const record = malloc(sizeof(*record));
-    if (record == NULL)
+    void *const area = kernel_mmap(NULL, sizeof(KernelThread), KERNEL_PROT_READ | KERNEL_PROT_WRITE,
+                                   KERNEL_MAP_PRIVATE | KERNEL_MAP_ANONYMOUS, -1, 0);
+    if (area == KERNEL_MAP_FAILED)
     {
         return -1;
     }
+    KernelThread *const record = area;
     record->run = run;
     record->context = context;
     record->detached = (detached != 0);
@@ -60,7 +68,7 @@ int kernel_thread_started(KernelThread **thread, void (*run)(void *context), voi
     pthread_attr_destroy(&attributes);
     if (started != 0)
     {
-        free(record);
+        sanitize_record_released(record);
         return -1;
     }
     *thread = record;
@@ -70,7 +78,7 @@ int kernel_thread_started(KernelThread **thread, void (*run)(void *context), voi
 void kernel_thread_joined(KernelThread *thread)
 {
     pthread_join(thread->thread, NULL);
-    free(thread);
+    sanitize_record_released(thread);
 }
 
 int main(int count, char **words, char **environment)
