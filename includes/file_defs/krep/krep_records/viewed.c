@@ -192,10 +192,11 @@ static int krep_head_of(const QryRecord *record, const char *table, const char *
          ((length == EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR)) &&
           (length <= (size - named_at)) &&
           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = bytes + named_at, .other = name, .bytes = (size_t)length) == 0)));
-    for (unsigned int at = 0u; sought && (at < 4u); at += 1u)
+    if (sought)
     {
         // the type's four bytes are the low first in its word
-        type[at] = (char)((opening[KREP_ROW_OPENING] >> (8u * at)) & 0xffULL);
+        (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = (uint8_t *)type, .val = opening[KREP_ROW_OPENING],
+                         .width = MMGR_ENDIAN_32);
     }
     type[4] = '\0';
     return sought;

@@ -109,7 +109,7 @@ int krep_based(KrepFile *file, const unsigned char *bytes, unsigned long long si
         *stopped = "is not of the type read";
         return 0;
     }
-    if (krep_half_of(bytes + 12u) != KREP_VERSION)
+    if (EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = bytes + 12u, .width = MMGR_ENDIAN_32) != KREP_VERSION)
     {
         *stopped = "is of another version";
         return 0;
@@ -211,7 +211,7 @@ static unsigned long long krep_bytes_put(const KrepFile *file, unsigned long lon
     unsigned char head[KREP_HEAD_BYTES];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = head, .src = KREP_MAGIC, .bytes = 8u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = head + 8u, .src = file->type, .bytes = 4u);
-    krep_half_put(head + 12u, KREP_VERSION);
+    (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = head + 12u, .val = KREP_VERSION, .width = MMGR_ENDIAN_32);
     // the bytes of the file, at max what one cell of the pool holds, which a size_t counts
     const size_t cap = (size_t)room;
     unsigned long long at = sizeof(head);
@@ -366,7 +366,9 @@ int krep_tabled_by(KrepFile *file, QryShared *buffer, const char *table, const c
     who_words(who, words);
     const unsigned long long length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    const unsigned long long head[3] = {krep_half_of((const unsigned char *)file->type), KREP_VERSION, length};
+    const unsigned long long head[3] = {
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = (const uint8_t *)file->type, .width = MMGR_ENDIAN_32),
+        KREP_VERSION, length};
     file->key = krep_row_passed(file, 0ULL, words, KREP_ROW_HEAD, head, 3u, name, length, QRY_CRITICAL);
     // a file as the code read it, of bytes that a record of the run holds whole, takes the row of the base alone
     if ((file->key != 0ULL) && !file->edited && (file->base_time != 0ULL))

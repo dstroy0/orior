@@ -9,6 +9,7 @@
 #include "krep.h"
 
 #include "crc.h"
+#include "endian/endian.h"
 
 #define KREP_CHECK(condition_, evacaddr_, error_, type_)                                                               \
     engine_error_check((condition_), (type_), ENGINE_MODULE_KREP, (unsigned int)__LINE__, (const void *)(evacaddr_),   \
