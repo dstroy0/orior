@@ -69,9 +69,9 @@ typedef struct
 // for the root. A parent comes before its child. Each point is a place on a bone: its bone, and its place in the units
 // of the bone in 16.16.
 //
-// The origin of each bone under the root of the drawn bones is a point. A bone at the origin of its parent shares the
-// point of its parent. A drawn bone with no point at the end of it takes one more point at the far end of its
-// capsules. A count of 0 points is a skeleton with no ragdoll.
+// The origin of each bone under the root of the drawn bones is a point. A bone within 4 units of the origin of its
+// parent shares the point of its parent. A drawn bone with no point at the end of it takes one more point at the far
+// end of its capsules. A count of 0 points is a skeleton with no ragdoll.
 //
 // A point is upright, 1, where its parent is the root or an upright point. Its bone in the first frame also goes up
 // more than it goes across. The upright points are the line of the body from the root to the head.

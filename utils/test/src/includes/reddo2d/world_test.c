@@ -8,11 +8,13 @@
 // The `image_xscale` of `self` mirrors a make from its place. A value comes from a variable of `self` or of the first
 // instance of an object, and a multiply takes the product. A button of one pad runs on that pad alone.
 //
-// Two worlds with the same keys give the same digest at each step, and a world with other keys does not. Last, the
-// solid tiles of a room stop a solid instance and its speed. A walker pushes a stander through their pushboxes, at half
-// its speed, and an instance with no pushbox walks through them. The root motion of a sprite moves an instance across.
-// It moves between the frames and past the end of the loop, and a scale of -1 turns the move round. Last, the world
-// keeps the sounds that each step plays
+// Two worlds with the same keys give the same digest at each step, and a world with other keys does not. The solid
+// tiles of a room stop a solid instance and its speed. A walker pushes a stander through their pushboxes, at half its
+// speed, and an instance with no pushbox walks through them.
+//
+// The root motion of a sprite moves an instance across. It moves between the frames and past the end of the loop, and
+// a scale of -1 turns the move round. The world keeps the sounds that each step plays. Last, a make comes at the end of
+// a limb, or at the contact of a collision
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/reddo2d/world.h"
 #include "../../ui/cli/cli_check.h"
@@ -25,15 +27,17 @@ static double s_cell_grown[CHECK_CELL_DOUBLES];
 static double s_cell_pushes[CHECK_CELL_DOUBLES];
 static double s_cell_roots[CHECK_CELL_DOUBLES];
 static double s_cell_sounds[CHECK_CELL_DOUBLES];
+static double s_cell_places[CHECK_CELL_DOUBLES];
 static Reddo2dGame s_game;
 static Reddo2dGame s_game_walls;
 static Reddo2dGame s_game_grown;
 static Reddo2dGame s_game_pushes;
 static Reddo2dGame s_game_roots;
 static Reddo2dGame s_game_sounds;
+static Reddo2dGame s_game_places;
 
 // The worlds of the check: the world of the hero, its twin, and another with other keys. The worlds of the walls, the
-// grown grammar, the pushes, the root motion and the sounds follow
+// grown grammar, the pushes, the root motion, the sounds and the places follow
 static Reddo2dWorld s_world;
 static Reddo2dWorld s_twin;
 static Reddo2dWorld s_other;
@@ -42,6 +46,7 @@ static Reddo2dWorld s_grown;
 static Reddo2dWorld s_pushes;
 static Reddo2dWorld s_roots;
 static Reddo2dWorld s_sounds;
+static Reddo2dWorld s_places;
 
 // the game of the hero
 static const char s_text[] = "game check\n"
@@ -406,6 +411,47 @@ static void sounds_checked(void)
               "an action with two sounds stops the read");
 }
 
+// The game of the places: a hero that faces left makes a flash at the end of a limb that it does not have. A rock
+// overlaps it, and their collision makes a spark at the contact
+static const char s_places_text[] = "game places\n"
+                                    "atlas a a.atlas\n"
+                                    "object hero sprite_index a.rock image_xscale -1\n"
+                                    "object rock sprite_index a.rock\n"
+                                    "object flash sprite_index a.rock\n"
+                                    "object spark sprite_index a.rock\n"
+                                    "instance hero 20 20\n"
+                                    "instance rock 26 22\n"
+                                    "create.hero instance.create(flash bone raze.target.arm.front)\n"
+                                    "collision.hero.rock instance.create(spark contact)\n";
+
+// A make at a limb that `self` does not have comes at the place of `self`, and it faces as `self` does. A make at the
+// contact comes at the middle of the overlap of the two masks. A contact outside a collision, and a bone with no
+// instance, each stop the read
+static void places_checked(void)
+{
+    cli_check(read_of(s_places_text, &s_game_places, s_cell_places, sizeof(s_cell_places)) == REDDO2D_READ,
+              "a game with places at a bone and at a contact reads");
+    cli_check(EMBED_CALL(reddo2d_world.begun, Reddo2dWorldCfg, .world = &s_places, .game = &s_game_places,
+                         .sprites = s_sprites, .sprites_count = 2u, .room_width = 400u,
+                         .room_height = 80u) == REDDO2D_READ,
+              "the world of the places begins");
+    const unsigned int flash = row_of(&s_places, "flash");
+    cli_check((flash != REDDO2D_NONE) && (s_places.x[flash] == REDDO2D_FIXED(20)) &&
+                  (s_places.y[flash] == REDDO2D_FIXED(20)) && (s_places.image_xscale[flash] == REDDO2D_FIXED(-1)),
+              "a make at a limb that self does not have comes at self, facing as self faces");
+    (void)EMBED_CALL(reddo2d_world.stepped, Reddo2dWorldCfg, .world = &s_places);
+    const unsigned int spark = row_of(&s_places, "spark");
+    cli_check((spark != REDDO2D_NONE) && (s_places.x[spark] == REDDO2D_FIXED(23)) &&
+                  (s_places.y[spark] == REDDO2D_FIXED(21)),
+              "a make at the contact comes at the middle of the overlap of the two masks");
+    cli_check(read_of("game places\nobject spark\nstep instance.create(spark contact)\n", &s_game_places, s_cell_places,
+                      sizeof(s_cell_places)) == REDDO2D_UNKNOWN,
+              "a contact outside a collision stops the read");
+    cli_check(read_of("game places\nobject spark\nstep instance.create(spark bone raze.target.arm.front)\n",
+                      &s_game_places, s_cell_places, sizeof(s_cell_places)) == REDDO2D_UNKNOWN,
+              "a bone in an event with no instance stops the read");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -419,5 +465,6 @@ int program_main(int word_count, char **words)
     pushes_checked();
     roots_checked();
     sounds_checked();
+    places_checked();
     return cli_on_check();
 }

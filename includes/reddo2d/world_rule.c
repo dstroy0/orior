@@ -131,7 +131,7 @@ static void rule_put(Reddo2dWorld *world, unsigned int rule, unsigned int row, e
 static embed_i32 rule_placed(const Reddo2dWorld *world, const Reddo2dAction *action, unsigned int self,
                              embed_i32 *place)
 {
-    const int relative = action->relative != 0u;
+    const int relative = action->place == REDDO2D_PLACE_RELATIVE;
     const embed_i32 facing = relative ? world->image_xscale[self] : REDDO2D_FIXED(1);
     const embed_i32 across = (facing < 0) ? -action->value[0] : action->value[0];
     // a place and an offset each keep inside 16 bits of whole pixels, and their sum wraps as the motion adds
@@ -140,23 +140,54 @@ static embed_i32 rule_placed(const Reddo2dWorld *world, const Reddo2dAction *act
     return facing;
 }
 
-// The instance of the action `action` made, at the place of rule_placed. The new instance takes the `image_xscale` of
-// `self` where the action is relative
-static void rule_created(Reddo2dWorld *world, const Reddo2dAction *action, unsigned int self)
+// The middle of the overlap of the masks of the rows `self` and `other` into `place`. Boxes that do not overlap give
+// the middle of the gap between them
+static void rule_contact(const Reddo2dWorld *world, unsigned int self, unsigned int other, embed_i32 *place)
 {
-    if ((action->relative != 0u) && (self == REDDO2D_NONE))
+    const PhysicsBox one = world_box(world, self, world->x[self], world->y[self]);
+    const PhysicsBox two = world_box(world, other, world->x[other], world->y[other]);
+    const embed_i32 left = (one.left > two.left) ? one.left : two.left;
+    const embed_i32 right = (one.right < two.right) ? one.right : two.right;
+    const embed_i32 top = (one.top > two.top) ? one.top : two.top;
+    const embed_i32 bottom = (one.bottom < two.bottom) ? one.bottom : two.bottom;
+    // the edges of two boxes of the room lie inside 32767 pixels, and their sum fits 64 bits
+    place[0] = (embed_i32)(((embed_i64)left + (embed_i64)right) / 2);
+    place[1] = (embed_i32)(((embed_i64)top + (embed_i64)bottom) / 2);
+}
+
+// The instance of the action `action` made, at the place of rule_placed, at the end of a limb of `self`, or at the
+// contact of `self` and `other`. A limb that `self` does not have puts the instance at the place of `self`. The new
+// instance takes the `image_xscale` of `self` where its place comes from `self`
+static void rule_created(Reddo2dWorld *world, const Reddo2dAction *action, unsigned int self, unsigned int other)
+{
+    const int from_self = action->place != REDDO2D_PLACE_ROOM;
+    const int contact = action->place == REDDO2D_PLACE_CONTACT;
+    if ((from_self && (self == REDDO2D_NONE)) || (contact && (other == REDDO2D_NONE)))
     {
         return;
     }
     embed_i32 place[2] = {0, 0};
-    const embed_i32 facing = rule_placed(world, action, self, place);
-    const int relative = action->relative != 0u;
+    const embed_i32 facing = from_self ? world->image_xscale[self] : REDDO2D_FIXED(1);
+    switch (action->place)
+    {
+    case REDDO2D_PLACE_BONE:
+        place[0] = world->x[self];
+        place[1] = world->y[self];
+        (void)world_ragdoll_end(world, self, action->name, place);
+        break;
+    case REDDO2D_PLACE_CONTACT:
+        rule_contact(world, self, other, place);
+        break;
+    default:
+        (void)rule_placed(world, action, self, place);
+        break;
+    }
     const unsigned int row = world_made(world, action->object, place[0], place[1]);
     if (row == REDDO2D_NONE)
     {
         return;
     }
-    world->image_xscale[row] = relative ? facing : world->image_xscale[row];
+    world->image_xscale[row] = from_self ? facing : world->image_xscale[row];
     world_kind_run(world, row, REDDO2D_EVENT_CREATE);
 }
 
@@ -183,7 +214,7 @@ static void rule_world_put(Reddo2dWorld *world, unsigned int rule, unsigned int 
     switch (action->verb)
     {
     case REDDO2D_VERB_INSTANCE_CREATE:
-        rule_created(world, action, self);
+        rule_created(world, action, self, other);
         break;
     case REDDO2D_VERB_VIEW_FOLLOW:
         world->view_follow = action->object;

@@ -96,23 +96,41 @@ static unsigned int world_place_read(const Reddo2dRule *rule, const Reddo2dChain
     {
         return REDDO2D_WORD_COUNT;
     }
-    action->relative = statement_word_is(game_word(chain->argument[1]), "relative") ? 1u : 0u;
+    const unsigned int relative = statement_word_is(game_word(chain->argument[1]), "relative") ? 1u : 0u;
+    action->place = relative ? REDDO2D_PLACE_RELATIVE : REDDO2D_PLACE_ROOM;
     // the words between the object and the place are `relative`, then `px`, each where the line gives it
     const unsigned int between = count - 3u;
-    const unsigned int px = 1u + action->relative;
-    const int fits = (between == action->relative) ||
-                     ((between == (action->relative + 1u)) && statement_word_is(game_word(chain->argument[px]), "px"));
+    const unsigned int px = 1u + relative;
+    const int fits = (between == relative) ||
+                     ((between == (relative + 1u)) && statement_word_is(game_word(chain->argument[px]), "px"));
     const int self = (rule->object != REDDO2D_NONE) || (rule->subject != REDDO2D_NONE);
-    return (!fits || ((action->relative != 0u) && !self)) ? REDDO2D_UNKNOWN : REDDO2D_READ;
+    return (!fits || ((relative != 0u) && !self)) ? REDDO2D_UNKNOWN : REDDO2D_READ;
 }
 
-// The object and the place of an instance that an action makes: `<object> [relative] [px] <x> <y>`. The answer is
+// The object and the place of an instance that an action makes: `<object> [relative] [px] <x> <y>`, `<object> bone
+// <bone>` or `<object> contact`. A bone needs an event with an instance, and a contact needs a collision. The answer is
 // REDDO2D_READ, or a refusal
 static unsigned int world_create_read(const Reddo2dGame *game, const Reddo2dRule *rule, const Reddo2dChain *chain,
                                       Reddo2dAction *action)
 {
-    const unsigned int answer = world_place_read(rule, chain, action);
     action->object = game_named(game, chain->argument[0], REDDO2D_GAME_OBJECT);
+    const unsigned int count = chain->arguments;
+    const int bone = (count == 3u) && statement_word_is(game_word(chain->argument[1]), "bone");
+    const int contact = (count == 2u) && statement_word_is(game_word(chain->argument[1]), "contact");
+    const int self = (rule->object != REDDO2D_NONE) || (rule->subject != REDDO2D_NONE);
+    unsigned int answer = REDDO2D_READ;
+    if (bone || contact)
+    {
+        action->place = bone ? REDDO2D_PLACE_BONE : REDDO2D_PLACE_CONTACT;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = action->name, .src = chain->argument[bone ? 2u : 1u],
+                   .bytes = REDDO2D_CHAIN_BYTES);
+        const int fits = bone ? self : (rule->event == REDDO2D_EVENT_COLLISION);
+        answer = fits ? REDDO2D_READ : REDDO2D_UNKNOWN;
+    }
+    else
+    {
+        answer = world_place_read(rule, chain, action);
+    }
     return ((answer == REDDO2D_READ) && (action->object == REDDO2D_NONE)) ? REDDO2D_NAME_UNKNOWN : answer;
 }
 
@@ -138,7 +156,8 @@ unsigned int game_world_read(const Reddo2dGame *game, const Reddo2dRule *rule, c
     {
     case REDDO2D_VERB_INSTANCE_CREATE:
         answer = world_create_read(game, rule, chain, action);
-        if (answer != REDDO2D_READ)
+        // a place at a bone or at the contact has no numbers
+        if ((answer != REDDO2D_READ) || (action->place >= REDDO2D_PLACE_BONE))
         {
             return answer;
         }

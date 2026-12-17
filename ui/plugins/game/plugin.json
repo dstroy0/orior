@@ -45,7 +45,7 @@
         ["\\b(?:self|other|instance|view|room|layer)\\b","keyword"],
         ["\\b(?:pressed|released|down)\\b","keyword"],
         ["\\b(?:x|y|speed|direction|image_index|number|sprite_index|mask_index|depth|visible|solid|image_speed|image_xscale|image_yscale|image_alpha|hspeed|vspeed|gravity_direction|gravity|friction|pushbox|root_motion|ragdoll|strength|damping|falloff|image_blend)\\b","keyword"],
-        ["\\b(?:true|false|px|deg|s|relative)\\b","keyword"],
+        ["\\b(?:true|false|px|deg|s|relative|bone|contact)\\b","keyword"],
         ["\"(?:[^\"\\\\]|\\\\.)*\"","string"],
         ["\\b[0-9a-fA-F]{8}\\b|\\b[0-9a-fA-F]{6}\\b","number"],
         ["-?\\d+(?:\\.\\d+)?\\b","number"],

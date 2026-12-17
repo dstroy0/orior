@@ -256,7 +256,7 @@ static void grown_checked(void)
                   (multiply->action.value[0] == -(REDDO2D_FIXED(1) / 2)),
               "a multiply takes a number with no unit");
     const Reddo2dRule *const bone = verb_of(REDDO2D_VERB_SKELETON_BONE_STATE_SET);
-    cli_check((bone != NULL) && (bone->action.relative == 1u) && (bone->action.value[0] == REDDO2D_FIXED(12)) &&
+    cli_check((bone != NULL) && (bone->action.place == REDDO2D_PLACE_RELATIVE) && (bone->action.value[0] == REDDO2D_FIXED(12)) &&
                   (bone->action.value[1] == REDDO2D_FIXED(-3)) && (bone->action.name[0] == 'a') &&
                   (bone->action.name[5] == 't') && (bone->action.name[6] == '\0'),
               "a bone state takes the chain of its bone and a relative place");
@@ -288,7 +288,7 @@ static void grown_checked(void)
     }
     cli_check((one == 1u) && (any == 1u), "a button takes one pad after its number, and any pad with no number");
     const Reddo2dRule *const create = verb_of(REDDO2D_VERB_INSTANCE_CREATE);
-    cli_check((create != NULL) && (create->action.relative == 1u) && (create->action.object == b) &&
+    cli_check((create != NULL) && (create->action.place == REDDO2D_PLACE_RELATIVE) && (create->action.object == b) &&
                   (create->action.value[0] == REDDO2D_FIXED(8)) && (create->action.value[1] == REDDO2D_FIXED(-4)),
               "a relative make keeps its object and its offset");
     unsigned int bars = 0u;

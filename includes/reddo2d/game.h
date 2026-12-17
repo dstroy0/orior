@@ -142,6 +142,14 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 #define REDDO2D_SOURCE_OTHER 2u
 #define REDDO2D_SOURCE_OBJECT 3u
 
+// Where an instance that an action makes comes. It comes at a place of the room, or at a place from `self`. It can also
+// come at the end of the limb of an `ik` of `self` that its target bone names. In a collision, it can come at the middle
+// of the overlap of the masks of `self` and `other`
+#define REDDO2D_PLACE_ROOM 0u
+#define REDDO2D_PLACE_RELATIVE 1u
+#define REDDO2D_PLACE_BONE 2u
+#define REDDO2D_PLACE_CONTACT 3u
+
 // Who an action moves: the instance of the event, the other instance of a collision, each instance of an object, or
 // no instance
 #define REDDO2D_TARGET_SELF 0u
@@ -200,7 +208,8 @@ typedef struct
 // is the object or the map that it names. An action of a layer takes the name of the layer, and hspeed or vspeed.
 //
 // The first value can come from a variable. Then `source` says whose variable it is, with the object of
-// REDDO2D_SOURCE_OBJECT and the code of the variable. `relative` is 1 for an instance made from the place of `self`.
+// REDDO2D_SOURCE_OBJECT and the code of the variable. `place` says where a new instance comes. A place at a bone
+// takes the bone as its name.
 //
 // A text takes the word that it draws as its name, and REDDO2D_NONE as its variable. A text of a variable takes its
 // name, and its source gives the variable. Its values are its place in the view, in whole pixels. A health bar takes
@@ -217,7 +226,7 @@ typedef struct
     unsigned int source;
     unsigned int source_object;
     unsigned int source_variable;
-    unsigned int relative;
+    unsigned int place;
     embed_i32 box[4];
 } Reddo2dAction;
 

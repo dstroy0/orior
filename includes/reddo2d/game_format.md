@@ -252,7 +252,8 @@ mirrored by its `image_xscale`. The reach takes the whole mix, and the mix of th
 
 A foot stays where it lands. The end of a reach is on the floor where a solid tile stopped the bottom of the
 instance, and the strength is above 0. The pose must also put the end inside 2 pixels of the bottom of the mask. The
-foot then stays at that place while its pose stays inside 6 pixels of it. Past that, it lifts and lands at its pose.
+foot then stays at that place while its pose stays inside 2 pixels of it. Past that, the foot slides with its pose and
+stays 2 pixels from it.
 
 An object name must not begin with a word of the game: `self`, `other`, `instance`, `view`, `room`, `game`, `layer`
 or `draw_text`.
@@ -349,6 +350,8 @@ These actions name no instance.
 |---|---|
 | `instance.create(<object> px <x> <y>)` | an instance of the object comes at the place |
 | `instance.create(<object> relative px <x> <y>)` | an instance comes at the place from `self`, mirrored by its `image_xscale` |
+| `instance.create(<object> bone <bone>)` | an instance comes at the end of the limb of the `ik` of `self` whose target is the bone |
+| `instance.create(<object> contact)` | in a collision, an instance comes at the middle of the overlap of the masks |
 | `view.follow(<object>)` | the view follows the first instance of the object |
 | `view.set(px <x> <y>)` | the view moves its top left corner to the place |
 | `layer.<layer>.hspeed.set(<speed>)`, `.add` | the layer of the room moves across by the speed in each step |
@@ -363,6 +366,13 @@ These actions name no instance.
 
 A relative place needs an event with an instance. Where the `image_xscale` of `self` is -1, the place across goes the
 other way. The new instance takes the `image_xscale` of `self` before its create event runs.
+
+A place at a bone also needs an event with an instance. The end of the limb is the fist of an arm or the foot of a leg.
+It is where the ragdoll was at the end of the step before. An instance with no ragdoll, or with no `ik` of that target,
+puts the new instance at its own place.
+
+A place at the contact needs a collision. Masks that do not overlap put it at the middle of the gap between them. Each
+of these two places takes the `image_xscale` of `self`, as a relative place does.
 
 An impulse needs an event with an instance, and it does nothing to an instance with no ragdoll. In a collision, the
 speed across goes the way that `other` faces, and the points within 12 pixels of `other` take all of it. The other
