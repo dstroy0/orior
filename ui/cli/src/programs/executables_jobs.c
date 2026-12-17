@@ -5,6 +5,7 @@
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/text/text.h"
 #include "executables_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 // the target choice that builds for the machine the build runs on, and the cgo choice that leaves it to Go
 static const char s_this_machine[] = "this machine";

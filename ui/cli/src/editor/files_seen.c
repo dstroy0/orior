@@ -9,6 +9,7 @@
 #include "../machine/trust.h"
 #include "../../../../includes/text/text.h"
 #include "files_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 // A walk of the tree's folders. It holds those still to look in, each a cell that holds its path, and the folder it
 // looks in now. Then where each file it finds goes

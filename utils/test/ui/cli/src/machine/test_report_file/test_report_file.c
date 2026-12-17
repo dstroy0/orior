@@ -3,7 +3,7 @@
 // test_report_file.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/machine/report_file.c
-#include "ui/cli/src/command_line/job_ring.h"
+#include "includes/job_ring/job_ring.h"
 #include "ui/cli/src/machine/net.h"
 #include "ui/cli/src/machine/report_internal.h"
 #include "includes/messages/messages.h"

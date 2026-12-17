@@ -8,6 +8,7 @@
 #include "../scripts/scripts.h"
 #include "command_line.h"
 #include "command_line_internal.h"
+#include "cli_internal_calls.h"
 
 // What the process works in: the words that it took, what they came to, and the texts of a command that acts in the
 // window. It is a cell of the temporary tier that the main takes and gives back

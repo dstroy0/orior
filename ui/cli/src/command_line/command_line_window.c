@@ -10,6 +10,7 @@
 // as it does a build's output, shows in the tree, and the check passes over it.
 #include "../text/sort.h"
 #include "command_line.h"
+#include "cli_internal_calls.h"
 
 #include "../code/git.h"
 #include "../code/symbols.h"

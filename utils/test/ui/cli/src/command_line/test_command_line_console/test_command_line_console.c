@@ -13,7 +13,7 @@
 #include "ui/cli/src/machine/reach.h"
 #include "ui/cli/src/machine/report.h"
 #include "ui/cli/src/machine/state.h"
-#include "ui/cli/src/machine/tessera_service.h"
+#include "includes/tessera_service/tessera_service.h"
 #include "includes/messages/messages.h"
 #include "ui/cli/src/programs/disasm_verify.h"
 #include "ui/cli/src/remote/remote.h"

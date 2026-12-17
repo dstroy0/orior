@@ -6,6 +6,7 @@
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../text/sort.h"
 #include "gradle_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 #include "../../../../includes/text/text.h"
 

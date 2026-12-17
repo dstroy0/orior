@@ -11,7 +11,7 @@
 // reads the stretch that the view heads into in one read of the run, and lets the rows outside it go
 #include "db_grid.h"
 
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "db_pane.h"

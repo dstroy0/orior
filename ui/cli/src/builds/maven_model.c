@@ -9,6 +9,7 @@
 // CLI_MAVEN_POM_TEXT as a parent, and leaves out properties past what the model contains
 #include "../../../../includes/pool/pool.h"
 #include "maven_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 #include "../../../../includes/text/text.h"
 

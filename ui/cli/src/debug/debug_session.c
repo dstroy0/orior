@@ -4,9 +4,10 @@
 // once its session is off the list, its adapter ended, and no request uses it. Then the requests sent to an adapter in
 // work states of their own, and the sessions listed. Last, a file's breakpoints set in each session that debugs it, and
 // sessions ended
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/messages/messages.h"
 #include "debug_internal.h"
+#include "../command_line/cli_internal.h"
 
 CliDebugWorkState g_cli_debug = {.wake = CLI_WAKE_INIT};
 

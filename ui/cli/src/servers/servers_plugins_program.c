@@ -5,6 +5,7 @@
 #include "../../../../includes/messages/messages.h"
 #include "../toolchains/toolchains.h"
 #include "servers_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 // the program that a plugin's server starts as, found by its toolchain where `server` names one, into `program`. The
 // folder that holds it goes into `folder`, each sized for CLI_PATH_MAX_LEN. 1, or 0 with why

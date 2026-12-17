@@ -3,7 +3,7 @@
 // test_remote_symbols.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/remote/remote_symbols.c
-#include "ui/cli/src/command_line/job_ring.h"
+#include "includes/job_ring/job_ring.h"
 #include "ui/cli/src/remote/remote_internal.h"
 #include "ui/cli/src/remote/remote_mode.h"
 #include "ui/cli/src/remote/remote_programs.h"

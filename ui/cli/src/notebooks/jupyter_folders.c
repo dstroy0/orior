@@ -6,6 +6,7 @@
 #include "../programs/executables.h"
 #include "../../../../includes/text/text.h"
 #include "jupyter_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 typedef struct
 {

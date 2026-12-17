@@ -5,6 +5,7 @@
 // where it does not stop
 #include "../../../../includes/messages/messages.h"
 #include "jupyter_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 void cli_kernel_end(const CliJupyterAtCtx *args)
 {

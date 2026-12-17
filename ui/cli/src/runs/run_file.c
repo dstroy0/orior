@@ -7,6 +7,7 @@
 #include "../text/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "../toolchains/toolchains.h"
+#include "../command_line/cli_internal_calls.h"
 
 // A way to run the file: the toolchain and its line
 typedef struct

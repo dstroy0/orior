@@ -6,6 +6,7 @@
 #include "../../../includes/messages/messages.h"
 #include "../../cli/src/preview/latex_pdf.h"
 #include "window_internal.h"
+#include "../../cli/src/command_line/cli_internal_calls.h"
 
 // The View menu's switches and tool views. A switch takes `on` or `off` as its word, and turns from where it is
 // without one. It goes into its setting and takes effect at once. A tool view opens the side_menu tool it names. It

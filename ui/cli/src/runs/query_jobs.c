@@ -8,6 +8,7 @@
 #include "../programs/executables.h"
 #include "../toolchains/toolchains.h"
 #include "protocol.h"
+#include "../command_line/cli_internal_calls.h"
 
 typedef struct
 {

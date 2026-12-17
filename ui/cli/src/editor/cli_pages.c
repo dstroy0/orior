@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cli_pages.c: a file opened paged. The code reads its index behind the page, and its lines from the disk and from the
 // lines written over it. That is for the page and for the walk of its colors
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"

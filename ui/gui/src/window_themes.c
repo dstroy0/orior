@@ -7,6 +7,7 @@
 #include "../../../includes/messages/messages.h"
 #include "../../cli/src/text/reply.h"
 #include "window_internal.h"
+#include "../../cli/src/command_line/cli_internal_calls.h"
 
 // The themes: the entry's list in the window's cell, and the theme chosen drawn over the scheme's colors and the color
 // settings. Then the theme commands, a Colors edit written into the chosen theme, and the chosen theme's icons for the

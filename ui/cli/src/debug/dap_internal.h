@@ -10,6 +10,7 @@
 #include "dap.h"
 #include "embed_dispatch_layout.h"
 #include "embed_ticket_ring.h"
+#include "../command_line/cli_internal.h"
 
 typedef struct CliDapCtx CliDapCtx;
 

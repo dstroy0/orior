@@ -11,7 +11,8 @@
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "command_line_internal.h"
 #include "embed_types.h"
-#include "job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
+#include "cli_internal_calls.h"
 
 static CliCatalog s_catalog;
 

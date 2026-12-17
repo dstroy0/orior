@@ -9,6 +9,7 @@
 // movable cell as a node opens or closes. It reads every record and text out of its cell by copy where it uses it. The
 // press on a row, the menus and the pane's commands are here too.
 #include "db_pane_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "db_internal.h"

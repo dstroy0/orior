@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tls.c: a whole write over whichever TLS the system gives, its pieces written in turn. Also the places of the
 // sessions, which each system's TLS takes and gives
-#include "tls.h"
+#include "../../../../includes/tls/tls.h"
+#include "../command_line/cli_internal.h"
 
 // The places as a ticket ring of embedded_types, one place for each session, behind its turnstiles. Then the next
 // ticket, and the stamp of each place's grant. The holder of a place alone reads and writes its session and its stamp

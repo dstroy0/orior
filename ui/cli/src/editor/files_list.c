@@ -13,6 +13,7 @@
 #include "../../../../includes/text/text.h"
 #include "archive.h"
 #include "files_internal.h"
+#include "../command_line/cli_internal.h"
 
 // the max entries a folder lists
 #define CLI_LIST_MAX 65536u

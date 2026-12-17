@@ -20,7 +20,7 @@
 // movable cell of CLI_CHANGES_REFUSAL_MAX bytes. The call takes every cell but a part's once, at its max. A part's cell
 // has the size of the changes that the diff counts. The watch marks the changes stale from its thread, and the step
 // reads them again.
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/messages/messages.h"
 #include "git.h"
 

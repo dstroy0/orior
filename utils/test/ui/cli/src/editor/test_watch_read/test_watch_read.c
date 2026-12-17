@@ -12,7 +12,7 @@
 // write of a hidden file
 #include "includes/error_frame/error_note.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/command_line/job_ring.h"
+#include "includes/job_ring/job_ring.h"
 #include "ui/cli/src/editor/watch_internal.h"
 #include "ui/cli/src/text/patterns.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

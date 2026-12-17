@@ -4,6 +4,7 @@
 // in its output file. It reads its errors whole into its errors file, on a thread of their own
 #include "../../../../includes/pool/pool.h"
 #include "test_runs_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 typedef struct
 {

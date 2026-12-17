@@ -4,6 +4,7 @@
 // that the code spreads the tests over. Also a process of pytest or unittest to each share, read on a thread of its own
 #include "../../../../includes/pool/pool.h"
 #include "test_runs_internal.h"
+#include "../command_line/cli_internal.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"

@@ -17,7 +17,7 @@
 #include "servers.h"
 #include "servers_internal.h"
 
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
 #include "../editor/files.h"
 #include "../../../../includes/text/text.h"

@@ -10,6 +10,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "lsp_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 // the id of the request the reading thread passes to its receiver, as its JSON, and whether its receiver answers later
 static _Thread_local const char *t_request_id;

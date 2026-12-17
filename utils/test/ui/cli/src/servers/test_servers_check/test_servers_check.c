@@ -18,7 +18,7 @@
 #include "embed_atomic.h"
 #include "includes/platform/platform_internal.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/command_line/job_ring.h"
+#include "includes/job_ring/job_ring.h"
 #include "includes/pool/pool.h"
 #include "ui/cli/src/servers/servers_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

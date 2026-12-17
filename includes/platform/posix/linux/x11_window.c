@@ -16,7 +16,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 
 #include "../../../system_calls/system_calls.h"
-#include "../../../../ui/gui/src/xsettings.h"
+#include "../../../xsettings/xsettings.h"
 #include "../posix_kernel.h"
 #include "linux_pad.h"
 #include "x11_wire.h"

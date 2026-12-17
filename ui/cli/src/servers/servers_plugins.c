@@ -13,12 +13,13 @@
 // as the event `plugin-server`, `{plugin, method, params, request}`. Here `request` is the id of a request that waits
 // until the plugin answers it, null for a notification.
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../machine/overseer.h"
 #include "../../../../includes/messages/messages.h"
 #include "../plugins/plugins.h"
 #include "../toolchains/toolchains.h"
 #include "servers_internal.h"
+#include "../command_line/cli_internal.h"
 
 // A plugin's server that runs: whether its place is in use, its plugin's id, and the server. Also the languages it
 // serves and the protocol's name of each, and where what it sends goes

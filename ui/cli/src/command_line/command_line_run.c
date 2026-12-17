@@ -13,6 +13,7 @@
 #include "at_terminal.h"
 #include "command_line_internal.h"
 #include "commands.h"
+#include "cli_internal.h"
 
 // the bytes that the call writes what a command run at the terminal writes and the help in
 #define CLI_RUN_OUT_CAPACITY (64ULL << 20u)

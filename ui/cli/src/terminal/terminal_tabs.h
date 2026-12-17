@@ -6,8 +6,8 @@
 #define CLI_TERMINAL_TABS_H
 #include "../command_line/commands.h"
 #include "../machine/state.h"
-#include "shells.h"
-#include "xterm.h"
+#include "../../../../includes/terminal/shells.h"
+#include "../../../../includes/terminal/xterm.h"
 
 typedef struct CliTerminalTabsPressCfg CliTerminalTabsPressCfg;
 

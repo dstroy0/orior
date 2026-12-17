@@ -5,6 +5,7 @@
 #include "../code/git.h"
 #include "../../../../includes/messages/messages.h"
 #include "settings_sync_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 // The capacity that a send takes: what travels, and the files that the folder contains that travel. The call gives
 // their cells back as the send ends

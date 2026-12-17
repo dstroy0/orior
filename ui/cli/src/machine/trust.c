@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // trust.c: the reader's answers stored by folder, in trust.json in orior's home
 #include "../../../../includes/regexp/regexp.h"
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"
 #include "../../../../includes/text/text.h"

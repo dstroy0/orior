@@ -6,6 +6,7 @@
 #include "../../cli/src/notebooks/notebook_edit.h"
 #include "notebook.h"
 #include "window_internal.h"
+#include "../../cli/src/command_line/cli_internal_calls.h"
 
 // The catalog's item of the keys `name` runs its command, where these keys are not the ones a command passed on, as
 // `keyed` says. A person pressed the keys, and a command that needs its words asks for them. 1 where the window ran

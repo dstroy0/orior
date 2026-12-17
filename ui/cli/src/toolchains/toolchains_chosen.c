@@ -4,10 +4,11 @@
 // the result of the search of each tool, in toolchains_found.json there. The code searches for a tool again only where
 // the files of its search change
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "toolchains_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 // The kept result of the search of a tool: its id, the way the search found it as `state` of CliFound records, and its
 // program. The program is empty where the search found no program. Each result is in a movable cell of its own, sized

@@ -4,7 +4,7 @@
 #include "unity.h"
 #include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/command_line/cli_internal.h"
-#include "ui/cli/src/command_line/job_ring.h"
+#include "includes/job_ring/job_ring.h"
 #include "ui/cli/src/notebooks/jupyter_internal.h"
 #include "ui/cli/src/notebooks/zmtp.h"
 #include "ui/cli/src/text/digest.h"

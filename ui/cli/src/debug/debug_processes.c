@@ -6,6 +6,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "debug_internal.h"
 #include "embed_types.h"
+#include "../command_line/cli_internal_calls.h"
 
 // A process listed: its number, and where its name and its line start in the text
 typedef struct

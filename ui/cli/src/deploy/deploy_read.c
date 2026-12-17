@@ -9,6 +9,7 @@
 #include "deploy_internal.h"
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
+#include "../command_line/cli_internal_calls.h"
 
 typedef struct
 {

@@ -11,7 +11,7 @@
 //
 // Last, the call runs over the tree each checker that reads a tree whole.
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
 #include "../machine/settings.h"
 #include "../plugins/plugins.h"

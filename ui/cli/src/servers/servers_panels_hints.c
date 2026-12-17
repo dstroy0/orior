@@ -7,7 +7,7 @@
 // The ask covers the view's rows, and as many rows above them and below them. A view that rests inside those lines on
 // the same text asks again for nothing. A worker puts its answer in the landed hints, on a job ring of their own, and
 // wakes the view thread. The view thread takes the answer to its last ask at its next step
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../editor/document_internal.h"
 #include "servers_panels_internal.h"
 

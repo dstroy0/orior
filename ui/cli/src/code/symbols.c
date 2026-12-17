@@ -7,11 +7,12 @@
 //
 // The code walks the files of each mount beside the tree as the tree's own, by their mounts' names
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
 #include "../editor/files.h"
 #include "symbols_internal.h"
 #include "symbols_tree.h"
+#include "../command_line/cli_internal.h"
 
 // the max types of declaration of one file whose texts the code reads once and shares among its declarations
 #define CLI_SYMBOLS_TYPES 16u

@@ -4,6 +4,7 @@
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
 #include "runner_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 // a free place of the runs taken for a new run, given the next number, and marked used and not stopped. The call runs
 // as a job of the runs. The context is where the place goes, NULL where every place runs

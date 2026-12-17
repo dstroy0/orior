@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // xsettings_test.c: the XSETTINGS reader's check: the animations setting found past a string and a color in either byte
 // order, a list without it not answered, and a list cut short anywhere not read past its end
-#include "../../../../../ui/gui/src/xsettings.h"
+#include "../../../../../includes/xsettings/xsettings.h"
 #include "../cli/cli_check.h"
 
 // a list written out in one byte order: the head, a string, a color and an integer named `name`, `size` characters

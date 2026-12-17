@@ -7,6 +7,7 @@
 #include "../machine/trust.h"
 #include "embed_types.h"
 #include "git_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"

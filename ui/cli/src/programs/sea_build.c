@@ -8,7 +8,8 @@
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "executables.h"
-#include "sea.h"
+#include "../../../../includes/sea/sea.h"
+#include "../command_line/cli_internal_calls.h"
 
 // the max bytes of a script read, and the max modules outside Node reported
 #define CLI_SEA_SCRIPT (1u << 22u)

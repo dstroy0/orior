@@ -9,6 +9,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "trust_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 // the configurations Prettier and ESLint run as code
 static const char *const s_prettier[6] = {".prettierrc.js",     ".prettierrc.cjs",     ".prettierrc.mjs",

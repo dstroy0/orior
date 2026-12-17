@@ -6,6 +6,7 @@
 #include "../runs/runner.h"
 #include "../text/json_tree.h"
 #include "link.h"
+#include "../command_line/cli_internal.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"

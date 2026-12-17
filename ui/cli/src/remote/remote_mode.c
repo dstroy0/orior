@@ -10,6 +10,7 @@
 #include "remote_symbols.h"
 #include "remote_tree.h"
 #include "remote_views.h"
+#include "../command_line/cli_internal.h"
 
 // The mode: whether it runs, what it joins and the way it joins it, its link, and its ssh. Over docker, wsl or this
 // machine, the program of the way carries the link on its pipes, and `piped_ended` is 1 once a pipe ended. Then the

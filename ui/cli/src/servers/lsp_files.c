@@ -3,10 +3,11 @@
 // lsp_files.c: the files that a language server has open, each by its URI, with its version and its last text. That
 // text lies in a file of orior's own in the system's temporary folder, on the disk and not in memory
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
 #include "lsp_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 // the max files that all servers have open at once, the places of the table of them, and the longest URI of one
 #define CLI_LSP_FILES 2048u

@@ -9,6 +9,7 @@
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "settings_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 // A file of a chain, as the walk takes it. It keeps the path that the window shows it by, and its text without its
 // comments, in a cell no larger than the file. It keeps that text's bytes, and the count of nodes the read makes of it,

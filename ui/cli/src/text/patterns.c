@@ -4,8 +4,9 @@
 // pathspecs, and stored for each part of the window
 #include "patterns.h"
 #include "../../../../includes/regexp/regexp.h"
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/text/text.h"
+#include "../command_line/cli_internal.h"
 
 // the patterns of each part, 1 in `s_created` where the call set them, each read and set in a job of the patterns ring
 static CliPatterns s_set[CLI_PARTS];

@@ -14,7 +14,7 @@
 // apart, each file by its key. It keeps the file whose first diagnostics wake its checker, the file whose diagnostics
 // it gathers, and the files that it let go. It reads and writes them in jobs of a ring of its own. No write to a
 // server and no wait runs in one, because the thread that reads a server runs those jobs too.
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
 #include "servers_internal.h"
 

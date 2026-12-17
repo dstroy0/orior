@@ -4,12 +4,13 @@
 // goes to whoever takes it, less the changes that the watching's patterns hide
 #include "../code/symbols.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
 #include "../text/patterns.h"
 #include "../../../../includes/text/text.h"
 #include "files_internal.h"
 #include "watch_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 // A change: its path's place in the list's texts, and its type
 typedef struct

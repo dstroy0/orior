@@ -10,6 +10,7 @@
 #include "embed_dispatch_layout.h"
 #include "plugins.h"
 #include "validate.h"
+#include "../command_line/cli_internal.h"
 
 typedef struct CliValidateProgramCtx CliValidateProgramCtx;
 typedef struct CliValidateTextCtx CliValidateTextCtx;

@@ -10,7 +10,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "commands.h"
 #include "embed_types.h"
-#include "job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
 
 // the place that commands_cell_claim returns where the cells refuse the growth

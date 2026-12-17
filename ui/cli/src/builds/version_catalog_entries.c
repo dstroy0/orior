@@ -10,6 +10,7 @@
 #include "builds_internal.h"
 #include "embed_types.h"
 #include "version_catalog_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 // the sections that a catalog contains, and the keys of a library's and a plugin's tables. Also the first words of a
 // library's alias that name the catalog's other sections

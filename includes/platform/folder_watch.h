@@ -8,7 +8,7 @@
 
 #include "../callback_cfg/callback_cfg.h"
 #include "../system_calls/system_calls.h"
-#include "../../ui/cli/src/command_line/job_ring.h"
+#include "../job_ring/job_ring.h"
 
 // how long the changes rest before the call, and how often a system without a change notice reads the folder. The max
 // depth of the folders under a folder that the watch goes into

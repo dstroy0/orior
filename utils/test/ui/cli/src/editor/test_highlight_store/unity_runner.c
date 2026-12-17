@@ -2,7 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/command_line/job_ring.h"
+#include "includes/job_ring/job_ring.h"
 #include "ui/cli/src/editor/highlight.h"
 #include "ui/cli/src/plugins/plugins.h"
 #include "includes/text/text.h"

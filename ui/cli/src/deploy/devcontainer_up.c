@@ -6,6 +6,7 @@
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "devcontainer.h"
+#include "../command_line/cli_internal.h"
 
 // how a container is stays running, in place of the image's own command: a POSIX shell's line, ended at once by docker
 // stop

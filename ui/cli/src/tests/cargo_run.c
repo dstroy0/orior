@@ -8,6 +8,7 @@
 #include "../programs/executables.h"
 #include "cargo_report.h"
 #include "test_runs_internal.h"
+#include "../command_line/cli_internal.h"
 
 // A target that the given tests reach: its first test found, and how many tests it has. Also the tests of it that the
 // run asks for, by their places among those found, and whether the run named each one

@@ -13,7 +13,7 @@
 #define LSP_H
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../command_line/cli_internal.h"
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliLspErrMsgCfg CliLspErrMsgCfg;

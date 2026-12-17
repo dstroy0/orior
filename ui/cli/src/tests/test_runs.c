@@ -4,11 +4,12 @@
 // call reports what each process receives. The run ends once its processes do, with its coverage and its counts
 // reported
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
 #include "../machine/cores.h"
 #include "../programs/executables.h"
 #include "test_runs_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"

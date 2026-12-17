@@ -11,6 +11,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "executables_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 // the max ranges of difference reported, and the max bytes of a tree's .env read
 #define CLI_COMPARE_RANGES 3u

@@ -9,6 +9,7 @@
 #include "../toolchains/toolchains.h"
 #include "maven.h"
 #include "maven_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 // the max bytes of a settings file read
 #define CLI_MAVEN_SETTINGS_TEXT (1ULL << 20u)

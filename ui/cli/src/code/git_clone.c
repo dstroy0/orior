@@ -8,6 +8,7 @@
 #include "../../../../includes/text/text.h"
 #include "../toolchains/toolchains.h"
 #include "git_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 #define CLI_GIT_PROGRESS 4096u
 // A line of git's progress as the call reads it, and the first line that git marked fatal

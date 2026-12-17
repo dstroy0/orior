@@ -6,6 +6,7 @@
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "settings_sync_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 // the max keys a settings comparison reads
 #define CLI_SETTINGS_SYNC_KEYS 4096u

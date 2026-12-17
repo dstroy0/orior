@@ -6,7 +6,7 @@
 // system lists its processes, reads this program's path and words, and copies with raised rights in its own file
 // (linux/linux_container.c, macos/macos_container.c)
 #include "../../callback_cfg/callback_cfg.h"
-#include "../../../ui/cli/src/comms/container.h"
+#include "../../container/container.h"
 #include "../../messages/messages.h"
 #include "../../parsers/line_read.h"
 #include "posix_systems.h"

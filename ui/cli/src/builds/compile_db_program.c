@@ -5,6 +5,7 @@
 // one pass
 #include "../../../../includes/text/text.h"
 #include "compile_db_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 // The search: the folders found, the path wanted, and the best program yet with how it ranks
 typedef struct

@@ -11,7 +11,7 @@
 //
 // The next slice of a file that it got starts it again. The file opens with its stored slice and the editor's text. The
 // store keeps the language that each sliced file opened as by its key.
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
 #include "servers_internal.h"
 

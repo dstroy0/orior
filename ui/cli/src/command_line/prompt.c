@@ -8,7 +8,7 @@
 // Its rows are types, a number a row, laid out as the ask opens. An answer passes the field's text to the continuation,
 // with the ask already cleared. Thus the continuation can open another
 #include "prompt.h"
-#include "job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 
 // the bytes the sentence, the statement and the labels take at max, each with its end
 #define PROMPT_TEXTS                                                                                                   \

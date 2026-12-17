@@ -26,6 +26,7 @@
 #include "terminal_tabs.h"
 #include "../../../../includes/messages/messages.h"
 #include "embed_types.h"
+#include "../command_line/cli_internal_calls.h"
 
 #include "../../../../includes/pool/pool.h"
 #include "../command_line/rings.h"

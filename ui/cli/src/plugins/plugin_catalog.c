@@ -18,6 +18,7 @@
 // install
 #include "../../../../includes/pool/pool.h"
 #include "plugin_catalog_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 #include "../machine/net.h"
 #include "../../../../includes/messages/messages.h"

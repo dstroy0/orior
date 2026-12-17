@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // shells.c: a terminal's shell, a passthrough between its pseudo-terminal and its xterm (shells.h)
-#include "shells.h"
+#include "../../../../includes/terminal/shells.h"
 #include "../runs/runner.h"
 #include "../toolchains/toolchains.h"
+#include "../command_line/cli_internal_calls.h"
 
 // the max settings that the reader's shell starts with, and the bytes that the call reads from a shell's pipe at once.
 // Also the max reads of one drain. Thus a shell that writes without rest does not hold its owner's thread

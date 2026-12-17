@@ -4,6 +4,7 @@
 // and writes where each command got to.
 #include "../../../includes/messages/messages.h"
 #include "window_internal.h"
+#include "../../cli/src/command_line/cli_internal_calls.h"
 
 // The commands the parts' menus run with their rows' `words`, `count` of them. A path opens, or a folder of the tree
 // opens or closes. A path, a commit's id or its message goes on the clipboard. The explorer lists again or its folders

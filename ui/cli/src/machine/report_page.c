@@ -6,6 +6,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "report_internal.h"
+#include "../command_line/cli_internal.h"
 
 // the template a report fills, under .github/ISSUE_TEMPLATE
 static const char s_template[] = "bug_report.yml";

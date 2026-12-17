@@ -3,7 +3,7 @@
 // net.c: a request to reach an address. The call refuses it where the window blocks impero from the network, and logs
 // it where the window lets impero on
 #include "net.h"
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
 #include "../deploy/devcontainer.h"
 #include "../../../../includes/messages/messages.h"

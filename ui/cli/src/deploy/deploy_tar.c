@@ -8,6 +8,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "deploy_internal.h"
 #include "memoria_operor/memoria_operor.h"
+#include "../command_line/cli_internal_calls.h"
 
 // the bytes of a tar block
 #define CLI_DEPLOY_BLOCK 512u

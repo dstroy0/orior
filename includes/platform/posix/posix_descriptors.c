@@ -3,7 +3,7 @@
 // posix_descriptors.c: what comes on a socket read. Each descriptor that comes with the bytes waits in a queue in the
 // order it came, until a caller takes it. Each carries the mark to close as a program starts. Those that no caller
 // takes close with the rest
-#include "../../../ui/cli/src/comms/transfer.h"
+#include "../../transfer/transfer.h"
 
 #if !defined(_WIN32)
 #include "posix_kernel.h"

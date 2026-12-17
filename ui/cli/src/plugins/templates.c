@@ -9,6 +9,7 @@
 #include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"
 #include "../../../../includes/text/text.h"
+#include "../command_line/cli_internal_calls.h"
 
 int cli_templates_folder(const CliTemplatesCfg *args)
 {

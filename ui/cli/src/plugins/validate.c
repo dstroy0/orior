@@ -4,6 +4,7 @@
 // barrier that stops the check, lifted a step, and the copy checked again, as far as each barrier's ceiling
 #include "../../../../includes/pool/pool.h"
 #include "validate_internal.h"
+#include "../command_line/cli_internal.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"

@@ -4,6 +4,7 @@
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/text/text.h"
 #include "executables_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 // the max [[bin]] tables that the call reads a Cargo.toml for
 #define CLI_SCAN_BINS 256u

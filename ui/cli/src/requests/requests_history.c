@@ -9,6 +9,7 @@
 #include "../text/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "requests_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 // the max that one stored answer takes, written. Also the bytes that the code buffers the answers in before it adds
 // each piece to the file

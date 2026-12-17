@@ -4,8 +4,9 @@
 // settings kept as they are. Also what identifies the reporter, struck from a report, an error's fingerprint, and the
 // run's recent errors
 #include "report.h"
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "embed_types.h"
+#include "../command_line/cli_internal_calls.h"
 
 #include "../../../../includes/pool/pool.h"
 #include "../command_line/rings.h"

@@ -7,6 +7,7 @@
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "executables_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 // folders a build writes into or a package manager fills, which contain no build scripts of the tree's
 static const char *const s_skipped[8] = {"target", "node_modules", "build", "out", "dist", "vendor", "bin", "obj"};

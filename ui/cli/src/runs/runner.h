@@ -20,6 +20,7 @@
 #include "../command_line/rings.h"
 #include "embed_dispatch_layout.h"
 #include "memoria_anularis/memoria_anularis.h"
+#include "../command_line/cli_internal.h"
 
 typedef struct CliRunnerErrMsgCfg CliRunnerErrMsgCfg;
 typedef struct CliRunnerCommandCfg CliRunnerCommandCfg;

@@ -11,6 +11,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "files_internal.h"
+#include "../command_line/cli_internal.h"
 
 // the max paths a find returns
 #define CLI_FOUND_MAX 500u

@@ -10,6 +10,7 @@
 #include "../programs/executables.h"
 #include "../toolchains/toolchains.h"
 #include "runner_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"

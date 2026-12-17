@@ -12,6 +12,7 @@
 #include "../../../../includes/text/text.h"
 #include "embed_atomic.h"
 #include "files_search_hits.h"
+#include "../command_line/cli_internal.h"
 
 // the bytes past which a search of a tree that git cannot read passes over a file, and the max workers that a search
 // starts. Also the bytes of a file's start in which the code looks for a 0 that marks it as no text

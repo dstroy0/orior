@@ -10,7 +10,7 @@
 // aside where the option is on. It lays the changes that the diff passes into a cell of the read alone. It lays the
 // rows from them into a cell of the read alone, with the changes' first rows after them. Then it writes the lines and
 // the rows each once into a movable cell of the view
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
 #include "../editor/document.h"
 #include "../editor/files.h"

@@ -9,6 +9,7 @@
 #include "../text/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "files_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 // the bytes of the paths that a paste's walk queues to go to, and the max of them. Also the max numbers that the call
 // looks for a free name under

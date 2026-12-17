@@ -3,10 +3,11 @@
 // compile_db_look.c: a look for the tree's compilation database, and the files that it reads. The call caches the look
 // for two seconds, and while the files that it read stay as they were. Also the words that clangd starts with for the
 // database found
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "compile_db_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 // how long one look for the database stands before the call looks at the builds again, in milliseconds
 #define CLI_COMPILE_LOOKED_FOR 2000ULL

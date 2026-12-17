@@ -7,6 +7,7 @@
 #include "../../../../includes/text/text.h"
 #include "archive_internal.h"
 #include "code_page.h"
+#include "../command_line/cli_internal_calls.h"
 
 // the capacities of the levels, in one list
 #define CLI_ARCHIVE_BUFFERS ((3u * CLI_ARCHIVE_DEPTH) - 1u + 1u)

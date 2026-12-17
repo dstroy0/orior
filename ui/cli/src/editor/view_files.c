@@ -7,6 +7,7 @@
 // The session is the views' paths in order, a line each, with the displayed one's first. The call saves it in orior's
 // folder under a key of the tree's own.
 #include "view.h"
+#include "../command_line/cli_internal_calls.h"
 
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"

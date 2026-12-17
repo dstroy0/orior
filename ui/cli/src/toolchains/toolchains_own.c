@@ -5,6 +5,7 @@
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "toolchains_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 int cli_toolchains_own(const CliToolchainsErrMsgFolderOnPathCfg *args)
 {

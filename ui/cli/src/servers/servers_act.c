@@ -5,7 +5,7 @@
 // command runs, and the server asks for that command's edits on its own. A plugin server carries out its own action,
 // and passes to its plugin a command that it does not run itself. This file does not run a fix that runs a line in the
 // terminal.
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
 #include "../editor/view_edits.h"
 #include "../../../../includes/messages/messages.h"

@@ -11,6 +11,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "executables_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 int cli_executables_program(const CliExecutablesToolCfg *args)
 {

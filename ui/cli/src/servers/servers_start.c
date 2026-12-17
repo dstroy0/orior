@@ -12,7 +12,7 @@
 // options the options of a tree whose own code is off, or whose code runs.
 #include "../builds/compile_db.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../machine/overseer.h"
 #include "../toolchains/toolchains.h"
 #include "servers_internal.h"

@@ -12,6 +12,7 @@
 #include "../../../../includes/text/text.h"
 #include "../toolchains/toolchains.h"
 #include "disasm_verify.h"
+#include "../command_line/cli_internal.h"
 
 // how long the build, each reading and Ghidra's analysis may take, in milliseconds
 #define CLI_DISASM_BUILD_PATIENCE (30ULL * 60ULL * 1000ULL)

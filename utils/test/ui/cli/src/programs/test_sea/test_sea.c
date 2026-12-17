@@ -8,7 +8,7 @@
 //
 // test_sea.c: Node single executables: a script's modules from outside Node are named, the fuse flips once, a PE
 // signature at the end is removed, and an ELF note goes in a loaded segment past the others
-#include "ui/cli/src/programs/sea.h"
+#include "includes/sea/sea.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 #define SIGNATURE_ENTRY (0x98u + 112u + 32u)

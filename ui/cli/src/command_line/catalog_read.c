@@ -6,6 +6,7 @@
 #include "../../../../includes/text/text.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "catalog_internal.h"
+#include "cli_internal_calls.h"
 
 // the deepest folders that the call looks through for a sim's source
 #define CLI_FIND_DEPTH 8u

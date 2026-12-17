@@ -7,7 +7,7 @@
 // one larger than half a ring, a whole file as a rule, to the run as it enters the queue. The party waits on it. A
 // channel's ring stays fixed outside the pool. It takes its place as the channel gets its first record, and stays while
 // its thread runs. Thus a channel that never got a record contains nothing.
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../text/json_tree.h"
 #include "qry.h"
 

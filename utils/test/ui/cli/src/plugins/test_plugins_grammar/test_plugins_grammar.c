@@ -14,7 +14,7 @@
 // another and within one another. A grammar takes a new store while a coloring reads it. The store keeps the grammar of
 // a language plugin under the key of its id. The grammars of C, Python, Rust and JavaScript name the parameters of a
 // function, their types and the locals of a body
-#include "ui/cli/src/command_line/job_ring.h"
+#include "includes/job_ring/job_ring.h"
 #include "ui/cli/src/editor/highlight.h"
 #include "ui/cli/src/plugins/plugins.h"
 #include "includes/text/text.h"

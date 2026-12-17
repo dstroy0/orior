@@ -7,6 +7,7 @@
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "state_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 // the files stored, one save at a time. Each tree and text that a save reads and writes is a cell of its own, sized to
 // it

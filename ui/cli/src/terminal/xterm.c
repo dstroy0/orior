@@ -5,7 +5,7 @@
 // among them. The code cuts a run past the row's columns where it wraps. It puts a character cut across two writes
 // together on the stack, and writes an ill-formed one as U+FFFD. A column's place in a row counts its characters, and a
 // sequence among them counts none
-#include "xterm.h"
+#include "../../../../includes/terminal/xterm.h"
 #include "../../../includes/utf8/utf8.h"
 #include "../command_line/cli_internal.h"
 #include "../../../../includes/pool/pool.h"

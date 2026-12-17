@@ -7,7 +7,7 @@
 // A paint waits in a table of a record for each ground, at WINDOW_GROUNDS. Only a job of the grounds' ring reads and
 // writes the table. One worker thread takes the paints in the order of the table, as scripts_panels.c takes its
 // presses. It wakes the window at the end of each paint
-#include "../../cli/src/command_line/job_ring.h"
+#include "../../../includes/job_ring/job_ring.h"
 #include "window_internal.h"
 
 // the grounds that paint: the window's own, Preferences' and the dialog's

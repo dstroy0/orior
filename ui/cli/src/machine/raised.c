@@ -13,6 +13,7 @@
 #include "raised.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
+#include "../command_line/cli_internal_calls.h"
 
 // whether `err_text`, what a failed write reported, tells that the system refuses it the rights
 int cli_raised_is_reject(const CliRaisedCfg *args)

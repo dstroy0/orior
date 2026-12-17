@@ -6,7 +6,7 @@
 // reference, then the paths and the lines' texts. A rename edits each file's view, from the file's last reference to
 // its first. Thus each earlier place stays where the tree read it
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
 #include "../editor/view.h"
 #include "../../../../includes/messages/messages.h"

@@ -7,6 +7,7 @@
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/text/text.h"
 #include "compile_db_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 typedef struct
 {

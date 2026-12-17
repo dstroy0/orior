@@ -5,6 +5,7 @@
 #include "../../cli/src/editor/document_changes.h"
 #include "../../../includes/messages/messages.h"
 #include "window_internal.h"
+#include "../../cli/src/command_line/cli_internal_calls.h"
 
 // The panels read again from the servers' panels: the hover, the completion and the signature. A panel that came or
 // went owes a frame. A caller that changed a panel displayed owes the frame itself.

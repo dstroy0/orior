@@ -4,7 +4,7 @@
 // and passes it to the declaration reader in its path's language. It copies each declaration's name and type beside the
 // rows as they come. Once every row is there, it reads the depths off the lines' indents in one walk of the text. A
 // skeleton of reddo2d reads through the read of reddo2d, and its rows are the rows of its tree
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "symbols.h"
 
 #include "../../../../includes/pool/pool.h"

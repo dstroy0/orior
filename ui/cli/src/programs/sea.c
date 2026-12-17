@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // sea.c: the modules that a script requires from outside Node, and the fuse that tells Node that a blob is in the
 // program. Also a Windows program's signature, and the note that a Linux program's blob goes in
-#include "sea.h"
+#include "../../../../includes/sea/sea.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 

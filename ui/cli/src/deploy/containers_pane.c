@@ -12,6 +12,7 @@
 #include "../text/json_tree.h"
 #include "containers.h"
 #include "containers_internal.h"
+#include "../command_line/cli_internal.h"
 
 // the bytes of the status line, of an act's name, and the seconds that kubectl waits for the cluster. Also the places
 // of the ring of the reports as a shift

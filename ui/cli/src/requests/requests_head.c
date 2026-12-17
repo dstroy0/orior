@@ -6,6 +6,7 @@
 #include "../editor/archive.h"
 #include "../text/json_tree.h"
 #include "requests_internal.h"
+#include "../command_line/cli_internal.h"
 
 int cli_requests_head_store(const CliRequestsTextSizeAnswerCtx *args)
 {

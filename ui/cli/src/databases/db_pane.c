@@ -11,7 +11,7 @@
 // A statement runs on a thread of its own into a cell sized to the max that an answer takes. The thread sets its end
 // and wakes the view's thread. That thread's step takes the answer into the grid, or opens the ask where the run
 // confirms first. It gives the run's cells back
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"

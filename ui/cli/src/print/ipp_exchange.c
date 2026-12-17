@@ -7,6 +7,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "ipp.h"
+#include "../command_line/cli_internal_calls.h"
 
 // the max bytes of a printer's answer, its HTTP head and its body together. Also the bytes that the call writes an
 // answer and an encoded request in, and the capacity made for each read of the answer

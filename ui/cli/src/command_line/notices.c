@@ -12,7 +12,7 @@
 // A notice's text and the types put away are movable cells, each read by a copy into a temporary cell. The two rings
 // are MMgr's, each in one fixed cell.
 #include "command_line.h"
-#include "job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 
 #include "../machine/state.h"
 #include "../../../../includes/text/text.h"

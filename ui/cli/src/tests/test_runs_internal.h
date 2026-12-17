@@ -9,6 +9,7 @@
 #include "cargo_tests.h"
 #include "embed_dispatch_layout.h"
 #include "test_runs.h"
+#include "../command_line/cli_internal.h"
 
 typedef struct CliTestRunsOutcomeCtx CliTestRunsOutcomeCtx;
 typedef struct CliTestRunsRunCtx CliTestRunsRunCtx;

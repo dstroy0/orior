@@ -12,7 +12,7 @@
 // a folder in the file manager, or another window of orior's. On Windows it breaks away from the job. On Linux and
 // macOS it is its own process group, and the container leaves it and every process under it out of its members. The
 // calls that the system gives are in platform/windows.c and platform/posix.c
-#include "container.h"
+#include "../../../../includes/container/container.h"
 
 CliProcess *cli_processes_alloc(const CliContainerCfg *args)
 {

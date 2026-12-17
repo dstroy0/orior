@@ -8,7 +8,7 @@
 // page the text over a file of the case. A stand-in guard refuses a temporary cell of one size
 #include "ui/cli/src/editor/document.h"
 #include "ui/cli/src/editor/pages.h"
-#include "ui/cli/src/terminal/xterm.h"
+#include "includes/terminal/xterm.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the guard of the pool as the tree gives it, read before the test's guard takes its name
@@ -34,7 +34,7 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
 #include "ui/cli/src/editor/view.h"
 #include "ui/cli/src/machine/state.h"
 #include "ui/cli/src/terminal/keys.h"
-#include "ui/cli/src/terminal/shells.h"
+#include "includes/terminal/shells.h"
 #include "ui/cli/src/terminal/terminal_tabs.h"
 #include "ui/cli/src/terminal/xterm.c"
 #undef g_platform_guard

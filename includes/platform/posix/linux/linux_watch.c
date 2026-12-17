@@ -10,7 +10,7 @@
 #include "../../../../ui/cli/src/code/symbols.h"
 #include "../../../callback_cfg/callback_cfg.h"
 #include "../../../system_calls/system_calls.h"
-#include "../../../../ui/cli/src/command_line/job_ring.h"
+#include "../../../job_ring/job_ring.h"
 #include "../../../pool/pool.h"
 #include "../../../../ui/cli/src/editor/files.h"
 #include "../../../text/text.h"

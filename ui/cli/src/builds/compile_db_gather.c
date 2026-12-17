@@ -7,6 +7,7 @@
 #include "../text/sift.h"
 #include "../../../../includes/text/text.h"
 #include "compile_db_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 // the bytes of the tree's own database that the code reads and sifts at once. Also the bytes that each piece reads on
 // past its own. Thus the code reads a key near its end whole

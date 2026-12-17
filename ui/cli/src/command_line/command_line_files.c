@@ -16,6 +16,7 @@
 #include "../toolchains/toolchains.h"
 #include "command_line_internal.h"
 #include "../../../../includes/pool/pool.h"
+#include "cli_internal_calls.h"
 
 // A command's work state, a cell taken as the command starts and given back as it ends. That is the tree that the call
 // reads a text into, a printed line, a read file, and what the call makes of it

@@ -10,13 +10,14 @@
 // `process.close` closes its input, and `process.kill` ends its group. A program of a host that ends ends with it.
 //
 // Each program starts confined in its box (cli_box_made), and each child of it runs in the same box
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
 #include "../servers/lsp.h"
 #include "../text/base64.h"
 #include "../text/json_tree.h"
 #include "scripts_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 // The max programs that run for the plugins at once, and the max words of one program. Then the max bytes of one read
 // of a program's output, which one notification carries

@@ -6,6 +6,7 @@
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "format_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 // A span of a text: where it starts and its bytes
 typedef struct

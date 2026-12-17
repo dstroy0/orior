@@ -3,7 +3,7 @@
 // runner_internal.h: a run as runner_run.c stores it and runner_lines.c carries its lines
 #ifndef RUNNER_INTERNAL_H
 #define RUNNER_INTERNAL_H
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "embed_dispatch_layout.h"
 #include "runner.h"
 

@@ -8,6 +8,7 @@
 #include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"
 #include "requests_internal.h"
+#include "../command_line/cli_internal.h"
 
 // the max requests sent at once, each in a fixed work state outside the pool, with its body, its raw answer and the
 // answer undone. There they punch no hole in the persistent tier. Also the stamp of each place's grant, and the wake

@@ -4,7 +4,7 @@
 // the resource NODE_SEA_BLOB after node's signature comes off
 #include "../../callback_cfg/callback_cfg.h"
 #include "../../messages/messages.h"
-#include "../../../ui/cli/src/programs/sea.h"
+#include "../../sea/sea.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "../../pool/pool.h"
 #include "../../system_calls/system_calls.h"

@@ -24,6 +24,7 @@
 #include "embed_atomic.h"
 #include "embed_types.h"
 #include "requests_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 // the bytes that a counting line takes its texts in at once, and the bytes of a request's key. Also the max of a
 // laid-out body, and the max bytes of the text that a compare of answers reads. Last, the ms of a day, for an answer's

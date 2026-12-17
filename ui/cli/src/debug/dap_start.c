@@ -6,6 +6,7 @@
 #include "../machine/net.h"
 #include "../../../../includes/messages/messages.h"
 #include "dap_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 // how long an adapter that listens at an address has to take the connection, in milliseconds
 #define CLI_DAP_CONNECTING 5000u

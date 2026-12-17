@@ -9,7 +9,7 @@
 #include "../code/symbols.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/pool/pool.h"
-#include "../comms/container.h"
+#include "../../../../includes/container/container.h"
 #include "../plugins/plugins.h"
 #include "../text/json_tree.h"
 #include "../text/keyed.h"
@@ -18,6 +18,7 @@
 #include "embed_ticket_ring.h"
 #include "lsp.h"
 #include "servers.h"
+#include "../command_line/cli_internal.h"
 
 typedef struct CliServersPathCtx CliServersPathCtx;
 typedef struct CliServersPathErrMsgCtx CliServersPathErrMsgCtx;

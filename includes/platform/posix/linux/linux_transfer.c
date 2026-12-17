@@ -5,7 +5,7 @@
 #if defined(__linux__)
 // memfd_create and its seals are Linux's own, outside strict C11
 #endif
-#include "../../../../ui/cli/src/comms/transfer.h"
+#include "../../../transfer/transfer.h"
 #include "../../../messages/messages.h"
 #include "../posix_systems.h"
 

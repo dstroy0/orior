@@ -19,7 +19,7 @@
 #include "ui/cli/src/command_line/cli_internal_calls.h"
 #include "includes/pool/pool.h"
 #include "ui/cli/src/programs/executables.h"
-#include "ui/cli/src/programs/sea.h"
+#include "includes/sea/sea.h"
 #include "ui/query/src/query_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

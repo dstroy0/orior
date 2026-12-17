@@ -6,6 +6,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "git_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 // A path git gives from the repository's folder made the tree's: `strip` taken from its start and `add` put there
 typedef struct

@@ -8,7 +8,7 @@
 // job that holds the rights is a stand-in too. The tree, the temp folder and the account's file are folders and files
 // of the case
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/machine/tessera_service.h"
+#include "includes/tessera_service/tessera_service.h"
 #include "includes/messages/messages.h"
 #include "ui/cli/src/programs/executables.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

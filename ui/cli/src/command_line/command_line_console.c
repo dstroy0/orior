@@ -13,7 +13,7 @@
 #include "../machine/install.h"
 #include "../machine/reach.h"
 #include "../machine/report.h"
-#include "../machine/tessera_service.h"
+#include "../../../../includes/tessera_service/tessera_service.h"
 #include "../../../../includes/messages/messages.h"
 #include "../programs/disasm_verify.h"
 #include "../remote/remote.h"
@@ -25,6 +25,7 @@
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "command_line_internal.h"
 #include "embed_types.h"
+#include "cli_internal.h"
 
 // What one call works in: its scratch texts, a cell of the temporary tier that each entry takes and gives back. Also
 // whether the command got to no part of the console

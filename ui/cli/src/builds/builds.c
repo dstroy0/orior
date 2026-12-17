@@ -13,6 +13,7 @@
 #include "maven_internal.h"
 #include "scons_internal.h"
 #include "version_catalog_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 unsigned int cli_build_type_get(const CliBuildsPathCfg *args)
 {

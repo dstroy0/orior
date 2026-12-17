@@ -7,6 +7,7 @@
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "lsp_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 // how long the server has to answer that it started, in milliseconds
 #define CLI_LSP_STARTING 30000ULL

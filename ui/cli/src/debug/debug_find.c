@@ -7,6 +7,7 @@
 #include "../programs/executables.h"
 #include "../toolchains/toolchains.h"
 #include "debug_internal.h"
+#include "../command_line/cli_internal.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"

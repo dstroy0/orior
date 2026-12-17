@@ -7,6 +7,7 @@
 #include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"
 #include "requests_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 typedef struct
 {

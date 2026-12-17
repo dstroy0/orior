@@ -5,6 +5,7 @@
 #include "../../../../includes/text/text.h"
 #include "catalog_internal.h"
 #include "../../../../includes/pool/pool.h"
+#include "cli_internal_calls.h"
 
 // A reading's lists, in a cell that the read takes and gives back. That is the runs, parts and paths listed,
 // the subjects, and the folders within them and their files. Also the folders of each depth collected. Each list is in

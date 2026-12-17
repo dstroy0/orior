@@ -5,6 +5,7 @@
 // writes of itself
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "jupyter_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 typedef struct
 {

@@ -4,9 +4,10 @@
 // each process and holds each record to its limits (overseer.h)
 #include "overseer.h"
 #include "../command_line/command_line.h"
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"
+#include "../command_line/cli_internal_calls.h"
 
 // the records that the cell grows by at once
 #define OVERSEER_GROWTH 8u

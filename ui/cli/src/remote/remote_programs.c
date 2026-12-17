@@ -4,7 +4,7 @@
 // and moves the bytes between them and the link. The far host runs each program and moves its bytes between it and the
 // link (remote_programs.h)
 #include "remote_programs.h"
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/messages/messages.h"
 #include "remote_internal.h"
 #include "remote_mode.h"

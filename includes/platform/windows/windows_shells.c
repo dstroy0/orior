@@ -3,7 +3,7 @@
 // windows_shells.c: the reader's shell on Windows: Git's bash as a login shell where the call finds it, else the shell
 // ComSpec names, else cmd.exe
 #include "../../../ui/cli/src/runs/runner.h"
-#include "../../../ui/cli/src/terminal/shells.h"
+#include "../../terminal/shells.h"
 #include "../../system_calls/query_calls.h"
 
 #if defined(_WIN32)

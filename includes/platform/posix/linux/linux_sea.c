@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // linux_sea.c: Node's single executable on Linux, where a copy of node takes the blob as a note whatever its version
 #include "../../../callback_cfg/callback_cfg.h"
-#include "../../../../ui/cli/src/programs/sea.h"
+#include "../../../sea/sea.h"
 
 #if defined(__linux__)
 

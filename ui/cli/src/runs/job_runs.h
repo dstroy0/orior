@@ -17,7 +17,7 @@
 #define CLI_RUNS_JOB_RUNS_H
 #include "../command_line/catalog.h"
 #include "../../../../includes/pool/pool.h"
-#include "../terminal/xterm.h"
+#include "../../../../includes/terminal/xterm.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliJobRunsReportCfg CliJobRunsReportCfg;

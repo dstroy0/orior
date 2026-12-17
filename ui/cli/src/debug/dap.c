@@ -9,6 +9,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "dap_internal.h"
 #include "embed_types.h"
+#include "../command_line/cli_internal_calls.h"
 
 CliDap g_cli_daps[CLI_DAPS_MAX];
 

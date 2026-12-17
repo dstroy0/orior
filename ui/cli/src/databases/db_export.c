@@ -6,6 +6,7 @@
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../servers/lsp.h"
 #include "db_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"

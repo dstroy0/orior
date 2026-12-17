@@ -12,6 +12,7 @@
 #include "../../../../includes/text/text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "deploy_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 typedef struct
 {

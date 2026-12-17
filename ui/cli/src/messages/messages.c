@@ -17,7 +17,7 @@
 #include "../../../../includes/formats/cfg_json/cfg_json.h"
 #include "../../../../includes/platform/platform.h"
 #include "../command_line/cli_internal.h"
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../text/json_tree.h"
 #include "../text/sort.h"
 #include "../../../../includes/text/text.h"

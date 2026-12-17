@@ -7,6 +7,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "format_internal.h"
+#include "../command_line/cli_internal.h"
 
 CliFormatWorkState *cli_format_work_taken(void)
 {

@@ -4,7 +4,7 @@
 // thread of the watch waits on the answer of the system and on its stop together
 #include "../../callback_cfg/callback_cfg.h"
 #include "../../system_calls/system_calls.h"
-#include "../../../ui/cli/src/command_line/job_ring.h"
+#include "../../job_ring/job_ring.h"
 #include "../../text/text.h"
 #include "memoria_operor/memoria_operor.h"
 #include "cellularum_laboro/cellularum_laboro.h"

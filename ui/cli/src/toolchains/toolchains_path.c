@@ -3,10 +3,11 @@
 // toolchains_path.c: the tree whose own tools come first, and its environment. Also the PATH's folders as impero reads
 // them, the PATH that every step runs with, and a folder added to the reader's own PATH
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "toolchains_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 // how long the login shell gets to report its PATH, in milliseconds
 #define CLI_SHELL_PATIENCE 10000ULL

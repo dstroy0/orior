@@ -7,6 +7,7 @@
 #include "../text/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "containers_internal.h"
+#include "../command_line/cli_internal.h"
 
 typedef struct
 {

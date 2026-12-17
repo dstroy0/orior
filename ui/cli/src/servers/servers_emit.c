@@ -6,10 +6,11 @@
 // Then come each checker's, the checkers in the order of their ids
 #include "../builds/builds.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
 #include "embed_types.h"
 #include "servers_internal.h"
+#include "../command_line/cli_internal.h"
 
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"

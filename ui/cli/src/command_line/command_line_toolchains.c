@@ -15,6 +15,7 @@
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "command_line_internal.h"
 #include "../../../../includes/pool/pool.h"
+#include "cli_internal_calls.h"
 
 // the max bytes of a line of the listing or a tool's setup line, and of the toolchains found as JSON
 #define CLI_TOOLCHAINS_LINE (CLI_PATH_MAX_LEN * 4u)

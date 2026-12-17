@@ -7,7 +7,7 @@
 //
 // CHECKING threads, started once, take the files that wait in turn. The check reports how far it went as each ends.
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
 #include "servers_internal.h"
 

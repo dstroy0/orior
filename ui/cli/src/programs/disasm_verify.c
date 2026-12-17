@@ -19,6 +19,7 @@
 #include "../../../../includes/text/text.h"
 #include "../toolchains/toolchains.h"
 #include "executables.h"
+#include "../command_line/cli_internal_calls.h"
 
 // the max names that the call looks for a program under
 #define CLI_DISASM_NAMES 8u

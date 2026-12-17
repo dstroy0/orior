@@ -4,6 +4,7 @@
 // outside the view, and the lines that vim reads and edits.
 #include "../../../../includes/messages/messages.h"
 #include "view_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 static int cli_view_path_run(const CliViewPathTypeCfg *args)
 {

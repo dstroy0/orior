@@ -9,7 +9,7 @@
 // A read copies the span that it works on out through the entry. The code stores the last commit's file the same way. A
 // paged text is a branch too, with its lines in the pages and only their words here. The code carries the words through
 // each edit that the pages write
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"

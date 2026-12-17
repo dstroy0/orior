@@ -10,7 +10,7 @@
 
 #include "../../cli/src/command_line/cli_internal.h"
 #include "../../cli/src/command_line/command_line.h"
-#include "../../cli/src/command_line/job_ring.h"
+#include "../../../includes/job_ring/job_ring.h"
 #include "../../cli/src/command_line/rings.h"
 #include "../../../includes/messages/messages.h"
 #include "../../../includes/window/system.h"

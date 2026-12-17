@@ -4,13 +4,13 @@
 #include "unity.h"
 #include "ui/cli/src/editor/document.h"
 #include "ui/cli/src/editor/pages.h"
-#include "ui/cli/src/terminal/xterm.h"
+#include "includes/terminal/xterm.h"
 #include "embed_types.h"
 #include "includes/pool/pool.h"
 #include "ui/cli/src/editor/view.h"
 #include "ui/cli/src/machine/state.h"
 #include "ui/cli/src/terminal/keys.h"
-#include "ui/cli/src/terminal/shells.h"
+#include "includes/terminal/shells.h"
 #include "ui/cli/src/terminal/terminal_tabs.h"
 
 /*=======External Functions This Runner Calls=====*/

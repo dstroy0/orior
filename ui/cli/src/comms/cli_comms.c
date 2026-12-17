@@ -5,7 +5,7 @@
 // passes it to every listener that has a grant of the channel's name. The tables, each part's grants and each stored
 // message live in movable cells, read by value and written back
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "comms_internal.h"
 
 #include "../command_line/rings.h"

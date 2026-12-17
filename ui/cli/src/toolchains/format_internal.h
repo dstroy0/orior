@@ -9,6 +9,7 @@
 #include "embed_dispatch_layout.h"
 #include "format.h"
 #include "toolchains.h"
+#include "../command_line/cli_internal.h"
 
 typedef struct CliFormatErrMsgCtx CliFormatErrMsgCtx;
 typedef struct CliFormatTextCtx CliFormatTextCtx;

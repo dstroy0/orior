@@ -8,6 +8,7 @@
 #include "../deploy/devcontainer.h"
 #include "../../../../includes/messages/messages.h"
 #include "commands_internal.h"
+#include "cli_internal_calls.h"
 
 // A list of the reader's: its first item in the table, and how many it holds
 typedef struct

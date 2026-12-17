@@ -13,6 +13,7 @@
 #include "../text/json_tree.h"
 #include "../text/patterns.h"
 #include "scripts_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 // the most items of one list of a plugin.json, and the most bytes of one item with its end
 #define CLI_SCRIPTS_RIGHTS_ITEMS 64u

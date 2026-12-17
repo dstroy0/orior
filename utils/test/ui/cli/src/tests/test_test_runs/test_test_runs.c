@@ -10,7 +10,7 @@
 // reports. A report records the message and line of each failure. A run reports each result, its failures and its
 // coverage. The run reads the failures of unittest
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/command_line/job_ring.h"
+#include "includes/job_ring/job_ring.h"
 #include "ui/cli/src/machine/cores.h"
 #include "includes/messages/messages.h"
 #include "ui/cli/src/tests/test_runs.h"

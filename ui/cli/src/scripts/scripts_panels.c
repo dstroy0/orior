@@ -14,7 +14,7 @@
 #include <stddef.h>
 
 #include "../command_line/command_line.h"
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"

@@ -3,10 +3,10 @@
 // cli_programs.c: the processes that a run starts, through the platform's programs. Each call here gives its arguments
 // to one platform call (platform.h), and so no call of this file holds a system's code. The folders of the PATH split
 // and join at the system's list separator
-#include "../comms/container.h"
+#include "../../../../includes/container/container.h"
 #include "../../../../includes/messages/messages.h"
 #include "cli_internal.h"
-#include "job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 
 // the start that the arguments of a call ask for, with its input piped where `input_piped`, at `priority`
 static PlatformStart cli_start_of(const CliWordsErrMsgCtx *args, unsigned int priority, int input_piped)

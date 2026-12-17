@@ -6,7 +6,7 @@
 // sendmsg's control headers and pread are POSIX, outside strict C11
 #define _DARWIN_C_SOURCE
 #endif
-#include "../../../../ui/cli/src/comms/transfer.h"
+#include "../../../transfer/transfer.h"
 #include "../../../messages/messages.h"
 #include "../posix_systems.h"
 #include "../../../system_calls/system_calls.h"

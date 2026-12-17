@@ -4,7 +4,7 @@
 // run
 #include "../../../callback_cfg/callback_cfg.h"
 #include "../../../messages/messages.h"
-#include "../../../../ui/cli/src/programs/sea.h"
+#include "../../../sea/sea.h"
 
 #if defined(__APPLE__)
 

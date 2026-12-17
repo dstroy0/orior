@@ -6,7 +6,7 @@
 //
 // The shell is half duplex, as a kernel serves it: one request is in flight on it at a time. A request made while
 // another is in flight waits in the queue, signed and whole. The call sends it as the reply to the one before it comes.
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../text/digest.h"
 #include "jupyter_internal.h"
 

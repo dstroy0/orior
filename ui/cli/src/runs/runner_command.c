@@ -9,6 +9,7 @@
 #include "../../../../includes/text/text.h"
 #include "../toolchains/toolchains.h"
 #include "runner.h"
+#include "../command_line/cli_internal.h"
 
 typedef struct
 {

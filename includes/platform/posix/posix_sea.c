@@ -5,7 +5,7 @@
 // (linux/linux_sea.c, macos/macos_sea.c)
 #include "../../callback_cfg/callback_cfg.h"
 #include "../../messages/messages.h"
-#include "../../../ui/cli/src/programs/sea.h"
+#include "../../sea/sea.h"
 #include "memoria_operor/memoria_operor.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "../../pool/pool.h"

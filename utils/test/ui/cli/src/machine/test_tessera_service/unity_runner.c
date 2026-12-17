@@ -3,7 +3,7 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/machine/tessera_service.h"
+#include "includes/tessera_service/tessera_service.h"
 #include "includes/messages/messages.h"
 #include "ui/cli/src/programs/executables.h"
 

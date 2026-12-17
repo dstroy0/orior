@@ -9,6 +9,7 @@
 #include "../../../../includes/text/text.h"
 #include "db_internal.h"
 #include "sql.h"
+#include "../command_line/cli_internal_calls.h"
 
 typedef struct
 {

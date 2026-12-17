@@ -4,6 +4,7 @@
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/text/text.h"
 #include "git_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 // the folders that a search for the tree's repositories does not go into, those that a build or a package manager
 // fills. Also how many folders deep under the tree it goes, and the max folders that it queues to look in. Then the

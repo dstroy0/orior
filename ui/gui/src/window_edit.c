@@ -5,6 +5,7 @@
 #include "../../cli/src/editor/code_page.h"
 #include "../../../includes/messages/messages.h"
 #include "window_internal.h"
+#include "../../cli/src/command_line/cli_internal_calls.h"
 
 // One run of SQL from the editor. It holds the place of the cursor and the anchor, and whether the whole text runs.
 // Last, it holds whether the Database pane took the run

@@ -9,6 +9,7 @@
 #include "embed_dispatch_layout.h"
 #include "jupyter.h"
 #include "zmtp.h"
+#include "../command_line/cli_internal.h"
 
 typedef struct CliJupyterKernelCtx CliJupyterKernelCtx;
 typedef struct CliJupyterOutCtx CliJupyterOutCtx;

@@ -6,6 +6,7 @@
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../toolchains/toolchains.h"
+#include "../command_line/cli_internal.h"
 
 void cli_command_begin(const CliRunnerCfg *args)
 {

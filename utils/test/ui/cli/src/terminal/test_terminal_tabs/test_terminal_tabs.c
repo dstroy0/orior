@@ -23,9 +23,9 @@
 #include "includes/messages/messages.h"
 #include "ui/cli/src/plugins/plugins.h"
 #include "ui/cli/src/terminal/keys.h"
-#include "ui/cli/src/terminal/shells.h"
+#include "includes/terminal/shells.h"
 #include "ui/cli/src/terminal/terminal_tabs.h"
-#include "ui/cli/src/terminal/xterm.h"
+#include "includes/terminal/xterm.h"
 #include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

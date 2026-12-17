@@ -3,7 +3,7 @@
 // job_ring.c: the claim and job ring of a store that many threads share. A caller pushes its job, then claims the ring
 // with one compare-and-swap, or sleeps until the claim goes back. The thread that holds the claim runs the jobs in the
 // order of their tickets
-#include "job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 
 // the mark of this thread: its address is the word that the claim holds while this thread runs a ring's jobs
 static _Thread_local char t_mark;

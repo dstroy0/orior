@@ -5,6 +5,7 @@
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
 #include "archive_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 typedef struct
 {

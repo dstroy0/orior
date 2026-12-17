@@ -2,7 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/programs/sea.h"
+#include "includes/sea/sea.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

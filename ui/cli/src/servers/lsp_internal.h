@@ -10,6 +10,7 @@
 #include "../toolchains/toolchains.h"
 #include "embed_dispatch_layout.h"
 #include "lsp.h"
+#include "../command_line/cli_internal.h"
 
 // the places for servers' records, as many as the servers run at once
 #define CLI_LSP_PLACES 16u

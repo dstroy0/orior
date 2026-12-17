@@ -4,13 +4,14 @@
 // sends what it reads to the window on its host
 #include "sessions.h"
 #include "../command_line/command_line.h"
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../machine/install.h"
 #include "../machine/overseer.h"
 #include "../machine/reach.h"
 #include "../../../../includes/messages/messages.h"
 #include "embed_atomic.h"
 #include "link.h"
+#include "../command_line/cli_internal.h"
 
 // the bytes a frame's length takes
 #define SESSIONS_HEAD 4ULL

@@ -9,6 +9,7 @@
 // the paths again and lets go of the files read
 #include "latex_faces.h"
 #include "latex_internal.h"
+#include "../command_line/cli_internal_calls.h"
 
 #include "preview.h"
 

@@ -8,6 +8,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "recording_internal.h"
+#include "../command_line/cli_internal.h"
 
 // the bytes of one line of the run's output reported
 #define CLI_RECORDING_OUTPUT_LINE 65536u

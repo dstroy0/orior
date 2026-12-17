@@ -4,7 +4,8 @@
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/text/text.h"
 #include "executables_internal.h"
-#include "sea.h"
+#include "../../../../includes/sea/sea.h"
+#include "../command_line/cli_internal_calls.h"
 
 // an entry of a folder of a Go module. It is a folder to look in after, where it is no module of its own. Or it is a Go
 // file other than a test that declares `package main`

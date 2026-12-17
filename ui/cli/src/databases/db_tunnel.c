@@ -7,6 +7,7 @@
 #include "../runs/runner.h"
 #include "../toolchains/toolchains.h"
 #include "db_internal.h"
+#include "../command_line/cli_internal.h"
 
 // What one call of cli_db_tunnel_open works in, a cell of the temporary tier that the call takes and gives back
 typedef struct

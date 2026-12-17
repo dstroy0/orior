@@ -3,7 +3,7 @@
 // qry.c: a run read from its shared memory while its writer runs, and from its .qry where none does. Also its records
 // of a name, joined, records appended to it, and the run that the window joins
 #include "qry.h"
-#include "../command_line/job_ring.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"
