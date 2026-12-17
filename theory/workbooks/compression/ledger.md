@@ -1872,3 +1872,80 @@ The crystal is under xz on 2 channels of 27, the two with the fewest zeros. On c
 The noise store of `engine_zarr_check` also loses: its crystal takes 8,603 bytes for 8,192 bytes of samples.
 
 Status: built and measured. Every file of the three stores comes back. On idr0054A, arto loses to the store itself and to every general coder. The coder change for steps and runs is open.
+
+## Zeros, runs and steps on idr0054A: where the tower overpays (R6)
+
+The zarr v2 entry above found arto's crystals of idr0054A over xz on 25 channels of 27. Three experiments on the bench look for the cause on level 0, whose channels are u1 at 2500 x 2500. Each takes a form of a channel's samples and codes each of its streams on its own.
+
+The first experiment says where the zeros lie in four ways, each through xz -9:
+
+- runs: the lengths of the zero and nonzero runs in turn along the raster;
+- pinned: each zero run as its first address less the end of the last run, and its length;
+- rows: each zero run as its row, first x and length, in 16-bit words with no deltas;
+- bitmap: one bit for each sample.
+
+| channel | zeros of 1,000 | runs | pinned | rows | bitmap | values left | bitmap and values | xz whole | crystal |
+|---|---|---|---|---|---|---|---|---|---|
+| c14 | 948 | 255,388 | 255,388 | 564,880 | 249,900 | 118,284 | 368,184 | 419,616 | 3,704,343 |
+| c5 | 871 | 457,360 | 457,360 | 978,624 | 417,300 | 448,360 | 865,660 | 949,168 | 4,461,823 |
+| c0 | 475 | 654,612 | 654,440 | 1,110,832 | 611,044 | 2,477,016 | 3,088,060 | 3,110,116 | 4,628,287 |
+| c13 | 14 | 47,764 | 47,764 | 69,340 | 55,244 | 5,573,764 | 5,621,528 | 5,615,824 | 5,575,227 |
+
+Runs and pinned addresses come out within 172 bytes of each other. An address less the last run's end is a run length, and so the two forms hold the same numbers. Pins with no deltas cost twice as much. The bitmap is the smallest on the three sparse channels, and runs on the dense one.
+
+The second experiment pins every run of one value, of any value, at a least length L. Each pin is its start less the last pin's end, its length less L and its value. Against xz, the pins and the samples left gain at most 2,944 bytes, on c14 at L 4. On c5 and c0 they lose or gain under 600 bytes. The xz coder codes a long run as one match, and a match costs about as much as a pin.
+
+The same pins against arto's own coder keep the lattice whole. A line from the sample before each pinned run to the sample after it in its row fills the run. The pins put the run back. Every lattice passes `-t`. Crystal and pins together take:
+
+| channel | no pins | L 4 | L 16 | L 64 |
+|---|---|---|---|---|
+| c14 | 3,704,436 | 3,354,276 | 4,318,988 | 4,306,936 |
+| c5 | 4,461,916 | 4,454,144 | 4,980,164 | 4,657,112 |
+| c0 | 4,628,364 | 4,856,828 | 4,729,604 | 4,638,052 |
+| c13 | 5,575,320 | 5,593,704 | 5,576,620 | 5,575,320 |
+
+Most pins cost bytes, and long runs cost the most. A run of one value is the cheapest thing that the tower codes, because gen_constant takes 254 bytes for 4,194,304 samples. The fill makes the run a ramp, which the tower must code, and the steps at its ends stay. The tower thus overpays at the steps between levels, and not along the runs.
+
+The third experiment codes all 27 channels in each form. Each stream goes through the least of xz -9, zstd -19 and deflate 9:
+
+| channel | zeros of 1,000 | crystal | whole | bitmap and values | the least |
+|---|---|---|---|---|---|
+| c0 | 475 | 4,628,287 | 3,110,116 | 3,088,060 | split |
+| c1 | 444 | 5,047,427 | 3,330,696 | 3,299,580 | split |
+| c2 | 767 | 4,930,807 | 1,575,284 | 1,445,069 | split |
+| c3 | 462 | 5,780,891 | 3,275,550 | 3,213,604 | split |
+| c4 | 689 | 5,966,003 | 1,968,330 | 1,822,734 | split |
+| c5 | 871 | 4,461,823 | 949,168 | 857,153 | split |
+| c6 | 716 | 4,378,043 | 1,710,472 | 1,586,060 | split |
+| c7 | 427 | 5,673,311 | 3,436,088 | 3,390,598 | split |
+| c8 | 876 | 5,154,807 | 902,756 | 789,312 | split |
+| c9 | 108 | 5,396,623 | 5,040,120 | 5,059,472 | whole |
+| c10 | 845 | 5,486,119 | 1,069,832 | 932,264 | split |
+| c11 | 640 | 5,329,299 | 2,291,148 | 2,182,531 | split |
+| c12 | 881 | 5,045,807 | 846,892 | 739,725 | split |
+| c13 | 14 | 5,575,227 | 5,615,824 | 5,629,008 | crystal |
+| c14 | 948 | 3,704,343 | 419,616 | 349,429 | split |
+| c15 | 58 | 5,197,519 | 5,089,276 | 5,102,316 | whole |
+| c16 | 875 | 4,670,279 | 933,720 | 826,370 | split |
+| c17 | 539 | 5,230,111 | 2,833,492 | 2,756,156 | split |
+| c18 | 924 | 4,263,107 | 575,784 | 489,077 | split |
+| c19 | 901 | 4,031,131 | 722,772 | 637,894 | split |
+| c20 | 784 | 5,118,691 | 1,513,556 | 1,369,084 | split |
+| c21 | 15 | 5,517,991 | 5,567,108 | 5,583,336 | crystal |
+| c22 | 114 | 4,946,231 | 4,687,060 | 4,718,404 | whole |
+| c23 | 745 | 5,574,271 | 1,746,133 | 1,614,340 | split |
+| c24 | 107 | 4,877,207 | 4,668,568 | 4,700,060 | whole |
+| c25 | 729 | 5,523,991 | 1,805,800 | 1,666,055 | split |
+| c26 | 790 | 4,708,755 | 1,520,252 | 1,414,996 | split |
+
+| form | bytes of 27 channels | channels where it is the least |
+|---|---|---|
+| arto's crystal | 136,218,101 | 2 |
+| the channel whole | 67,205,413 | 4 |
+| the bitmap and the values | 65,262,687 | 21 |
+| pins of 4 or more and the samples left | 68,002,139 | 0 |
+| the least form of each channel | 65,048,333 | |
+
+The least form of each channel takes 71,169,768 bytes less than arto's crystals and 41,025,359 less than the store's blosc chunks. It takes 2,157,080 less than the best general coder on each channel whole. The crystal is the least on c13 and c21, the two with the fewest zeros. On 4 other dense channels a byte coder beats it, by 108,243 to 356,503 bytes. The order-1 entropy of the bitmap and values is 63,563,998 bytes, a floor for a coder with one byte of context. No coder of orior's reaches it yet.
+
+Status: measured. A crystal that keeps the least of these forms is not in arto. The values left after the bitmap still go through general coders here, and orior has no context coder of its own for them.
