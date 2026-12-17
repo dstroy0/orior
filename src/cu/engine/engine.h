@@ -30,24 +30,6 @@ extern "C"
 
     void engine_key_release(CycleKey *key);
 
-    typedef struct
-    {
-        const EngineRecordStep *steps;
-        unsigned int count;
-        const unsigned int *field_bits;
-        const unsigned int *field_offset;
-        unsigned int fields;
-        unsigned int in_limbs[ENGINE_RECORD_MEMBERS_MAX];
-        unsigned int members;
-        const unsigned int *outputs;
-        unsigned int output_count;
-        unsigned int *output_offset;
-        unsigned int *output_bits;
-        const EngineRecordTable *tables;
-        unsigned int table_count;
-        int reuse;
-    } EngineRecordRequest;
-
     long engine_record_encode(const EngineRecordRequest *request, CycleRecord **record, EngineError *error);
 
     typedef struct

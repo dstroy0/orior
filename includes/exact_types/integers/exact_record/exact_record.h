@@ -3,7 +3,7 @@
 #ifndef EXACT_RECORD_H
 #define EXACT_RECORD_H
 
-#include "../../../../src/cu/engine/engine.h"
+#include "../../../record/record.h"
 
 // The arithmetic of the exact integer on the device, as steps of a record program. The host builds a program here. Each
 // value that it names is a register that the device allocates for a lane.
