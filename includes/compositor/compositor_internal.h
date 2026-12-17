@@ -17,6 +17,14 @@
 #define COMPOSITOR_VECTOR 0
 #endif
 
+// whether the compiler has the square root, the max and the min that act on each lane of a vector and on a scalar
+#if EMBED_HAS_BUILTIN(__builtin_elementwise_sqrt) && EMBED_HAS_BUILTIN(__builtin_elementwise_max) &&                   \
+    EMBED_HAS_BUILTIN(__builtin_elementwise_min)
+#define COMPOSITOR_ELEMENTWISE 1
+#else
+#define COMPOSITOR_ELEMENTWISE 0
+#endif
+
 #if COMPOSITOR_VECTOR
 // four pixels as sixteen bytes, and as sixteen lanes of 16 bits for the products
 typedef unsigned char CompositorBytes EMBED_VECTOR(16);
@@ -39,12 +47,27 @@ EMBED_INLINE embed_u32 compositor_scaled(embed_u32 value, embed_u32 retain)
     return compositor_rounded(value * retain);
 }
 
+// `color` with each channel scaled by `cover` of 256
+EMBED_INLINE embed_u32 compositor_covered(embed_u32 color, embed_u32 cover)
+{
+    if (cover >= 256u)
+    {
+        return color;
+    }
+    const embed_u32 red_blue = (((color & 0x00ff00ffu) * cover) >> 8u) & 0x00ff00ffu;
+    const embed_u32 alpha_green = ((((color >> 8u) & 0x00ff00ffu) * cover) >> 8u) & 0x00ff00ffu;
+    return red_blue | (alpha_green << 8u);
+}
+
 typedef struct GuiCompositorDrawCfg GuiCompositorDrawCfg;
 
 // The region `command` drawn into the target. The pixels `left` to `right` across and `top` to `bottom` down are the
 // part that it draws, both ends in. The top left of the target is the pixel at the x and y of `rect`, `stride` pixels
 // a row. A row of the part is a tile's at most
 void gui_compositor_region_draw(const GuiCompositorDrawCfg *args);
+// The capsule `command` drawn into the target, its part `left` to `right` and `top` to `bottom`, as a region draws
+// (compositor_capsule.c)
+void gui_compositor_capsule_draw(const GuiCompositorDrawCfg *args);
 
 struct GuiCompositorDrawCfg
 {

@@ -145,11 +145,17 @@ The statements of its body follow it on their own lines. An attachment with a bo
 has its own name for the image. A region with shapes draws its shapes and no image. `end` names the `slot` where a clip
 stops.
 
-The point attachments of a frame give the root motion of the bake, from the first four of them in the draw order. The
-lowest point of a frame is the planted foot. The root of the next frame is the root of the frame, less the move
-across of that foot to the next frame. The first frame has its root at 0, and the last frame goes on to the first. The
+The point attachments of a frame give the root motion of the bake, from the first four of them in the draw order. A
+foot on the ground goes back as the body goes forward. Thus the planted foot of a frame is the point that goes
+furthest back across, to the left, toward the next frame. The root of the next frame is the root of the frame, less
+the move across of that foot to the next frame. The first frame has its root at 0, and the last frame goes on to the first. The
 region of each frame holds its root and the root of the next frame in its `root`, in 16.16. An animation with no point
 attachment has no `root`.
+
+A game plays a skeleton live where each region draws strokes alone: a `line`, `quad` or `cubic` with a `stroke`, a
+`dot`, or a `circle` with no `stroke`. Each `slot` then blends `normal`, with no `dark`. The other attachments are a
+`boundingbox` or a `point`. The bake keeps the joints of each frame and paints no pixels. Each frame of the game
+draws each stroke as a line with round ends, at the joints between two frames, and between two steps of the game.
 
 `vertices` and its numbers give x and y of each point. More lines of `vertices` add more points. Each list of a body is
 one run of lines, and another list must not come between two of its lines.

@@ -65,8 +65,9 @@ typedef struct
 // It holds the document that draws it and the run of its shapes, NULL for an attachment that does not draw. Then comes
 // the transform from the units of the run to the units of the bone, as the keys of the attachment place it.
 //
-// A mesh holds its image instead, and the place of the pixels of a group in the text of the images. Last comes the
-// place of its first triangle in the triangles of the bake. A linked mesh takes the triangles of its parent
+// A mesh holds its image instead, and the place of the pixels of a group in the text of the images. Then comes the
+// place of its first triangle in the triangles of the bake. A linked mesh takes the triangles of its parent. Last come
+// the first of the capsules of a live skeleton and their count
 typedef struct
 {
     unsigned int kind;
@@ -78,6 +79,8 @@ typedef struct
     GuiRaster image;
     unsigned int image_place;
     unsigned int first_triangle;
+    unsigned int first_capsule;
+    unsigned int capsules;
 } BakeRegion;
 
 // A frame. It holds its animation and its index, and the box of its covered pixels in the frame. It holds the place of
@@ -142,7 +145,7 @@ typedef struct
 // and the cover of the clip with its work. Then come the frames and the text of the movable tier that holds their
 // pixels.
 //
-// Last come the meshes. The paint of the art puts the pixels of each group that a mesh takes onto a text of the movable
+// Then come the meshes. The paint of the art puts the pixels of each group that a mesh takes onto a text of the movable
 // tier. After the paint, one cell of the temporary tier takes them whole. The places of the vertices of a mesh and the
 // triangles of all the meshes are parts of the cell of the bake
 typedef struct
@@ -213,6 +216,12 @@ void bake_meshes_ended(Bake *bake);
 // The track of the bake steps to the time `time` in seconds since its start, with its physics. The answer is
 // REDDO2D_READ, or a refusal of a paint or of the text
 unsigned int bake_frame_drawn(Bake *bake, unsigned int animation, unsigned int index, double time);
+// The light color of the `slot` `slot` and its attachment, BGRA multiplied by its alpha (bake_frame.c)
+embed_u32 bake_light(const Reddo2dPoseSlot *slot, const Reddo2dAttachment *attachment);
+// The capsules of each attachment of a live skeleton, through the place of its keys (bake_live.c)
+void bake_live_made(Bake *bake);
+// The joint of each `slot` of the pose of a live skeleton, and the draw order, into the frame `frame` of its tables
+void bake_live_posed(Bake *bake, unsigned int frame);
 // The frames packed on pages, each page given to the caller, and the atlas made (bake_pack.c). The answer is
 // REDDO2D_READ, REDDO2D_TABLE_FULL past REDDO2D_PAGES, REDDO2D_TEXT_LONG, or REDDO2D_NO_CELL
 unsigned int bake_packed(Bake *bake);

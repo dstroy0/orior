@@ -5,8 +5,9 @@
 //
 // A step runs the systems in one order. The alarms come first, then the keys and the pads, and the step events. Then
 // come the motion and the frames of the sprites, with their root motion. Then come the pushes of the pushboxes, the
-// walls, the collisions, the tiles, and the events of the room and the view. Last, the step removes the instances that
-// went, goes to the next room where a rule names one, and moves the view.
+// walls, the collisions, the tiles, and the events of the room and the view. Then the blend of each changed sprite
+// starts. Last, the step removes the instances that went, goes to the next room where a rule names one, and moves the
+// view.
 //
 // A room is a map of the game, in the order of its `map` lines. Its size and its solid tiles are those of the map.
 // Each object of its object layers whose type names an object comes as an instance. A move to another room ends
@@ -38,6 +39,10 @@ _Static_assert(REDDO2D_WORLD_DRAW_GUI == (REDDO2D_WORLD_KINDS - 1u), "the draw o
 
 // the bytes of a digest of a world
 #define REDDO2D_DIGEST_BYTES 32u
+
+// The steps of the blend of the live limbs of an instance after a change of its sprite. The limbs go from the pose of
+// the last sprite to the pose of the new sprite in these steps, 50 ms at 60 steps a second
+#define REDDO2D_BLEND_TICKS 3
 
 // The bits of the flags of an instance: it is in the world, it draws, and the solid tiles stop it
 #define REDDO2D_ALIVE 1u
@@ -71,9 +76,13 @@ typedef struct
 _Static_assert(REDDO2D_EVENTS <= 65535u, "the place of a rule must fit a run");
 
 // A world. It holds its game, its sprites, its maps, and the tiles of its room, NULL where none. Then its instances, a
-// table for each variable, with the count of the instances and the serial of the next. Then the view, with its place
-// before the step, the room and the step. Last are the keys, and what the world works out once from its game. That is
-// the objects that each object descends from, and the rules of each kind of each object
+// table for each variable, with the count of the instances and the serial of the next. An instance also keeps its
+// place, its sprite and its image index before the step. The blend of its live limbs keeps the sprite and the image
+// index that it starts from, and the steps left.
+//
+// Then the view, with its place before the step, the room and the step. Last are the keys, and what the world works
+// out once from its game. That is the objects that each object descends from, and the rules of each kind of each
+// object
 typedef struct
 {
     const Reddo2dGame *game;
@@ -101,6 +110,11 @@ typedef struct
     unsigned int sprite[REDDO2D_INSTANCES];
     unsigned int mask[REDDO2D_INSTANCES];
     embed_i32 image_index[REDDO2D_INSTANCES];
+    unsigned int sprite_previous[REDDO2D_INSTANCES];
+    embed_i32 image_index_previous[REDDO2D_INSTANCES];
+    unsigned int blend_sprite[REDDO2D_INSTANCES];
+    embed_i32 blend_index[REDDO2D_INSTANCES];
+    embed_i32 blend_ticks[REDDO2D_INSTANCES];
     embed_i32 image_speed[REDDO2D_INSTANCES];
     embed_i32 image_xscale[REDDO2D_INSTANCES];
     embed_i32 image_yscale[REDDO2D_INSTANCES];

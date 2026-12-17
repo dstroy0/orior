@@ -13,13 +13,10 @@
 #pragma STDC FP_CONTRACT OFF
 #endif
 
-// whether the compiler has the square root, the max and the min that act on each lane of a vector and on a scalar.
-// Where it has none, the root is the root of arith
-#if EMBED_HAS_BUILTIN(__builtin_elementwise_sqrt) && EMBED_HAS_BUILTIN(__builtin_elementwise_max) &&                   \
-    EMBED_HAS_BUILTIN(__builtin_elementwise_min)
-#define LIGHT_ELEMENTWISE 1
-#else
-#define LIGHT_ELEMENTWISE 0
+// the gate of the root, the max and the min that act on each lane. Where the compiler has none, the root is the root of
+// arith
+#define LIGHT_ELEMENTWISE COMPOSITOR_ELEMENTWISE
+#if !LIGHT_ELEMENTWISE
 #include "../arith/arith.h"
 #endif
 #define LIGHT_VECTOR (COMPOSITOR_VECTOR && LIGHT_ELEMENTWISE)

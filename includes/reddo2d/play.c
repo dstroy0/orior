@@ -178,8 +178,31 @@ static unsigned int play_regions_kept(Reddo2dPlay *play, unsigned int file, cons
     return REDDO2D_READ;
 }
 
-unsigned int play_sheet_baked(Reddo2dPlay *play, const char *path, unsigned int scale, GuiRaster *pages,
-                              const CellOwner *owner)
+// The live limbs of the sheet copied into a cell of the play, where the skeleton plays live. The answer is
+// REDDO2D_READ or REDDO2D_NO_CELL
+static unsigned int play_live_kept(Reddo2dPlay *play, unsigned int file, const CellOwner *owner)
+{
+    const Reddo2dLive *const live = &play->sheet.live;
+    if (play->sheet.live_cell == NULL)
+    {
+        return REDDO2D_READ;
+    }
+    const unsigned long long bytes = EMBED_CALL(reddo2d_live.bytes, Reddo2dLiveCfg, .capsules = live->capsules_count,
+                                                .frames = live->frames, .slots = live->slots);
+    play->live_cells[file] = g_platform_guard->persistent_buf_alloc(bytes + 8ULL, owner);
+    if (play->live_cells[file] == NULL)
+    {
+        return REDDO2D_NO_CELL;
+    }
+    // the tables lie in one cell, the capsules first, as reddo2d_live_laid lays them
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = play->live_cells[file], .src = live->capsules, .bytes = (size_t)bytes);
+    EMBED_CALL(reddo2d_live.laid, Reddo2dLiveCfg, .capsules = live->capsules_count, .frames = live->frames,
+               .slots = live->slots, .live = &play->lives[file], .cell = play->live_cells[file]);
+    return REDDO2D_READ;
+}
+
+unsigned int play_sheet_baked(Reddo2dPlay *play, const char *path, unsigned int scale, unsigned int live,
+                              GuiRaster *pages, const CellOwner *owner)
 {
     char folder[REDDO2D_MAP_PATH_BYTES];
     (void)play_beside(folder, path, ".");
@@ -194,8 +217,8 @@ unsigned int play_sheet_baked(Reddo2dPlay *play, const char *path, unsigned int 
     unsigned int line = 0u;
     unsigned int step = REDDO2D_SHEET_SKELETON;
     answer = EMBED_CALL(reddo2d_sheet.made, Reddo2dSheetCfg, .text = text, .length = length, .folder = folder,
-                        .page_side = REDDO2D_BAKE_SIDE, .scale = scale, .page_put = play_page_put, .context = &bake,
-                        .sheet = &play->sheet, .owner = owner, .line_out = &line, .step_out = &step);
+                        .page_side = REDDO2D_BAKE_SIDE, .scale = scale, .live = live, .page_put = play_page_put,
+                        .context = &bake, .sheet = &play->sheet, .owner = owner, .line_out = &line, .step_out = &step);
     g_platform_guard->buf_release(text, owner);
     if ((answer == REDDO2D_READ) && (bake.answer != REDDO2D_READ))
     {
@@ -213,13 +236,14 @@ unsigned int play_sheet_baked(Reddo2dPlay *play, const char *path, unsigned int 
 static unsigned int play_skeleton_baked(Reddo2dPlay *play, unsigned int file, const char *path, const CellOwner *owner)
 {
     play->baked[file] = 1u;
-    unsigned int answer = play_sheet_baked(play, path, 1u, play->pages[file], owner);
+    unsigned int answer = play_sheet_baked(play, path, 1u, 1u, play->pages[file], owner);
     if (answer != REDDO2D_READ)
     {
         return answer;
     }
     play->atlases[file] = play->sheet.atlas;
     answer = play_regions_kept(play, file, owner);
+    answer = (answer == REDDO2D_READ) ? play_live_kept(play, file, owner) : answer;
     EMBED_CALL(reddo2d_sheet.ended, Reddo2dSheetCfg, .sheet = &play->sheet, .owner = owner);
     return (answer == REDDO2D_READ) ? answer : play_refused(play, path, 0u, answer);
 }
@@ -350,8 +374,8 @@ unsigned int reddo2d_play_made(const Reddo2dPlayCfg *args)
     unsigned int scene_line = 0u;
     answer = (answer == REDDO2D_READ)
                  ? EMBED_CALL(reddo2d_scene.made, Reddo2dSceneCfg, .scene = &play->scene, .game_read = &play->game,
-                              .atlases = play->atlas_list, .maps = play->map_list, .owner = args->owner,
-                              .line_out = &scene_line)
+                              .atlases = play->atlas_list, .maps = play->map_list, .lives = play->lives,
+                              .owner = args->owner, .line_out = &scene_line)
                  : answer;
     answer = ((answer != REDDO2D_READ) && (play->path[0] == '\0'))
                  ? play_refused(play, play->game_path, scene_line, answer)
@@ -392,6 +416,9 @@ void reddo2d_play_ended(const Reddo2dPlayCfg *args)
         }
         g_platform_guard->buf_release(play->regions_cells[file], args->owner);
         play->regions_cells[file] = NULL;
+        g_platform_guard->buf_release(play->live_cells[file], args->owner);
+        play->live_cells[file] = NULL;
+        play->lives[file] = (Reddo2dLive){0};
     }
     if (play->font_read != 0u)
     {

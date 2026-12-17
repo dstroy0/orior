@@ -12,6 +12,7 @@
 #ifndef REDDO2D_BAKE_H
 #define REDDO2D_BAKE_H
 #include "atlas.h"
+#include "live.h"
 #include "png_art.h"
 #include "skeleton.h"
 #include "svg.h"
@@ -49,6 +50,10 @@ unsigned long long reddo2d_bake_bytes(const Reddo2dBakeCfg *args);
 // - REDDO2D_TABLE_FULL for frames past the room of the regions of the atlas, or pages past REDDO2D_PAGES.
 // - REDDO2D_TEXT_LONG for the name of a region or of a page past REDDO2D_CHAIN_BYTES.
 // - REDDO2D_NO_CELL where the pool has no cell, and the refusal of a paint at the line in `refused_out`.
+//
+// Where `live` is not NULL, the skeleton plays live, and `live` holds its tables at their counts (live.h). The bake
+// then paints no frame. It fills the capsules and the joints of each frame instead. Each region still holds its pivot,
+// its box, its root and its time, on a page of one clear pixel
 unsigned int reddo2d_bake_baked(const Reddo2dBakeCfg *args);
 
 struct Reddo2dBakeCfg
@@ -67,6 +72,7 @@ struct Reddo2dBakeCfg
     void *context;
     const CellOwner *owner;
     unsigned int *refused_out;
+    Reddo2dLive *live;
 };
 
 typedef struct

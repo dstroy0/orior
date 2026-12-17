@@ -48,6 +48,8 @@ typedef struct GuiCompositorGlyphRangeCfg GuiCompositorGlyphRangeCfg;
 typedef struct GuiCompositorGlyphBakeCfg GuiCompositorGlyphBakeCfg;
 typedef struct GuiCompositorGlyphFindCfg GuiCompositorGlyphFindCfg;
 typedef struct GuiCompositorTrianglesCfg GuiCompositorTrianglesCfg;
+typedef struct GuiCompositorCapsuleCfg GuiCompositorCapsuleCfg;
+typedef struct GuiCompositorCapsuleRowCfg GuiCompositorCapsuleRowCfg;
 
 // The layers of a surface, bottom to top: the backdrop, the glass over it, the content, the glyphs, and the effects and
 // overlays. The top layer is the cursor, with the drawings at the rate of the pointer
@@ -75,11 +77,13 @@ _Static_assert((1u << GUI_COMPOSITOR_TILE_SHIFT) == GUI_COMPOSITOR_TILE, "the ti
 
 // What a command draws. A fill is a rectangle in a color, with each edge pixel covered by the share that the
 // rectangle covers. An image goes with its top left at the place of the command. A region is a rectangle of an image,
-// tinted, turned over where its flip says, and blended by its mode
+// tinted, turned over where its flip says, and blended by its mode. A capsule is a line with round ends in a color, as
+// the round pen draws one
 #define GUI_COMPOSITOR_FILL 1u
 #define GUI_COMPOSITOR_IMAGE 2u
 #define GUI_COMPOSITOR_GLYPH_RUN 3u
 #define GUI_COMPOSITOR_REGION 4u
+#define GUI_COMPOSITOR_CAPSULE 5u
 
 // The blend modes of a region, as the runtimes of Spine blend an image. Each works on pixels multiplied by their alpha.
 // With s the source, d the target, and sa the alpha of the source, each of 255:
@@ -146,7 +150,11 @@ typedef struct
 // A region holds more. Its color is the light color of its tint, and `dark` is the dark color. It holds the top left
 // of its rectangle in the image, its blend mode, and its flip. Last it holds the handle of its normal map plus 1, or 0
 // where the lights of the surface do not light it. The normal map has the layout of the image. Each other command
-// holds 0 in those fields
+// holds 0 in those fields.
+//
+// A capsule holds the box that it covers in its place and its size, and its radius in `count`, in 16.16. Its line
+// goes from the top of the box to the bottom, each end the radius and half a pixel in from the edges. The bit
+// GUI_COMPOSITOR_FLIP_ACROSS of its flip puts the top end at the right
 typedef struct
 {
     embed_u32 type;
@@ -350,6 +358,15 @@ int gui_compositor_put(const GuiCompositorPutCfg *args);
 // image or a side of 65535. It is 0 for a mode or a flip past its table. It is 0 where a region is lit and `normals`
 // names no image of the size of `image`
 int gui_compositor_region(const GuiCompositorRegionCfg *args);
+// The line from x0, y0 to x1, y1 with round ends `radius` from it, all in 16.16, recorded in `color`. A pixel takes the
+// share of the color that the distance from its middle to the edge gives, from 0 to 1. A line of no length is a disc.
+// The result is 1, or 0 as for a fill. It is 0 where the radius is below 0, or the box passes 32767 pixels
+int gui_compositor_capsule(const GuiCompositorCapsuleCfg *args);
+// `count` pixels of the capsule from `from_x`, `from_y` to `to_x`, `to_y` with the radius `radius` into `pixels`. The
+// middle of the first pixel is at x, y, and the next pixels go across. Each pixel is `color` times its share. The call
+// does four at a time in a vector where the target has one. The scalar form does one at a time and gives the same pixels
+void gui_compositor_capsule_row(const GuiCompositorCapsuleRowCfg *args);
+void gui_compositor_capsule_row_scalar(const GuiCompositorCapsuleRowCfg *args);
 // The lights over `surface` set to the `count` of `lights`, with the light `ambient` from no place. Each tile of each
 // lit region is dirty. The result is 1, or 0 where the count passes GUI_COMPOSITOR_LIGHTS or the surface is not open
 int gui_compositor_lights(const GuiCompositorLightsCfg *args);
@@ -496,6 +513,33 @@ struct GuiCompositorRegionCfg
     embed_u32 flip;
     int lit;
     embed_u32 normals;
+};
+
+struct GuiCompositorCapsuleCfg
+{
+    GuiCompositor *compositor;
+    embed_u32 surface;
+    embed_u32 layer;
+    embed_i32 x0;
+    embed_i32 y0;
+    embed_i32 x1;
+    embed_i32 y1;
+    embed_i32 radius;
+    embed_u32 color;
+};
+
+struct GuiCompositorCapsuleRowCfg
+{
+    embed_u32 *pixels;
+    embed_u32 count;
+    float x;
+    float y;
+    float from_x;
+    float from_y;
+    float to_x;
+    float to_y;
+    float radius;
+    embed_u32 color;
 };
 
 struct GuiCompositorLightsCfg
@@ -701,8 +745,9 @@ typedef struct
     int (*region)(const GuiCompositorRegionCfg *args);
     int (*replay)(const GuiCompositorReplayCfg *args);
     int (*glyphs)(const GuiCompositorGlyphsCfg *args);
+    int (*capsule)(const GuiCompositorCapsuleCfg *args);
 } GuiCompositorRecordNs;
-EMBED_TABLE_LAYOUT(GuiCompositorRecordNs, begin, end, fill, put, region, replay, glyphs);
+EMBED_TABLE_LAYOUT(GuiCompositorRecordNs, begin, end, fill, put, region, replay, glyphs, capsule);
 EMBED_TABLE_STORAGE GuiCompositorRecordNs gui_compositor_record EMBED_UNUSED = {
     .begin = gui_compositor_record_begin,
     .end = gui_compositor_record_end,
@@ -711,6 +756,18 @@ EMBED_TABLE_STORAGE GuiCompositorRecordNs gui_compositor_record EMBED_UNUSED = {
     .region = gui_compositor_region,
     .replay = gui_compositor_replay,
     .glyphs = gui_compositor_glyphs,
+    .capsule = gui_compositor_capsule,
+};
+
+typedef struct
+{
+    void (*row)(const GuiCompositorCapsuleRowCfg *args);
+    void (*row_scalar)(const GuiCompositorCapsuleRowCfg *args);
+} GuiCompositorCapsuleNs;
+EMBED_TABLE_LAYOUT(GuiCompositorCapsuleNs, row, row_scalar);
+EMBED_TABLE_STORAGE GuiCompositorCapsuleNs gui_compositor_capsule_table EMBED_UNUSED = {
+    .row = gui_compositor_capsule_row,
+    .row_scalar = gui_compositor_capsule_row_scalar,
 };
 
 typedef struct

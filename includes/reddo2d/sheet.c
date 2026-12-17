@@ -10,6 +10,10 @@
 void reddo2d_sheet_ended(const Reddo2dSheetCfg *args)
 {
     Reddo2dSheet *const sheet = args->sheet;
+    if (sheet->live_cell != NULL)
+    {
+        g_platform_guard->buf_release(sheet->live_cell, args->owner);
+    }
     if (sheet->regions_cell != NULL)
     {
         g_platform_guard->buf_release(sheet->regions_cell, args->owner);
@@ -19,6 +23,8 @@ void reddo2d_sheet_ended(const Reddo2dSheetCfg *args)
     {
         g_platform_guard->buf_release(sheet->skeleton_cell, args->owner);
     }
+    sheet->live_cell = NULL;
+    sheet->live = (Reddo2dLive){0};
     sheet->regions_cell = NULL;
     sheet->skeleton_cell = NULL;
     sheet->skeleton.count = (Reddo2dSkeletonCounts){0};
@@ -51,6 +57,31 @@ static unsigned int sheet_skeleton_read(const Reddo2dSheetCfg *args)
                       .skeleton = &sheet->skeleton, .owner = args->owner, .line_out = args->line_out);
 }
 
+// The live limbs of a skeleton of strokes alone laid in a cell at their counts, where the call asks for them. The
+// answer is REDDO2D_READ, or REDDO2D_NO_CELL
+static unsigned int sheet_live_laid(const Reddo2dSheetCfg *args, unsigned int frames)
+{
+    Reddo2dSheet *const sheet = args->sheet;
+    unsigned int capsules = 0u;
+    if ((args->live == 0u) || (EMBED_CALL(reddo2d_live.counted, Reddo2dLiveCfg, .skeleton_read = &sheet->skeleton,
+                                          .capsules_out = &capsules) == 0u))
+    {
+        return REDDO2D_READ;
+    }
+    const unsigned int slots = sheet->skeleton.count.slots;
+    const unsigned long long bytes =
+        EMBED_CALL(reddo2d_live.bytes, Reddo2dLiveCfg, .capsules = capsules, .frames = frames, .slots = slots);
+    // the tables of a skeleton inside its bounds fit a size
+    sheet->live_cell = g_platform_guard->temporary_buf_alloc((size_t)bytes + 8u, args->owner);
+    if (sheet->live_cell == NULL)
+    {
+        return REDDO2D_NO_CELL;
+    }
+    EMBED_CALL(reddo2d_live.laid, Reddo2dLiveCfg, .capsules = capsules, .frames = frames, .slots = slots,
+               .live = &sheet->live, .cell = sheet->live_cell);
+    return REDDO2D_READ;
+}
+
 // The atlas of the skeleton baked, with a region for each frame in a cell at the count of the frames. The answer is
 // REDDO2D_READ or the refusal of the bake
 static unsigned int sheet_baked(const Reddo2dSheetCfg *args)
@@ -64,6 +95,11 @@ static unsigned int sheet_baked(const Reddo2dSheetCfg *args)
     {
         return REDDO2D_NO_CELL;
     }
+    const unsigned int laid = sheet_live_laid(args, frames);
+    if (laid != REDDO2D_READ)
+    {
+        return laid;
+    }
     sheet->atlas = (Reddo2dAtlas){.regions = (Reddo2dAtlasRegion *)sheet->regions_cell, .regions_room = frames};
     const Reddo2dArt *const art = &sheet->art;
     return EMBED_CALL(reddo2d_bake.baked, Reddo2dBakeCfg, .skeleton_read = skeleton,
@@ -71,7 +107,8 @@ static unsigned int sheet_baked(const Reddo2dSheetCfg *args)
                       .parts_count = art->parts_count, .rasters = art->raster_list, .skin = REDDO2D_NONE,
                       .page_side = args->page_side, .scale = args->scale, .budget = args->budget,
                       .atlas = &sheet->atlas, .page_put = args->page_put, .context = args->context,
-                      .owner = args->owner, .refused_out = args->line_out);
+                      .owner = args->owner, .refused_out = args->line_out,
+                      .live = (sheet->live_cell != NULL) ? &sheet->live : NULL);
 }
 
 unsigned int reddo2d_sheet_made(const Reddo2dSheetCfg *args)

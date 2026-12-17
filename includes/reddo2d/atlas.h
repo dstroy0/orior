@@ -69,7 +69,8 @@ typedef struct
 
 // A region. It holds its name, its page and its index, and its place and size on the page. It holds where the trim cut
 // it from its frame, and the size of the frame. It holds its turn in degrees, then its nine-patch split and pad where
-// it has them. Last are the keys of reddo2d, each with whether the region has it
+// it has them. Then come the keys of reddo2d, each with whether the region has it. Last is the place of its frame
+// among the frames of a live skeleton, which the bake alone gives (live.h)
 typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
@@ -96,6 +97,7 @@ typedef struct
     embed_i32 box[4];
     unsigned int has_root;
     embed_i32 root[2];
+    unsigned int frame;
 } Reddo2dAtlasRegion;
 
 // An atlas as the read gives it. Its pages lie inline. Its regions lie in the table of the caller, with their count

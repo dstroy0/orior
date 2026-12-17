@@ -158,23 +158,24 @@ static Bake *bake_laid(const Reddo2dBakeCfg *args, const BakeMeasure *measure, u
     return bake;
 }
 
-// How far across the planted foot of the frame `from` moves to the frame `to`. The planted foot is the lowest point
-// attachment of `from`, and `to` finds it by its slot. The answer is 0 where `to` does not hold it
+// How far across the planted foot of the frame `from` moves to the frame `to`. A foot on the ground goes back as the
+// body goes forward. Thus the planted foot is the point attachment that goes furthest back across, to the left. `to`
+// finds each point by its slot. The answer is 0 where `to` holds no point of `from`
 static float bake_planted_moved(const BakeFrame *from, const BakeFrame *to)
 {
-    unsigned int planted = 0u;
-    for (unsigned int at = 1u; at < from->points; at += 1u)
+    float moved = 0.0f;
+    unsigned int found = 0u;
+    for (unsigned int at = 0u; at < from->points; at += 1u)
     {
-        planted = (from->point_y[at] > from->point_y[planted]) ? at : planted;
-    }
-    for (unsigned int at = 0u; (from->points != 0u) && (at < to->points); at += 1u)
-    {
-        if (to->point_slot[at] == from->point_slot[planted])
+        for (unsigned int other = 0u; other < to->points; other += 1u)
         {
-            return to->point_x[at] - from->point_x[planted];
+            const float across = to->point_x[other] - from->point_x[at];
+            const int same = to->point_slot[other] == from->point_slot[at];
+            moved = (same && ((found == 0u) || (across < moved))) ? across : moved;
+            found |= same ? 1u : 0u;
         }
     }
-    return 0.0f;
+    return moved;
 }
 
 // The root of each of the `count` frames from `first`, the frames of one animation. The root of a frame goes back by
@@ -243,6 +244,11 @@ unsigned int reddo2d_bake_baked(const Reddo2dBakeCfg *args)
     {
         return REDDO2D_BUDGET;
     }
+    const Reddo2dLive *const live = args->live;
+    if ((live != NULL) && ((live->frames != measure.frames) || (live->slots != skeleton->count.slots)))
+    {
+        return REDDO2D_RANGE;
+    }
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc((size_t)measure.cell, args->owner);
     if (cell == NULL)
     {
@@ -265,6 +271,10 @@ unsigned int reddo2d_bake_baked(const Reddo2dBakeCfg *args)
     answer = (answer == REDDO2D_READ) ? bake_mesh_kinds_found(bake) : answer;
     answer = (answer == REDDO2D_READ) ? bake_art_made(bake) : answer;
     answer = (answer == REDDO2D_READ) ? bake_meshes_made(bake) : answer;
+    if ((answer == REDDO2D_READ) && (live != NULL))
+    {
+        bake_live_made(bake);
+    }
     answer = (answer == REDDO2D_READ) ? bake_animations_drawn(bake) : answer;
     answer = (answer == REDDO2D_READ) ? bake_packed(bake) : answer;
     bake_meshes_ended(bake);

@@ -204,6 +204,8 @@ static unsigned int pack_region_made(const Bake *bake, const BakeFrame *frame, R
     // a root is a place in the units of the skeleton, far inside the 16 bits of a place of 16.16
     region->root[0] = (embed_i32)arith_round_whole_f32(frame->root[0] * 65536.0f);
     region->root[1] = (embed_i32)arith_round_whole_f32(frame->root[1] * 65536.0f);
+    // the place of a frame among the frames of the bake is far fewer than an unsigned int counts
+    region->frame = (bake->args->live != NULL) ? (unsigned int)(frame - bake->frames) : 0u;
     return named;
 }
 

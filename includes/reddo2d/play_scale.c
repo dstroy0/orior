@@ -103,7 +103,7 @@ static unsigned int scale_skeleton_baked(Reddo2dPlay *play, unsigned int file, u
         return play_refused(play, play->game_path, play->game.atlases[file].line, REDDO2D_TEXT_LONG);
     }
     GuiRaster pages[REDDO2D_PAGES] = {{0}};
-    unsigned int answer = play_sheet_baked(play, path, scale, pages, owner);
+    unsigned int answer = play_sheet_baked(play, path, scale, 0u, pages, owner);
     if (answer == REDDO2D_READ)
     {
         answer = scale_bake_framed(play, file, first, pages);
@@ -131,7 +131,7 @@ unsigned int reddo2d_play_scaled(const Reddo2dPlayCfg *args)
     for (unsigned int file = 0u; (scale > 1u) && (answer == REDDO2D_READ) && (file < play->game.count.atlases);
          file += 1u)
     {
-        if (play->baked[file] != 0u)
+        if ((play->baked[file] != 0u) && (play->lives[file].frames == 0u))
         {
             answer = scale_skeleton_baked(play, file, first, scale, args->owner);
         }

@@ -295,6 +295,20 @@ static void step_layers(Reddo2dWorld *world)
     }
 }
 
+// The blend of each instance whose sprite the step changed starts from its sprite and its image index before the step,
+// with REDDO2D_BLEND_TICKS steps left. Each other blend goes one step on, to 0
+static void step_blends(Reddo2dWorld *world, unsigned int count)
+{
+    for (unsigned int row = 0u; row < count; row += 1u)
+    {
+        const int changed = world->sprite[row] != world->sprite_previous[row];
+        const embed_i32 left = world->blend_ticks[row];
+        world->blend_sprite[row] = changed ? world->sprite_previous[row] : world->blend_sprite[row];
+        world->blend_index[row] = changed ? world->image_index_previous[row] : world->blend_index[row];
+        world->blend_ticks[row] = changed ? REDDO2D_BLEND_TICKS : (left - (left > 0));
+    }
+}
+
 unsigned int reddo2d_world_stepped(const Reddo2dWorldCfg *args)
 {
     Reddo2dWorld *const world = args->world;
@@ -307,6 +321,10 @@ unsigned int reddo2d_world_stepped(const Reddo2dWorldCfg *args)
                .bytes = sizeof(world->layer_y));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = world->xprevious, .src = world->x, .bytes = count * sizeof(embed_i32));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = world->yprevious, .src = world->y, .bytes = count * sizeof(embed_i32));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = world->sprite_previous, .src = world->sprite,
+               .bytes = count * sizeof(unsigned int));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = world->image_index_previous, .src = world->image_index,
+               .bytes = count * sizeof(embed_i32));
     step_alarms(world, count);
     world_game_run(world, REDDO2D_EVENT_KEY, args->pads);
     world_game_run(world, REDDO2D_EVENT_PAD, args->pads);
@@ -335,6 +353,7 @@ unsigned int reddo2d_world_stepped(const Reddo2dWorldCfg *args)
     step_collisions(world, world->count);
     step_tiles(world, world->count);
     step_bounds(world, world->count);
+    step_blends(world, world->count);
     world_compacted(world);
     const unsigned int room = world->room_next;
     if (room != REDDO2D_NONE)

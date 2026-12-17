@@ -12,7 +12,8 @@
 // the pose goes into the pixels of the frame times the scale of the bake.
 //
 // The trim then finds the covered box of the frame. The pixels of the box go onto the movable text of the bake. Their
-// digest goes on the frame, and the pack finds frames with the same pixels by it
+// digest goes on the frame, and the pack finds frames with the same pixels by it. A live skeleton paints no region.
+// Its frame keeps the joints of its pose instead (bake_live.c)
 #include "../arith/arith.h"
 #include "bake_internal.h"
 #include "memoria_operor/memoria_operor.h"
@@ -46,7 +47,7 @@ static embed_u32 frame_channel(float value)
 
 // The light color of a `slot` and its attachment, BGRA multiplied by its alpha. The tint is the color of the `slot`
 // times the color of the attachment, as Spine takes it
-static embed_u32 frame_light(const Reddo2dPoseSlot *slot, const Reddo2dAttachment *attachment)
+embed_u32 bake_light(const Reddo2dPoseSlot *slot, const Reddo2dAttachment *attachment)
 {
     // a color of an attachment is 32 bits in a double
     const embed_u32 color = (embed_u32)attachment->value[REDDO2D_ATTACHMENT_COLOR];
@@ -176,7 +177,7 @@ static void frame_layer_blended(Bake *bake, unsigned int slot, unsigned int at, 
     }
     // the blend code of a `slot` is a whole number from 0 to 3
     const embed_u32 mode = (embed_u32)bake->skeleton->slots[slot].value[REDDO2D_SLOT_BLEND];
-    const embed_u32 light = frame_light(posed, &bake->skeleton->attachments[at]);
+    const embed_u32 light = bake_light(posed, &bake->skeleton->attachments[at]);
     const embed_u32 dark = frame_dark(posed);
     for (unsigned int y = 0u; y < box[3]; y += 1u)
     {
@@ -279,7 +280,8 @@ static unsigned int frame_slots_drawn(Bake *bake, BakeFrame *frame)
         {
             frame_point_added(frame, slot, attachment, bone);
         }
-        const int region = (type == REDDO2D_ATTACHMENT_REGION) && (bake->regions[at].document != NULL);
+        const int region =
+            (type == REDDO2D_ATTACHMENT_REGION) && (bake->regions[at].document != NULL) && (bake->args->live == NULL);
         const int mesh = (type == REDDO2D_ATTACHMENT_MESH) || (type == REDDO2D_ATTACHMENT_LINKEDMESH);
         const unsigned int clipped = (clip_end != REDDO2D_NONE) ? 1u : 0u;
         unsigned int answer = region ? frame_region_drawn(bake, slot, at, clipped) : REDDO2D_READ;
@@ -354,6 +356,10 @@ unsigned int bake_frame_drawn(Bake *bake, unsigned int animation, unsigned int i
     EMBED_CALL(memor.set, MemoriaCfg, .dst = frame, .val = 0u, .bytes = sizeof(BakeFrame));
     frame->animation = animation;
     frame->index = index;
+    if (bake->args->live != NULL)
+    {
+        bake_live_posed(bake, bake->frames_count);
+    }
     unsigned int answer = frame_slots_drawn(bake, frame);
     answer = (answer == REDDO2D_READ) ? frame_trimmed(bake, frame) : answer;
     bake->frames_count += (answer == REDDO2D_READ) ? 1u : 0u;

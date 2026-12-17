@@ -17,6 +17,7 @@
 #include "../compositor/compositor.h"
 #include "../font/font_program.h"
 #include "atlas.h"
+#include "live.h"
 #include "world.h"
 
 typedef struct Reddo2dSceneCfg Reddo2dSceneCfg;
@@ -76,6 +77,9 @@ typedef struct
 // holds the frames. It holds the root of each frame and of the next, from the `root` of its region. The sprites of
 // the world point to them.
 //
+// It holds the live limbs of each sprite, NULL for a sprite of pixels. Then it holds the place of each frame among the
+// frames of its live limbs.
+//
 // Then it holds the images with the handle of each page, tileset and image layer. It holds the layer of the compositor
 // for each layer of each map. It holds the tiles past its grid that the largest tile of a map covers.
 //
@@ -100,6 +104,8 @@ typedef struct
     Reddo2dSceneFrame frames[REDDO2D_REGIONS];
     unsigned int frames_count;
     embed_i32 roots[REDDO2D_REGIONS][2];
+    const Reddo2dLive *live[REDDO2D_SPRITES];
+    unsigned int live_frame[REDDO2D_REGIONS];
     Reddo2dSceneImage images[REDDO2D_SCENE_IMAGES];
     unsigned int images_count;
     unsigned int page_image[REDDO2D_MAPS][REDDO2D_PAGES];
@@ -133,7 +139,8 @@ typedef struct
 } Reddo2dScene;
 
 // The scene of `game_read` made into `scene`, from `atlases`, the atlas of each `atlas` line, and `maps`, the finished
-// map of each `map` line. The sort of the sprites and of the images takes cells from `owner`, which it gives back.
+// map of each `map` line. `lives` holds the live limbs of each atlas, and NULL gives no sprite live limbs. The sort of
+// the sprites and of the images takes cells from `owner`, which it gives back.
 // The answer is REDDO2D_READ, or one of these refusals at the line of the `atlas` or `map` statement in `line_out`:
 // - REDDO2D_TEXT_LONG for the name of a sprite past REDDO2D_CHAIN_BYTES, or a path past REDDO2D_MAP_PATH_BYTES.
 // - REDDO2D_TABLE_FULL for more sprites, frames or images than the scene holds.
@@ -175,6 +182,7 @@ struct Reddo2dSceneCfg
     const Reddo2dGame *game_read;
     const Reddo2dAtlas *const *atlases;
     const Reddo2dMap *const *maps;
+    const Reddo2dLive *lives;
     const CellOwner *owner;
     unsigned int *line_out;
     const Reddo2dWorld *world_read;

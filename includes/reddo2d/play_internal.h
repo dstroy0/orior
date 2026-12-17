@@ -23,8 +23,8 @@ unsigned int play_refused(Reddo2dPlay *play, const char *path, unsigned int line
 // The skeleton at `path` baked at the whole scale `scale` through the sheet of `play`, its pages put into `pages`. At
 // REDDO2D_READ the atlas of the sheet holds the regions, and the caller ends the sheet. Other answers put a refusal
 // into the play at the file, the skeleton or its art (play.c)
-unsigned int play_sheet_baked(Reddo2dPlay *play, const char *path, unsigned int scale, GuiRaster *pages,
-                              const CellOwner *owner);
+unsigned int play_sheet_baked(Reddo2dPlay *play, const char *path, unsigned int scale, unsigned int live,
+                              GuiRaster *pages, const CellOwner *owner);
 // Each PNG image of the scene of `play` read, its colors multiplied by their alpha. An SVG image waits for
 // play_images_drawn. The answer is REDDO2D_READ, or a refusal put into the play (play_image.c)
 unsigned int play_images_read(Reddo2dPlay *play, const CellOwner *owner);

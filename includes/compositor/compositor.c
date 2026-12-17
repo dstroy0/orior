@@ -476,6 +476,36 @@ int gui_compositor_region(const GuiCompositorRegionCfg *args)
     return compositor_record(args->compositor, args->surface, args->layer, &command);
 }
 
+// the reach of a place of a capsule in pixels, inside which its box and its sums fit 32 bits in 16.16
+#define COMPOSITOR_CAPSULE_REACH 32767LL
+
+int gui_compositor_capsule(const GuiCompositorCapsuleCfg *args)
+{
+    // the box reaches the radius and half a pixel past each end, where the share of a pixel comes to 0
+    const embed_i64 out = (embed_i64)args->radius + 32768LL;
+    const embed_i64 left = ((args->x0 < args->x1) ? args->x0 : args->x1) - out;
+    const embed_i64 right = ((args->x0 < args->x1) ? args->x1 : args->x0) + out;
+    const embed_i64 top = ((args->y0 < args->y1) ? args->y0 : args->y1) - out;
+    const embed_i64 bottom = ((args->y0 < args->y1) ? args->y1 : args->y0) + out;
+    const embed_i64 reach = COMPOSITOR_CAPSULE_REACH << GUI_COMPOSITOR_FIXED_SHIFT;
+    if ((args->radius < 0) || (left < -reach) || (top < -reach) || (right > reach) || (bottom > reach))
+    {
+        return 0;
+    }
+    // the top end is at the right where the line goes down to the left
+    const int turned = (args->y0 < args->y1) ? (args->x0 > args->x1) : (args->x1 > args->x0);
+    // each side of the box lies inside the reach, and its 16.16 fits an int
+    const GuiCompositorCommand command = {.type = GUI_COMPOSITOR_CAPSULE,
+                                          .color = args->color,
+                                          .x = (embed_i32)left,
+                                          .y = (embed_i32)top,
+                                          .width = (embed_i32)(right - left),
+                                          .height = (embed_i32)(bottom - top),
+                                          .count = (embed_u32)args->radius,
+                                          .flip = turned ? (embed_u8)GUI_COMPOSITOR_FLIP_ACROSS : 0u};
+    return compositor_record(args->compositor, args->surface, args->layer, &command);
+}
+
 int gui_compositor_lights(const GuiCompositorLightsCfg *args)
 {
     if ((args->surface >= GUI_COMPOSITOR_SURFACES) || !args->compositor->surface[args->surface].open ||
@@ -737,18 +767,6 @@ EMBED_INLINE void compositor_over_color(const CompositorCtx *args)
     }
 }
 
-// `color` with each channel scaled by `cover` of 256
-EMBED_INLINE embed_u32 compositor_covered(embed_u32 color, embed_u32 cover)
-{
-    if (cover >= 256u)
-    {
-        return color;
-    }
-    const embed_u32 red_blue = (((color & 0x00ff00ffu) * cover) >> 8u) & 0x00ff00ffu;
-    const embed_u32 alpha_green = ((((color >> 8u) & 0x00ff00ffu) * cover) >> 8u) & 0x00ff00ffu;
-    return red_blue | (alpha_green << 8u);
-}
-
 // the share of 256 of the pixel `pixel` that the span `from` to `to` in 16.16 covers
 EMBED_INLINE embed_u32 compositor_share(embed_i32 pixel, embed_i32 from, embed_i32 to)
 {
@@ -952,6 +970,12 @@ EMBED_INLINE void compositor_layer_draw(const CompositorCtx *args)
         {
             EMBED_CALL(gui_compositor_region_draw, GuiCompositorDrawCfg, .compositor_read = args->compositor,
                        .surface_read = args->surface_read, .command = command, .target = args->target,
+                       .stride = args->stride, .rect = args->rect, .left = left, .top = top, .right = right,
+                       .bottom = bottom);
+        }
+        else if (command->type == GUI_COMPOSITOR_CAPSULE)
+        {
+            EMBED_CALL(gui_compositor_capsule_draw, GuiCompositorDrawCfg, .command = command, .target = args->target,
                        .stride = args->stride, .rect = args->rect, .left = left, .top = top, .right = right,
                        .bottom = bottom);
         }

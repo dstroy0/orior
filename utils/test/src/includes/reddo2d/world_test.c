@@ -96,7 +96,7 @@ static const char s_pushes_text[] = "game pushes\n"
                                     "instance ghost 60 20\n";
 
 // The game of the root motion: a strider and a mirror walk by their root motion, one to each side. A slider plays the
-// same walk with no root motion, and it stays
+// same walk with no root motion, and it stays. A press of Right changes the sprite of the slider
 static const char s_roots_text[] = "game roots\n"
                                    "atlas a a.atlas\n"
                                    "object strider sprite_index a.walk root_motion true\n"
@@ -104,7 +104,8 @@ static const char s_roots_text[] = "game roots\n"
                                    "object slider sprite_index a.walk\n"
                                    "instance strider 100 20\n"
                                    "instance mirror 100 20\n"
-                                   "instance slider 100 20\n";
+                                   "instance slider 100 20\n"
+                                   "key.Right.pressed slider.sprite_index.set(a.hero)\n";
 
 // the root of each frame of the walk and of the next frame: the planted foot goes back 3 pixels each frame
 static const embed_i32 s_walk_roots[4][2] = {{0, REDDO2D_FIXED(3)},
@@ -354,6 +355,20 @@ static void roots_checked(void)
     cli_check((s_roots.x[strider] == (REDDO2D_FIXED(113) + (REDDO2D_FIXED(1) / 2))) &&
                   (s_roots.image_index[strider] == (REDDO2D_FIXED(1) / 2)),
               "a frame past the end of the loop adds the root of the whole loop");
+    const embed_i32 index = s_roots.image_index[slider];
+    cli_check((s_roots.blend_ticks[slider] == 0) && (s_roots.sprite_previous[slider] == 2u) &&
+                  (s_roots.image_index_previous[slider] == (index - (REDDO2D_FIXED(1) / 2))),
+              "an instance keeps its sprite and its image index before the step, and no blend runs");
+    stepped(&s_roots, 1u, 1u);
+    cli_check((s_roots.sprite[slider] == 0u) && (s_roots.blend_sprite[slider] == 2u) &&
+                  (s_roots.blend_index[slider] == index) && (s_roots.blend_ticks[slider] == REDDO2D_BLEND_TICKS),
+              "a change of the sprite starts a blend from the sprite and the image index before the step");
+    stepped(&s_roots, 1u, 1u);
+    const embed_i32 left = s_roots.blend_ticks[slider];
+    stepped(&s_roots, REDDO2D_BLEND_TICKS, 1u);
+    cli_check((left == (REDDO2D_BLEND_TICKS - 1)) && (s_roots.blend_ticks[slider] == 0) &&
+                  (s_roots.blend_sprite[slider] == 2u),
+              "a blend goes one step on in each step, to 0");
 }
 
 int program_main(int word_count, char **words)

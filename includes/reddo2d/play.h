@@ -17,8 +17,9 @@
 typedef struct Reddo2dPlayCfg Reddo2dPlayCfg;
 
 // A play. It holds the path of its game, the game, and the cell of the tables of the game. It holds each atlas, the
-// cell of its regions, and whether it is a skeleton that the play baked, with the pages of the bake. It holds each
-// map, and the list of the atlases and of the maps that the scene and the world take.
+// cell of its regions, and whether it is a skeleton that the play baked, with the pages of the bake. It holds the live
+// limbs of a skeleton of strokes alone, and their cell (live.h). It holds each map, and the list of the atlases and of
+// the maps that the scene and the world take.
 //
 // It holds the scene, and the raster of each of its images at the scale 1, with whether the play took its cell. Then
 // it holds the drawn images at the drawn scale of the scene, with whether the play took each cell and their count. It
@@ -35,6 +36,8 @@ typedef struct
     void *regions_cells[REDDO2D_MAPS];
     unsigned int baked[REDDO2D_MAPS];
     GuiRaster pages[REDDO2D_MAPS][REDDO2D_PAGES];
+    Reddo2dLive lives[REDDO2D_MAPS];
+    void *live_cells[REDDO2D_MAPS];
     Reddo2dMap maps[REDDO2D_MAPS];
     const Reddo2dAtlas *atlas_list[REDDO2D_MAPS];
     const Reddo2dMap *map_list[REDDO2D_MAPS];

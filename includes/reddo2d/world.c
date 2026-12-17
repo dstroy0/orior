@@ -14,7 +14,7 @@
 
 // The tables of the rows of a world, each of 4 bytes a row. The flags come last, since the pass over each other table
 // reads them
-#define WORLD_FIXED_COLUMNS 21u
+#define WORLD_FIXED_COLUMNS 26u
 #define WORLD_COLUMNS (WORLD_FIXED_COLUMNS + REDDO2D_ALARMS + REDDO2D_VARIABLES + 1u)
 static void world_columns(Reddo2dWorld *world, embed_u32 **columns)
 {
@@ -38,7 +38,12 @@ static void world_columns(Reddo2dWorld *world, embed_u32 **columns)
                                               world->image_xscale,
                                               world->image_yscale,
                                               world->image_alpha,
-                                              world->depth};
+                                              world->depth,
+                                              world->sprite_previous,
+                                              world->image_index_previous,
+                                              world->blend_sprite,
+                                              world->blend_index,
+                                              world->blend_ticks};
     for (unsigned int at = 0u; at < WORLD_FIXED_COLUMNS; at += 1u)
     {
         columns[at] = (embed_u32 *)fixed[at];
@@ -212,6 +217,11 @@ unsigned int world_made(Reddo2dWorld *world, unsigned int object, embed_i32 x, e
     world->sprite[row] = world->object_sprite[object];
     world->mask[row] = world->object_mask[object];
     world->image_index[row] = 0;
+    world->sprite_previous[row] = world->sprite[row];
+    world->image_index_previous[row] = 0;
+    world->blend_sprite[row] = world->sprite[row];
+    world->blend_index[row] = 0;
+    world->blend_ticks[row] = 0;
     world->image_speed[row] = kept->value[REDDO2D_OBJECT_IMAGE_SPEED];
     world->image_xscale[row] = kept->value[REDDO2D_OBJECT_IMAGE_XSCALE];
     world->image_yscale[row] = kept->value[REDDO2D_OBJECT_IMAGE_YSCALE];
