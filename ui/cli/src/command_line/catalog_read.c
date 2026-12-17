@@ -27,6 +27,14 @@ static int cli_is_skeleton(const CliNameCfg *args)
                                 .src = args->name + length - 9u, .other = ".skeleton", .cap = CLI_POOL_BYTES}));
 }
 
+// whether a file is a game of reddo2d: a name before `.game`
+static int cli_is_game(const CliNameCfg *args)
+{
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES});
+    return (length > 5u) &&
+           (cellul.eq(&(CatenaFinitaCfg){.src = args->name + length - 5u, .other = ".game", .cap = CLI_POOL_BYTES}));
+}
+
 int cli_catalog_is_cfg(const CliNameCfg *args)
 {
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES});
@@ -97,7 +105,7 @@ void cli_catalog_script_job(const CliCatalogPathCtx *args)
     char id[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_path_root_internal.relative, CliPathRootCtx, .root = args->root, .path = args->path,
                .relative_out = file);
-    VerbaLinea line = {id, sizeof(id), 0ULL};
+    VerbaLinea line = mmgr_line_over(id, sizeof(id));
     mmgr_line_put(&line, group);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, file);
@@ -162,8 +170,39 @@ static void cli_skeleton_job(const CliCatalogPathCtx *args)
                .a = CLI_SKELETON_BUILT, .b = NULL, .c = NULL, .d = NULL, .separated = 0);
 }
 
+// The Run job of the game at `path`. Its one step is the game compositor on the game, in a window of its own. The keys
+// `record`, `replay` and `speed` give the words of the game compositor of the same names
+static void cli_game_job(const CliCatalogPathCtx *args)
+{
+    CliCatalog *catalog = args->catalog;
+    char file[CLI_PATH_MAX_LEN];
+    char title[CLI_PATH_MAX_LEN];
+    EMBED_CALL(cli_path_root_internal.relative, CliPathRootCtx, .root = args->root, .path = args->path,
+               .relative_out = file);
+    EMBED_CALL(cli_catalog_out_internal.catalog_short, CliCatalogOutCtx, .file = file, .out = title);
+    EMBED_CALL(cli_catalog_path_internal.script_job, CliCatalogPathCtx, .catalog = catalog, .root = args->root,
+               .group = "run", .path = args->path, .title = title, .opens = "");
+    EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = catalog, .key = "record", .type = "save",
+               .required = 0);
+    EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = catalog, .key = "replay", .type = "file",
+               .required = 0);
+    EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = catalog, .key = "speed", .type = "word",
+               .required = 0);
+    EMBED_CALL(cli_catalog_text_program.step, CliCatalogTextProgramCfg, .catalog = catalog,
+               .program = CLI_PROGRAM_BUILT, .text = "reddo2d", .tool_program = NULL, .system = 0);
+    EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = catalog, .type_u32 = CLI_ARG_LIT, .a = file,
+               .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+    EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = catalog, .type_u32 = CLI_ARG_FLAG, .a = "--record",
+               .b = "record", .c = NULL, .d = NULL, .separated = 0);
+    EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = catalog, .type_u32 = CLI_ARG_FLAG, .a = "--replay",
+               .b = "replay", .c = NULL, .d = NULL, .separated = 0);
+    EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = catalog, .type_u32 = CLI_ARG_FLAG, .a = "--speed",
+               .b = "speed", .c = NULL, .d = NULL, .separated = 0);
+}
+
 // The build scripts: the engine's, each example's, and the maintenance builds. build_stamp.sh is a library the others
-// source and never a build of its own. Each skeleton of reddo2d in the same folders is a Build job too
+// source and never a build of its own. Each skeleton of reddo2d in the same folders is a Build job too, and each game
+// of reddo2d is a Run job
 void cli_catalog_builds(const CliCatalogPathCtx *args)
 {
     static const char *const s_positions[3] = {"/src", "/utils/maint/engine", "/utils/maint/texbuild"};
@@ -181,7 +220,7 @@ void cli_catalog_builds(const CliCatalogPathCtx *args)
     unsigned int positions = 0u;
     for (unsigned int at = 0u; (at < 3u) && (positions < list_entries.capacity); at += 1u)
     {
-        VerbaLinea line = {list_entries.path[positions], CLI_PATH_MAX_LEN, 0ULL};
+        VerbaLinea line = mmgr_line_over(list_entries.path[positions], CLI_PATH_MAX_LEN);
         mmgr_line_put(&line, args->root);
         mmgr_line_put(&line, s_positions[at]);
         positions += (mmgr_line_finish(&line) != 0ULL) ? 1u : 0u;
@@ -214,6 +253,14 @@ void cli_catalog_builds(const CliCatalogPathCtx *args)
             EMBED_CALL(cli_catalog_folder_name_internal.join, CliCatalogFolderNameCtx, .folder = list_entries.path[at],
                        .name = builds.name[each], .path_out = path);
             EMBED_CALL(cli_skeleton_job, CliCatalogPathCtx, .catalog = args->catalog, .root = args->root, .path = path);
+        }
+        EMBED_CALL(cli_catalog_folder_internal.entries, CliCatalogFolderCtx, .folder = list_entries.path[at],
+                   .folders = 0, .filter = cli_is_game, .entries = &builds);
+        for (unsigned int each = 0u; each < builds.count; each += 1u)
+        {
+            EMBED_CALL(cli_catalog_folder_name_internal.join, CliCatalogFolderNameCtx, .folder = list_entries.path[at],
+                       .name = builds.name[each], .path_out = path);
+            EMBED_CALL(cli_game_job, CliCatalogPathCtx, .catalog = args->catalog, .root = args->root, .path = path);
         }
     }
     g_platform_guard->buf_release(builds.name, g_cli_catalog_owner);
@@ -367,7 +414,7 @@ void cli_catalog_sims(const CliCatalogPathCtx *args)
         if (!found)
         {
             char named[CLI_NAME_MAX_LEN];
-            VerbaLinea line = {named, sizeof(named), 0ULL};
+            VerbaLinea line = mmgr_line_over(named, sizeof(named));
             mmgr_line_put(&line, sim);
             mmgr_line_put(&line, ".cu");
             mmgr_line_finish(&line);
@@ -376,7 +423,7 @@ void cli_catalog_sims(const CliCatalogPathCtx *args)
         }
         char id[CLI_PATH_MAX_LEN];
         char file[CLI_PATH_MAX_LEN];
-        VerbaLinea line = {id, sizeof(id), 0ULL};
+        VerbaLinea line = mmgr_line_over(id, sizeof(id));
         mmgr_line_put(&line, "sim/");
         mmgr_line_put(&line, sim);
         mmgr_line_finish(&line);

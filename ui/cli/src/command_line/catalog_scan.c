@@ -14,7 +14,7 @@ typedef struct
 } CatalogTextLine;
 void cli_catalog_join(const CliCatalogFolderNameCtx *args)
 {
-    VerbaLinea line = {args->path_out, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = mmgr_line_over(args->path_out, CLI_PATH_MAX_LEN);
     mmgr_line_put(&line, args->folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, args->name);
@@ -32,7 +32,7 @@ void cli_catalog_stem(const CliCatalogPathOutCtx *args)
     const unsigned long long length = ((dot != NULL) && (dot != name))
                                           ? (unsigned long long)(dot - name)
                                           : cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES});
-    VerbaLinea line = {args->out, CLI_NAME_MAX_LEN, 0ULL};
+    VerbaLinea line = mmgr_line_over(args->out, CLI_NAME_MAX_LEN);
     mmgr_line_put_n(&line, name, length);
     mmgr_line_finish(&line);
 }
@@ -210,7 +210,9 @@ static void cli_about_write(const CatalogScanCtx *args)
     const int hash = (cellul.eq(&(CatenaFinitaCfg){.src = extension, .other = "sh", .cap = CLI_POOL_BYTES})) ||
                      (cellul.eq(&(CatenaFinitaCfg){.src = extension, .other = "py", .cap = CLI_POOL_BYTES})) ||
                      (cellul.eq(&(CatenaFinitaCfg){.src = extension, .other = "ps1", .cap = CLI_POOL_BYTES}));
-    const int semicolon = cellul.eq(&(CatenaFinitaCfg){.src = extension, .other = "skeleton", .cap = CLI_POOL_BYTES});
+    const int semicolon =
+        (cellul.eq(&(CatenaFinitaCfg){.src = extension, .other = "skeleton", .cap = CLI_POOL_BYTES})) ||
+        (cellul.eq(&(CatenaFinitaCfg){.src = extension, .other = "game", .cap = CLI_POOL_BYTES}));
     const char *const mark = hash ? "#" : (semicolon ? ";" : "//");
     int count = 0;
     int going = 1;
@@ -299,7 +301,7 @@ char *cli_catalog_about_alloc(const CliCatalogPathCtx *args)
     char *const about = g_platform_guard->temporary_buf_alloc(capacity, g_cli_catalog_owner);
     if (about != NULL)
     {
-        VerbaLinea line = {about, capacity, 0ULL};
+        VerbaLinea line = mmgr_line_over(about, capacity);
         EMBED_CALL(cli_about_write, CatalogScanCtx, .path = args->path, .text = text, .end = end, .out = &line);
         mmgr_line_finish(&line);
     }
@@ -311,7 +313,7 @@ unsigned int cli_catalog_case_names(const CliCatalogTextVariableCtx *args)
 {
     const char *text = args->text_read;
     char opener[CLI_NAME_MAX_LEN];
-    VerbaLinea line = {opener, sizeof(opener), 0ULL};
+    VerbaLinea line = mmgr_line_over(opener, sizeof(opener));
     mmgr_line_put(&line, "case \"$");
     mmgr_line_put(&line, args->variable);
     mmgr_line_put(&line, "\" in");
@@ -357,7 +359,7 @@ unsigned int cli_catalog_case_names(const CliCatalogTextVariableCtx *args)
             }
             else if (named && (count < args->capacity))
             {
-                VerbaLinea name_line = {args->names_callback[count], CLI_NAME_MAX_LEN, 0ULL};
+                VerbaLinea name_line = mmgr_line_over(args->names_callback[count], CLI_NAME_MAX_LEN);
                 mmgr_line_put_n(&name_line, name.at, name.length);
                 count += (mmgr_line_finish(&name_line) != 0ULL) ? 1u : 0u;
             }
@@ -431,7 +433,7 @@ unsigned int cli_catalog_driver_parts(const CliCatalogCapacityCtx *args)
             }
             else if ((part.length != 0ULL) && (count < args->capacity))
             {
-                VerbaLinea name_line = {args->parts[count], CLI_NAME_MAX_LEN, 0ULL};
+                VerbaLinea name_line = mmgr_line_over(args->parts[count], CLI_NAME_MAX_LEN);
                 mmgr_line_put_n(&name_line, part.at, part.length);
                 count += (mmgr_line_finish(&name_line) != 0ULL) ? 1u : 0u;
             }
@@ -459,7 +461,7 @@ char *cli_catalog_markdown_alloc(const CliCatalogPathOutCtx *args)
         g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_catalog_owner);
         return NULL;
     }
-    VerbaLinea opened = {opening, size + 1ULL, 0ULL};
+    VerbaLinea opened = mmgr_line_over(opening, size + 1ULL);
     // the file's bytes read as its text
     const char *at = (const char *)bytes;
     const char *const end = at + size;

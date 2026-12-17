@@ -1,0 +1,59 @@
+{
+  "id": "game",
+  "name": "Game",
+  "version": "1.0.0",
+  "type": "language",
+  "extensions": ["game"],
+  "comments": {"line":";"},
+  "pairs": ["()"],
+  "quotes": ["\""],
+  "palette": {
+    "comment": "#6e6b99ff",
+    "delimiter": "#9e9bc4ff",
+    "keyword": "#a48cffff",
+    "number": "#f2d48aff",
+    "operator": "#ffffffff",
+    "string": "#9fe3c8ff",
+    "variable": "#a8c8ffff"
+  },
+  "grammar": {
+    "perLine": true,
+    "tokenizer": {
+      "root": [
+        ["^\\s*;.*$","comment"],
+        [
+          "^(\\s*)(game|atlas|map|object|variable|instance|font)(\\s+)([^\\s\"]+)",
+          ["","keyword","","variable"]
+        ],
+        ["^\\s*(?:view|speed)\\b","keyword"],
+        [
+          "^(\\s*)(create|destroy|step|alarm|collision|key|pad|animation_end|outside_room|outside_view|tile|draw_gui)\\b",
+          ["","keyword"]
+        ],
+        [
+          "(\\.)(above|add|below|equal|multiply|set|destroy|create|goto|follow|end)(\\()",
+          ["delimiter","keyword","delimiter.bracket.depth.open"]
+        ],
+        [
+          "(\\.)(destroy|end)\\b",
+          ["delimiter","keyword"]
+        ],
+        [
+          "\\b(draw_healthbar|draw_text|physics_apply_impulse|skeleton_bone_state_set)(\\()",
+          ["keyword","delimiter.bracket.depth.open"]
+        ],
+        ["\\b(?:self|other|instance|view|room|layer)\\b","keyword"],
+        ["\\b(?:pressed|released|down)\\b","keyword"],
+        ["\\b(?:x|y|speed|direction|image_index|number|sprite_index|mask_index|depth|visible|solid|image_speed|image_xscale|image_yscale|image_alpha|hspeed|vspeed|gravity_direction|gravity|friction|pushbox|root_motion|ragdoll|strength|damping|falloff|image_blend)\\b","keyword"],
+        ["\\b(?:true|false|px|deg|s|relative)\\b","keyword"],
+        ["\"(?:[^\"\\\\]|\\\\.)*\"","string"],
+        ["\\b[0-9a-fA-F]{8}\\b|\\b[0-9a-fA-F]{6}\\b","number"],
+        ["-?\\d+(?:\\.\\d+)?\\b","number"],
+        ["\\(","delimiter.bracket.depth.open"],
+        ["\\)","delimiter.bracket.depth.close"],
+        ["[A-Za-z_][A-Za-z0-9_]*","variable"],
+        ["[^\\s\"()A-Za-z0-9_\\-]+|\\s+",""]
+      ]
+    }
+  }
+}
