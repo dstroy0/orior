@@ -45,7 +45,7 @@ typedef enum
 // much of the first crystal for its base
 #define KREP_CRYSTAL_HEAD_BYTES_MAX (10u * (KREP_CRYSTAL_HEAD_WORDS + 1u))
 
-// The basis word: 0 where the stream codes the lanes, lifted. Otherwise its low byte names a rule of pyramid.h, and
+// The basis word: 0 where the stream codes the lanes, lifted. Otherwise its low byte names a rule of tower_level.h, and
 // its high 32 bits the crystal of the same shard that the rule reads. The stream then codes the lanes less the rule's
 // level of that crystal's lanes, as one band with no floor. The seal holds the lanes in each case
 #define KREP_BASIS_RULE(word) ((unsigned int)((word) & 0xFFULL))

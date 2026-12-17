@@ -8,7 +8,7 @@
 #include "../qry/writer/qry_member.h"
 #include "krep.h"
 
-#include "../../codecs/pyramid/pyramid.h"
+#include "../../codecs/tower/tower_level.h"
 #include "crc.h"
 #include "endian/endian.h"
 

@@ -3458,3 +3458,6 @@ number	source
 0x0d84	utils/test/includes/codecs/kcr/test_kcr_range/unity_runner.c
 0x0d85	utils/test/includes/codecs/kcr/test_kcr_strip/test_kcr_strip.c
 0x0d86	utils/test/includes/codecs/kcr/test_kcr_strip/unity_runner.c
+0x0d87	includes/codecs/tower/tower_level.c
+0x0d88	includes/codecs/tower/tower_level.h
+0x0d89	utils/test/includes/codecs/tower/tower_level_check.c

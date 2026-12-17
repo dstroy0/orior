@@ -2034,3 +2034,31 @@ The fields of an IEEE double moved to `double_fields.h`, the one module that rea
 Of the 13, krep_io.c reaches the coder and ksg reaches the hash. The codec move takes both. The other 10 lie in krs, the parsers and the platform's tessera run.
 
 After each move the recheck passed. The checks are ksg 2, ljpeg 67, dicom_write 53, fits_read 288, tiff_bridge 275, tiff_shard 464 and tiff_subfile 11, with 0 failed. On each of its 28 files, HEAD gives main's crystal byte for byte, and each file comes back byte for byte from both builds. The store check passed 58 checks, and the shard check 15. The device build passed on 71eb725ad with the six roots unchanged. Status: built; the crystals do not change.
+
+## The pyramid's rules become floors of the one tower (R8)
+
+The rules of an image pyramid lay in `codecs/pyramid`, a second level-from-level format beside the tower. They now lie in the tower as `includes/codecs/tower/tower_level.h`, and the tree has no `codecs/pyramid` now. The rule numbers in a crystal's basis word stay as they were. `tower_level_made` gives a rule's level from the level above at every size, as `pyramid_level_made` did, from the same tap functions.
+
+A floor of the tower can also carry a rule's level as its low band. The low of a pixel is its first tap on both axes, and every other sample is a high. A high takes away the low of the pixel that owns it. The low then adds the rule's sum of its taps' differences, rounded half up. The low's own weight in that sum is the whole only where every tap of weight belongs to that pixel alone. Only there does the low hold the rule's level, with a coefficient of 1, and only there does the floor invert.
+
+A sample that two pixels weigh breaks the floor, and the lift refuses it. An earlier entry, "The floors of one tower can be the levels of the pyramid", ran this split for linear on one store.
+
+`floor_rules.c`, on the bench, tested each rule on every pair of sizes from 2 samples up to 1,024. A pair assembles where no sample has weight in two pixels.
+
+| rule | pairs | pairs that assemble | pairs that halve | pairs that halve and assemble |
+|---|---|---|---|---|
+| linear | 524,799 | 264,535 | 1,534 | 1,278 |
+| area | 524,799 | 7,261 | 1,534 | 513 |
+| mean | 524,799 | 262,144 | 1,534 | 1,023 |
+
+A pair that halves takes s samples to s / 2, rounded down or up, as pyramid writers make their levels.
+
+- Linear refuses 256 pairs that halve. Each one is an odd s with s mod 4 equal to 3, rounded up: 3 to 2, 7 to 4, 11 to 6 and on. The middle sample of each such pair has weight in two pixels.
+- Area assembles where the target divides the source. Each pixel is then a k x k box mean, a rule apart from the 2 x 2 mean.
+- Mean assembles on every pair that it takes.
+
+On every pair that assembles with s at most 64, 2,431 planes in all, the low band equals the rule's level at every pixel. The lower gives back every sample. Not one sample differs. The run took 92 s on the Raspberry Pi 5.
+
+`tower_level_check` holds the 16 checks of the pyramid's check and 6 more, and all 22 pass. For each rule and each pair up to 48 samples, the call agrees with the check's own reference by units on whether the floor assembles. Each floor that assembles up to 24 samples holds the level as its low band and lowers to its values. Two mutants show that the floor checks can fail. A lift with no half in its rounding fails 2 checks. A test of assembly that passes over a shared sample fails 4.
+
+No crystal reads a level floor yet, and so no crystal changes. arto builds, and its check of 28 files gives main's crystals byte for byte. Status: built. The shard does not write level floors yet. The floor runs on the host, and the device can read the same tap functions.
