@@ -2674,6 +2674,13 @@ The branch word is the self branch of the `measuring_stick` with the distance se
 
 **The leave step reads the records of the run** (Doug: "Leave walks every filed file"). `settle.c` first settles the files that the steps name. It then reads each record of the run, and takes each file that the writer places (`qry_record_file`). It sorts the names once, and settles each name that no step named. A file that differs from the tree shows and takes the answer in force.
 
-- **Built.** `test_settle` holds a run of four files, and no step names the fourth. The fourth shows, takes `all` after `all`, and goes back as the tree has it under `none`, 7 tests. `test_leaves` holds the diff, 8 tests. `chain_check.sh` passes.
+- **Built.** `test_settle` holds a run of six files, and no step names the last three. The fourth shows, takes `all` after `all`, and goes back as the tree has it under `none`. `test_leaves` holds the diff, 8 tests. `chain_check.sh` passes.
 - **Measured** live, `pairs past --leave none`. The run filed 1848 records. `who.tsv` and the 726 `.bin` copies of the stick engine are files that no step names. Each is the same as the tree, and none shows. `sm_86.ksc` shows, and the tree keeps it.
-- **Open.** A refused file that the tree does not have goes to the tree as an empty file.
+
+**A refused file goes back through a let-go.** A record `-<name>` with an empty blob (`QRY_LET_GO`) ends what the run holds of the file. After it, the file is the disk's file, and an addition goes after the disk's file. The writer places no file where no addition follows the let-go. The leave step lets each refused file go. Thus a refused file that the tree does not have gets no place.
+
+A file that the tree does not have is never the same as one that the run leaves. Thus an empty file of the run shows and takes the answer.
+
+- **Built.** `test_settle`, 11 tests: the fifth file is one that the tree does not have, and the run holds no file of it after `none`. The writer places none. The sixth file is empty, and under `none` the writer places none.
+- **Built.** `qry_files_check` holds 30 checks in the run and 10 after it. A let-go after a whole write leaves no file. A let-go and then an addition give the disk's file and the addition.
+- **Open.** `query_writer_leave` takes a file as one that the run filed only where a record has its plain name. The run holds a file of additions alone or of a stream under a mark. The leave then files the tree's bytes after the records of the run, and the file of the run does not reach the tree.
