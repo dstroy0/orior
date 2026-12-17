@@ -20,7 +20,7 @@ sound jump sounds/jump.wav
 sound land sounds/land.wav
 sound knockout sounds/knockout.wav
 font ../../ui/plugins/latin/font.pen 12
-object fighter solid true gravity 0.4 sprite_index raze.raze.idle mask_index raze.raze.idle depth -2 pushbox 14 root_motion true ragdoll true strength 0.9 damping 0.6 falloff 0.85 density 0.5
+object fighter solid true gravity 0.4 sprite_index raze.raze.idle mask_index raze.raze.idle depth -2 pushbox 24 root_motion true ragdoll true strength 0.9 damping 0.6 falloff 0.85 density 0.5
 object fighter.p1 image_blend 4aa8ff
 object fighter.p2 image_blend ff5a4a depth -1
 variable fighter health 100
