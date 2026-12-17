@@ -200,8 +200,16 @@ int qry_writer_stream_put(const char *qry, const char *name, unsigned int name_l
     {
         return 0;
     }
-    const int whole = qry_writer_file_put(file, bytes, size);
-    return qry_writer_file_closed(file) && whole;
+    int whole = qry_writer_file_put(file, bytes, size);
+    whole = qry_writer_file_closed(file) && whole;
+    // A stream that did not take all its bytes goes. The error of the system stays for platform_error_last
+    if (!whole)
+    {
+        const int error = kernel_error_last();
+        (void)kernel_unlink(path);
+        kernel_error_set(error);
+    }
+    return whole;
 }
 
 void qry_member_unshared(QryShared *run)

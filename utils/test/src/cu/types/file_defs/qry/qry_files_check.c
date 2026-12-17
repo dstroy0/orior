@@ -50,6 +50,24 @@ static void check_that(int passed, const char *what)
     }
 }
 
+// check_that for a put of a file, read just after the put. A failed put gives the error of the system after `what`
+static void check_that_put(int passed, const char *what)
+{
+    const int error = platform_error_last();
+    s_checks += 1u;
+    if (passed == 0)
+    {
+        s_failed += 1u;
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  FAILED: ");
+        mmgr_line_put(output_line, what);
+        mmgr_line_put(output_line, ": ");
+        mmgr_line_decimal(output_line, (unsigned long long)(unsigned int)error, 1u);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+}
+
 // `name` in `folder`, into `path`, which has room for `room`
 static void folder_path(const char *folder, const char *name, char *path, size_t room)
 {
@@ -186,8 +204,8 @@ int program_main(int count, char **words)
     else
     {
         check_that(qry_member_run() != NULL, "the check runs in a query run");
-        check_that((bytes != NULL) && (qry_member_written(large, bytes, QRY_FILES_LARGE_BYTES) != 0ULL),
-                   "large: a file larger than half a ring goes into the run");
+        check_that_put((bytes != NULL) && (qry_member_written(large, bytes, QRY_FILES_LARGE_BYTES) != 0ULL),
+                       "large: a file larger than half a ring goes into the run");
         check_that((bytes != NULL) && file_is(large, bytes, QRY_FILES_LARGE_BYTES),
                    "large: and reads back whole as the run stores it");
         // the disk's file, which the additions go after

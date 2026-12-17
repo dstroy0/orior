@@ -167,7 +167,14 @@ int qry_writer_stream_put(const char *qry, const char *name, unsigned int name_l
         done += put;
     }
     whole = FlushFileBuffers(file) && whole;
+    // A stream that did not take all its bytes goes. The error of the system stays for platform_error_last
+    const DWORD error = whole ? ERROR_SUCCESS : GetLastError();
     CloseHandle(file);
+    if (!whole)
+    {
+        DeleteFileW(wide);
+        SetLastError(error);
+    }
     return whole;
 }
 

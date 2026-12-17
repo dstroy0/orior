@@ -20,6 +20,7 @@ extern void test_a_file_read_with_no_run_is_written_again_in_its_place(void);
 extern void test_a_file_for_a_tool_with_no_run_lands_on_the_disk_and_the_tool_reads_its_path(void);
 extern void test_a_path_for_a_tool_that_does_not_fit_its_room_is_refused(void);
 extern void test_a_stream_reads_back_at_the_path_of_its_qry_a_colon_and_its_name(void);
+extern void test_a_stream_whose_write_fails_is_removed_and_the_error_of_the_system_stays(void);
 extern void test_a_run_whose_writer_writes_is_read_from_its_shared_memory(void);
 extern void test_the_views_grow_as_more_runs_write_at_once_and_let_go_of_those_that_stopped(void);
 extern void test_a_view_with_no_room_or_of_a_path_past_its_room_is_none(void);
@@ -112,6 +113,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_stream_reads_back_at_the_path_of_its_qry_a_colon_and_its_name");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_stream_whose_write_fails_is_removed_and_the_error_of_the_system_stays");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_run_whose_writer_writes_is_read_from_its_shared_memory");
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_views_grow_as_more_runs_write_at_once_and_let_go_of_those_that_stopped");
@@ -137,11 +140,12 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_file_for_a_tool_with_no_run_lands_on_the_disk_and_the_tool_reads_its_path, "test_a_file_for_a_tool_with_no_run_lands_on_the_disk_and_the_tool_reads_its_path", 178);
   run_test(test_a_path_for_a_tool_that_does_not_fit_its_room_is_refused, "test_a_path_for_a_tool_that_does_not_fit_its_room_is_refused", 195);
   run_test(test_a_stream_reads_back_at_the_path_of_its_qry_a_colon_and_its_name, "test_a_stream_reads_back_at_the_path_of_its_qry_a_colon_and_its_name", 202);
-  run_test(test_a_run_whose_writer_writes_is_read_from_its_shared_memory, "test_a_run_whose_writer_writes_is_read_from_its_shared_memory", 271);
-  run_test(test_the_views_grow_as_more_runs_write_at_once_and_let_go_of_those_that_stopped, "test_the_views_grow_as_more_runs_write_at_once_and_let_go_of_those_that_stopped", 313);
-  run_test(test_a_view_with_no_room_or_of_a_path_past_its_room_is_none, "test_a_view_with_no_room_or_of_a_path_past_its_room_is_none", 351);
-  run_test(test_a_window_appends_to_a_run_whose_writer_writes_and_stops_it, "test_a_window_appends_to_a_run_whose_writer_writes_and_stops_it", 378);
-  run_test(test_a_run_read_from_its_file_says_where_its_records_stop, "test_a_run_read_from_its_file_says_where_its_records_stop", 435);
+  run_test(test_a_stream_whose_write_fails_is_removed_and_the_error_of_the_system_stays, "test_a_stream_whose_write_fails_is_removed_and_the_error_of_the_system_stays", 221);
+  run_test(test_a_run_whose_writer_writes_is_read_from_its_shared_memory, "test_a_run_whose_writer_writes_is_read_from_its_shared_memory", 289);
+  run_test(test_the_views_grow_as_more_runs_write_at_once_and_let_go_of_those_that_stopped, "test_the_views_grow_as_more_runs_write_at_once_and_let_go_of_those_that_stopped", 331);
+  run_test(test_a_view_with_no_room_or_of_a_path_past_its_room_is_none, "test_a_view_with_no_room_or_of_a_path_past_its_room_is_none", 369);
+  run_test(test_a_window_appends_to_a_run_whose_writer_writes_and_stops_it, "test_a_window_appends_to_a_run_whose_writer_writes_and_stops_it", 396);
+  run_test(test_a_run_read_from_its_file_says_where_its_records_stop, "test_a_run_read_from_its_file_says_where_its_records_stop", 453);
 
   return UNITY_END();
 }

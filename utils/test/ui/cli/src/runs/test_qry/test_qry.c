@@ -218,6 +218,24 @@ void test_a_stream_reads_back_at_the_path_of_its_qry_a_colon_and_its_name(void)
     CLI_TEST_ASSERT_TEXT("held", s_out, size);
 }
 
+void test_a_stream_whose_write_fails_is_removed_and_the_error_of_the_system_stays(void)
+{
+    char folder[CLI_PATH_MAX_LEN];
+    char qry[CLI_PATH_MAX_LEN];
+    char stream[CLI_PATH_MAX_LEN];
+    unsigned long long size = 0ULL;
+    cli_unity_folder("qry_stream_failed", folder);
+    cli_unity_file(folder, "run.qry", "held");
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "run.qry", .joined = qry);
+    // the stream opens, and its write fails: the system reads no bytes at a NULL address
+    TEST_ASSERT_FALSE(qry_writer_stream_put(qry, "listing", 7u, NULL, 16ULL));
+    TEST_ASSERT_NOT_EQUAL_INT(0, platform_error_last());
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "run.qry:listing", .joined = stream);
+    TEST_ASSERT_FALSE(platform_file_size(stream, &size));
+    TEST_ASSERT_TRUE(platform_file_read(qry, s_out, sizeof(s_out), &size));
+    CLI_TEST_ASSERT_TEXT("held", s_out, size);
+}
+
 // ---- runs whose writer writes ----
 
 // A run at `path` made in this process's shared memory, as its writer lays it out. The first `size` bytes of s_run are
