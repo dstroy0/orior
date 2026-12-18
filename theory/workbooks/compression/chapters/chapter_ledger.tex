@@ -4351,3 +4351,116 @@ the crystal of each set against the kcr count of the reader bench & equal on 24 
 }
 
 The crystal here takes the extent of the source, as arto writes it. The sieve and the reader bench fold the frames onto one axis. Thus seven sets of more than one axis of frames differ, organoid\_\allowbreak{}l0c0 the most: 32,681,935 here against 31,412,628 there.
+
+\section{\texorpdfstring{The sieve over 40 camera raws (R6)}{The sieve over 40 camera raws (R6)}}
+
+Until now the corpus had one bit depth and one color form, from one group of sensors. The 45 DNG files of the corpus's independent/dng add the color CMOS sensors of phones, drones, scanners and cinema cameras. LibRaw 0.21.4 wrote the raw mosaic of each as one frame of a .stack. Five files gave no mosaic, and the table below leaves them out:
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.4200\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.5800\linewidth-2\tabcolsep\relax}}
+\toprule
+file & LibRaw's answer \\
+\midrule
+\endhead
+Canon EOS-1D X, 1:1 & Only Bayer-pattern RAW files supported \\
+Light L16, 4:3 & Only Bayer-pattern RAW files supported \\
+Adobe DNG Converter, Canon EOS 5D Mark III, rgb & Only Bayer-pattern RAW files supported \\
+moto g8plus & Unsupported file format or not RAW file \\
+Samsung SM-G973U & Unsupported file format or not RAW file \\
+\bottomrule
+\end{longtable}
+}
+
+The 40 mosaics reach their greatest samples at 341, 981, 1,023, 4,095, 16,383, 32,760, 39,395, 50,076, 63,192, 65,272 and 65,520. arto -N with the two-pass sieve ran over each on the Pi, one run at a time. A build at ccf0bbbf4 replaced the binary partway, and that commit moved one header that arto does not read. Every exit is 0, and 40 of 40 restores give every sample back.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.5381\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.4619\linewidth-2\tabcolsep\relax}}
+\toprule
+ & bytes \\
+\midrule
+\endhead
+kcr alone, the 40 mosaics & 458,060,420 \\
+the end of the two-pass sieve & 391,122,952 \\
+the gain & 66,937,468 \\
+\bottomrule
+\end{longtable}
+}
+
+The common step leads on 10 sets, the Parrot Anafi the most: 22,302,667 to 11,603,483. The ranks lead on 11 sets. The Leica M8 file holds 8-bit values, and its ranks and row bands take it from 11,912,483 to 5,128,609. The two Blackmagic cinema cameras lose 1,519,432 and 7,346,968 bytes to their ranks. Eleven sets keep no term, among them the Fujifilm X100S, the HTC 10, the Raspberry Pi HQ camera and the Sigma fp.
+
+The impulse reader pays alone on one set, the Pentax K10D, by 416 bytes. It costs up to 2,778,203 bytes on the Kandao QooCam 8K, and offers no term on 12. A Bayer mosaic puts a red, green or blue sample at each place. A guess, untested: a sample among neighbors of another color looks like an impulse to the fence.
+
+\section{\texorpdfstring{TESS: samples of 32 bits on a table of 16 (R6)}{TESS: samples of 32 bits on a table of 16 (R6)}}
+
+The lane of kcr holds 16 bits, and the ingest lays each wider sample out as words, each word a tower of its own. The raw full frames of TESS (\texttt{\_\allowbreak{}ffir.\allowbreak{}fits} on MAST) hold sums of 900 reads of 2 seconds, as int32. Every one of the 4,438,608 samples of a frame passes 65,535. Four frames in a row from one CCD form a cube of 4 by 2,078 by 2,136, 71,017,728 bytes as int32. A scratch coder, \texttt{wide\_\allowbreak{}limbs.\allowbreak{}c}, takes an int32 cube through kcr's own tower and coder, with no cap at 16 bits. It decodes each layout and compares every sample.
+
+Sector 1, camera 1, CCD 1, every decode exact:
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.6306\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3694\linewidth-2\tabcolsep\relax}}
+\toprule
+layout & bytes \\
+\midrule
+\endhead
+each sample whole, less the cube's least, one tower & 24,147,282 \\
+each sample whole as it is, one tower & 24,147,284 \\
+the low word and the high word as two towers, as the ingest lays them & 24,355,432 \\
+arto, the samples less the least & 24,425,443 \\
+arto, the samples as they are & 25,446,189 \\
+the low and high words as frames of one tower & 33,804,719 \\
+the low and high words side by side along x & 46,263,497 \\
+zstd -19 --long=27, the int32 cube & 21,166,963 \\
+xz -9e, the int32 cube & 18,667,108 \\
+fpack, Rice & 32,088,960 \\
+\bottomrule
+\end{longtable}
+}
+
+The whole sample in one tower beats the two words by 208,150 bytes, and needs no shift. Two words of one sample are no neighbors, and a lift across them costs bytes. As arto writes them, the words of the samples as they are cost 1,020,746 bytes more than the words of the shifted samples. Yet xz codes the cube in 18,667,108 bytes, 5,480,174 under kcr's best. The data thus carry a structure that kcr's lift does not see.
+
+The cube holds 15,724 distinct values, from 3,308,291 to 36,048,794. The steps between them run from 32 to 230,520, and grow with the flux. TESS requantizes each sum on board through a table before downlink. MAST publishes that table as \texttt{tess2018154223256-\allowbreak{}00002\_\allowbreak{}405-\allowbreak{}0720-\allowbreak{}crm-\allowbreak{}ffi-\allowbreak{}requant-\allowbreak{}table.\allowbreak{}xml}, with 65,536 entries and a fixed offset of 3,355,400. Each of the 15,724 values is an entry of that table, with 0 misses. A sample of 32 bits in the archive thus carries an index of 16 bits.
+
+As the rank of each sample among the cube's distinct values, the cube codes in kcr's tower like this:
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.0842\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.0791\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.0698\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.0980\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1183\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1175\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.0800\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1185\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1174\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1172\linewidth-2\tabcolsep\relax}}
+\toprule
+group & frames & reads & distinct & samples whole & ranks & table of steps & ranks and table & zstd & xz \\
+\midrule
+\endhead
+sector 1, camera 1, CCD 1 & 4 & 900 & 15,724 & 24,147,282 & 10,192,317 & 15,099 & 10,207,416 & 21,166,963 & 18,667,108 \\
+sector 1, camera 3, CCD 2 & 4 & 900 & 16,210 & 23,858,409 & 10,302,383 & 15,304 & 10,317,687 & 22,097,086 & 19,397,264 \\
+sector 40, camera 2, CCD 4 & 4 & 300 & 13,267 & 24,136,710 & 10,838,018 & 10,506 & 10,848,524 & 24,062,268 & 20,929,976 \\
+\bottomrule
+\end{longtable}
+}
+
+The ranks and their table end 8,459,692, 9,079,577 and 10,081,452 bytes under xz. The table of steps lies in a square of int32, the first value and then each step, and kcr codes it in the same tower. Each rank and each table decodes to every value, and the table at each rank gives back every sample.
+
+On the first group the index in the published table codes in 10,197,655 bytes, 5,338 more than the ranks. Its table would cost bytes too, and the ranks need no table from outside the crystal.
+
+Camera 3, CCD 2 sits on the same published table: 16,210 of 16,210 values. Sector 40 does not. Its frames sum 300 reads over 10 minutes, and 48 of its 13,267 values fall on the FFI table, 11 on the other published table. A copy of the FFI table divided by 3 meets at most 155 of them. The table of sector 40 is thus no scale of the published one, and MAST's models folder holds no other. The census of the cube finds it all the same.
+
+\texttt{noise\_\allowbreak{}ranks\_\allowbreak{}read} takes values of 16 bits, and arto -N refuses any element wider than 16. The sieve thus cannot reach this structure today. The rank has to come before the split into words, or the census has to take wider values. Both change the ingest, and the user decides them.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.6424\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3576\linewidth-2\tabcolsep\relax}}
+\toprule
+check & result \\
+\midrule
+\endhead
+the three layouts of each group through \texttt{wide\_\allowbreak{}limbs}, each decoded & 9 of 9 exact \\
+the ranks and the table of steps of each group, each decoded & 6 of 6 exact \\
+the published table at each value of the first two groups & 31,934 of 31,934 values \\
+arto over the four FITS layouts of the first group, each written back & 4 of 4 exact \\
+the 12 frames and the two tables on the share & SHA256SUMS written \\
+\bottomrule
+\end{longtable}
+}
+
+The frames, the tables, \texttt{wide\_\allowbreak{}limbs.\allowbreak{}c} and the scripts sit on the share under corpus/sensors. The device session has the same message, with a full sector of one CCD to run on its 64 GB.
