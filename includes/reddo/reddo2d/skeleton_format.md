@@ -424,6 +424,11 @@ A box stands round the selected keys of the curves on show where they stand at m
 or right edge scales the selected keys in time from the other edge, as one step of undo. The edge moves by whole
 frames, and Shift frees it. An edge past the other edge puts the keys in the other order.
 
+The axes buttons Left/right and Up/down of the Graph restrict a drag of keys to time or to value, and one of them stays
+on. With Snapping on, a drag that rises less than a press reaches keeps the values of its keys. The key of the press
+takes the value of a key near it that the drag does not move, and a key of its own curve comes first. Shift and Alt
+together turn that key snapping off for the drag. A line across the plot stands at the value of a snap.
+
 The two handles of a key stay in one line, as Spine links them. A drag of one handle turns the other handle of the same
 key with it, and the other handle keeps its place in its step. A key that is `separate` leaves its other handle where
 it is. Alt at the press on a handle makes its key `separate` first.

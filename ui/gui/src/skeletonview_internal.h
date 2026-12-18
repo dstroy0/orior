@@ -43,6 +43,7 @@ extern const char *const gui_skeletonview_tabs[GUI_SKELETONVIEW_TABS];
 extern const char *const gui_skeletonview_plot_words[GUI_SKELETONVIEW_PLOT_WORDS];
 extern const char *const gui_skeletonview_curve_words[GUI_SKELETONVIEW_CURVE_WORDS];
 extern const char *const gui_skeletonview_preset_words[GUI_SKELETONVIEW_PRESET_WORDS];
+extern const char *const gui_skeletonview_snap_words[GUI_SKELETONVIEW_SNAP_WORDS];
 
 // The view laid out: the toolbar at the foot, each of its words, and the viewport over it. Then the box of the frame
 // in the viewport and the pixels of one unit of the pose. The box is empty where nothing shows a frame. Then come the
@@ -85,6 +86,7 @@ typedef struct
     Rect foot;
     Rect curving[GUI_SKELETONVIEW_CURVE_WORDS];
     Rect shaping[GUI_SKELETONVIEW_PRESET_WORDS];
+    Rect snapping[GUI_SKELETONVIEW_SNAP_WORDS];
 } SkeletonviewLaid;
 
 typedef struct

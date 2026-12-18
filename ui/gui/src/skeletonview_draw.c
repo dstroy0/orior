@@ -243,6 +243,16 @@ EMBED_INLINE void skeletonview_sheet_draw(const SkeletonviewCtx *args)
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->shaping[at],
                    .text = gui_skeletonview_preset_words[at], .lit = (unsigned long long)lit);
     }
+    // an axis on, and Snapping on, light
+    const unsigned int snaps[GUI_SKELETONVIEW_SNAP_WORDS] = {shown->graph_axes & CLI_SKELETON_GRAPH_LEFT_RIGHT,
+                                                             shown->graph_axes & CLI_SKELETON_GRAPH_UP_DOWN,
+                                                             (unsigned int)shown->graph_snapping};
+    for (unsigned int at = 0u; plotted && (at < GUI_SKELETONVIEW_SNAP_WORDS); at += 1u)
+    {
+        // a lit button is 1 or 0
+        EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->snapping[at],
+                   .text = gui_skeletonview_snap_words[at], .lit = (unsigned long long)(snaps[at] != 0u));
+    }
     if (shown->span->frames == 0u)
     {
         return;

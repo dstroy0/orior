@@ -24,6 +24,7 @@ const char *const gui_skeletonview_plot_words[GUI_SKELETONVIEW_PLOT_WORDS] = {"F
 // the curve buttons of the Graph, as Spine names its curves, in the order of REDDO2D_CURVE_*
 const char *const gui_skeletonview_curve_words[GUI_SKELETONVIEW_CURVE_WORDS] = {"Linear", "Stepped", "Bezier"};
 // the preset buttons of the Graph, as Spine names them, in the order of REDDO2D_DOPESHEET_AUTOMATIC and on
+const char *const gui_skeletonview_snap_words[GUI_SKELETONVIEW_SNAP_WORDS] = {"Left/right", "Up/down", "Snapping"};
 const char *const gui_skeletonview_preset_words[GUI_SKELETONVIEW_PRESET_WORDS] = {"Automatic", "Separate", "Flat",
                                                                                   "Bounce",    "Ease out", "Ease in"};
 
@@ -158,6 +159,16 @@ EMBED_INLINE void skeletonview_rows_laid(const SkeletonviewCtx *args)
         laid->shaping[at] = (Rect){x, laid->foot.y + gap, width, footed ? high : 0};
         x += width;
     }
+    // the axes buttons and Snapping follow the preset buttons, after a gap
+    x += 2 * pad;
+    for (unsigned int at = 0u; at < GUI_SKELETONVIEW_SNAP_WORDS; at += 1u)
+    {
+        const int width = footed ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work,
+                                              .text = gui_skeletonview_snap_words[at])
+                                 : 0;
+        laid->snapping[at] = (Rect){x, laid->foot.y + gap, width, footed ? high : 0};
+        x += width;
+    }
 }
 
 // The view laid out from the rectangle of the work, the zoom and what the model shows. The tree takes the right, the
@@ -215,16 +226,17 @@ static int skeletonview_hit(const WorkCfg *args)
         const Rect *rects;
         unsigned int count;
         unsigned int first;
-    } parts[9] = {{laid.words, GUI_SKELETONVIEW_WORDS, GUI_SKELETONVIEW_WORD},
-                  {laid.modes, GUI_SKELETONVIEW_MODES, GUI_SKELETONVIEW_MODE},
-                  {laid.keying, GUI_SKELETONVIEW_TOOLS, GUI_SKELETONVIEW_KEYING},
-                  {&laid.automatic, 1u, GUI_SKELETONVIEW_AUTO},
-                  {laid.controls, GUI_SKELETONVIEW_CONTROLS, GUI_SKELETONVIEW_CONTROL},
-                  {laid.tabs, GUI_SKELETONVIEW_TABS, GUI_SKELETONVIEW_TAB},
-                  {laid.plotting, GUI_SKELETONVIEW_PLOT_WORDS, GUI_SKELETONVIEW_PLOTTING},
-                  {laid.curving, GUI_SKELETONVIEW_CURVE_WORDS, GUI_SKELETONVIEW_CURVING},
-                  {laid.shaping, GUI_SKELETONVIEW_PRESET_WORDS, GUI_SKELETONVIEW_SHAPING}};
-    for (unsigned int part = 0u; part < 9u; part += 1u)
+    } parts[10] = {{laid.words, GUI_SKELETONVIEW_WORDS, GUI_SKELETONVIEW_WORD},
+                   {laid.modes, GUI_SKELETONVIEW_MODES, GUI_SKELETONVIEW_MODE},
+                   {laid.keying, GUI_SKELETONVIEW_TOOLS, GUI_SKELETONVIEW_KEYING},
+                   {&laid.automatic, 1u, GUI_SKELETONVIEW_AUTO},
+                   {laid.controls, GUI_SKELETONVIEW_CONTROLS, GUI_SKELETONVIEW_CONTROL},
+                   {laid.tabs, GUI_SKELETONVIEW_TABS, GUI_SKELETONVIEW_TAB},
+                   {laid.plotting, GUI_SKELETONVIEW_PLOT_WORDS, GUI_SKELETONVIEW_PLOTTING},
+                   {laid.curving, GUI_SKELETONVIEW_CURVE_WORDS, GUI_SKELETONVIEW_CURVING},
+                   {laid.shaping, GUI_SKELETONVIEW_PRESET_WORDS, GUI_SKELETONVIEW_SHAPING},
+                   {laid.snapping, GUI_SKELETONVIEW_SNAP_WORDS, GUI_SKELETONVIEW_SNAPPING}};
+    for (unsigned int part = 0u; part < 10u; part += 1u)
     {
         for (unsigned int at = 0u; at < parts[part].count; at += 1u)
         {
@@ -348,6 +360,17 @@ static unsigned int skeletonview_press(const WorkCfg *args)
                           .preset = args->index - GUI_SKELETONVIEW_SHAPING)
                    ? WORK_EDITED
                    : WORK_TAKEN;
+    }
+    if ((args->index >= GUI_SKELETONVIEW_SNAPPING) &&
+        (args->index < GUI_SKELETONVIEW_SNAPPING + GUI_SKELETONVIEW_SNAP_WORDS - 1u))
+    {
+        EMBED_CALL(cli_skeleton_graph.axis_turned, CliSkeletonEditorCfg, .at = args->index - GUI_SKELETONVIEW_SNAPPING);
+        return WORK_TAKEN;
+    }
+    if (args->index == GUI_SKELETONVIEW_SNAPPING + GUI_SKELETONVIEW_SNAP_WORDS - 1u)
+    {
+        EMBED_CALL(cli_skeleton_graph.snapping_turned, CliSkeletonEditorCfg, .key = NULL);
+        return WORK_TAKEN;
     }
     const unsigned int sheet =
         (shown.tab == CLI_SKELETON_EDITOR_GRAPH)

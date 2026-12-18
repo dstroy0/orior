@@ -6,7 +6,8 @@
 // A press in empty room of the plot begins a box, and Ctrl keeps the selection that it adds to. A drag of a handle of a
 // bezier moves the handle, and its key takes a bezier of its own.
 //
-// A box stands round the selected keys, and a drag of its left or right edge scales them in time, as in Spine
+// Shift and Alt together flip key snapping. A box stands round the selected keys, and a drag of its left or right edge
+// scales them in time, as in Spine
 #include "skeletonview_internal.h"
 
 #include "../../../includes/window/input_event.h"
@@ -127,7 +128,8 @@ unsigned int skeletonview_plot_press(const SkeletonviewCtx *args)
                          .adds = control);
         if (!control)
         {
-            (void)EMBED_CALL(cli_skeleton_graph.grabbed, CliSkeletonEditorCfg, .x = place.frame, .y = place.value);
+            (void)EMBED_CALL(cli_skeleton_graph.grabbed, CliSkeletonEditorCfg, .at = index - GUI_SKELETONVIEW_PLOT_KEYS,
+                             .x = place.frame, .y = place.value);
         }
         return WORK_TAKEN;
     }
@@ -160,8 +162,15 @@ unsigned int skeletonview_plot_moved(const SkeletonviewCtx *args)
     const CliSkeletonEditorShown *const shown = args->shown;
     const SkeletonviewPlotPlace place = EMBED_CALL(skeletonview_plot_place, SkeletonviewCtx, .shown = shown,
                                                    .laid = args->laid, .x = work->x, .y = work->y);
-    const int written = EMBED_CALL(cli_skeleton_graph.moved, CliSkeletonEditorCfg, .x = place.frame, .y = place.value,
-                                   .free = (work->mods & MOD_SHIFT) != 0u);
+    // a snap reaches as far as a press on a key, in the values of the plot
+    const int side = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_KEY);
+    const int height = (args->laid->keys.height > 0) ? args->laid->keys.height : 1;
+    // a reach and a height of a few hundred pixels are far inside a float
+    const float snap = shown->plot[3] * (float)((side / 2) + 1) / (float)height;
+    const unsigned int both = MOD_SHIFT | MOD_ALT;
+    const int written =
+        EMBED_CALL(cli_skeleton_graph.moved, CliSkeletonEditorCfg, .x = place.frame, .y = place.value,
+                   .free = (work->mods & MOD_SHIFT) != 0u, .snap = snap, .flips = (work->mods & both) == both);
     // the window takes the view anew after a move of a box. Thus it draws the box again
     return written ? WORK_EDITED : (shown->plot_boxing ? WORK_CURSOR : WORK_PASSED);
 }
@@ -205,5 +214,14 @@ void skeletonview_plot_box_draw(const SkeletonviewCtx *args)
         // the corners of the box of the selection: its first frame and least value, then its last frame and greatest
         const float corners[4] = {bounds[0], bounds[2], bounds[1], bounds[3]};
         plot_outline_draw(args, corners);
+    }
+    // the white line of Spine stands across the plot at the value of a snap
+    const Rect plot = args->laid->keys;
+    const int y =
+        EMBED_CALL(skeletonview_plot_y, SkeletonviewCtx, .shown = shown, .laid = args->laid, .place = shown->plot_snap);
+    if (shown->plot_snapped && (y >= plot.y) && (y < plot.y + plot.height))
+    {
+        EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = args->work, .rect = (Rect){plot.x, y, plot.width, 1},
+                   .color = args->work->palette->text);
     }
 }

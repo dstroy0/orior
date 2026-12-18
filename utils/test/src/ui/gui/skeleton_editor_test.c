@@ -770,6 +770,83 @@ static void box_scale_checked(Work *work, const WindowFrame *frame, Glyphs *glyp
     (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
 }
 
+// A drag of the first key of rotate to the frame 1 and the value `value`, with the keys `mods`. 1 where the drag wrote
+// the text
+static int snap_dragged(Work *work, const WindowFrame *frame, Glyphs *glyphs, Rect plot, float value, unsigned int mods)
+{
+    const unsigned int first = shown_read().graph[2].first_key;
+    const float start[2] = {0.0f, 0.0f};
+    const float end[2] = {1.0f, value};
+    int start_x = 0;
+    int start_y = 0;
+    int end_x = 0;
+    int end_y = 0;
+    plot_point(plot, start, &start_x, &start_y);
+    plot_point(plot, end, &end_x, &end_y);
+    return (key_pressed(work, frame, glyphs, GUI_SKELETONVIEW_PLOT_KEYS + first, start_x, start_y, 0u, 1u) ==
+            (int)WORK_TAKEN) &&
+           (moved_to(work, frame, glyphs, end_x, end_y, mods) == WORK_EDITED);
+}
+
+// The axes buttons and Snapping, each found under its place in the strip. With Up/down off, a drag of a key keeps
+// its value, and Left/right stays on as the last axis. A small rise keeps the value of the key, and the white line
+// stands at it. A key near the value of another key takes that value. Shift and Alt together turn key snapping off for
+// the drag.
+//
+// With Snapping off, a small rise moves the key. The last key is the selection at the end
+static void snap_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key, Rect plot)
+{
+    const int strip_y = plot.y + plot.height + (GUI_SKELETONVIEW_BAR / 2);
+    unsigned int found = 0u;
+    for (int x = frame->editor.x; x < frame->editor.x + frame->editor.width; x += 1)
+    {
+        const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame,
+                                              .glyphs = glyphs, .x = x, .y = strip_y);
+        const unsigned int button = index - GUI_SKELETONVIEW_SNAPPING;
+        // each button found sets its bit
+        found |= (button < GUI_SKELETONVIEW_SNAP_WORDS) ? (1u << button) : 0u;
+    }
+    cli_check((found == 7u) && (shown_read().graph_axes == CLI_SKELETON_GRAPH_AXES) && shown_read().graph_snapping,
+              "the strip holds Left/right, Up/down and Snapping, each on");
+    const unsigned int first = shown_read().graph[2].first_key;
+    (void)EMBED_CALL(cli_skeleton_graph.keyed, CliSkeletonEditorCfg, .at = first);
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_SNAPPING + 1u);
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_SNAPPING);
+    cli_check(shown_read().graph_axes == CLI_SKELETON_GRAPH_LEFT_RIGHT, "Left/right stays on as the last axis");
+    cli_check(snap_dragged(work, frame, glyphs, plot, 90.0f, 0u) && view_holds(key, "time 0.5\nroot.rotate(deg 0)\n"),
+              "with Up/down off, a drag of a key moves it in time alone");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(undone(work, frame, glyphs, key), "one undo takes back the drag left or right");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_SNAPPING + 1u);
+    const float small = shown_read().plot[3] / (float)plot.height;
+    cli_check(snap_dragged(work, frame, glyphs, plot, 2.0f * small, 0u) &&
+                  view_holds(key, "time 0.5\nroot.rotate(deg 0)\n") && shown_read().plot_snapped &&
+                  near(shown_read().plot_snap, 0.0f),
+              "a small rise keeps the value of the key, and the white line stands at it");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(!shown_read().plot_snapped && undone(work, frame, glyphs, key),
+              "the release takes the white line away, and one undo takes back the drag");
+    cli_check(snap_dragged(work, frame, glyphs, plot, 180.0f - (2.0f * small), 0u) &&
+                  view_holds(key, "time 0.5\nroot.rotate(deg 180)\n") && near(shown_read().plot_snap, 180.0f),
+              "a key near the value of another key takes that value");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(undone(work, frame, glyphs, key), "one undo takes back the key snap");
+    cli_check(snap_dragged(work, frame, glyphs, plot, 180.0f - (2.0f * small), MOD_SHIFT | MOD_ALT) &&
+                  !near(shown_read().graph_keys[first].value, 180.0f) && !shown_read().plot_snapped,
+              "Shift and Alt together turn key snapping off for the drag");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(undone(work, frame, glyphs, key), "one undo takes back the drag with no snap");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_SNAPPING + 2u);
+    cli_check(!shown_read().graph_snapping && snap_dragged(work, frame, glyphs, plot, 2.0f * small, 0u) &&
+                  !near(shown_read().graph_keys[first].value, 0.0f),
+              "with Snapping off, a small rise moves the key");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(undone(work, frame, glyphs, key), "one undo takes back the drag with Snapping off");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_SNAPPING + 2u);
+    (void)EMBED_CALL(cli_skeleton_graph.keyed, CliSkeletonEditorCfg, .at = first + 1u);
+    (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
+}
+
 // The Graph of the bone root, whose statement holds the cursor: the overview, the bone, and the curve of rotate, with
 // its dot set. The curve is a line in the link color from 0 at frame 0 to 180 at frame 2. The key that the Dopesheet
 // selected stands selected in the Graph too. A dot hides and shows its curves, Frame fits the selected key, Auto fits
@@ -861,6 +938,7 @@ static void graph_checked(Raster *raster, Work *work, const WindowFrame *frame, 
     curve_buttons_checked(work, frame, glyphs, key, plot);
     preset_buttons_checked(work, frame, glyphs, key, plot);
     box_scale_checked(work, frame, glyphs, key, plot);
+    snap_checked(work, frame, glyphs, key, plot);
     Position cursor = {0ULL, 0ULL};
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_CURVES + 1u) == (int)WORK_CURSOR) &&
                   EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&

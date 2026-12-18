@@ -119,6 +119,12 @@ typedef struct
 #define CLI_SKELETON_GRAPH_SHOWN 64u
 #define CLI_SKELETON_GRAPH_FEW 4u
 
+// The axes of a drag of keys in the Graph, a bit for each, as the axes buttons of Spine name them. Left/right moves in
+// time, and up/down moves in value. Last, each axis
+#define CLI_SKELETON_GRAPH_LEFT_RIGHT 1u
+#define CLI_SKELETON_GRAPH_UP_DOWN 2u
+#define CLI_SKELETON_GRAPH_AXES 3u
+
 // A row of the Graph: its kind, one of REDDO2D_DOPESHEET_*, where a row of a timeline is one curve. Then 1 where its
 // dot is on, else 0. Then the line of the statement of its record, or of the first key of its curve, from 1.
 //
@@ -197,7 +203,11 @@ typedef struct
 //
 // The box of the plot comes next. It holds the frame at its left and the value at its foot, then the frames across it
 // and the values up it. Then comes whether Auto fits the plot to the curves at each read. Last come whether a box of
-// the plot holds, and its corners: the frame and the value of the press, then those of the pointer
+// the plot holds, and its corners: the frame and the value of the press, then those of the pointer.
+//
+// The axes and the snapping of a drag of keys come last. `graph_axes` has a bit for each axis that a drag moves,
+// CLI_SKELETON_GRAPH_LEFT_RIGHT and CLI_SKELETON_GRAPH_UP_DOWN. Then comes whether Snapping is on. Last come whether
+// the drag snapped, and the value that it snapped to, for the white line of Spine
 typedef struct
 {
     const char *key;
@@ -235,6 +245,10 @@ typedef struct
     int graph_auto;
     int plot_boxing;
     float plot_box[4];
+    unsigned int graph_axes;
+    int graph_snapping;
+    int plot_snapped;
+    float plot_snap;
 } CliSkeletonEditorShown;
 
 // The tab under the view `key` opened as a skeleton. 1, or 0 where CLI_SKELETON_EDITOR_TABS tabs are open as one
@@ -342,6 +356,8 @@ struct CliSkeletonEditorCfg
     unsigned int curve;
     unsigned int preset;
     int separates;
+    float snap;
+    int flips;
 };
 
 typedef struct
@@ -443,6 +459,11 @@ void cli_skeleton_graph_dotted(const CliSkeletonEditorCfg *args);
 void cli_skeleton_graph_framed(const CliSkeletonEditorCfg *args);
 // Auto turned on where it is off, and off where it is on. Auto fits the plot to the curves at each read
 void cli_skeleton_graph_automatic(const CliSkeletonEditorCfg *args);
+// The axis `at` of a drag of keys turned on where it is off, and off where it is on. The axis is
+// CLI_SKELETON_GRAPH_LEFT_RIGHT or CLI_SKELETON_GRAPH_UP_DOWN, as the axes buttons of Spine. One axis stays on at least
+void cli_skeleton_graph_axis_turned(const CliSkeletonEditorCfg *args);
+// Snapping turned on where it is off, and off where it is on
+void cli_skeleton_graph_snapping_turned(const CliSkeletonEditorCfg *args);
 // The plot zoomed by `rows` turns of the wheel round the frame `x` and the value `y`, both axes by the same amount. A
 // turn down zooms out
 void cli_skeleton_graph_zoomed(const CliSkeletonEditorCfg *args);
@@ -460,8 +481,8 @@ int cli_skeleton_graph_stretched(const CliSkeletonEditorCfg *args);
 // A press on the key `at` of the Graph. It selects the key and shows its frame, as a press in the Dopesheet does. With
 // `adds` the key joins the selection, or leaves it. The answer is the line of its statement from 1, 0 for no key
 unsigned long long cli_skeleton_graph_keyed(const CliSkeletonEditorCfg *args);
-// A drag of the selected keys begun at the frame `x` and the value `y` of the plot. Each curve on show of a selected
-// key goes into the drag. 1, or 0 where it takes none
+// A drag of the selected keys begun at the frame `x` and the value `y` of the plot, on the key `at` of the Graph. Each
+// curve on show of a selected key goes into the drag, and the key `at` takes its snaps. 1, or 0 where it takes none
 int cli_skeleton_graph_grabbed(const CliSkeletonEditorCfg *args);
 // A drag of the handle `handle` of the bezier of the key `at` of the Graph, begun at the frame `x` and the value `y`.
 // The handle 0 goes out of the key, and the handle 1 goes into the next key. A key outside the selection becomes the
@@ -495,6 +516,8 @@ typedef struct
     void (*dotted)(const CliSkeletonEditorCfg *args);
     void (*framed)(const CliSkeletonEditorCfg *args);
     void (*automatic)(const CliSkeletonEditorCfg *args);
+    void (*axis_turned)(const CliSkeletonEditorCfg *args);
+    void (*snapping_turned)(const CliSkeletonEditorCfg *args);
     void (*zoomed)(const CliSkeletonEditorCfg *args);
     void (*scrolled)(const CliSkeletonEditorCfg *args);
     void (*held)(const CliSkeletonEditorCfg *args);
@@ -509,13 +532,15 @@ typedef struct
     int (*curved)(const CliSkeletonEditorCfg *args);
     int (*shaped)(const CliSkeletonEditorCfg *args);
 } CliSkeletonGraphNs;
-EMBED_TABLE_LAYOUT(CliSkeletonGraphNs, tabbed, dotted, framed, automatic, zoomed, scrolled, held, panned, stretched,
-                   keyed, grabbed, boxed, moved, handled, edged, curved, shaped);
+EMBED_TABLE_LAYOUT(CliSkeletonGraphNs, tabbed, dotted, framed, automatic, axis_turned, snapping_turned, zoomed,
+                   scrolled, held, panned, stretched, keyed, grabbed, boxed, moved, handled, edged, curved, shaped);
 EMBED_TABLE_STORAGE CliSkeletonGraphNs cli_skeleton_graph EMBED_UNUSED = {
     .tabbed = cli_skeleton_graph_tabbed,
     .dotted = cli_skeleton_graph_dotted,
     .framed = cli_skeleton_graph_framed,
     .automatic = cli_skeleton_graph_automatic,
+    .axis_turned = cli_skeleton_graph_axis_turned,
+    .snapping_turned = cli_skeleton_graph_snapping_turned,
     .zoomed = cli_skeleton_graph_zoomed,
     .scrolled = cli_skeleton_graph_scrolled,
     .held = cli_skeleton_graph_held,

@@ -149,6 +149,21 @@ void cli_skeleton_graph_automatic(const CliSkeletonEditorCfg *args)
     }
 }
 
+void cli_skeleton_graph_axis_turned(const CliSkeletonEditorCfg *args)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    // the bit of the axis, 0 for no such axis
+    const unsigned int axis = (args->at < 2u) ? (1u << args->at) : 0u;
+    const unsigned int off = editor->graph_axes_off ^ axis;
+    editor->graph_axes_off = (off == CLI_SKELETON_GRAPH_AXES) ? editor->graph_axes_off : off;
+}
+
+void cli_skeleton_graph_snapping_turned(const CliSkeletonEditorCfg *args)
+{
+    (void)args;
+    g_skeleton_editor.graph_snap_off = !g_skeleton_editor.graph_snap_off;
+}
+
 void cli_skeleton_graph_zoomed(const CliSkeletonEditorCfg *args)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;

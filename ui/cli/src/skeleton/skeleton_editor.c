@@ -22,9 +22,8 @@ static unsigned int skeleton_tab_at(const char *key)
     unsigned int found = CLI_SKELETON_EDITOR_TABS;
     for (unsigned int at = 0u; at < s_tab_count; at += 1u)
     {
-        found = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_tabs[at], .other = key, .cap = NAME_MAX_LEN)
-                    ? at
-                    : found;
+        found =
+            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_tabs[at], .other = key, .cap = NAME_MAX_LEN) ? at : found;
     }
     return found;
 }
@@ -54,8 +53,7 @@ void cli_skeleton_editor_closed(const CliSkeletonEditorCfg *args)
     // the last key takes the place of the closed one, and the order of the tabs means nothing
     s_tab_count -= 1u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_tabs[at], .src = s_tabs[s_tab_count], .bytes = NAME_MAX_LEN);
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = g_skeleton_editor.key, .other = args->key,
-                   .cap = NAME_MAX_LEN))
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = g_skeleton_editor.key, .other = args->key, .cap = NAME_MAX_LEN))
     {
         cli_skeleton_editor_released(args);
         skeleton_editor_changes_cleared();
@@ -210,7 +208,11 @@ void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args)
         .plot = {editor->plot[0], editor->plot[1], editor->plot[2], editor->plot[3]},
         .graph_auto = editor->graph_auto,
         .plot_boxing = editor->plot_boxing,
-        .plot_box = {editor->plot_box[0], editor->plot_box[1], editor->plot_box[2], editor->plot_box[3]}};
+        .plot_box = {editor->plot_box[0], editor->plot_box[1], editor->plot_box[2], editor->plot_box[3]},
+        .graph_axes = CLI_SKELETON_GRAPH_AXES & ~editor->graph_axes_off,
+        .graph_snapping = !editor->graph_snap_off,
+        .plot_snapped = editor->plot_snapped,
+        .plot_snap = editor->plot_snap};
 }
 
 void cli_skeleton_editor_picked(const CliSkeletonEditorCfg *args)
