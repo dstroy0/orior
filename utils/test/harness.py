@@ -579,7 +579,7 @@ def script_command(name, e, tessera, root=ROOT, script_build=SCRIPT_BUILD, place
     env["COMPILE_CACHE_DIR"] = os.path.join(ROOT, "build", "compile_cache").replace("\\", "/")
     # a suite compiles what the cache lacks as many at a time as the processors it reserves
     env["COMPILE_CACHE_JOBS"] = str(e.get("processors", PROCESSORS))
-    # The temporary files of the suite go to its own folder under build/, and never to the temporary folder of the
+    # The temporary files of the suite go to its own folder under build/. They never go to the temporary folder of the
     # system. nvcc and cl write their intermediate files there. A suite that stops early leaves them, and the next run
     # of the suite removes them before it starts.
     temporary = os.path.join(out, "tmp")
