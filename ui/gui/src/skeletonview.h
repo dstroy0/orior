@@ -3,7 +3,7 @@
 // skeletonview.h: a .skeleton as its editor over the text, the work host's view of the CLI's skeleton editor
 // (skeleton/skeleton_editor.h). Its layout and its words are those of Spine.
 //
-// The viewport fills the view on the well's ground. The frame of the setup pose stands in its middle, at the largest
+// The viewport fills the view on the well's ground. The frame on show stands in its middle, at the largest
 // whole zoom that fits, GUI_SKELETONVIEW_ZOOM at most. Each bone lies over the frame as a line from its origin to its
 // tip, in the link color. The bone whose statement holds the cursor of the text is in the signal color. A text that
 // the read refuses shows its refusal in place of the frame.
@@ -15,17 +15,24 @@
 // second text color, and the row whose statement holds the cursor of the text stands on the hover's ground. The wheel
 // scrolls the rows of the tree.
 //
+// The mode switch, Setup and Animate, stands at the top left of the viewport, and its mode stands on the hover's
+// ground. In animate mode the viewport shows the active animation at the frame on show. The Dopesheet stands at the
+// foot, under the toolbar: the controls of the playback, then the frame on show and the name of the animation. A
+// control that plays, and the loop where it is on, stand on the hover's ground.
+//
 // A press on a word picks it. A press on a bone or on a row of the tree selects it: the cursor of the text goes to its
-// statement. A drag of the bone moves it by the tool in the axes, and its statement takes the new values. The keys
-// that edit a text do nothing over the view, and Escape stays over it. Each other key passes on, and thus undo takes
-// back a drag. Open As Text gives the text back (skeletonview.c)
+// statement. A press on the row of an animation also makes it the active animation, in animate mode. In setup mode, a
+// drag of the bone moves it by the tool in the axes, and its statement takes the new values.
+//
+// The keys that edit a text do nothing over the view, and Escape stays over it. Each other key passes on, and thus
+// undo takes back a drag. Open As Text gives the text back (skeletonview.c, skeletonview_draw.c)
 #ifndef GUI_WINDOW_SKELETONVIEW_H
 #define GUI_WINDOW_SKELETONVIEW_H
 #include "../../../includes/window/work.h"
 
 // The sizes in unscaled pixels: the toolbar's height, the padding, and the gap between two words. Then the reach of a
-// press round a bone, and the largest zoom of the frame. Then the text size of the toolbar and the tree. Last, the
-// width of the tree, the height of its row, and the step of one depth
+// press round a bone, and the largest zoom of the frame. Then the text size of the toolbar and the tree. Then the
+// width of the tree, the height of its row, and the step of one depth. Last, the side of an icon of the playback
 #define GUI_SKELETONVIEW_BAR 32
 #define GUI_SKELETONVIEW_PAD 8
 #define GUI_SKELETONVIEW_GAP 6
@@ -35,17 +42,28 @@
 #define GUI_SKELETONVIEW_TREE 240
 #define GUI_SKELETONVIEW_ROW 22
 #define GUI_SKELETONVIEW_INDENT 14
+#define GUI_SKELETONVIEW_ICON 16u
 
-// the words of the toolbar: the tools, then the axes
+// the words of the toolbar: the tools, then the axes. Then the words of the mode switch, and the controls of the
+// playback
 #define GUI_SKELETONVIEW_TOOLS 4u
 #define GUI_SKELETONVIEW_WORDS 7u
+#define GUI_SKELETONVIEW_MODES 2u
+#define GUI_SKELETONVIEW_CONTROLS 7u
 
 // What a press is on: from GUI_SKELETONVIEW_WORD on, the word whose index is the number less GUI_SKELETONVIEW_WORD.
-// Then the viewport. Last, from GUI_SKELETONVIEW_ROWS on, the row of the tree whose index is the number less
+// From GUI_SKELETONVIEW_MODE on, the word of the mode switch, and then the viewport. From GUI_SKELETONVIEW_CONTROL on,
+// the control of the playback. Last, from GUI_SKELETONVIEW_ROWS on, the row of the tree whose index is the number less
 // GUI_SKELETONVIEW_ROWS
 #define GUI_SKELETONVIEW_WORD 1u
+#define GUI_SKELETONVIEW_MODE 8u
 #define GUI_SKELETONVIEW_VIEWPORT 16u
+#define GUI_SKELETONVIEW_CONTROL 17u
 #define GUI_SKELETONVIEW_ROWS 32u
+_Static_assert((GUI_SKELETONVIEW_WORD + GUI_SKELETONVIEW_WORDS <= GUI_SKELETONVIEW_MODE) &&
+                   (GUI_SKELETONVIEW_MODE + GUI_SKELETONVIEW_MODES <= GUI_SKELETONVIEW_VIEWPORT) &&
+                   (GUI_SKELETONVIEW_CONTROL + GUI_SKELETONVIEW_CONTROLS <= GUI_SKELETONVIEW_ROWS),
+               "the numbers of each part of the view stand apart");
 
 // the skeleton editor's table of the work host
 extern const GuiWorkTable gui_skeletonview_table;

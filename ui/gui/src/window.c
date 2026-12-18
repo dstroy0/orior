@@ -1913,7 +1913,7 @@ static unsigned int s_timeout_source = GUI_WINDOW_WAKES;
 const char *const g_gui_window_wake_names[GUI_WINDOW_WAKES] = {
     "autohide", "scroll", "slide",    "ground",  "preferences", "dialog",   "wordmark", "caret", "sides",
     "busy",     "panels", "terminal", "notices", "menus",       "runs",     "search",   "git",   "preview",
-    "comms",    "debug",  "profile",  "tip",     "bead",        "overseer", "glide",    "quick", "grid",
+    "comms",    "debug",  "profile",  "tip",     "bead",        "overseer", "glide",    "quick", "grid", "skeleton",
 };
 
 unsigned int gui_window_timeout_source(void)
@@ -2001,6 +2001,8 @@ static unsigned long long window_timeout_ms_called(const GuiWindowInputCfg *args
         EMBED_CALL(cli_quick.deadline_ms, CliQuickCfg, .at = 0u),
         // the Database tool's grid reads the rows the view reaches
         EMBED_CALL(cli_db_grid_step.deadline_ms, CliDbGridStepCfg, .now_ms = now_ms),
+        // the next frame of the play of the skeleton editor on show
+        window_skeleton_due_ms(),
     };
     _Static_assert((sizeof(deadlines) / sizeof(deadlines[0])) == GUI_WINDOW_WAKES,
                    "each deadline of the window needs its name in g_gui_window_wake_names");

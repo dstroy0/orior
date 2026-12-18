@@ -16,7 +16,12 @@
 //
 // The tree shows the bones as a hierarchy, with their slots and attachments, then the skins, the constraints, the
 // events and the animations (reddo2d/tree.h). Each new sheet reads the text of the view again for the tree. A text
-// that does not read keeps the tree of the last text that did (skeleton_editor_tree.c)
+// that does not read keeps the tree of the last text that did (skeleton_editor_tree.c).
+//
+// The mode is Setup or Animate, as Spine's switch names them. Animate mode shows the active animation at the frame on
+// show, with its bones. A pick of an animation in the tree makes it the active animation and goes to animate mode. The
+// controls of the playback move the frame on show, or play the animation forward or backward. A new sheet finds the
+// active animation again by its name (skeleton_editor_play.c)
 #ifndef CLI_SKELETON_EDITOR_H
 #define CLI_SKELETON_EDITOR_H
 #include "../../../../includes/reddo2d/tree.h"
@@ -34,6 +39,22 @@ typedef struct CliSkeletonEditorCfg CliSkeletonEditorCfg;
      REDDO2D_EVENTS + REDDO2D_ANIMATIONS)
 #define CLI_SKELETON_EDITOR_TREE_DEEPEST 16u
 
+// the modes of the editor
+#define CLI_SKELETON_EDITOR_SETUP 0u
+#define CLI_SKELETON_EDITOR_ANIMATE 1u
+
+// The controls of the playback, in the order of Spine's Dopesheet. They go to the first frame and to the frame before.
+// Then they play backward and play forward, and go to the next frame and to the last frame. Last come the loop and the
+// count
+#define CLI_SKELETON_EDITOR_FIRST 0u
+#define CLI_SKELETON_EDITOR_PREVIOUS 1u
+#define CLI_SKELETON_EDITOR_REVERSE 2u
+#define CLI_SKELETON_EDITOR_PLAY 3u
+#define CLI_SKELETON_EDITOR_NEXT 4u
+#define CLI_SKELETON_EDITOR_LAST 5u
+#define CLI_SKELETON_EDITOR_LOOP 6u
+#define CLI_SKELETON_EDITOR_CONTROLS 7u
+
 // A row of the tree: its kind, one of REDDO2D_TREE_*, its depth from 0, and the line of its statement from 1. A group
 // with no records has the line 0. Last comes the name that the row shows
 typedef struct
@@ -44,9 +65,13 @@ typedef struct
     char name[REDDO2D_CHAIN_BYTES];
 } CliSkeletonTreeRow;
 
-// What the editor shows: the key of the view on show, the head of the sheet, the frame of the setup pose, and its
-// bones. Then the tool and the axes of the main toolbar. Last, the rows of the tree and their count. The head has puts
-// of 0 before the first bake of the text
+// What the editor shows: the key of the view on show, the head of the sheet, the frame on show, and its bones. Then the
+// tool and the axes of the main toolbar, and the rows of the tree and their count. The head has puts of 0 before the
+// first bake of the text.
+//
+// Then come the mode and the active animation, with no frames where none is active. Last come the frame on show from
+// the first frame of the animation, the way of the play, and whether the play loops. The way is 1 forward, -1
+// backward, and 0 for none
 typedef struct
 {
     const char *key;
@@ -57,6 +82,11 @@ typedef struct
     unsigned int axes;
     const CliSkeletonTreeRow *tree;
     unsigned int rows;
+    unsigned int mode;
+    const CliSheetSpan *span;
+    unsigned int at;
+    int playing;
+    int loop;
 } CliSkeletonEditorShown;
 
 // The tab under the view `key` opened as a skeleton. 1, or 0 where CLI_SKELETON_EDITOR_TABS tabs are open as one
@@ -68,8 +98,20 @@ int cli_skeleton_editor_is_open(const CliSkeletonEditorCfg *args);
 // The editor set to the view `key` of the file at `path` from the top of the tree `root`. A new file forgets the head
 // and the drag of the last one
 void cli_skeleton_editor_shown(const CliSkeletonEditorCfg *args);
-// The step: a new sheet of the file reads its head, the frame of its setup pose and its bones. 1 where they changed
+// The step at the time `now_ms`. A new sheet of the file reads its head, the frame on show and its bones. A play that
+// is due moves the frame on show. 1 where what the editor shows changed
 int cli_skeleton_editor_step(const CliSkeletonEditorCfg *args);
+// the time of the next frame of the play, 0 where no animation plays
+unsigned long long cli_skeleton_editor_deadline_ms(const CliSkeletonEditorCfg *args);
+// The mode `mode` set. Animate mode with no active animation makes the first animation active. Setup mode ends the
+// play
+void cli_skeleton_editor_moded(const CliSkeletonEditorCfg *args);
+// The animation of the row `at` of the tree made active at its first frame, in animate mode. 1, or 0 where the row is
+// not an animation of the sheet
+int cli_skeleton_editor_animated(const CliSkeletonEditorCfg *args);
+// The control `control` of the playback used at the time `now_ms`. 1, or 0 where no animation is active in animate
+// mode
+int cli_skeleton_editor_played(const CliSkeletonEditorCfg *args);
 // what the viewport shows, into `shown_out`
 void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args);
 // the tool `tool` and the axes `axes` picked
@@ -78,8 +120,8 @@ void cli_skeleton_editor_picked(const CliSkeletonEditorCfg *args);
 // the place
 unsigned long long cli_skeleton_editor_press(const CliSkeletonEditorCfg *args);
 // The drag of the bone whose statement is at `line`, from 0, begun at the place `x`, `y`. The drag reads the text of
-// the view, and poses its setup as the bake does. 1, or 0 where the text does not read or no bone has its statement
-// at `line`
+// the view, and poses its setup as the bake does. 1, or 0 in animate mode, where the text does not read, or where no
+// bone has its statement at `line`
 int cli_skeleton_editor_grabbed(const CliSkeletonEditorCfg *args);
 // The bone of the drag moved to the place `x`, `y`, with `grip` units the reach of a press. Its statement takes its
 // new values as one replace. The first replace of a drag begins a step of undo, and each later one joins it. 1 where
@@ -103,6 +145,10 @@ struct CliSkeletonEditorCfg
     unsigned int tool;
     unsigned int axes;
     CliSkeletonEditorShown *shown_out;
+    unsigned long long now_ms;
+    unsigned int mode;
+    unsigned int at;
+    unsigned int control;
 };
 
 typedef struct
@@ -112,6 +158,10 @@ typedef struct
     int (*is_open)(const CliSkeletonEditorCfg *args);
     void (*shown)(const CliSkeletonEditorCfg *args);
     int (*step)(const CliSkeletonEditorCfg *args);
+    unsigned long long (*deadline_ms)(const CliSkeletonEditorCfg *args);
+    void (*moded)(const CliSkeletonEditorCfg *args);
+    int (*animated)(const CliSkeletonEditorCfg *args);
+    int (*played)(const CliSkeletonEditorCfg *args);
     void (*view)(const CliSkeletonEditorCfg *args);
     void (*picked)(const CliSkeletonEditorCfg *args);
     unsigned long long (*press)(const CliSkeletonEditorCfg *args);
@@ -120,14 +170,18 @@ typedef struct
     void (*released)(const CliSkeletonEditorCfg *args);
     int (*row)(const CliPreviewImageCfg *args);
 } CliSkeletonEditorNs;
-EMBED_TABLE_LAYOUT(CliSkeletonEditorNs, opened, closed, is_open, shown, step, view, picked, press, grabbed, dragged,
-                   released, row);
+EMBED_TABLE_LAYOUT(CliSkeletonEditorNs, opened, closed, is_open, shown, step, deadline_ms, moded, animated, played,
+                   view, picked, press, grabbed, dragged, released, row);
 EMBED_TABLE_STORAGE CliSkeletonEditorNs cli_skeleton_editor EMBED_UNUSED = {
     .opened = cli_skeleton_editor_opened,
     .closed = cli_skeleton_editor_closed,
     .is_open = cli_skeleton_editor_is_open,
     .shown = cli_skeleton_editor_shown,
     .step = cli_skeleton_editor_step,
+    .deadline_ms = cli_skeleton_editor_deadline_ms,
+    .moded = cli_skeleton_editor_moded,
+    .animated = cli_skeleton_editor_animated,
+    .played = cli_skeleton_editor_played,
     .view = cli_skeleton_editor_view,
     .picked = cli_skeleton_editor_picked,
     .press = cli_skeleton_editor_press,

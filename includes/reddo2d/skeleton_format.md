@@ -316,6 +316,19 @@ the viewport. The wheel scrolls the rows.
 
 The tree reads the text again at each new bake. A text that does not read keeps the tree of the last text that did.
 
+The mode switch of Spine stands at the top left of the viewport: Setup and Animate. Animate mode shows the active
+animation at the frame on show, from the frames of the bake. A press on the row of an animation in the tree makes it
+the active animation, and goes to animate mode. Animate with no active animation makes the first animation active.
+Setup goes back to the setup pose.
+
+In animate mode the Dopesheet stands at the foot, under the main toolbar. Its controls of the playback are those of
+Spine. They go to the first frame and to the frame before. They play backward and forward, and go to the next frame
+and to the last frame. The loop comes last. Then come the frame on show, from 0, and the name of the animation.
+
+A play shows each frame for the time of its region (`duration`). At an end it goes round where the loop is on, and
+stops where it is off. A press on a control that plays ends the play. A new bake finds the active animation again by
+its name. A drag of a bone in animate mode writes nothing.
+
 A drag of a bone in the setup pose moves it by the tool (`edit.h`). Rotate and Shear follow the turn of the pointer
 round the origin of the bone. Translate follows the move of the pointer, and Scale follows the stretch of the pointer
 along the axes. The statement of the bone takes the new values. A key that it gives keeps its place, and a key that it

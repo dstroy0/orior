@@ -1,0 +1,252 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// skeletonview_draw.c: the draw of the skeleton editor. The viewport comes first, then the mode switch over it, then
+// the toolbar, the Dopesheet and the tree. The draw reads the cursor of the text once, and lights the bone and the row
+// of its statement
+#include "skeletonview_internal.h"
+
+#include "../../../includes/arith/arith.h"
+#include "../../../includes/window/icons.h"
+#include "../../cli/src/editor/view.h"
+#include "preview.h"
+
+// a word on the hover's ground where it is `lit`, and in the text color. Else in the second text color on no ground
+EMBED_INLINE void skeletonview_word_draw(const SkeletonviewCtx *args)
+{
+    const GuiWorkCfg *const work = args->work;
+    const GuiPalette *const palette = work->palette;
+    const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_PAD);
+    if (args->lit != 0ULL)
+    {
+        EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = args->rect, .color = palette->hover);
+    }
+    EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = args->rect, .x = args->rect.x + pad,
+               .text = args->text, .length = EMBED_CALL(skeletonview_word_length, SkeletonviewCtx, .text = args->text),
+               .color = (args->lit != 0ULL) ? palette->text : palette->text_2);
+}
+
+// The toolbar drawn: its ground and the line over it, then each word. The picked tool and axes stand on the hover's
+// ground
+EMBED_INLINE void skeletonview_bar_draw(const SkeletonviewCtx *args)
+{
+    const GuiWorkCfg *const work = args->work;
+    const GuiPalette *const palette = work->palette;
+    const SkeletonviewLaid *const laid = args->laid;
+    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = laid->bar, .color = palette->surface);
+    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
+               .rect = (GuiRect){laid->bar.x, laid->bar.y, laid->bar.width, 1}, .color = palette->line);
+    for (unsigned int at = 0u; at < GUI_SKELETONVIEW_WORDS; at += 1u)
+    {
+        const int picked = (at == args->shown->tool) || (at == GUI_SKELETONVIEW_TOOLS + args->shown->axes);
+        // a pick is 1 or 0
+        EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->words[at],
+                   .text = gui_skeletonview_words[at], .lit = (unsigned long long)picked);
+    }
+}
+
+// the mode switch drawn at the top left of the viewport, each word on the surface and the mode on the hover's ground
+EMBED_INLINE void skeletonview_modes_draw(const SkeletonviewCtx *args)
+{
+    const GuiWorkCfg *const work = args->work;
+    for (unsigned int at = 0u; at < GUI_SKELETONVIEW_MODES; at += 1u)
+    {
+        EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = args->laid->modes[at],
+                   .color = work->palette->surface);
+        // a pick is 1 or 0
+        EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = args->laid->modes[at],
+                   .text = gui_skeletonview_modes[at], .lit = (unsigned long long)(at == args->shown->mode));
+    }
+}
+
+// the place `place` of the pose in the pixels of the viewport, `start` the edge of the box
+EMBED_INLINE int skeletonview_placed(const SkeletonviewCtx *args)
+{
+    // a place near the frame at its zoom is a few thousand pixels, far inside an int
+    return args->start + (int)arith_round_f32(args->place * args->laid->units);
+}
+
+// The viewport drawn: its ground, then the frame on show in its box, then each bone over it. The bone whose statement
+// holds the cursor of the text is lit. A refusal shows in place of the frame
+EMBED_INLINE void skeletonview_viewport_draw(const SkeletonviewCtx *args)
+{
+    const GuiWorkCfg *const work = args->work;
+    const GuiPalette *const palette = work->palette;
+    const SkeletonviewLaid *const laid = args->laid;
+    const CliSkeletonEditorShown *const shown = args->shown;
+    const CliSheetHead *const head = shown->head;
+    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = laid->viewport, .color = palette->well);
+    if (head->refusal_length != 0u)
+    {
+        const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_PAD);
+        const int line = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_BAR);
+        const int top = laid->modes[0].y + laid->modes[0].height + pad;
+        EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work,
+                   .rect = (GuiRect){laid->viewport.x, top, laid->viewport.width, line}, .x = laid->viewport.x + pad,
+                   .text = head->refusal, .length = head->refusal_length, .color = palette->signal);
+        return;
+    }
+    if (EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = laid->box))
+    {
+        return;
+    }
+    const CliSheetFrame *const frame = shown->frame;
+    // the offsets and the sizes of a frame are a few thousand pixels, far inside a float
+    const float top = (float)head->height - (float)frame->offset_y - (float)frame->height;
+    const GuiRect place = {
+        EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = (float)frame->offset_x,
+                   .start = laid->box.x),
+        EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = top, .start = laid->box.y),
+        EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = (float)frame->width, .start = 0),
+        EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = (float)frame->height, .start = 0)};
+    EMBED_CALL(gui_preview_image.draw, GuiPreviewImageCfg, .raster = work->raster, .place = place,
+               .clip = laid->viewport,
+               .source = (CliPreviewImage){frame->page, frame->x, frame->y, frame->width, frame->height},
+               .row = cli_skeleton_editor_row);
+    for (unsigned int at = 0u; at < head->bones; at += 1u)
+    {
+        const Reddo2dBakeBone *const bone = &shown->bones[at];
+        // the line of the cursor is the line of a statement, from 1, and 0 for none
+        const int lit = (unsigned long long)head->bone_lines[at] == args->lit;
+        EMBED_CALL(
+            gui_raster_color_x_0.line, GuiRasterColorX0Cfg, .raster = work->raster,
+            .x0 =
+                EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = bone->x0, .start = laid->box.x),
+            .y0 =
+                EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = bone->y0, .start = laid->box.y),
+            .x1 =
+                EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = bone->x1, .start = laid->box.x),
+            .y1 =
+                EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = bone->y1, .start = laid->box.y),
+            .color = lit ? palette->signal : palette->link, .clip = laid->viewport);
+    }
+}
+
+// The icon `text` drawn in the middle of the control `rect`, on the hover's ground where it is `lit`
+EMBED_INLINE void skeletonview_control_draw(const SkeletonviewCtx *args)
+{
+    const GuiWorkCfg *const work = args->work;
+    const GuiPalette *const palette = work->palette;
+    if (args->lit != 0ULL)
+    {
+        EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = args->rect, .color = palette->hover);
+    }
+    // an icon's side is far inside an int and stays positive at any scale
+    const unsigned int icon = (unsigned int)EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work,
+                                                       .pixels = (int)GUI_SKELETONVIEW_ICON);
+    const GuiMask *const mask_bits =
+        (work->icons != NULL) ? EMBED_CALL(gui_icons.icon, GuiIconsCfg, .icons = work->icons, .name = args->text,
+                                           .size = icon, .stroke = GUI_ICON_STROKE * (float)icon / GUI_ICON_UNITS)
+                              : NULL;
+    if (mask_bits != NULL)
+    {
+        // the icon's side is far inside what an int represents
+        EMBED_CALL(gui_raster_xy_color.mask_bits, GuiRasterXYColorCfg, .raster = work->raster, .mask_bits = mask_bits,
+                   .x = args->rect.x + ((args->rect.width - (int)icon) / 2),
+                   .y = args->rect.y + ((args->rect.height - (int)icon) / 2),
+                   .color = (args->lit != 0ULL) ? palette->text : palette->text_2, .clip = work->rect);
+    }
+}
+
+// The Dopesheet drawn in animate mode: its ground and the line over it, then each control of the playback. A control
+// that plays, and the loop where it is on, stand on the hover's ground. Then come the frame on show and the name of the
+// active animation
+EMBED_INLINE void skeletonview_sheet_draw(const SkeletonviewCtx *args)
+{
+    const GuiWorkCfg *const work = args->work;
+    const GuiPalette *const palette = work->palette;
+    const SkeletonviewLaid *const laid = args->laid;
+    const CliSkeletonEditorShown *const shown = args->shown;
+    if (EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = laid->sheet))
+    {
+        return;
+    }
+    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = laid->sheet, .color = palette->surface);
+    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
+               .rect = (GuiRect){laid->sheet.x, laid->sheet.y, laid->sheet.width, 1}, .color = palette->line);
+    const int lit[GUI_SKELETONVIEW_CONTROLS] = {0, 0, shown->playing < 0, shown->playing > 0, 0, 0, shown->loop};
+    for (unsigned int at = 0u; at < GUI_SKELETONVIEW_CONTROLS; at += 1u)
+    {
+        // a lit control is 1 or 0
+        EMBED_CALL(skeletonview_control_draw, SkeletonviewCtx, .work = work, .rect = laid->controls[at],
+                   .text = gui_skeletonview_icons[at], .lit = (unsigned long long)(lit[at] != 0));
+    }
+    if (shown->span->frames == 0u)
+    {
+        return;
+    }
+    const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_PAD);
+    const GuiRect last = laid->controls[GUI_SKELETONVIEW_CONTROLS - 1u];
+    char number[24];
+    VerbaLinea line = {number, sizeof(number), 0u, NULL, NULL, 0u};
+    mmgr_line_decimal(&line, shown->at, 1u);
+    const int x = last.x + last.width + (2 * pad);
+    EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = laid->sheet, .x = x, .text = number,
+               .length = line.at, .color = palette->text);
+    const unsigned int size = EMBED_CALL(skeletonview_size, SkeletonviewCtx, .work = work);
+    const float wide = EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = work->glyphs,
+                                  .face = GUI_FACE_HEAD, .size = size, .text = number, .length = line.at);
+    // a number's width is a few dozen pixels, far inside an int
+    EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = laid->sheet,
+               .x = x + (int)arith_ceil_f32(wide) + (2 * pad), .text = shown->span->name,
+               .length = cellul.len(&(CatenaFinitaCfg){.src = shown->span->name, .cap = REDDO2D_CHAIN_BYTES}),
+               .color = palette->text_2);
+}
+
+// the row `at` of the tree, from the first row on show
+EMBED_INLINE GuiRect skeletonview_row_rect(const SkeletonviewCtx *args)
+{
+    const SkeletonviewLaid *const laid = args->laid;
+    // a tree holds a few thousand rows at most, and the place of a row is far inside an int
+    const int down = ((int)args->at - (int)laid->first) * laid->row;
+    return (GuiRect){laid->tree.x, laid->tree.y + down, laid->tree.width, laid->row};
+}
+
+// The tree drawn: its ground and the line at its left, then each row on show, stepped in by its depth. A group stands
+// in the second text color. The row whose statement holds the cursor of the text stands on the hover's ground
+EMBED_INLINE void skeletonview_tree_draw(const SkeletonviewCtx *args)
+{
+    const GuiWorkCfg *const work = args->work;
+    const GuiPalette *const palette = work->palette;
+    const SkeletonviewLaid *const laid = args->laid;
+    const CliSkeletonEditorShown *const shown = args->shown;
+    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = laid->tree, .color = palette->surface);
+    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
+               .rect = (GuiRect){laid->tree.x, laid->tree.y, 1, laid->tree.height}, .color = palette->line);
+    const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_PAD);
+    const int indent =
+        EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_INDENT);
+    const int bottom = laid->tree.y + laid->tree.height;
+    GuiRect rect = EMBED_CALL(skeletonview_row_rect, SkeletonviewCtx, .laid = laid, .at = laid->first);
+    for (unsigned int at = laid->first; (at < shown->rows) && (rect.y < bottom); at += 1u)
+    {
+        const CliSkeletonTreeRow *const row = &shown->tree[at];
+        if ((row->line != 0u) && ((unsigned long long)row->line == args->lit))
+        {
+            EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = rect, .color = palette->hover);
+        }
+        // a depth is CLI_SKELETON_EDITOR_TREE_DEEPEST at most
+        EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = rect,
+                   .x = rect.x + pad + ((int)row->depth * indent), .text = row->name,
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = row->name, .cap = REDDO2D_CHAIN_BYTES}),
+                   .color = (row->kind == REDDO2D_TREE_GROUP) ? palette->text_2 : palette->text);
+        rect.y += laid->row;
+    }
+}
+
+void skeletonview_drawn(const GuiWorkCfg *args)
+{
+    CliSkeletonEditorShown shown;
+    SkeletonviewLaid laid;
+    EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
+    // the lines of a skeleton count from 1, and the line of the cursor from 0
+    CliPosition cursor = {0ULL, 0ULL};
+    const unsigned long long lit =
+        EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = shown.key, .cursor = &cursor)
+            ? (cursor.line + 1ULL)
+            : 0ULL;
+    EMBED_CALL(skeletonview_viewport_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid, .lit = lit);
+    EMBED_CALL(skeletonview_modes_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
+    EMBED_CALL(skeletonview_bar_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
+    EMBED_CALL(skeletonview_sheet_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
+    EMBED_CALL(skeletonview_tree_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid, .lit = lit);
+}

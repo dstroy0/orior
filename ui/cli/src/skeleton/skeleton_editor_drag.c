@@ -94,8 +94,12 @@ int cli_skeleton_editor_grabbed(const CliSkeletonEditorCfg *args)
 {
     SkeletonDragRead read = {args->x, args->y, args->line, 0};
     s_skeleton_drag.held = 0;
-    (void)EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = args->key, .each = drag_text_read,
-                     .context = &read);
+    // a drag moves the setup pose, and so animate mode begins none
+    if (g_skeleton_editor.mode == CLI_SKELETON_EDITOR_SETUP)
+    {
+        (void)EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = args->key, .each = drag_text_read,
+                         .context = &read);
+    }
     s_skeleton_drag.held = read.begun;
     s_skeleton_drag.line = args->line;
     s_skeleton_drag.written = 0;

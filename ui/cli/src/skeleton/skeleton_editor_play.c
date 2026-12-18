@@ -1,0 +1,178 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// skeleton_editor_play.c: the mode of the skeleton editor, its active animation, and the play of that animation. The
+// frame on show counts from the first frame of the animation. A play moves it on at the end of the time of each frame,
+// as the bake gives that time. A play that reaches an end goes round where the loop is on, and stops where it is off
+#include "skeleton_editor_internal.h"
+
+#include "cellularum_laboro/cellularum_laboro.h"
+
+// The span of the animation `at` of the sheet read into the editor. It has no frames where the store holds none
+static void play_span_read(unsigned int at)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    if ((at == REDDO2D_NONE) || !EMBED_CALL(cli_servers_sheets.span, CliServersSheetsCfg, .path = editor->path,
+                                            .puts = editor->head.puts, .at = at, .span_out = &editor->span))
+    {
+        editor->span = (CliSheetSpan){0};
+    }
+}
+
+// the time of the frame on show in milliseconds, 1 at least
+static unsigned long long play_duration(void)
+{
+    const unsigned int duration = g_skeleton_editor.frame.duration;
+    return (duration != 0u) ? (unsigned long long)duration : 1ULL;
+}
+
+// The frame on show moved one frame the way `way`, 1 forward and -1 backward. At an end it goes round to the other end
+// where the loop is on. Else it stays, and the play ends
+static void play_stepped(int way)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    const unsigned int last = editor->span.frames - 1u;
+    const int forward = way > 0;
+    const unsigned int end = forward ? last : 0u;
+    const unsigned int round = forward ? 0u : last;
+    const int at_end = editor->at == end;
+    const unsigned int next = forward ? (editor->at + 1u) : (editor->at - 1u);
+    editor->playing = (at_end && !editor->loop) ? 0 : editor->playing;
+    editor->at = at_end ? (editor->loop ? round : end) : next;
+    skeleton_editor_frame_read();
+}
+
+void skeleton_editor_span_found(void)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    // a text that the bake refuses keeps the active animation for the next text that bakes
+    if ((editor->span.frames == 0u) || (editor->head.refusal_length != 0u))
+    {
+        return;
+    }
+    char name[REDDO2D_CHAIN_BYTES];
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = name, .src = editor->span.name, .cap = REDDO2D_CHAIN_BYTES);
+    unsigned int found = REDDO2D_NONE;
+    unsigned int ordinal = 0u;
+    for (unsigned int at = 0u; at < editor->rows; at += 1u)
+    {
+        const int animation = editor->tree[at].kind == REDDO2D_TREE_ANIMATION;
+        const int named = animation && (found == REDDO2D_NONE) &&
+                          EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = editor->tree[at].name, .other = name,
+                                     .cap = REDDO2D_CHAIN_BYTES);
+        found = named ? ordinal : found;
+        // a row is an animation or not, and so it adds 1 or 0
+        ordinal += (unsigned int)animation;
+    }
+    play_span_read(found);
+    const int kept = (editor->span.frames != 0u) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = editor->span.name,
+                                                               .other = name, .cap = REDDO2D_CHAIN_BYTES);
+    editor->span = kept ? editor->span : (CliSheetSpan){0};
+    editor->playing = kept ? editor->playing : 0;
+    editor->at = (kept && (editor->at < editor->span.frames)) ? editor->at : 0u;
+}
+
+int skeleton_editor_advanced(unsigned long long now_ms)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    if ((editor->playing == 0) || (editor->span.frames == 0u) || (now_ms < editor->due_ms))
+    {
+        return 0;
+    }
+    play_stepped(editor->playing);
+    // a play that falls behind by more than a frame starts its count again from now
+    const unsigned long long next = editor->due_ms + play_duration();
+    editor->due_ms = (next > now_ms) ? next : (now_ms + play_duration());
+    return 1;
+}
+
+unsigned long long cli_skeleton_editor_deadline_ms(const CliSkeletonEditorCfg *args)
+{
+    (void)args;
+    const SkeletonEditor *const editor = &g_skeleton_editor;
+    const int plays =
+        (editor->mode == CLI_SKELETON_EDITOR_ANIMATE) && (editor->playing != 0) && (editor->span.frames != 0u);
+    return plays ? editor->due_ms : 0ULL;
+}
+
+void cli_skeleton_editor_moded(const CliSkeletonEditorCfg *args)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    const int animate = args->mode == CLI_SKELETON_EDITOR_ANIMATE;
+    editor->mode = animate ? CLI_SKELETON_EDITOR_ANIMATE : CLI_SKELETON_EDITOR_SETUP;
+    editor->playing = animate ? editor->playing : 0;
+    if (animate && (editor->span.frames == 0u))
+    {
+        play_span_read((editor->head.spans != 0u) ? 0u : REDDO2D_NONE);
+        editor->at = 0u;
+    }
+    skeleton_editor_frame_read();
+}
+
+int cli_skeleton_editor_animated(const CliSkeletonEditorCfg *args)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    if ((args->at >= editor->rows) || (editor->tree[args->at].kind != REDDO2D_TREE_ANIMATION))
+    {
+        return 0;
+    }
+    unsigned int ordinal = 0u;
+    for (unsigned int at = 0u; at < args->at; at += 1u)
+    {
+        // a row is an animation or not, and so it adds 1 or 0
+        ordinal += (unsigned int)(editor->tree[at].kind == REDDO2D_TREE_ANIMATION);
+    }
+    play_span_read(ordinal);
+    editor->mode = CLI_SKELETON_EDITOR_ANIMATE;
+    editor->at = 0u;
+    editor->playing = 0;
+    skeleton_editor_frame_read();
+    return editor->span.frames != 0u;
+}
+
+// The play started the way `way` at the time `now_ms`, or ended where it plays that way. A play with no loop that
+// starts at its end starts again from its other end
+static void play_started(int way, unsigned long long now_ms)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    if (editor->playing == way)
+    {
+        editor->playing = 0;
+        return;
+    }
+    const unsigned int last = editor->span.frames - 1u;
+    const unsigned int end = (way > 0) ? last : 0u;
+    const unsigned int start = (way > 0) ? 0u : last;
+    editor->at = ((editor->at == end) && !editor->loop) ? start : editor->at;
+    editor->playing = way;
+    skeleton_editor_frame_read();
+    editor->due_ms = now_ms + play_duration();
+}
+
+int cli_skeleton_editor_played(const CliSkeletonEditorCfg *args)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    if ((editor->mode != CLI_SKELETON_EDITOR_ANIMATE) || (editor->span.frames == 0u) ||
+        (args->control >= CLI_SKELETON_EDITOR_CONTROLS))
+    {
+        return 0;
+    }
+    const unsigned int control = args->control;
+    const int stops = (control != CLI_SKELETON_EDITOR_REVERSE) && (control != CLI_SKELETON_EDITOR_PLAY) &&
+                      (control != CLI_SKELETON_EDITOR_LOOP);
+    editor->playing = stops ? 0 : editor->playing;
+    if ((control == CLI_SKELETON_EDITOR_PREVIOUS) || (control == CLI_SKELETON_EDITOR_NEXT))
+    {
+        play_stepped((control == CLI_SKELETON_EDITOR_NEXT) ? 1 : -1);
+        return 1;
+    }
+    if ((control == CLI_SKELETON_EDITOR_REVERSE) || (control == CLI_SKELETON_EDITOR_PLAY))
+    {
+        play_started((control == CLI_SKELETON_EDITOR_PLAY) ? 1 : -1, args->now_ms);
+        return 1;
+    }
+    editor->loop = (control == CLI_SKELETON_EDITOR_LOOP) ? !editor->loop : editor->loop;
+    editor->at = (control == CLI_SKELETON_EDITOR_FIRST) ? 0u : editor->at;
+    editor->at = (control == CLI_SKELETON_EDITOR_LAST) ? (editor->span.frames - 1u) : editor->at;
+    skeleton_editor_frame_read();
+    return 1;
+}

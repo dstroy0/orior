@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // window_skeleton.c: a tab's .skeleton as its skeleton editor. The tab stays a view of the file's text, and the CLI's
 // editor keeps the key of each tab open as a skeleton. The skeleton editor shows over the editor while such a tab
-// shows. Each edit of the editor writes the text of the tab's view, and Open As Text gives the text back
+// shows. Each edit of the editor writes the text of the tab's view, and Open As Text gives the text back. While the
+// editor plays an animation, the window wakes at its next frame
 #include "../../../includes/messages/messages.h"
 #include "../../cli/src/skeleton/skeleton_editor.h"
 #include "skeletonview.h"
@@ -69,7 +70,7 @@ void window_skeleton_follow(const GuiWindowCtx *args)
         EMBED_CALL(cli_skeleton_editor.shown, CliSkeletonEditorCfg, .key = key, .root = cli_command_line_root(),
                    .path = path);
     }
-    if (EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key))
+    if (EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key, .now_ms = cli_clock_milliseconds()))
     {
         window->pending = 1;
     }
@@ -79,4 +80,12 @@ void window_skeleton_follow(const GuiWindowCtx *args)
                    .frame = &window->frame);
         window->pending = 1;
     }
+}
+
+// the next frame of the play while the skeleton editor shows, in the main window or the floated one
+unsigned long long window_skeleton_due_ms(void)
+{
+    return (g_window_work.open == &gui_skeletonview_table)
+               ? EMBED_CALL(cli_skeleton_editor.deadline_ms, CliSkeletonEditorCfg, .key = NULL)
+               : 0ULL;
 }

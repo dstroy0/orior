@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// skeleton_editor_internal.h: the state of the skeleton editor, which its three files share. The reads of the store are
+// skeleton_editor_internal.h: the state of the skeleton editor, which its four files share. The reads of the store are
 // in skeleton_editor.c, the drag is in skeleton_editor_drag.c, and the read of the text and the tree are in
-// skeleton_editor_tree.c
+// skeleton_editor_tree.c. The mode and the play are in skeleton_editor_play.c
 #ifndef CLI_SKELETON_EDITOR_INTERNAL_H
 #define CLI_SKELETON_EDITOR_INTERNAL_H
 #include "skeleton_editor.h"
@@ -11,8 +11,11 @@
 // in the store of the servers. It holds the head of the sheet that it last read, with puts of 0 where it read none.
 // Then it holds the count of every put at that read.
 //
-// Then come the frame of the setup pose and its bones, and the tool and the axes that the main toolbar picks. Last come
-// the rows of the tree and their count
+// Then come the frame on show and its bones, and the tool and the axes that the main toolbar picks. Then come the rows
+// of the tree and their count.
+//
+// Last come the mode, the active animation, the frame on show from its first frame, the way of the play, and the loop.
+// The time of the next frame of the play ends the record
 typedef struct
 {
     char key[CLI_NAME_MAX_LEN];
@@ -25,6 +28,12 @@ typedef struct
     unsigned int axes;
     CliSkeletonTreeRow tree[CLI_SKELETON_EDITOR_TREE_ROWS];
     unsigned int rows;
+    unsigned int mode;
+    CliSheetSpan span;
+    unsigned int at;
+    int playing;
+    int loop;
+    unsigned long long due_ms;
 } SkeletonEditor;
 
 extern SkeletonEditor g_skeleton_editor;
@@ -43,5 +52,14 @@ typedef struct
 int skeleton_editor_read(const SkeletonEditorRead *args);
 // the rows of the tree read again from the text of the view on show (skeleton_editor_tree.c)
 void skeleton_editor_tree_read(void);
+// The frame on show and its bones read from the store. In animate mode it is the frame of the active animation, and
+// else the frame of the setup pose. None where the sheet has no such frame (skeleton_editor.c)
+void skeleton_editor_frame_read(void);
+// The active animation found again by its name in a new sheet, at the same frame where it has one. None where the
+// sheet has no animation of the name (skeleton_editor_play.c)
+void skeleton_editor_span_found(void);
+// The play moved on by the frames that are due at the time `now_ms`. 1 where the frame on show changed
+// (skeleton_editor_play.c)
+int skeleton_editor_advanced(unsigned long long now_ms);
 
 #endif

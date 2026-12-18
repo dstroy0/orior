@@ -15,7 +15,10 @@
 //
 // A press beside the bone puts the cursor on its statement. A drag of the bone with Translate writes its place into
 // its statement, and one undo takes back the drag. A press far from the bone takes nothing. The keys that edit a text
-// do nothing, and each other key passes on. A text that the read refuses shows its refusal
+// do nothing, and each other key passes on.
+//
+// Animate shows the animation of the square at its frames, and the controls of the playback move the frame on show or
+// play it. In animate mode a drag writes nothing. A text that the read refuses shows its refusal
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/command_line/command_line.h"
 #include "../../../../../ui/cli/src/editor/view.h"
@@ -25,8 +28,9 @@
 
 static char s_root[CLI_PATH_MAX_LEN];
 
-// a square of eight units on a frame of sixteen, with a bone of four units from its middle. Its statement is the line
-// 6, from 1
+// A square of eight units on a frame of sixteen, with a bone of four units from its middle. Its statement is the line
+// 6, from 1. The animation turn turns the bone a half turn in a second. Thus its second frame turns the bone a quarter
+// turn. The statement of the animation is the line 13
 static const char s_square[] = "skeleton dot\n"
                                "x -8\n"
                                "y -8\n"
@@ -38,6 +42,12 @@ static const char s_square[] = "skeleton dot\n"
                                "attachment root.body.square region\n"
                                "rect -4 -4 8 8 color ff0000ff\n"
                                "end\n"
+                               "end\n"
+                               "animation turn\n"
+                               "time 0\n"
+                               "root.rotate(deg 0)\n"
+                               "time 1\n"
+                               "root.rotate(deg 180)\n"
                                "end\n";
 
 // a skeleton with a statement that the grammar does not hold, at the line 5
@@ -151,7 +161,7 @@ static void tree_checked(GuiRaster *raster, GuiWork *work, const GuiFrame *frame
 {
     CliSkeletonEditorShown shown;
     EMBED_CALL(cli_skeleton_editor.view, CliSkeletonEditorCfg, .shown_out = &shown);
-    cli_check((shown.rows == 8u) && (shown.tree[0].kind == REDDO2D_TREE_BONE) && (shown.tree[0].line == 6u) &&
+    cli_check((shown.rows == 9u) && (shown.tree[0].kind == REDDO2D_TREE_BONE) && (shown.tree[0].line == 6u) &&
                   cellul.eq(&(CatenaFinitaCfg){.src = shown.tree[0].name, .other = "root", .cap = 8ULL}) &&
                   (shown.tree[1].kind == REDDO2D_TREE_SLOT) && (shown.tree[1].depth == 1u) &&
                   cellul.eq(&(CatenaFinitaCfg){.src = shown.tree[1].name, .other = "body", .cap = 8ULL}) &&
@@ -183,7 +193,7 @@ static void tree_checked(GuiRaster *raster, GuiWork *work, const GuiFrame *frame
     cli_check((EMBED_CALL(gui_work.press, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
                           .index = GUI_SKELETONVIEW_ROWS + 5u) == (int)GUI_WORK_TAKEN) &&
                   (EMBED_CALL(gui_work.press, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
-                              .index = GUI_SKELETONVIEW_ROWS + 8u) == (int)GUI_WORK_TAKEN),
+                              .index = GUI_SKELETONVIEW_ROWS + 9u) == (int)GUI_WORK_TAKEN),
               "a press on a group with no records, or past the last row, takes nothing");
     (void)EMBED_CALL(gui_work.wheel, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = tree_x + 20,
                      .y = row_y, .rows = 3);
@@ -238,6 +248,119 @@ static void toolbar_checked(GuiRaster *raster, GuiWork *work, const GuiFrame *fr
                      .index = GUI_SKELETONVIEW_WORD + GUI_SKELETONVIEW_TOOLS + 2u);
     EMBED_CALL(cli_skeleton_editor.view, CliSkeletonEditorCfg, .shown_out = &shown);
     cli_check((shown.tool == 1u) && (shown.axes == 2u), "a press on World picks the axes and keeps the tool");
+}
+
+// the answer of a press on the part `index` of the view
+static int pressed(GuiWork *work, const GuiFrame *frame, GuiGlyphs *glyphs, unsigned int index)
+{
+    return EMBED_CALL(gui_work.press, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = index);
+}
+
+// what the editor shows
+static CliSkeletonEditorShown shown_read(void)
+{
+    CliSkeletonEditorShown shown;
+    EMBED_CALL(cli_skeleton_editor.view, CliSkeletonEditorCfg, .shown_out = &shown);
+    return shown;
+}
+
+// the step of the editor at the time `now_ms`, and whether what it shows changed
+static int stepped_at(const char *key, unsigned long long now_ms)
+{
+    return EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key, .now_ms = now_ms);
+}
+
+// The play of the animation: Play shows the next frame at the end of the time of each frame. With no loop it stops at
+// the last frame, and with the loop it goes round to the first. A second press on Play ends the play
+static void play_checked(GuiRaster *raster, GuiWork *work, const GuiFrame *frame, GuiGlyphs *glyphs,
+                         const GuiPalette *palette, const char *key)
+{
+    const GuiRect rect = frame->editor;
+    const int side = GUI_SKELETONVIEW_BAR - (2 * GUI_SKELETONVIEW_GAP);
+    const int play_x = rect.x + GUI_SKELETONVIEW_PAD + (3 * (side + GUI_SKELETONVIEW_GAP)) + 1;
+    const int play_y = rect.y + rect.height - GUI_SKELETONVIEW_BAR + GUI_SKELETONVIEW_GAP + 1;
+    cli_check(EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = play_x,
+                         .y = play_y) == GUI_SKELETONVIEW_CONTROL + CLI_SKELETON_EDITOR_PLAY,
+              "the controls of the playback stand at the foot of the Dopesheet");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_CONTROL + CLI_SKELETON_EDITOR_PLAY);
+    const unsigned long long due = EMBED_CALL(cli_skeleton_editor.deadline_ms, CliSkeletonEditorCfg, .key = key);
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check((shown_read().playing == 1) && (due != 0ULL) && (pixel_at(raster, play_x, play_y) == palette->hover),
+              "Play plays forward, and stands on the hover's ground");
+    cli_check(!stepped_at(key, due - 1ULL) && stepped_at(key, due) && (shown_read().at == 1u),
+              "the play shows the next frame at the end of the time of the frame");
+    cli_check(stepped_at(key, EMBED_CALL(cli_skeleton_editor.deadline_ms, CliSkeletonEditorCfg, .key = key)) &&
+                  (shown_read().at == 1u) && (shown_read().playing == 0) &&
+                  (EMBED_CALL(cli_skeleton_editor.deadline_ms, CliSkeletonEditorCfg, .key = key) == 0ULL),
+              "with no loop the play stops at the last frame");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_CONTROL + CLI_SKELETON_EDITOR_LOOP);
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_CONTROL + CLI_SKELETON_EDITOR_PLAY);
+    cli_check(stepped_at(key, EMBED_CALL(cli_skeleton_editor.deadline_ms, CliSkeletonEditorCfg, .key = key)) &&
+                  (shown_read().at == 0u) && (shown_read().playing == 1),
+              "with the loop the play goes round to the first frame");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_CONTROL + CLI_SKELETON_EDITOR_PLAY);
+    cli_check((shown_read().playing == 0) &&
+                  (EMBED_CALL(cli_skeleton_editor.deadline_ms, CliSkeletonEditorCfg, .key = key) == 0ULL),
+              "a press on Play while it plays ends the play");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_CONTROL + CLI_SKELETON_EDITOR_LOOP);
+}
+
+// Animate mode: the mode switch at the top left, with Setup lit. Animate makes the first animation active, and the
+// next frame shows the bone a quarter turn on. Then the play. A press on a bone selects it, and a drag writes nothing.
+// Setup goes back, and a press on the row of the animation makes it active again
+static void animate_checked(GuiRaster *raster, GuiWork *work, const GuiFrame *frame, GuiGlyphs *glyphs,
+                            const GuiPalette *palette, const char *key)
+{
+    const GuiRect rect = frame->editor;
+    const int setup_x = rect.x + GUI_SKELETONVIEW_PAD + 1;
+    const int setup_y = rect.y + GUI_SKELETONVIEW_GAP + 1;
+    const CliViewInput off_bone = {.type = CLI_VIEW_POSITION, .row = 0ULL, .column = 0ULL};
+    view_input(key, &off_bone);
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check((EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = setup_x,
+                          .y = setup_y) == GUI_SKELETONVIEW_MODE) &&
+                  (pixel_at(raster, setup_x, setup_y) == palette->hover),
+              "the mode switch stands at the top left of the viewport, with Setup on the hover's ground");
+    cli_check(pressed(work, frame, glyphs, GUI_SKELETONVIEW_MODE + 1u) == (int)GUI_WORK_TAKEN, "a press on Animate");
+    CliSkeletonEditorShown shown = shown_read();
+    cli_check((shown.mode == CLI_SKELETON_EDITOR_ANIMATE) && (shown.span->frames == 2u) && (shown.at == 0u) &&
+                  cellul.eq(&(CatenaFinitaCfg){.src = shown.span->name, .other = "turn", .cap = 8ULL}),
+              "Animate makes the first animation active at its first frame");
+    // the Dopesheet takes a bar at the foot, and the box stands half a bar higher
+    const int width = rect.width - GUI_SKELETONVIEW_TREE;
+    const int height = rect.height - (2 * GUI_SKELETONVIEW_BAR);
+    const GuiRect box = {rect.x + ((width - 128) / 2), rect.y + ((height - 128) / 2), 128, 128};
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check(pixel_at(raster, box.x + 80, box.y + 64) == palette->link,
+              "the first frame shows the bone as the setup pose does");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_CONTROL + CLI_SKELETON_EDITOR_NEXT);
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check((shown_read().at == 1u) && (pixel_at(raster, box.x + 80, box.y + 64) != palette->link) &&
+                  ((pixel_at(raster, box.x + 64, box.y + 80) == palette->link) ||
+                   (pixel_at(raster, box.x + 64, box.y + 48) == palette->link)),
+              "the next frame shows the bone a quarter turn on");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_CONTROL + CLI_SKELETON_EDITOR_NEXT);
+    cli_check(shown_read().at == 1u, "with no loop the next frame of the last frame is the last frame");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_CONTROL + CLI_SKELETON_EDITOR_FIRST);
+    cli_check(shown_read().at == 0u, "a press on the first control shows the first frame");
+    play_checked(raster, work, frame, glyphs, palette, key);
+    cli_check(
+        (EMBED_CALL(gui_work.press, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                    .index = GUI_SKELETONVIEW_VIEWPORT, .x = box.x + 80, .y = box.y + 66) == (int)GUI_WORK_CURSOR) &&
+            (EMBED_CALL(gui_work.moved, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = box.x + 112,
+                        .y = box.y + 66) == GUI_WORK_TAKEN) &&
+            view_holds(key, "bone root length 4\n"),
+        "in animate mode a press on a bone selects it, and a drag writes nothing");
+    EMBED_CALL(gui_work.released, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_MODE);
+    cli_check(shown_read().mode == CLI_SKELETON_EDITOR_SETUP, "Setup goes back to the setup pose");
+    CliPosition cursor = {0ULL, 0ULL};
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_ROWS + 8u) == (int)GUI_WORK_CURSOR) &&
+                  (shown_read().mode == CLI_SKELETON_EDITOR_ANIMATE) && (shown_read().span->frames == 2u) &&
+                  EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = key, .cursor = &cursor) &&
+                  (cursor.line == 12ULL),
+              "a press on the row of an animation makes it active, and puts the cursor on its statement");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_MODE);
 }
 
 int program_main(int word_count, char **words)
@@ -322,6 +445,7 @@ int program_main(int word_count, char **words)
             !EMBED_CALL(gui_work.key, GuiWorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .name = "Mod+Z") &&
             EMBED_CALL(gui_work.is_open, GuiWorkCfg, .work_read = &work),
         "a key that edits a text does nothing, and another key passes on");
+    animate_checked(&raster, &work, &frame, &glyphs, palette, key);
 
     char bad_text[CLI_NAME_MAX_LEN];
     const char *const bad = view_opened("skel/bad.skeleton", bad_text);
