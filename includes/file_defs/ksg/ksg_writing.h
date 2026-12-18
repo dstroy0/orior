@@ -49,6 +49,15 @@ extern "C"
     // in one process are the caller's fault. The result is 1, or 0 where the file did not go
     int ksg_writing_whole(const char *path, const void *bytes, unsigned long long size);
 
+    // The file `path` begun as ksg_writing_whole begins it, in a cell that holds its writer until ksg_writing_closed.
+    // ksg_writing_put then writes it in pieces. The result is the writer, or NULL where the begin failed, which leaves
+    // no file beside the place
+    KsgWriting *ksg_writing_opened(const char *path);
+
+    // The writer of ksg_writing_opened ended as ksg_writing_ended ends it, and its cell given back. The result is 1
+    // where the file and its seal went into their places, else 0. A NULL writer gives 0
+    int ksg_writing_closed(KsgWriting *writing, int whole);
+
 #ifdef __cplusplus
 }
 #endif

@@ -103,19 +103,50 @@ int ksg_writing_ended(KsgWriting *writing, int whole)
 // and `.writing`
 #define KSG_WRITING_BESIDE_MAX_LEN 48u
 
-int ksg_writing_whole(const char *path, const void *bytes, unsigned long long size)
+KsgWriting *ksg_writing_opened(const char *path)
 {
     char beside[KSG_WRITING_BESIDE_MAX_LEN];
     VerbaLinea named = {beside, sizeof(beside), 0u, NULL, NULL, 0u};
     mmgr_line_ch(&named, '.');
     mmgr_line_decimal(&named, platform_process_id(), 1u);
     mmgr_line_put(&named, ".writing");
-    // The writer holds four paths and a leaf's line, too large for a thread's stack, and so it takes a cell
-    KsgWriting *const writing =
-        (KsgWriting *)platform_cell_taken(sizeof(KsgWriting), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    const int begun = (writing != NULL) && (mmgr_line_finish(&named) != 0u) && ksg_writing_begun(writing, path, beside);
-    const int put = begun && ksg_writing_put(writing, (const char *)bytes, size);
-    const int ok = begun && ksg_writing_ended(writing, put) && put;
+    // The writer holds four paths and a leaf's line, too large for a thread's stack, and so it takes a cell. A make that
+    // failed then leaves no handle to close, because the cell starts at zeros
+    KsgWriting *const writing = (KsgWriting *)platform_cell_cleared(
+        1u, sizeof(KsgWriting), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (writing == NULL)
+    {
+        return NULL;
+    }
+    writing->file = -1;
+    writing->seal = -1;
+    if ((mmgr_line_finish(&named) != 0u) && ksg_writing_begun(writing, path, beside))
+    {
+        return writing;
+    }
+    // a begin that made the file and then failed leaves it open beside its place, and the end takes it away
+    if (writing->file >= 0)
+    {
+        (void)ksg_writing_ended(writing, 0);
+    }
+    platform_cell_released(writing, platform_place_g_program_owner);
+    return NULL;
+}
+
+int ksg_writing_closed(KsgWriting *writing, int whole)
+{
+    if (writing == NULL)
+    {
+        return 0;
+    }
+    const int ok = ksg_writing_ended(writing, whole);
     platform_cell_released(writing, platform_place_g_program_owner);
     return ok;
+}
+
+int ksg_writing_whole(const char *path, const void *bytes, unsigned long long size)
+{
+    KsgWriting *const writing = ksg_writing_opened(path);
+    const int put = (writing != NULL) && ksg_writing_put(writing, (const char *)bytes, size);
+    return ksg_writing_closed(writing, put) && put;
 }

@@ -2278,3 +2278,23 @@ The device build of 2cddc484d loads the same shard one image at a time. Its `art
 Every number comes from the PC (Intel Core i7-5960X, 64 GB, RTX 3070), with no sim on the GPU.
 
 Status: measured. On the device, `arto -t` decodes a grid and a zarr store in batches. The organoid store does not fit a budget under 2 GiB, as arto does not cut a zarr image into tiles.
+
+## A shard takes its seal as krep writes it (R3)
+
+The device session found that arto with `-s` wrote no seal for a shard. The library krep wrote a shard a part at a time straight to its path. The switch of the seal sat only in the write of a whole file. The engine wrote no seal for a shard either. The user chose a seal that grows with the shard, in arto and in the engine.
+
+The library krep now asks the store whether it seals the path of a shard (`krep_store_sealed`). Where it does, `krep_shard_begun` opens one writer of the seal (`ksg_writing_opened`). Each part then goes through that writer, and the seal takes each line as the part passes. `krep_shard_ended` closes the writer, and the shard and its seal go into their places together. The program reads the shard no second time.
+
+The end now takes whether the shard is whole. A shard that fails partway takes its file and its seal away beside their places. In arto the store seals with `-s` alone. In the engine it seals where no run holds the files.
+
+| source | shard bytes | seal bytes | shard equals plain arto's | seal equals the tool's | ksg check |
+|---|---|---|---|---|---|
+| organoid_001_mini.ome.zarr | 82,155,311 | 10,444,744 | yes | yes | holds |
+| B8A.tif, -M 50327272 | 23,968,787 | 3,051,304 | yes | yes | holds |
+| B05.tif, -M 50327272 | 24,051,961 | 3,041,192 | yes | yes | holds |
+
+Plain arto writes no seal for each of the three. A zarr store with one chunk cut to 100 bytes stops the shard partway. A trace of its file calls shows the shard and its seal made beside their places and then taken away. No file stays beside a place. The recheck gives 28 of 28 files. The 56 seals of the whole crystals equal those of the ksg tool, and each holds under ksg check.
+
+Two failures on the way go into the record. The move of target_parse.cu into src/cu/engine/rmc (ce9b9695e) kept its climb to the tree at two folders. From rmc the climb takes four. Each read of a ruleset failed until the fix, and the host pass of clang could not see it. The construction set of the VHDL target found it.
+
+A run of record_vhdl_test.sh on the Pi then started four runs of Yosys at once. They took about 6.1 GB of 8 GB, and the kernel stopped the processes of the desktop. The VHDL checks stay with the session that works through the tiers of memory.

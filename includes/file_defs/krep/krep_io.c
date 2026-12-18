@@ -3,8 +3,25 @@
 // krep_io.c: words, limbs, the head, the seal and the parent's construction set
 #include "../../codecs/kcr/kcr_codec.h"
 #include "../../platform/platform.h"
+#include "../ksg/ksg_writing.h"
 #include "krep_internal.h"
 #include "memoria_operor/memoria_operor.h"
+
+// The shard in its write. A store that seals the shard gets one writer, which holds the shard and its seal beside their
+// places until the end. One shard is in its write at a time. NULL where the shard goes straight to its path
+typedef struct
+{
+    KsgWriting *writing;
+} KrepShardCtx;
+
+static KrepShardCtx s_krep_shard;
+
+// `count` bytes at `bytes` after the shard's bytes before, through its writer where it has one, else at its path
+static int krep_shard_put(const char *path, const void *bytes, unsigned long long count)
+{
+    return (s_krep_shard.writing != NULL) ? ksg_writing_put(s_krep_shard.writing, (const char *)bytes, count)
+                                          : platform_file_appended(path, bytes, count);
+}
 
 int krep_bytes_write(VerbaLinea *line, const void *bytes, size_t count)
 {
@@ -757,10 +774,19 @@ int krep_shard_begun(const char *path, unsigned int parent, EngineError *error)
     unsigned char head[KREP_HEAD_BYTES + (4u * KSH_HEAD_LIMBS) + 1u];
     VerbaLinea line = mmgr_line_over((char *)head, sizeof(head));
     const unsigned int limbs[KSH_HEAD_LIMBS] = {KSH_FORMAT_PARTS, parent};
-    return KREP_CHECK(krep_store_whole() == 0, path, error, ENGINE_ERROR_REQUEST) &&
-           KREP_IO(krep_head_write(&line, KREP_TYPE_SHARD) != 0, &line, error) &&
-           KREP_IO(krep_limbs_write(&line, limbs, KSH_HEAD_LIMBS) != 0, &line, error) &&
-           KREP_IO(platform_file_written(path, head, sizeof(head) - 1u) != 0, path, error);
+    if (!KREP_CHECK(krep_store_whole() == 0, path, error, ENGINE_ERROR_REQUEST) ||
+        !KREP_IO(krep_head_write(&line, KREP_TYPE_SHARD) != 0, &line, error) ||
+        !KREP_IO(krep_limbs_write(&line, limbs, KSH_HEAD_LIMBS) != 0, &line, error))
+    {
+        return 0;
+    }
+    // a shard that a write before it left open goes away whole, and this one starts on its own writer
+    (void)ksg_writing_closed(s_krep_shard.writing, 0);
+    s_krep_shard.writing = krep_store_sealed(path) ? ksg_writing_opened(path) : NULL;
+    return KREP_IO((krep_store_sealed(path) == 0) || (s_krep_shard.writing != NULL), path, error) &&
+           KREP_IO(((s_krep_shard.writing != NULL) ? krep_shard_put(path, head, sizeof(head) - 1u)
+                                                   : platform_file_written(path, head, sizeof(head) - 1u)) != 0,
+                   path, error);
 }
 
 // a part's tag, its kind and its bytes, after the parts before it
@@ -771,7 +797,7 @@ static int krep_shard_tagged(const char *path, unsigned long long kind, unsigned
     VerbaLinea line = mmgr_line_over((char *)tag, sizeof(tag));
     const unsigned long long words[KSH_TAG_WORDS] = {kind, count};
     return KREP_IO(krep_numbers_put(&line, words, KSH_TAG_WORDS) != 0, &line, error) &&
-           KREP_IO(platform_file_appended(path, tag, line.at) != 0, path, error);
+           KREP_IO(krep_shard_put(path, tag, line.at) != 0, path, error);
 }
 
 int krep_shard_appended(const char *path, const KrepShardPart *part, EngineError *error)
@@ -781,13 +807,20 @@ int krep_shard_appended(const char *path, const KrepShardPart *part, EngineError
                           (part->bytes != NULL) && (part->count != 0ULL),
                       &part, error, ENGINE_ERROR_REQUEST) &&
            krep_shard_tagged(path, part->kind, part->count, error) &&
-           KREP_IO(platform_file_appended(path, part->bytes, part->count) != 0, path, error);
+           KREP_IO(krep_shard_put(path, part->bytes, part->count) != 0, path, error);
 }
 
-int krep_shard_ended(const char *path, EngineError *error)
+int krep_shard_ended(const char *path, int whole, EngineError *error)
 {
-    return KREP_CHECK(path != NULL, &path, error, ENGINE_ERROR_REQUEST) &&
-           krep_shard_tagged(path, KSH_PART_END, 0ULL, error);
+    int ok = KREP_CHECK(path != NULL, &path, error, ENGINE_ERROR_REQUEST) && (whole != 0) &&
+             krep_shard_tagged(path, KSH_PART_END, 0ULL, error);
+    // a sealed shard and its seal go into their places now, or away where the shard is not whole
+    if (s_krep_shard.writing != NULL)
+    {
+        ok = KREP_IO(ksg_writing_closed(s_krep_shard.writing, ok) != 0, path, error) && ok;
+        s_krep_shard.writing = NULL;
+    }
+    return ok;
 }
 
 // The tag at `*at` of the shard at `path`, `size` bytes long, read alone: its kind and its count of bytes, two

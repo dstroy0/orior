@@ -24,6 +24,10 @@ extern "C"
     // such a store takes no shard
     int krep_store_whole(void);
 
+    // 1 where the store writes the file at `path` with its seal beside it. The library krep then streams a shard
+    // through ksg_writing_opened. A shard goes to the disk a part at a time
+    int krep_store_sealed(const char *path);
+
 #ifdef __cplusplus
 }
 #endif

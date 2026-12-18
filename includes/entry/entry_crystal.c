@@ -1297,8 +1297,9 @@ static int entry_shard_closed(const EntryCrystalIngest *ingest, const EngineSide
          ENGINE_CHECK(mmgr_line_ok(&line) && ((unsigned long long)line.at == construction), &line, error,
                       ENGINE_ERROR_LOGIC);
     const KrepShardPart construction_part = {KSH_PART_CONSTRUCTION, set, construction, 0ULL};
-    ok = ok && (krep_shard_appended(ingest->crystal, &construction_part, error) != 0) &&
-         (krep_shard_ended(ingest->crystal, error) != 0);
+    ok = ok && (krep_shard_appended(ingest->crystal, &construction_part, error) != 0);
+    // the end runs where the shard failed too, and takes away a sealed shard beside its place
+    ok = (krep_shard_ended(ingest->crystal, ok, error) != 0) && ok;
     if (ok)
     {
         part_bytes[count] = construction;

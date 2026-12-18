@@ -21,10 +21,14 @@ void krep_disk_sealing(int sealed)
     s_krep_disk.sealed = (sealed != 0);
 }
 
+int krep_store_sealed(const char *path)
+{
+    return (s_krep_disk.sealed != 0) && ksg_type_sealed(path);
+}
+
 int krep_store_written(const char *path, const void *bytes, unsigned long long size)
 {
-    return ((s_krep_disk.sealed != 0) && ksg_type_sealed(path)) ? ksg_writing_whole(path, bytes, size)
-                                                                : platform_file_written(path, bytes, size);
+    return krep_store_sealed(path) ? ksg_writing_whole(path, bytes, size) : platform_file_written(path, bytes, size);
 }
 
 int krep_store_taken(const char *path, const unsigned char **bytes, unsigned long long *size, int *mapped)

@@ -5,6 +5,7 @@
 // maps the disk's file. The engine and the CLI link this body through qry's writer folder
 #include "../../../platform/platform.h"
 #include "../../krep/krep_store.h"
+#include "../../ksg/ksg.h"
 #include "qry_member.h"
 
 int krep_store_written(const char *path, const void *bytes, unsigned long long size)
@@ -26,4 +27,9 @@ int krep_store_taken(const char *path, const unsigned char **bytes, unsigned lon
 int krep_store_whole(void)
 {
     return qry_member_run() != NULL;
+}
+
+int krep_store_sealed(const char *path)
+{
+    return (qry_member_run() == NULL) && ksg_type_sealed(path);
 }
