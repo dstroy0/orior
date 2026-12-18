@@ -421,6 +421,7 @@ typedef struct
     size_t held;         // The bytes of the buffer that a read holds.
     size_t taken;        // The bytes of those that the program took.
     VerbaLinea *through; // The line that the file writes through in place of its own, or NULL.
+    char refused[1];     // The one byte of the line of a file read. It holds the terminator and no write.
     char buffer[PLATFORM_FILE_BUFFER_BYTES];
 } PlatformFile;
 

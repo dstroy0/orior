@@ -205,7 +205,7 @@ examples/cell_tracking/src/divide/divide.h	5
 examples/cell_tracking/src/faces/faces.h	10
 examples/cell_tracking/src/faces/faces_find.cu	14
 examples/cell_tracking/src/output/output.h	12
-examples/cell_tracking/src/output/output_graph.cu	28
+examples/cell_tracking/src/output/output_graph.cu	27
 examples/cell_tracking/src/peaks/hessian.cu	4
 examples/cell_tracking/src/peaks/hessian.h	3
 examples/cell_tracking/src/run_cfg/cell_tracking_run_cfg.cu	15

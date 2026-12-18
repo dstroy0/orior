@@ -1565,7 +1565,7 @@ static void output_test_redivide_second(const OutputRequest *request)
     output_test_rewritten = output_test_dividing
                                 ? output_test_second_divide(request->set, "second", OUTPUT_DIVIDE_OK)
                                 : (engine_sample_path(path, sizeof(path), request->set, "second", ".divide") &&
-                                   (platform_file_removed(path) == 0));
+                                   (platform_file_removed(path) == 1));
 }
 
 // chain's .divide beside it, and second's .divide taken away between the two passes, or put beside it there, through
@@ -1606,7 +1606,7 @@ static void output_test_reface_second(const OutputRequest *request)
     output_test_rewritten = output_test_refacing
                                 ? output_test_second_faces(request->set, 1)
                                 : (engine_sample_path(path, sizeof(path), request->set, "second", ".faces") &&
-                                   (platform_file_removed(path) == 0));
+                                   (platform_file_removed(path) == 1));
 }
 
 // second's .faces as worked, then, through the seam, rewritten between the two passes or taken away there. The rewrite

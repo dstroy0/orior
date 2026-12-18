@@ -57,10 +57,11 @@ static PlatformFile *platform_file_over(unsigned long long handle, int type, int
     file->held = 0u;
     file->taken = 0u;
     file->through = NULL;
-    // a file read holds a line of no room. A write to it goes nowhere
+    // A file read holds a line of one byte, with room for the terminator alone. A write to it fills the line, and
+    // platform_file_failed then answers 1, as ferror does after a write to a file that the C library reads
     file->line = (file->writing != 0)
                      ? (VerbaLinea){file->buffer, sizeof(file->buffer), 0u, platform_file_passed, file, 0u}
-                     : mmgr_line_over(NULL, 0u);
+                     : mmgr_line_over(file->refused, sizeof(file->refused));
     return file;
 }
 
@@ -124,7 +125,7 @@ int platform_file_flush(PlatformFile *file)
     {
         file->failed = 1;
     }
-    return (file->failed != 0) ? PLATFORM_FILE_END : 0;
+    return (platform_file_failed(file) != 0) ? PLATFORM_FILE_END : 0;
 }
 
 int platform_file_close(PlatformFile *file)
@@ -233,7 +234,7 @@ unsigned long long platform_file_mark(PlatformFile *file)
 int platform_file_written_since(PlatformFile *file, unsigned long long mark)
 {
     // Explicit cast narrows a count of the bytes of one call, which an int holds as fprintf answers it
-    return (file->failed != 0) ? -1 : (int)(platform_file_mark(file) - mark);
+    return (platform_file_failed(file) != 0) ? -1 : (int)(platform_file_mark(file) - mark);
 }
 
 size_t platform_file_read_items(void *out, size_t size, size_t count, PlatformFile *file)
@@ -336,7 +337,9 @@ long long platform_file_tell(const PlatformFile *file)
 
 int platform_file_failed(const PlatformFile *file)
 {
-    return file->failed;
+    // a write to a file read fills its line of one byte, and the line then holds its one byte
+    const int refused = (file->writing == 0) && (file->through == NULL) && (file->line.at != 0u);
+    return ((file->failed != 0) || refused) ? 1 : 0;
 }
 
 int platform_file_ended(const PlatformFile *file)
