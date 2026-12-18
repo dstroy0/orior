@@ -13,11 +13,11 @@
 #include "../../../../../ui/cli/src/editor/document_changes.h"
 #include "../../../../../ui/gui/src/editor.h"
 #include "../../../../../ui/gui/src/gutter.h"
-#include "../../../../../ui/cli/src/comms/comms.h"
+#include "../../../../../includes/comms/comms.h"
 #include "../../../../../ui/cli/src/comms/entry.h"
-#include "../../../../../ui/cli/src/plugins/plugins.h"
+#include "../../../../../includes/plugins/plugins.h"
 #include "../../../../../ui/gui/src/problems.h"
-#include "../../../../../ui/query/src/query_internal.h"
+#include "../../../../../includes/system_calls/query_internal.h"
 #include "../cli/cli_check.h"
 
 static const char s_key[] = "gutter_check";

@@ -4,7 +4,7 @@
 #include "references.h"
 
 #include "../../cli/src/code/references.h"
-#include "../../cli/src/command_line/cli_internal.h"
+#include "../../../includes/command_line/cli_internal.h"
 #include "explorer.h"
 
 static const char *references_title(const GuiPaneCfg *args)

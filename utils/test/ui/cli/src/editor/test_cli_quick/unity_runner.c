@@ -2,10 +2,10 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/code/symbols.h"
-#include "ui/cli/src/command_line/commands.h"
+#include "includes/code/symbols.h"
+#include "includes/command_line/commands.h"
 #include "ui/cli/src/editor/quick.h"
-#include "ui/cli/src/editor/view.h"
+#include "includes/editor/view.h"
 #include "ui/cli/src/machine/recent.h"
 
 /*=======External Functions This Runner Calls=====*/

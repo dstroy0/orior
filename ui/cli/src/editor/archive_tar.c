@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // archive_tar.c: a tar read and written, its long names by GNU's and by pax's, and a gzip read and written
 #include "../../../../includes/messages/messages.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "archive_internal.h"
 

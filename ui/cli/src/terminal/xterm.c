@@ -7,9 +7,9 @@
 // sequence among them counts none
 #include "../../../../includes/terminal/xterm.h"
 #include "../../../includes/utf8/utf8.h"
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 #include "../../../../includes/pool/pool.h"
-#include "../editor/document.h"
+#include "../../../../includes/editor/document.h"
 #include "../editor/pages.h"
 
 // where the read of the output is: in plain text, after an escape, in a control sequence, or in an operating-system

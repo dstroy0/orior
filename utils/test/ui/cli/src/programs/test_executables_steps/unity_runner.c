@@ -3,9 +3,9 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/command_line/catalog.h"
+#include "includes/command_line/catalog.h"
 #include "includes/messages/messages.h"
-#include "ui/cli/src/programs/executables_internal.h"
+#include "includes/executables/executables_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

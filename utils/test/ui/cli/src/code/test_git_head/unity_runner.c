@@ -3,7 +3,7 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "ui/cli/src/code/git_internal.h"
-#include "ui/cli/src/editor/document.h"
+#include "includes/editor/document.h"
 #include "includes/text/text.h"
 
 /*=======External Functions This Runner Calls=====*/

@@ -4,7 +4,7 @@
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/notebooks/jupyter_readers.c
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/notebooks/jupyter_internal.h"
+#include "includes/jupyter/jupyter_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- stand-ins ----

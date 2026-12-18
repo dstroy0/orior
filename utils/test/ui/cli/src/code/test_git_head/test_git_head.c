@@ -10,7 +10,7 @@
 // switched to, renamed, merged and deleted, a merged branch has its own column and joins where it began, a repository
 // owns the deepest folder that contains a path, and each status has one character
 #include "ui/cli/src/code/git_internal.h"
-#include "ui/cli/src/editor/document.h"
+#include "includes/editor/document.h"
 #include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

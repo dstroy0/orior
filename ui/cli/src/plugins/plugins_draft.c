@@ -6,7 +6,7 @@
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "plugins.h"
+#include "../../../../includes/plugins/plugins.h"
 
 // the max bytes of a pattern that the draft makes. The next two are the nodes and bytes of the texts a draft
 // makes, apart from the copies of its answers and its start plugin. A new plugin and grammar are among those texts

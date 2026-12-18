@@ -4,7 +4,7 @@
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/debug/debug_session.c
 #include "includes/pool/pool.h"
-#include "ui/cli/src/debug/dap_internal.h"
+#include "includes/debug/dap_internal.h"
 #include "ui/cli/src/debug/debug_internal.h"
 #include "includes/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
@@ -115,9 +115,9 @@ static int s_tree_own;
 #include "ui/cli/src/debug/debug_session.c"
 #include "ui/cli/src/debug/debug_start.h"
 #include "ui/cli/src/debug/profile.h"
-#include "ui/cli/src/runs/runner.h"
+#include "includes/runner/runner.h"
 #include "ui/cli/src/tests/test_runs.h"
-#include "ui/cli/src/toolchains/toolchains.h"
+#include "includes/toolchains/toolchains.h"
 #undef cli_dap
 #undef cli_dap_err_msg
 #undef cli_debug_file_internal

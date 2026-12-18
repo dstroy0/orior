@@ -5,8 +5,8 @@
 // terminal as it comes, and its end prints there with its code. One such command runs at a time (command_job.c)
 #ifndef CLI_COMMAND_JOB_H
 #define CLI_COMMAND_JOB_H
-#include "cli_internal.h"
-#include "commands.h"
+#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/commands.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliCommandJobCfg CliCommandJobCfg;

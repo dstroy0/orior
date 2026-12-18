@@ -9,10 +9,10 @@
 // test_jupyter.c: a message is signed and read back, a Python kernel runs cells and stops when interrupted, and a run
 // prepared to debug is named by its file. The cases on a live kernel are ignored on a machine with no Python kernel
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/command_line/cli_internal.h"
+#include "includes/command_line/cli_internal.h"
 #include "includes/job_ring/job_ring.h"
-#include "ui/cli/src/notebooks/jupyter_internal.h"
-#include "ui/cli/src/notebooks/zmtp.h"
+#include "includes/jupyter/jupyter_internal.h"
+#include "includes/jupyter/zmtp.h"
 #include "ui/cli/src/text/digest.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

@@ -4,7 +4,7 @@
 // waits in the server. Also what the server reported and noted, read back. Last, a statement stopped by a cancel
 // request on a connection of its own
 #include "../../../../includes/messages/messages.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "pg_internal.h"
 

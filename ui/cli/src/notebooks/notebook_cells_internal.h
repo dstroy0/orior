@@ -5,11 +5,11 @@
 #ifndef NOTEBOOK_CELLS_INTERNAL_H
 #define NOTEBOOK_CELLS_INTERNAL_H
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../command_line/cli_internal.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "embed_atomic.h"
 #include "embed_dispatch_layout.h"
-#include "jupyter.h"
+#include "../../../../includes/jupyter/jupyter.h"
 #include "notebook_cells.h"
 
 typedef struct CliNotebookModelCtx CliNotebookModelCtx;

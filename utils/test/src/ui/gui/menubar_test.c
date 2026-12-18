@@ -6,7 +6,7 @@
 // anew is at its first row
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/top_menu.h"
-#include "../../../../../ui/cli/src/command_line/commands.h"
+#include "../../../../../includes/command_line/commands.h"
 #include "../../../../../ui/gui/src/menubar.h"
 #include "../cli/cli_check.h"
 

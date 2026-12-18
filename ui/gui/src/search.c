@@ -4,7 +4,7 @@
 #include "search.h"
 #include "../../../includes/messages/messages.h"
 
-#include "../../cli/src/command_line/cli_internal.h"
+#include "../../../includes/command_line/cli_internal.h"
 #include "../../cli/src/editor/files.h"
 #include "explorer.h"
 

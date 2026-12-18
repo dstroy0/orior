@@ -8,7 +8,7 @@
 // its settings changed, for it to request them again. A server taken out of the running ones takes the toolchains that
 // failed with it. Thus one requested after this starts afresh
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "servers_internal.h"
+#include "../../../../includes/servers/servers_internal.h"
 
 // A server to stop
 typedef struct

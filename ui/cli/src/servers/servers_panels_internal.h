@@ -6,19 +6,19 @@
 #define CLI_SERVERS_PANELS_INTERNAL_H
 #include "../text/sort.h"
 #include "embed_types.h"
-#include "servers.h"
+#include "../../../../includes/servers/servers.h"
 
 #include "../code/references.h"
-#include "../code/symbols.h"
-#include "../command_line/command_line.h"
+#include "../../../../includes/code/symbols.h"
+#include "../../../../includes/command_line/command_line.h"
 #include "../../../../includes/pool/pool.h"
-#include "../command_line/rings.h"
-#include "../editor/view.h"
-#include "../plugins/plugins.h"
+#include "../../../../includes/command_line/rings.h"
+#include "../../../../includes/editor/view.h"
+#include "../../../../includes/plugins/plugins.h"
 #include "../remote/remote_symbols.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
-#include "servers_internal.h"
+#include "../../../../includes/servers/servers_internal.h"
 
 // how long the pointer rests before the panels ask for a hover, and stays off it before the hover goes. How long the
 // signature waits after a bracket or a comma; and how long the view rests before the panels tell its server where

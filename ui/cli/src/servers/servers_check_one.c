@@ -16,7 +16,7 @@
 // server and no wait runs in one, because the thread that reads a server runs those jobs too.
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
-#include "servers_internal.h"
+#include "../../../../includes/servers/servers_internal.h"
 
 // A file that the check gives its server in slices. It holds its checker, path, URI and key, its server and language,
 // and where the reports of the check go. Also whether the check gave a window of it, and whether it could not give one.

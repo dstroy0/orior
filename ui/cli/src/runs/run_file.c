@@ -4,10 +4,10 @@
 #include "run_file.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
-#include "../toolchains/toolchains.h"
-#include "../command_line/cli_internal_calls.h"
+#include "../../../../includes/toolchains/toolchains.h"
+#include "../../../../includes/command_line/cli_internal_calls.h"
 
 // A way to run the file: the toolchain and its line
 typedef struct

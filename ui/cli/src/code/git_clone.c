@@ -3,12 +3,12 @@
 // git_clone.c: a folder made a repository, and a repository cloned into a folder of its own, each line of git's
 // progress reported as it comes
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../machine/net.h"
+#include "../../../../includes/machine/net.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
-#include "../toolchains/toolchains.h"
+#include "../../../../includes/toolchains/toolchains.h"
 #include "git_internal.h"
-#include "../command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/cli_internal_calls.h"
 
 #define CLI_GIT_PROGRESS 4096u
 // A line of git's progress as the call reads it, and the first line that git marked fatal

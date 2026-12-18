@@ -6,7 +6,7 @@
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/regexp/regexp.h"
 #include "../../../../../../ui/cli/src/editor/highlight.h"
-#include "../../../../../../ui/cli/src/text/json_tree.h"
+#include "../../../../../../includes/json_tree/json_tree.h"
 #include "bench.h"
 #include "embed_types.h"
 

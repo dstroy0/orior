@@ -7,7 +7,7 @@
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "compile_db_internal.h"
-#include "../command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/cli_internal_calls.h"
 
 // how long one look for the database stands before the call looks at the builds again, in milliseconds
 #define CLI_COMPILE_LOOKED_FOR 2000ULL

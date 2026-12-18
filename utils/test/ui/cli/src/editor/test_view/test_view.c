@@ -15,14 +15,14 @@
 // in view, the cursor, the anchor and the lines' runs. Each case opens its own view
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/pool/pool.h"
-#include "ui/cli/src/editor/document.h"
+#include "includes/editor/document.h"
 #include "ui/cli/src/editor/pages.h"
-#include "ui/cli/src/editor/view.h"
+#include "includes/editor/view.h"
 #include "ui/cli/src/editor/view_edits.h"
 #include "ui/cli/src/editor/view_tidy.h"
-#include "ui/cli/src/machine/state.h"
-#include "ui/cli/src/plugins/plugins.h"
-#include "ui/cli/src/text/edits.h"
+#include "includes/machine/state.h"
+#include "includes/plugins/plugins.h"
+#include "includes/text/edits.h"
 #include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -657,14 +657,14 @@ void test_replace_one_selects_a_match_then_replaces_it_and_selects_the_next(void
     typed("foo");
     EMBED_CALL(key, CliNameCfg, .name = "Tab");
     typed("ab");
-    // Enter in the replace field is Replace One. The selection is no match, so it only selects the next
+    // Enter in the replace field is Replace One. The selection is no match. It thus only selects the next
     EMBED_CALL(key, CliNameCfg, .name = "Enter");
     assert_full_text("foo bar foo\nfoo");
     assert_at(0ULL, 11ULL, 0ULL, 8ULL);
     EMBED_CALL(key, CliNameCfg, .name = "replace-one");
     assert_full_text("foo bar ab\nfoo");
     assert_at(1ULL, 3ULL, 1ULL, 0ULL);
-    // with the query holding text, Replace gives the keys to the replace field, and Find to the query
+    // where the query holds text, Replace gives the keys to the replace field, and Find to the query
     EMBED_CALL(key, CliNameCfg, .name = "find");
     typed("d");
     EMBED_CALL(key, CliNameCfg, .name = "replace");

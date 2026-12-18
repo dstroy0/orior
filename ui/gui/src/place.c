@@ -6,7 +6,7 @@
 // middle. The call cuts a place larger than its monitor to it
 #include "thread.h"
 
-#include "../../cli/src/command_line/cli_internal.h"
+#include "../../../includes/command_line/cli_internal.h"
 #include "../../../includes/pool/pool.h"
 #include "../../../includes/text/text.h"
 

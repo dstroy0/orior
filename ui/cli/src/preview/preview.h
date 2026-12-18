@@ -20,9 +20,9 @@
 // an address opened in the reader's browser here.
 #ifndef CLI_PREVIEW_H
 #define CLI_PREVIEW_H
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 #include "../../../../includes/pool/pool.h"
-#include "../machine/state.h"
+#include "../../../../includes/machine/state.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliPreviewCfg CliPreviewCfg;
@@ -220,8 +220,8 @@ int cli_preview_show(const CliPreviewCfg *args);
 // the step at `now_ms` for the view under `key`, shown in a rectangle `width_px` by `height_px` frame pixels at
 // `scale`. The view stays bound. The call arranges the text again where it changed since the last look, and a look is
 // due or the width moved. The top follows the view's where the editor moved it, and the block of the cursor's line gets
-// the mark. A LaTeX text reads the files of its \input and \include from its file's folder under `root`, the open
-// tree's top, and reads none where `root` is NULL. 1 where the preview draws anew
+// the mark. A LaTeX text reads its \input and \include files from its folder under `root`, the open tree's top, and
+// none where it is NULL. 1 where the preview draws anew
 int cli_preview_step(const CliPreviewCfg *args);
 // when the next look is due, 0 for none
 unsigned long long cli_preview_deadline_ms(const CliPreviewCfg *args);

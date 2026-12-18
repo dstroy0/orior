@@ -5,9 +5,9 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "includes/platform/platform.h"
-#include "ui/cli/src/command_line/command_line.h"
+#include "includes/command_line/command_line.h"
 #include "includes/container/container.h"
-#include "ui/cli/src/runs/runner.h"
+#include "includes/runner/runner.h"
 #include "includes/text/text.h"
 
 /*=======External Functions This Runner Calls=====*/

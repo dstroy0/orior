@@ -5,10 +5,10 @@
 // first time a caller asks. It writes it back there as a push changes it, a line an entry
 #include "recent.h"
 
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
-#include "state.h"
+#include "../../../../includes/machine/state.h"
 
 // the key each list has in orior's folder
 static const char *const s_recent_keys[CLI_RECENT_LISTS] = {"recent.files", "recent.commands"};

@@ -7,7 +7,7 @@
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "jupyter_internal.h"
+#include "../../../../includes/jupyter/jupyter_internal.h"
 
 // The jobs that get a kernel ready to debug, one at a time, on a claim and job ring of their own
 static CliJobRing s_debug_ready_jobs = CLI_JOB_RING_INIT(s_debug_ready_jobs);

@@ -3,8 +3,8 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/messages/messages.h"
-#include "ui/cli/src/notebooks/jupyter.h"
-#include "ui/cli/src/notebooks/jupyter_internal.h"
+#include "includes/jupyter/jupyter.h"
+#include "includes/jupyter/jupyter_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

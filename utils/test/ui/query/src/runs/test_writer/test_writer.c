@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_writer.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/query/src/runs/writer.c
+// includes/runs/writer.c
 //
 // The cases hold the query's programs and the writer. Every role has a readable name. The query finds the C compiler on
 // the PATH, and it looks for a program beside nvcc. Where it does not find a program, it reports the program by its
@@ -11,8 +11,8 @@
 #include "includes/file_defs/qry/writer/qry_member.h"
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/messages/messages.h"
-#include "ui/query/src/query_internal.h"
-#include "ui/query/src/tools/tools_internal.h"
+#include "includes/system_calls/query_internal.h"
+#include "includes/tools/tools_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- stand-ins ----
@@ -221,7 +221,7 @@ static const QueryMillisecondsNs s_test_pause = {.pause = pause_given};
 #define query_process_internal s_test_wait
 #define query_errors_internal s_test_terminal
 #define query_milliseconds_internal s_test_pause
-#include "ui/query/src/runs/writer.c"
+#include "includes/runs/writer.c"
 #undef qry_member_writer_runs
 #undef qry_member_joined
 #undef qry_member_path

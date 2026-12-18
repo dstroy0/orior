@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_pairs_modes.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/query/src/learn/pairs_modes.c
+// includes/learn/pairs_modes.c
 //
 // Stand-ins take the run, its tools, its programs and their runs, and the run's writer. They also take the listings,
 // the bridge's files, the carrier's words, the identity and the host's answers. Each stand-in is a step by a name, and
@@ -10,9 +10,9 @@
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/messages/messages.h"
 #include "includes/text/text.h"
-#include "ui/query/src/learn/pairs_internal.h"
-#include "ui/query/src/query_internal.h"
-#include "ui/query/src/query_loops.h"
+#include "includes/learn/pairs_internal.h"
+#include "includes/system_calls/query_internal.h"
+#include "includes/system_calls/query_loops.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the steps taken, each a word after a space
@@ -188,7 +188,7 @@ static const QueryPairsContextNs s_test_host = {.host_answer = host_given};
 #define query_pairs_part_context_dry_internal s_test_tools_words
 #define query_pairs_context_err_msg_run_internal s_test_identity
 #define query_pairs_context_internal s_test_host
-#include "ui/query/src/learn/pairs_modes.c"
+#include "includes/learn/pairs_modes.c"
 #undef query_loops_context_run
 #undef query_loops_err_msg_context
 #undef query_loops_context_err_msg_name_run

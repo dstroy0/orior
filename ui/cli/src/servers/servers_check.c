@@ -9,7 +9,7 @@
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
-#include "servers_internal.h"
+#include "../../../../includes/servers/servers_internal.h"
 
 // the max languages one batch of files is of
 #define CLI_SERVERS_BATCH_LANGUAGES 64u

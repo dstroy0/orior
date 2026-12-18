@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_reply.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/text/reply.c
+// includes/text/reply.c
 //
 // Its cases come from the first suite test_reply.
 //
 // test_reply.c: a JSON reply's values are passed over by their brackets, the brackets and quotes inside a string no
 // part of the count
-#include "ui/cli/src/text/reply.h"
+#include "includes/text/reply.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // an object whose array holds an object whose string holds brackets and an escaped quote

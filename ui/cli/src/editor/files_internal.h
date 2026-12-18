@@ -6,7 +6,7 @@
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "embed_dispatch_layout.h"
 #include "files.h"
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 
 typedef struct CliFilesBytesRequestedCtx CliFilesBytesRequestedCtx;
 typedef struct CliFilesRootCtx CliFilesRootCtx;

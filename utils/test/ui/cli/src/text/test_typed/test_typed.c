@@ -7,7 +7,7 @@
 // Its cases come from the first suite test_typed.
 //
 // test_typed.c: the bytes typed into a box stop at a control character, wherever in the text it stands
-#include "ui/cli/src/text/typed.h"
+#include "includes/text/typed.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 void setUp(void)

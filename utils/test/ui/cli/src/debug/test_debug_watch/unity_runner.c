@@ -4,7 +4,7 @@
 #include "unity.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "ui/cli/src/debug/debug.h"
+#include "includes/debug/debug.h"
 #include "ui/cli/src/debug/debug_internal.h"
 #include "includes/messages/messages.h"
 #include "includes/text/text.h"

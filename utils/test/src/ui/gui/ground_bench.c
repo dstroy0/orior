@@ -8,7 +8,7 @@
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/ground.h"
-#include "../../../../../ui/cli/src/command_line/cli_internal.h"
+#include "../../../../../includes/command_line/cli_internal.h"
 #include "embed_types.h"
 #include "test_clock.h"
 

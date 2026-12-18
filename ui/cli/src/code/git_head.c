@@ -6,7 +6,7 @@
 
 #include "../../../../includes/pool/pool.h"
 #include "../editor/document_internal.h"
-#include "../servers/servers_internal.h"
+#include "../../../../includes/servers/servers_internal.h"
 
 // the max bytes of the file as the last commit has it a read takes
 #define GIT_HEAD_MAX (1ULL << 20u)

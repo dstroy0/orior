@@ -5,10 +5,10 @@
 // rows as they come. Once every row is there, it reads the depths off the lines' indents in one walk of the text. A
 // skeleton of reddo2d reads through the read of reddo2d, and its rows are the rows of its tree
 #include "../../../../includes/job_ring/job_ring.h"
-#include "symbols.h"
+#include "../../../../includes/code/symbols.h"
 
 #include "../../../../includes/pool/pool.h"
-#include "../editor/document.h"
+#include "../../../../includes/editor/document.h"
 #include "../editor/document_internal.h"
 #include "../../../../includes/text/text.h"
 

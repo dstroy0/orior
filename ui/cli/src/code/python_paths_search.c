@@ -5,7 +5,7 @@
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/pool/pool.h"
 #include "../editor/files_internal.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../text/sort.h"
 #include "../../../../includes/text/text.h"
 #include "python_paths_internal.h"

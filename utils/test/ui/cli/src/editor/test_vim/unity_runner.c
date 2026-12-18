@@ -4,8 +4,8 @@
 #include "unity.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "ui/cli/src/editor/document.h"
-#include "ui/cli/src/editor/view.h"
+#include "includes/editor/document.h"
+#include "includes/editor/view.h"
 #include "ui/cli/src/editor/vim.h"
 
 /*=======External Functions This Runner Calls=====*/

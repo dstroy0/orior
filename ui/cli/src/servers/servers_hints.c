@@ -8,10 +8,10 @@
 //
 // The editor asks the tree alone about a file that its server gets as slices. Its hints are the names of the parameters
 // that its calls' arguments go to (symbols_hints.c).
-#include "../code/symbols.h"
+#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../editor/document.h"
-#include "servers_internal.h"
+#include "../../../../includes/editor/document.h"
+#include "../../../../includes/servers/servers_internal.h"
 
 typedef struct
 {

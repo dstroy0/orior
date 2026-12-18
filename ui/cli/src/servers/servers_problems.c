@@ -14,8 +14,8 @@
 // A press on a row closes a file's rows, or points to the file and the place of a diagnostic. The tree's check starts
 // and stops here.
 #include "../text/sort.h"
-#include "servers.h"
-#include "servers_internal.h"
+#include "../../../../includes/servers/servers.h"
+#include "../../../../includes/servers/servers_internal.h"
 
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"

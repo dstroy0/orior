@@ -5,8 +5,8 @@
 #include "ui/cli/src/code/purpose.h"
 #include "ui/cli/src/code/purpose_lines.h"
 #include "ui/cli/src/editor/files_internal.h"
-#include "ui/cli/src/plugins/plugins.h"
-#include "ui/cli/src/text/json_tree.h"
+#include "includes/plugins/plugins.h"
+#include "includes/json_tree/json_tree.h"
 #include "includes/text/text.h"
 #include "ui/cli/src/toolchains/format.h"
 

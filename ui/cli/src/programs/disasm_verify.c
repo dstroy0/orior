@@ -12,14 +12,14 @@
 // The loop's files go under build/harness/disasm_verify/<module> of the tree: the IR, the symbols, the two
 // disassemblies and Ghidra's project. The call deletes the project once it reads it.
 #include "disasm_verify.h"
-#include "../command_line/command_line_internal.h"
+#include "../../../../includes/command_line/command_line_internal.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
-#include "../runs/runner.h"
+#include "../../../../includes/runner/runner.h"
 #include "../../../../includes/text/text.h"
-#include "../toolchains/toolchains.h"
-#include "executables.h"
-#include "../command_line/cli_internal_calls.h"
+#include "../../../../includes/toolchains/toolchains.h"
+#include "../../../../includes/executables/executables.h"
+#include "../../../../includes/command_line/cli_internal_calls.h"
 
 // the max names that the call looks for a program under
 #define CLI_DISASM_NAMES 8u

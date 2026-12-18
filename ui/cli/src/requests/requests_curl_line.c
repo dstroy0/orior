@@ -3,7 +3,7 @@
 // requests_curl_line.c: the curl line that sends the request at a line of a file, for bash and the shells that read
 // quotes as it does. Each part is on a line of its own, and the call writes the whole as a JSON string
 #include "../../../../includes/messages/messages.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "requests_internal.h"
 
 typedef struct

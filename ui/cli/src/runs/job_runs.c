@@ -10,9 +10,9 @@
 // into the runs. The start of a run is a record. A line goes once through the xterm, as its plain text and its spans,
 // into the three rings of the run. The oldest lines go as a new one needs the room. An end is a state, and the oldest
 // ended runs past CLI_JOB_RUNS_RETAINED go with their cells
-#include "job_runs_internal.h"
+#include "../../../../includes/runner/job_runs_internal.h"
 
-#include "../command_line/command_line_internal.h"
+#include "../../../../includes/command_line/command_line_internal.h"
 #include "../../../../includes/messages/messages.h"
 #include "embed_atomic.h"
 

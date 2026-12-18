@@ -26,8 +26,8 @@
 // that the read refuses shows its refusal
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/input_event.h"
-#include "../../../../../ui/cli/src/command_line/command_line.h"
-#include "../../../../../ui/cli/src/editor/view.h"
+#include "../../../../../includes/command_line/command_line.h"
+#include "../../../../../includes/editor/view.h"
 #include "../../../../../ui/cli/src/skeleton/skeleton_editor.h"
 #include "../../../../../ui/gui/src/skeletonview.h"
 #include "../cli/cli_check.h"

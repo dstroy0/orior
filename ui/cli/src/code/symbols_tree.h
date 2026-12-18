@@ -5,7 +5,7 @@
 #ifndef SYMBOLS_TREE_H
 #define SYMBOLS_TREE_H
 #include "embed_dispatch_layout.h"
-#include "symbols.h"
+#include "../../../../includes/code/symbols.h"
 
 typedef struct CliSymbolsTreeBranchScratchCfg CliSymbolsTreeBranchScratchCfg;
 typedef struct CliSymbolsTreeCountCfg CliSymbolsTreeCountCfg;

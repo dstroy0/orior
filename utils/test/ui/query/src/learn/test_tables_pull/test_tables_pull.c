@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_tables_pull.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/query/src/learn/tables_pull.c
+// includes/learn/tables_pull.c
 //
 // Its cases come from the first suite test_query_words.
 //
@@ -15,9 +15,9 @@
 // and reports a file that is not there. The writers read their words
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/messages/messages.h"
-#include "ui/query/src/learn/tables_internal.h"
-#include "ui/query/src/query_internal.h"
-#include "ui/query/src/query_loops.h"
+#include "includes/learn/tables_internal.h"
+#include "includes/system_calls/query_internal.h"
+#include "includes/system_calls/query_loops.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_root[QUERY_PATH_MAX_LEN];
@@ -288,7 +288,7 @@ static const QueryLoopsContextErrMsgNameRunNs s_test_runs = {.context_teed = ran
 #define query_loops_context_run s_test_run
 #define query_text_internal s_test_print
 #define query_loops_context_err_msg_name_run s_test_runs
-#include "ui/query/src/learn/tables_pull.c"
+#include "includes/learn/tables_pull.c"
 #undef query_tables_err_msg_internal
 #undef query_tables_out_err_msg_internal
 #undef query_tables_out_arch_internal

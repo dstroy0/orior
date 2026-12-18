@@ -4,10 +4,10 @@
 // taken out, changed or moved a piece, and each piece with the pieces that it calls
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../editor/files_internal.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "review_internal.h"
-#include "symbols.h"
+#include "../../../../includes/code/symbols.h"
 
 // A declaration of one side of a file: its name and type and text as places in the pieces' texts, and its line
 typedef struct

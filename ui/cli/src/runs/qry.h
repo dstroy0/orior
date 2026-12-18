@@ -15,7 +15,7 @@
 // bytes. It reads at max 65536 bytes of it. Of any other record, it reads its name and its count
 #ifndef CLI_QRY_H
 #define CLI_QRY_H
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 #include "../../../../includes/pool/pool.h"
 #include "embed_dispatch_layout.h"
 

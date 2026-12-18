@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // deploy_jobs.c: one job for each deployment a tree names, which previews it, sends it, or rolls it back; and the act
 // a job's `do` names
-#include "../command_line/catalog.h"
+#include "../../../../includes/command_line/catalog.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
 #include "cellularum_laboro/cellularum_laboro.h"

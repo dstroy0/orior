@@ -17,7 +17,7 @@
 #include "../../../../includes/reddo/reddo2d/game.h"
 #include "../builds/builds.h"
 #include "../code/schema.h"
-#include "servers_internal.h"
+#include "../../../../includes/servers/servers_internal.h"
 #include "sheets.h"
 
 // A check of one file: its tree, its path, its key, and its run. Also where its reports go, and its text's size, with

@@ -7,18 +7,18 @@
 // host when the reader answers
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
-#include "../editor/document.h"
+#include "../../../../includes/editor/document.h"
 #include "../editor/files.h"
-#include "../editor/view.h"
-#include "../machine/net.h"
-#include "../machine/report.h"
+#include "../../../../includes/editor/view.h"
+#include "../../../../includes/machine/net.h"
+#include "../../../../includes/machine/report.h"
 #include "../../../../includes/messages/messages.h"
 #include "../requests/requests_internal.h"
-#include "../servers/lsp.h"
-#include "../servers/servers.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/servers/lsp.h"
+#include "../../../../includes/servers/servers.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "scripts_internal.h"
-#include "../command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/cli_internal_calls.h"
 
 // The most words that a server's start puts before the words of its plugin.json. Then how long a request to a
 // plugin's server waits for its answer, in milliseconds

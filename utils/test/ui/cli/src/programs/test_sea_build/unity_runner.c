@@ -3,12 +3,12 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/command_line/cli_internal.h"
-#include "ui/cli/src/command_line/cli_internal_calls.h"
+#include "includes/command_line/cli_internal.h"
+#include "includes/command_line/cli_internal_calls.h"
 #include "includes/pool/pool.h"
-#include "ui/cli/src/programs/executables.h"
+#include "includes/executables/executables.h"
 #include "includes/sea/sea.h"
-#include "ui/query/src/query_internal.h"
+#include "includes/system_calls/query_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

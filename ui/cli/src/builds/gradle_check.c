@@ -11,7 +11,7 @@
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "gradle_internal.h"
 #include "version_catalog_internal.h"

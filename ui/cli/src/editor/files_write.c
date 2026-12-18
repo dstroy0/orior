@@ -6,7 +6,7 @@
 #include "../../../../includes/text/text.h"
 #include "archive.h"
 #include "files.h"
-#include "../command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/cli_internal_calls.h"
 
 typedef struct
 {

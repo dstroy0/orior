@@ -7,7 +7,7 @@
 #include "includes/codecs/chacha20/chacha20.h"
 #include "includes/codecs/ed25519/x25519.h"
 #include "includes/platform/platform.h"
-#include "ui/cli/src/command_line/command_line.h"
+#include "includes/command_line/command_line.h"
 #include "includes/container/container.h"
 #include "ui/cli/src/comms/link.h"
 #include "ui/cli/src/debug/debug_internal.h"
@@ -19,11 +19,11 @@
 #include "ui/cli/src/remote/remote_symbols.h"
 #include "ui/cli/src/remote/remote_tree.h"
 #include "ui/cli/src/remote/remote_views.h"
-#include "ui/cli/src/runs/runner.h"
-#include "ui/cli/src/servers/servers.h"
+#include "includes/runner/runner.h"
+#include "includes/servers/servers.h"
 #include "ui/cli/src/tests/test_runs.h"
 #include "includes/text/text.h"
-#include "ui/cli/src/toolchains/toolchains.h"
+#include "includes/toolchains/toolchains.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

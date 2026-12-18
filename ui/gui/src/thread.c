@@ -11,9 +11,9 @@
 #include "../../../includes/job_ring/job_ring.h"
 #include "../../../includes/messages/messages.h"
 #include "../../../includes/window/system.h"
-#include "../../cli/src/command_line/cli_internal.h"
-#include "../../cli/src/command_line/command_line.h"
-#include "../../cli/src/command_line/rings.h"
+#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/command_line/command_line.h"
+#include "../../../includes/command_line/rings.h"
 #include "window.h"
 
 EMBED_STATIC_ASSERT(sizeof(CliViewEvent) <= CLI_VIEW_EVENT_SEGMENT,

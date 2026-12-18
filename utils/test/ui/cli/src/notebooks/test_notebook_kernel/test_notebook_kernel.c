@@ -13,12 +13,12 @@
 // cell runs in order. The kernel restarts and stops, and no cell continues to run. The checks skip the cases on a live
 // kernel where the machine has no Python kernel
 #include "includes/pool/pool.h"
-#include "ui/cli/src/editor/document.h"
-#include "ui/cli/src/notebooks/jupyter.h"
+#include "includes/editor/document.h"
+#include "includes/jupyter/jupyter.h"
 #include "ui/cli/src/notebooks/notebook_cells_internal.h"
 #include "ui/cli/src/notebooks/notebook_kernel.h"
-#include "ui/cli/src/notebooks/zmtp.h"
-#include "ui/query/src/query_internal.h"
+#include "includes/jupyter/zmtp.h"
+#include "includes/system_calls/query_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 #include "utils/test/src/ui/cli/unit/support/notebook_model_unity.h"
 

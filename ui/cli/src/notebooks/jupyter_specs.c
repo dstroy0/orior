@@ -5,8 +5,8 @@
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/pool/pool.h"
 #include "../text/sort.h"
-#include "../toolchains/toolchains.h"
-#include "jupyter_internal.h"
+#include "../../../../includes/toolchains/toolchains.h"
+#include "../../../../includes/jupyter/jupyter_internal.h"
 
 #include "../../../../includes/text/text.h"
 

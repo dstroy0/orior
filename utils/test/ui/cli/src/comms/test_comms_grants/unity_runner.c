@@ -3,8 +3,8 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/comms/comms.h"
-#include "ui/cli/src/comms/comms_internal.h"
+#include "includes/comms/comms.h"
+#include "includes/comms/comms_internal.h"
 #include "includes/transfer/transfer.h"
 
 /*=======External Functions This Runner Calls=====*/

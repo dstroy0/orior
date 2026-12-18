@@ -4,7 +4,7 @@
 // with the packages the files beside it require
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../editor/files_internal.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "envs_internal.h"
 

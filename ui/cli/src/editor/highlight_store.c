@@ -7,7 +7,7 @@
 // turnstiles, and colors lines with the copy after the pass. A store swaps a new table in, drains the passes, and only
 // then gives back what the old table led to. Thus as many colorings run at once as threads ask for them. The cells are
 // the one cellblock's, counted to the grammars' own mark, which their report gives.
-#include "../code/symbols.h"
+#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/messages/messages.h"
 #include "highlight_internal.h"

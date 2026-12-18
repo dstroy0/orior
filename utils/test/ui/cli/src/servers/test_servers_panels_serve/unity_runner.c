@@ -2,12 +2,12 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/code/symbols.h"
+#include "includes/code/symbols.h"
 #include "includes/pool/pool.h"
-#include "ui/cli/src/editor/document.h"
-#include "ui/cli/src/editor/view.h"
-#include "ui/cli/src/plugins/plugins.h"
-#include "ui/cli/src/servers/servers.h"
+#include "includes/editor/document.h"
+#include "includes/editor/view.h"
+#include "includes/plugins/plugins.h"
+#include "includes/servers/servers.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

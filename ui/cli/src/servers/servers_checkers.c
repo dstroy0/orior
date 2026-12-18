@@ -13,11 +13,11 @@
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
-#include "../machine/settings.h"
-#include "../plugins/plugins.h"
+#include "../../../../includes/machine/settings.h"
+#include "../../../../includes/plugins/plugins.h"
 #include "../../../../includes/text/text.h"
 #include "../toolchains/checkers.h"
-#include "servers_internal.h"
+#include "../../../../includes/servers/servers_internal.h"
 
 // the max runs counted
 #define CLI_SERVERS_RUNS_MAX 16384u

@@ -3,7 +3,7 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/servers/servers_internal.h"
+#include "includes/servers/servers_internal.h"
 #include "ui/cli/src/tests/test_runs.h"
 
 /*=======External Functions This Runner Calls=====*/

@@ -8,7 +8,7 @@
 // shows a raster that an order passes over. The loop runs until the window closes, and the place goes into the store as
 // it does.
 #include "../../../includes/callback_cfg/callback_cfg.h"
-#include "../../cli/src/command_line/command_line.h"
+#include "../../../includes/command_line/command_line.h"
 #include "../../../includes/pool/pool.h"
 #include "../../cli/src/machine/overseer.h"
 #include "../../../includes/messages/messages.h"

@@ -5,7 +5,7 @@
 // comments lie in one table, each with its end. A delete builds the table again from the comments that stay
 #include "review_comments.h"
 #include "../../../../includes/messages/messages.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 
 // the key of the tree's comments in orior's folder, the tree's folder after it

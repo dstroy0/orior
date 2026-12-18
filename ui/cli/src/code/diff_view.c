@@ -3,7 +3,7 @@
 // diff_view.c: the open view as the window reads it. That is its options, from the settings and saved to them, and its
 // rows. Also the step from change to change, by a binary search over the changes' first rows, and its sentences. The
 // file diff_view_open.c opens the view and lays it out
-#include "../machine/state.h"
+#include "../../../../includes/machine/state.h"
 #include "../../../../includes/messages/messages.h"
 #include "diff_view_internal.h"
 

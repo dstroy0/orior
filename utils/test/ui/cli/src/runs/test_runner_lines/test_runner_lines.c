@@ -9,9 +9,9 @@
 // waits on it, and then runs. The pool's temporary cells refuse the one that a case names. The run's sink records each
 // line it gets
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/command_line/cli_internal.h"
-#include "ui/cli/src/command_line/cli_internal_calls.h"
-#include "ui/cli/src/runs/runner.h"
+#include "includes/command_line/cli_internal.h"
+#include "includes/command_line/cli_internal_calls.h"
+#include "includes/runner/runner.h"
 #include "ui/cli/src/runs/runner_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 #if !defined(_WIN32)

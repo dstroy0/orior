@@ -3,11 +3,11 @@
 // pg.c: a PostgreSQL connection's messages, read off the socket through a capacity of their own, and sent whole. Also a
 // statement started by the simple query protocol, with its rows read a page at a time. Last, a running statement
 // stopped by a cancel request
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 #include "../../../../includes/pool/pool.h"
-#include "../machine/net.h"
+#include "../../../../includes/machine/net.h"
 #include "../../../../includes/messages/messages.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "pg_internal.h"

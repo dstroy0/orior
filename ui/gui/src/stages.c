@@ -7,7 +7,7 @@
 
 #include "../../../includes/window/block.h"
 
-#include "../../cli/src/command_line/cli_internal.h"
+#include "../../../includes/command_line/cli_internal.h"
 
 // the slats' shares and their reveals as last read, which the numbers run on from
 typedef struct

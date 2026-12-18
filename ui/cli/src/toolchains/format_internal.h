@@ -5,11 +5,11 @@
 #ifndef FORMAT_INTERNAL_H
 #define FORMAT_INTERNAL_H
 #include "../../../../includes/pool/pool.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "embed_dispatch_layout.h"
 #include "format.h"
-#include "toolchains.h"
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/toolchains/toolchains.h"
+#include "../../../../includes/command_line/cli_internal.h"
 
 typedef struct CliFormatErrMsgCtx CliFormatErrMsgCtx;
 typedef struct CliFormatTextCtx CliFormatTextCtx;

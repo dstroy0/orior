@@ -4,12 +4,12 @@
 // of its own. Also the results that each received, and what a run reports
 #ifndef TEST_RUNS_INTERNAL_H
 #define TEST_RUNS_INTERNAL_H
-#include "../text/json_tree.h"
-#include "../toolchains/toolchains.h"
+#include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/toolchains/toolchains.h"
 #include "cargo_tests.h"
 #include "embed_dispatch_layout.h"
 #include "test_runs.h"
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 
 typedef struct CliTestRunsOutcomeCtx CliTestRunsOutcomeCtx;
 typedef struct CliTestRunsRunCtx CliTestRunsRunCtx;

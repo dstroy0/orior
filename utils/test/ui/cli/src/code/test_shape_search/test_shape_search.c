@@ -11,7 +11,7 @@
 // statement
 #include "ui/cli/src/code/shape_internal.h"
 #include "ui/cli/src/code/symbols_internal.h"
-#include "ui/cli/src/text/edits.h"
+#include "includes/text/edits.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static const char s_calls[] = "x = len( items ) + len(other(1, 2))\nprint(len(z))\n";

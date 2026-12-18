@@ -6,10 +6,10 @@
 // The process owns the state, the tree and the part's key. The tree's nodes, texts and tokens are static arrays at a
 // compile-time bound, as a body of a bounded list takes a bounded tree
 #include "entry.h"
-#include "../editor/view.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/editor/view.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
-#include "comms.h"
+#include "../../../../includes/comms/comms.h"
 
 // the bytes of a body's texts at most: the candidates of a list whole, and a key for each
 #define CLI_ENTRY_TEXTS ((CLI_ENTRY_CANDIDATES + 2u) * CLI_ENTRY_TEXT)

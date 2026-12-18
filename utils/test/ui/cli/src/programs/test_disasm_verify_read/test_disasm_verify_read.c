@@ -7,7 +7,7 @@
 // The verification's readers on the texts their tools print. They read the functions an IR text defines, and a
 // function's symbol among the lines of llvm-nm. They read a function's instructions as llvm-objdump prints them and as
 // the script of the ghidra plugin writes them. Two readings compare the same, or they differ at their first difference
-#include "ui/cli/src/command_line/command_line_internal.h"
+#include "includes/command_line/command_line_internal.h"
 #include "ui/cli/src/programs/disasm_verify.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

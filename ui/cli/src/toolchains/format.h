@@ -10,7 +10,7 @@
 // text. A formatter that fails gives what it printed (format.c, format_width.c).
 #ifndef FORMAT_H
 #define FORMAT_H
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliFormatPathCfg CliFormatPathCfg;

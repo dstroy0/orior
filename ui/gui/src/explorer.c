@@ -4,8 +4,8 @@
 // else the first two characters of its type quieter
 #include "explorer.h"
 
-#include "../../cli/src/command_line/cli_internal.h"
-#include "../../cli/src/editor/view.h"
+#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/editor/view.h"
 #include "../../../includes/text/text.h"
 
 // A mark: the type or name it is for, its text, and which of the palette's mark colors it takes, 0 for the

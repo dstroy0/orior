@@ -5,7 +5,7 @@
 // left as the crumbs part lays them out, and the notice a gap after them, with Silence beside it. One pass lays out the
 // bar and draws it, or with no raster only lays it out. Thus a press finds what the drawing showed
 #include "statusbar.h"
-#include "../../cli/src/command_line/commands.h"
+#include "../../../includes/command_line/commands.h"
 #include "../../../includes/pool/pool.h"
 #include "../../../includes/messages/messages.h"
 #include "../../../includes/text/text.h"

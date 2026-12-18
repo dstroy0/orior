@@ -8,7 +8,7 @@
 #include "../editor/defs.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
-#include "plugins.h"
+#include "../../../../includes/plugins/plugins.h"
 
 // the patterns that read a list of a table: the rows that a cell in one column keeps. Also each cell that a pattern
 // takes or leaves out

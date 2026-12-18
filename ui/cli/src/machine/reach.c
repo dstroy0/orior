@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // reach.c: the windows stored in orior's home, each in a file of its own, written beside and moved into place whole.
 // Also a command sent to the window open on a tree, with its answer waited for on a channel of the command's own
-#include "reach.h"
+#include "../../../../includes/machine/reach.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/pool/pool.h"
-#include "../command_line/rings.h"
-#include "../command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/rings.h"
+#include "../../../../includes/command_line/cli_internal_calls.h"
 
-#include "../comms/comms.h"
-#include "../comms/interface.h"
+#include "../../../../includes/comms/comms.h"
+#include "../../../../includes/comms/interface.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"

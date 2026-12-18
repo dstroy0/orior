@@ -6,9 +6,9 @@
 #include "notebook.h"
 
 #include "../../../includes/arith/arith.h"
-#include "../../cli/src/command_line/cli_internal.h"
-#include "../../cli/src/command_line/commands.h"
-#include "../../cli/src/editor/document.h"
+#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/command_line/commands.h"
+#include "../../../includes/editor/document.h"
 #include "../../cli/src/notebooks/notebook_cells.h"
 #include "../../cli/src/notebooks/notebook_edit.h"
 #include "../../cli/src/notebooks/notebook_kernel.h"

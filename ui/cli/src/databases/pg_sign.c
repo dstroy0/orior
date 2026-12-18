@@ -6,7 +6,7 @@
 #include "../../../../includes/messages/messages.h"
 #include "../text/base64.h"
 #include "../text/digest.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "pg_internal.h"
 
 #include "../../../../includes/text/text.h"

@@ -3,7 +3,7 @@
 // remote_tree.c: the far host's tree in the remote mode. The far end lists and sends it, and the near end keeps it and
 // gives the children of a folder from it (remote_tree.h)
 #include "remote_tree.h"
-#include "../code/symbols.h"
+#include "../../../../includes/code/symbols.h"
 #include "../editor/files.h"
 #include "../text/sort.h"
 #include "../../../../includes/text/text.h"

@@ -12,8 +12,8 @@
 
 #include "../../../../includes/reddo/reddo2d/edit.h"
 #include "../../../../includes/text/text.h"
-#include "../editor/document.h"
-#include "../editor/view.h"
+#include "../../../../includes/editor/document.h"
+#include "../../../../includes/editor/view.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the bytes of a statement of a bone that a drag writes at most

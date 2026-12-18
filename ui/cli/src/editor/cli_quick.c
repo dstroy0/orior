@@ -9,9 +9,9 @@
 #include "embed_types.h"
 #include "quick.h"
 
-#include "../code/symbols.h"
-#include "../command_line/cli_internal.h"
-#include "../command_line/commands.h"
+#include "../../../../includes/code/symbols.h"
+#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/commands.h"
 #include "../../../../includes/pool/pool.h"
 #include "../machine/recent.h"
 #include "../../../../includes/messages/messages.h"
@@ -19,7 +19,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "files.h"
 #include "files_internal.h"
-#include "view.h"
+#include "../../../../includes/editor/view.h"
 
 // the sentences of the rows that go nowhere, the details, and the field's sentences while the text is empty
 #define QUICK_READING cli_message("quick.reading")

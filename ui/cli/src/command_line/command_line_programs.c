@@ -17,10 +17,10 @@
 #include "../deploy/deploy.h"
 #include "../machine/raised.h"
 #include "../programs/binary.h"
-#include "../programs/executables.h"
-#include "../toolchains/toolchains.h"
+#include "../../../../includes/executables/executables.h"
+#include "../../../../includes/toolchains/toolchains.h"
 #include "catalog_internal.h"
-#include "command_line_internal.h"
+#include "../../../../includes/command_line/command_line_internal.h"
 
 // What the call reads a program's libraries with, a cell taken as it reads them. That is the report of what it loads,
 // and the PATH of orior's jobs, whose folders the call looks in

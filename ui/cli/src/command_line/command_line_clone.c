@@ -6,7 +6,7 @@
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "command_line_internal.h"
+#include "../../../../includes/command_line/command_line_internal.h"
 
 // the bytes of the line written to the terminal, a cell of each run
 #define CLI_CLONE_LINE (1u << 16u)

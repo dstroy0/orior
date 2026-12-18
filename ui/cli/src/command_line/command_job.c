@@ -6,10 +6,10 @@
 // of the line prints what it holds on the command's printed tab
 #include "command_job.h"
 #include "../../../../includes/messages/messages.h"
-#include "../terminal/terminal_tabs.h"
+#include "../../../../includes/terminal/terminal_tabs.h"
 #include "at_terminal.h"
-#include "command_line_internal.h"
-#include "commands.h"
+#include "../../../../includes/command_line/command_line_internal.h"
+#include "../../../../includes/command_line/commands.h"
 #include "embed_atomic.h"
 
 // The one command that runs: its thread, the tree's top folder, and the command. Then the texts of its words and the

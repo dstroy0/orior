@@ -21,8 +21,8 @@
 // - The exceptions and Stepping go into the next start. A value kept compares with the value now.
 // - A watch on a variable goes by its scope. The code of a Python frame is its bytecode.
 // - The values through a run go one to a line
-#include "ui/cli/src/command_line/commands.h"
-#include "ui/cli/src/debug/debug_pane.h"
+#include "includes/command_line/commands.h"
+#include "includes/debug/debug_pane.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the tree the suite's paths are under, and the session and thread its adapter reports

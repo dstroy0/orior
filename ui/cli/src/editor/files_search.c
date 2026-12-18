@@ -5,14 +5,14 @@
 // reads the next file into a cell of its size, and searches it there. A regular expression is git's to search
 #include "../../../../includes/regexp/regexp.h"
 #include "../code/shape.h"
-#include "../code/symbols.h"
+#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../machine/cores.h"
-#include "../plugins/plugins.h"
+#include "../../../../includes/plugins/plugins.h"
 #include "../../../../includes/text/text.h"
 #include "embed_atomic.h"
 #include "files_search_hits.h"
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 
 // the bytes past which a search of a tree that git cannot read passes over a file, and the max workers that a search
 // starts. Also the bytes of a file's start in which the code looks for a 0 that marks it as no text

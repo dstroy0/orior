@@ -2,16 +2,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_install.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/machine/install.c
+// includes/install/install.c
 //
 // The install copies, records and removes in folders of the case. Stand-ins take the part of each system, the PATH
 // and the reader's profile. They also take the program's own folder and the reader's orior folder. None of them may
 // touch this machine
-#include "ui/cli/src/machine/install_internal.h"
-#include "ui/cli/src/machine/state.h"
+#include "includes/install/install_internal.h"
+#include "includes/machine/state.h"
 #include "includes/messages/messages.h"
-#include "ui/cli/src/toolchains/toolchains.h"
-#include "ui/cli/src/toolchains/toolchains_internal.h"
+#include "includes/toolchains/toolchains.h"
+#include "includes/toolchains/toolchains_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // The lines that the install said, each ended by a newline, and the calls of the parts, each a word after a space
@@ -212,7 +212,7 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
 #define cli_toolchains_json_internal s_test_json
 #define cli_folder_internal s_test_folder
 #define query_path_seconds_internal s_test_paths
-#include "ui/cli/src/machine/install.c"
+#include "includes/install/install.c"
 #undef g_platform_guard
 #undef cli_toolchains_err_msg_folder_on_path
 #undef cli_install_system

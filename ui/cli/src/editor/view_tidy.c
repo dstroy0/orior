@@ -8,7 +8,7 @@
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../toolchains/format.h"
-#include "document.h"
+#include "../../../../includes/editor/document.h"
 #include "view_edits.h"
 
 // how much room the formatted text gets past twice the text it comes from

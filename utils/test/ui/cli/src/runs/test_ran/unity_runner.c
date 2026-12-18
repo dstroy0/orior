@@ -6,12 +6,12 @@
 #include "embed_types.h"
 #include "includes/codecs/blake3/blake3.h"
 #include "includes/codecs/zstd/zstd.h"
-#include "ui/cli/src/command_line/catalog.h"
+#include "includes/command_line/catalog.h"
 #include "ui/cli/src/remote/remote.h"
 #include "ui/cli/src/remote/remote_tree.h"
-#include "ui/cli/src/runs/runner.h"
+#include "includes/runner/runner.h"
 #include "includes/text/text.h"
-#include "ui/query/src/tools/tools_internal.h"
+#include "includes/tools/tools_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

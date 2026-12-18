@@ -13,7 +13,7 @@
 // store keeps the language that each sliced file opened as by its key.
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
-#include "servers_internal.h"
+#include "../../../../includes/servers/servers_internal.h"
 
 // how often the watcher looks, in milliseconds, and the max sliced files whose language the store keeps
 #define CLI_SERVERS_SAVE_LOOK 500ULL

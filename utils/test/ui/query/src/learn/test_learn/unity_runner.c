@@ -3,8 +3,8 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/text/text.h"
-#include "ui/query/src/learn/learn_internal.h"
-#include "ui/query/src/query_internal.h"
+#include "includes/learn/learn_internal.h"
+#include "includes/system_calls/query_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

@@ -2,7 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/command_line/cli_internal.h"
+#include "includes/command_line/cli_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

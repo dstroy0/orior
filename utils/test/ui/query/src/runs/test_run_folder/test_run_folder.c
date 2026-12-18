@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_run_folder.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/query/src/runs/run_folder.c
+// includes/runs/run_folder.c
 //
 // Its cases come from the first suites test_query_run and test_query_words.
 //
@@ -12,9 +12,9 @@
 // from the latest run that contains it or else the disk, and a file read is written under its path and recorded as a
 // leaf
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/query/src/learn/tables_internal.h"
-#include "ui/query/src/query_internal.h"
-#include "ui/query/src/query_loops.h"
+#include "includes/learn/tables_internal.h"
+#include "includes/system_calls/query_internal.h"
+#include "includes/system_calls/query_loops.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_root[QUERY_PATH_MAX_LEN];

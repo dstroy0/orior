@@ -14,17 +14,17 @@
 // The call sets out the rows again only as the answers, the open groups, the displayed answer, the checked boxes or the
 // compare change. A send runs on a worker of its own. The worker passes the answers that it read to the view's thread
 // through one word and a wake, and the step takes them in.
-#include "../command_line/command_line.h"
-#include "../editor/document.h"
-#include "../editor/view.h"
+#include "../../../../includes/command_line/command_line.h"
+#include "../../../../includes/editor/document.h"
+#include "../../../../includes/editor/view.h"
 #include "../../../../includes/messages/messages.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_atomic.h"
 #include "embed_types.h"
 #include "requests_internal.h"
-#include "../command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/cli_internal_calls.h"
 
 // the bytes that a counting line takes its texts in at once, and the bytes of a request's key. Also the max of a
 // laid-out body, and the max bytes of the text that a compare of answers reads. Last, the ms of a day, for an answer's

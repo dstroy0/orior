@@ -2,13 +2,13 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/code/symbols.h"
+#include "includes/code/symbols.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/editor/document.h"
+#include "includes/editor/document.h"
 #include "ui/cli/src/editor/document_internal.h"
 #include "ui/cli/src/editor/highlight.h"
 #include "ui/cli/src/editor/pages.h"
-#include "ui/cli/src/plugins/plugins.h"
+#include "includes/plugins/plugins.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

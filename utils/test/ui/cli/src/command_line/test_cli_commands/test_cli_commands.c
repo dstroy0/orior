@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_cli_commands.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/command_line/cli_commands.c
+// includes/command_line/cli_commands.c
 //
 // Its cases come from the first suite test_commands.
 //
@@ -10,7 +10,7 @@
 //
 // Menu words and commands are unique, and a command is one word. The commands of a job menu are not job paths. An item
 // requires each <argument> outside brackets. A menu gets a new serial as it opens, and keeps it while it is open.
-#include "ui/cli/src/command_line/commands.h"
+#include "includes/command_line/commands.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static CliItem s_items[CLI_ITEMS_MAX];

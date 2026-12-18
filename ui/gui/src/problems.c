@@ -4,8 +4,8 @@
 // spans
 #include "problems.h"
 
-#include "../../cli/src/command_line/cli_internal.h"
-#include "../../cli/src/editor/view.h"
+#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/editor/view.h"
 #include "../../../includes/messages/messages.h"
 #include "../../../includes/text/text.h"
 

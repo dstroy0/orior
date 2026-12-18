@@ -7,9 +7,9 @@
 #include "includes/platform/platform.h"
 #include "ui/cli/src/editor/archive.h"
 #include "ui/cli/src/editor/code_page.h"
-#include "ui/cli/src/editor/document.h"
+#include "includes/editor/document.h"
 #include "ui/cli/src/editor/files.h"
-#include "ui/cli/src/runs/runner.h"
+#include "includes/runner/runner.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

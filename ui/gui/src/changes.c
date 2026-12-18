@@ -7,9 +7,9 @@
 
 #include "../../../includes/window/icons.h"
 #include "../../cli/src/code/git.h"
-#include "../../cli/src/command_line/cli_internal.h"
-#include "../../cli/src/command_line/command_line.h"
-#include "../../cli/src/editor/document.h"
+#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/command_line/command_line.h"
+#include "../../../includes/editor/document.h"
 #include "../../../includes/messages/messages.h"
 #include "../../../includes/text/text.h"
 #include "explorer.h"

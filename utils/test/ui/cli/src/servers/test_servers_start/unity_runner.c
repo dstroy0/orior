@@ -7,8 +7,8 @@
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/job_ring/job_ring.h"
 #include "ui/cli/src/machine/overseer.h"
-#include "ui/cli/src/servers/servers_internal.h"
-#include "ui/cli/src/toolchains/toolchains.h"
+#include "includes/servers/servers_internal.h"
+#include "includes/toolchains/toolchains.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

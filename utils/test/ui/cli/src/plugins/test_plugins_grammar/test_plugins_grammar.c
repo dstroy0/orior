@@ -16,7 +16,7 @@
 // function, their types and the locals of a body
 #include "includes/job_ring/job_ring.h"
 #include "ui/cli/src/editor/highlight.h"
-#include "ui/cli/src/plugins/plugins.h"
+#include "includes/plugins/plugins.h"
 #include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

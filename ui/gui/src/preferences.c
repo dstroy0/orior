@@ -10,7 +10,7 @@
 #include "embed_types.h"
 #include "tabs.h"
 
-#include "../../cli/src/command_line/cli_internal.h"
+#include "../../../includes/command_line/cli_internal.h"
 #include "../../../includes/messages/messages.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 

@@ -3,13 +3,13 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "embed_types.h"
-#include "ui/cli/src/code/symbols.h"
+#include "includes/code/symbols.h"
 #include "ui/cli/src/code/symbols_internal.h"
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/pool/pool.h"
 #include "ui/cli/src/editor/files.h"
 #include "ui/cli/src/editor/files_internal.h"
-#include "ui/cli/src/plugins/plugins.h"
+#include "includes/plugins/plugins.h"
 #include "includes/text/text.h"
 
 /*=======External Functions This Runner Calls=====*/

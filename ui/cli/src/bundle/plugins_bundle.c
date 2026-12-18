@@ -16,10 +16,10 @@
 // puts its text on the end of the file each time it fills. Each other piece's text goes in a cell of the temporary
 // tier, sized to the bytes it encodes
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 #include "../../../../includes/messages/messages.h"
-#include "../plugins/plugins.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/plugins/plugins.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../text/sort.h"
 #include "../../../../includes/text/text.h"
 
@@ -165,8 +165,8 @@ static int cli_array_flushed(void *context, const char *bytes, size_t size)
 }
 
 // the `size` bytes written as the array `prefix` and `at`, through a line of CLI_BUNDLE_STAGE bytes. The line puts its
-// text on the end of the file at `written` each time it fills, and the last flush puts the rest: 1, or 0 where the
-// file refuses
+// text on the end of the file at `written` each time it fills. The last flush puts the rest: 1, or 0 where the file
+// refuses
 EMBED_INLINE int cli_array_appended(const PluginsBundleCtx *args)
 {
     char stage[CLI_BUNDLE_STAGE];

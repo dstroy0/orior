@@ -3,10 +3,10 @@
 // cargo_binary.c: the program that runs a Rust test, built as cargo test builds it, for a debugger to start it. The
 // call reads it from Cargo's own words of the artifacts it made
 #include "../../../../includes/messages/messages.h"
-#include "../programs/executables.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/executables/executables.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
-#include "../toolchains/toolchains.h"
+#include "../../../../includes/toolchains/toolchains.h"
 #include "cargo_report.h"
 #include "cargo_tests.h"
 

@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_decode.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/query/src/learn/decode.c
+// includes/learn/decode.c
 //
 // Stand-ins take the decoder's tool, its run, the run's writer and the printer. Each stand-in is a step by a name, and
 // the step named in s_refused fails
 #include "includes/messages/messages.h"
-#include "ui/query/src/query_internal.h"
-#include "ui/query/src/query_loops.h"
+#include "includes/system_calls/query_internal.h"
+#include "includes/system_calls/query_loops.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the steps taken, each a word after a space
@@ -108,7 +108,7 @@ static const QueryTextNsTable s_test_print = {.print = print_given};
 #define query_loops_context_err_msg_name_run s_test_runs
 #define query_count_name_internal s_test_writer
 #define query_text_internal s_test_print
-#include "ui/query/src/learn/decode.c"
+#include "includes/learn/decode.c"
 #undef query_loops_err_msg_context
 #undef query_loops_context_run
 #undef query_loops_context_err_msg_name_run

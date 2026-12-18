@@ -5,7 +5,7 @@
 #include "includes/codecs/chacha20/chacha20.h"
 #include "includes/codecs/ed25519/ed25519.h"
 #include "includes/codecs/ed25519/x25519.h"
-#include "ui/cli/src/command_line/cli_internal.h"
+#include "includes/command_line/cli_internal.h"
 #include "includes/messages/messages.h"
 #include "ui/cli/src/remote/remote_ssh.h"
 #include "ui/cli/src/text/base64.h"
@@ -16,7 +16,7 @@
 #include "ui/cli/src/remote/remote_symbols.h"
 #include "ui/cli/src/remote/remote_tree.h"
 #include "ui/cli/src/remote/remote_views.h"
-#include "ui/cli/src/servers/servers.h"
+#include "includes/servers/servers.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

@@ -3,9 +3,9 @@
 // gui_structure.c: the Outline pane's rows as the symbols' outline is
 #include "structure.h"
 
-#include "../../cli/src/code/symbols.h"
-#include "../../cli/src/command_line/cli_internal.h"
-#include "../../cli/src/editor/view.h"
+#include "../../../includes/code/symbols.h"
+#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/editor/view.h"
 #include "../../../includes/text/text.h"
 
 // A type's mark: the type, the mark drawn for it and which of the palette's mark colors it takes

@@ -6,9 +6,9 @@
 // contain what a request sends and reads, and a third request waits for one
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "requests_internal.h"
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 
 // the max requests sent at once, each in a fixed work state outside the pool, with its body, its raw answer and the
 // answer undone. There they punch no hole in the persistent tier. Also the stamp of each place's grant, and the wake

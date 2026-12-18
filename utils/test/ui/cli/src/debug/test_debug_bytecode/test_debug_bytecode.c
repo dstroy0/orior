@@ -13,9 +13,9 @@
 #include "ui/cli/src/debug/debug_internal.h"
 #include "ui/cli/src/debug/debug_start.h"
 #include "ui/cli/src/debug/profile.h"
-#include "ui/cli/src/runs/runner.h"
+#include "includes/runner/runner.h"
 #include "ui/cli/src/tests/test_runs.h"
-#include "ui/cli/src/toolchains/toolchains.h"
+#include "includes/toolchains/toolchains.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_out[1u << 20u];

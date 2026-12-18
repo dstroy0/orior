@@ -4,7 +4,7 @@
 // passes each input to the dialog part (parts/dialog.c). It sends the answer to the kept command of the interface, or
 // keeps it for the caller. The view opens the window modal over its owner while the dialog shows, and closes it after
 // (thread.c)
-#include "../../cli/src/machine/reach.h"
+#include "../../../includes/machine/reach.h"
 #include "../../../includes/messages/messages.h"
 #include "window_internal.h"
 

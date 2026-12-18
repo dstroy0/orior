@@ -6,7 +6,7 @@
 #include "skeletonview_internal.h"
 
 #include "../../../includes/arith/arith.h"
-#include "../../cli/src/editor/view.h"
+#include "../../../includes/editor/view.h"
 
 // the words of the toolbar, as the main toolbar of Spine names its tools and its axes
 const char *const gui_skeletonview_words[GUI_SKELETONVIEW_WORDS] = {"Rotate", "Translate", "Scale", "Shear",

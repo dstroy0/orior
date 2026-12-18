@@ -7,8 +7,8 @@
 // host has none
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
-#include "../servers/lsp.h"
-#include "../servers/servers.h"
+#include "../../../../includes/servers/lsp.h"
+#include "../../../../includes/servers/servers.h"
 #include "scripts_internal.h"
 
 // the most messages that wait, as a shift, and the most bytes of the host's answer to one

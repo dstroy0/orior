@@ -8,9 +8,9 @@
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/pool/pool.h"
 #include "../machine/trust.h"
-#include "../toolchains/toolchains.h"
-#include "servers_internal.h"
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/toolchains/toolchains.h"
+#include "../../../../includes/servers/servers_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"

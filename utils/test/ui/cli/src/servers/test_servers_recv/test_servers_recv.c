@@ -17,7 +17,7 @@
 // a view's height at a time
 #include "embed_atomic.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/servers/servers_internal.h"
+#include "includes/servers/servers_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_out[1u << 16u];

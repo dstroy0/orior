@@ -15,12 +15,12 @@
 // The reads of files pass through, but give the blob and node from memory, and fail at the one that a case names. The
 // write of the configuration can fail, and the pool's temporary cells refuse the one that a case names
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/command_line/cli_internal.h"
-#include "ui/cli/src/command_line/cli_internal_calls.h"
+#include "includes/command_line/cli_internal.h"
+#include "includes/command_line/cli_internal_calls.h"
 #include "includes/pool/pool.h"
-#include "ui/cli/src/programs/executables.h"
+#include "includes/executables/executables.h"
 #include "includes/sea/sea.h"
-#include "ui/query/src/query_internal.h"
+#include "includes/system_calls/query_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----

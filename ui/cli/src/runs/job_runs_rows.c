@@ -8,9 +8,9 @@
 // param, a run's, and the lines of the displayed run and its end. A binary search over the sections' starts finds a
 // row. Its texts point into the catalog, or into the rows' own buffers. Those hold what the call copied out of the
 // store's cells for the row last read.
-#include "job_runs_internal.h"
+#include "../../../../includes/runner/job_runs_internal.h"
 
-#include "../command_line/commands.h"
+#include "../../../../includes/command_line/commands.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 

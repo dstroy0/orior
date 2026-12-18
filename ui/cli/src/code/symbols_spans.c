@@ -9,9 +9,9 @@
 // After the region comes the region with its head, the statement before its opening bracket. Last comes the whole text.
 // The call passes a span only where it holds the one before it and is more than it
 #include "../../../../includes/messages/messages.h"
-#include "../text/edits.h"
+#include "../../../../includes/text/edits.h"
 #include "../../../../includes/text/text.h"
-#include "symbols.h"
+#include "../../../../includes/code/symbols.h"
 #include "symbols_internal.h"
 
 // The spans that the call passes: the leaves, the text's size, where the last one passed is, and to whom

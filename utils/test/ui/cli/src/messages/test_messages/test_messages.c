@@ -9,8 +9,8 @@
 // test_messages.c: the catalog of messages. An ID gives its English text, and an ID that no catalog holds gives the ID.
 // A name in braces takes its value in the order that the text gives, and a brace that names nothing stays. A locale
 // that no catalog has falls back to its language, then to English
-#include "ui/cli/src/command_line/cli_internal.h"
-#include "ui/cli/src/command_line/command_line.h"
+#include "includes/command_line/cli_internal.h"
+#include "includes/command_line/command_line.h"
 #include "includes/messages/messages.h"
 #include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

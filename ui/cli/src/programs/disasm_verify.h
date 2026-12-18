@@ -17,7 +17,7 @@
 // same, and 1 where one differs. Exit CLI_NO_CODE where a tool is not there or a step fails, which goes to the errors.
 #ifndef DISASM_VERIFY_H
 #define DISASM_VERIFY_H
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliDisasmVerifyCountCfg CliDisasmVerifyCountCfg;

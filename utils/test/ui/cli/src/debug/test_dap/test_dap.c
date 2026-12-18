@@ -4,7 +4,7 @@
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/debug/dap.c
 #include "includes/pool/pool.h"
-#include "ui/cli/src/debug/dap_internal.h"
+#include "includes/debug/dap_internal.h"
 #include "includes/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

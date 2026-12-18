@@ -11,7 +11,7 @@
 #include "../../../includes/arith/arith.h"
 #include "../../../includes/window/icons.h"
 #include "../../../includes/window/input_event.h"
-#include "../../cli/src/editor/view.h"
+#include "../../../includes/editor/view.h"
 
 // the steps between two numbers of the ruler, in frames, from the least
 #define SHEET_STEPS 9u

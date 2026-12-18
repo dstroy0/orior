@@ -7,7 +7,7 @@
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/system_calls/system_calls.h"
 #include "../../../../includes/text/text.h"
-#include "../query_internal.h"
+#include "../../../../includes/system_calls/query_internal.h"
 
 // what the walk for MSVC's host compiler records: the folder it is in, a level's names, and the newest cl found
 typedef struct

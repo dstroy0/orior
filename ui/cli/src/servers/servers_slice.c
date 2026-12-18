@@ -17,12 +17,12 @@
 // the slices. None runs while a write to a server goes on. The thread that reads a server runs them. In one, that
 // thread moves the diagnostics published of a version to the file's lines by the map of that version, or leaves
 // them out.
-#include "../code/symbols.h"
+#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
-#include "servers_internal.h"
+#include "../../../../includes/servers/servers_internal.h"
 
 // A sliced file's head as the store keeps it. It holds its view's first and last lines, how many lines open regions,
 // and how many lines its slice has. It also holds the bytes of the tree's root and of the paths after it, and the

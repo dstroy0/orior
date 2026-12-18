@@ -18,12 +18,12 @@
 // install
 #include "../../../../includes/pool/pool.h"
 #include "plugin_catalog_internal.h"
-#include "../command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/cli_internal_calls.h"
 
-#include "../machine/net.h"
+#include "../../../../includes/machine/net.h"
 #include "../../../../includes/messages/messages.h"
 #include "../requests/requests.h"
-#include "plugins.h"
+#include "../../../../includes/plugins/plugins.h"
 
 #include "../../../../includes/text/text.h"
 

@@ -16,10 +16,10 @@
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../machine/overseer.h"
 #include "../../../../includes/messages/messages.h"
-#include "../plugins/plugins.h"
-#include "../toolchains/toolchains.h"
-#include "servers_internal.h"
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/plugins/plugins.h"
+#include "../../../../includes/toolchains/toolchains.h"
+#include "../../../../includes/servers/servers_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 
 // A plugin's server that runs: whether its place is in use, its plugin's id, and the server. Also the languages it
 // serves and the protocol's name of each, and where what it sends goes

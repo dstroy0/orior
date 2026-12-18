@@ -9,7 +9,7 @@
 #include "../../../../includes/pool/pool.h"
 #include "../editor/view_edits.h"
 #include "../../../../includes/messages/messages.h"
-#include "servers_internal.h"
+#include "../../../../includes/servers/servers_internal.h"
 
 typedef struct
 {

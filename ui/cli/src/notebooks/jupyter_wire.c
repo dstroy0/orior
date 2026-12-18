@@ -8,7 +8,7 @@
 // another is in flight waits in the queue, signed and whole. The call sends it as the reply to the one before it comes.
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../text/digest.h"
-#include "jupyter_internal.h"
+#include "../../../../includes/jupyter/jupyter_internal.h"
 
 // the mark between a message's routing frames and its own. Then the frames of its own: the signature, the header, the
 // parent's header, the metadata and the content

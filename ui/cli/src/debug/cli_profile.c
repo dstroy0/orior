@@ -4,12 +4,12 @@
 // gives the shim on its input. It reports each line that the program writes as output or as the counts so far, and it
 // reports the program's end
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 #include "../../../../includes/messages/messages.h"
-#include "../servers/lsp.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/servers/lsp.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
-#include "../toolchains/toolchains.h"
+#include "../../../../includes/toolchains/toolchains.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "profile.h"

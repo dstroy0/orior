@@ -4,7 +4,7 @@
 // columns of a result. Also the start of a statement, and the values of each row as the server writes them (db_wire.c)
 #ifndef DB_WIRE_H
 #define DB_WIRE_H
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliDbWireCfg CliDbWireCfg;

@@ -6,14 +6,14 @@
 // window is open and the terminal can do it, it runs here, else the window opens to run it.
 //
 // A word that names a file of the tree opens in the window
-#include "../machine/reach.h"
-#include "../machine/report.h"
+#include "../../../../includes/machine/reach.h"
+#include "../../../../includes/machine/report.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "at_terminal.h"
-#include "command_line_internal.h"
-#include "commands.h"
-#include "cli_internal.h"
+#include "../../../../includes/command_line/command_line_internal.h"
+#include "../../../../includes/command_line/commands.h"
+#include "../../../../includes/command_line/cli_internal.h"
 
 // the bytes that the call writes what a command run at the terminal writes and the help in
 #define CLI_RUN_OUT_CAPACITY (64ULL << 20u)

@@ -16,7 +16,7 @@
 // (recording_read.c, recording_replay.c, recording_answer.c, recording_serve.c, recording_request.c, recording_shim.c)
 #ifndef RECORDING_H
 #define RECORDING_H
-#include "dap.h"
+#include "../../../../includes/debug/dap.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliRecordingCfg CliRecordingCfg;

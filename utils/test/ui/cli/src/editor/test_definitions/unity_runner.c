@@ -5,8 +5,8 @@
 #include "includes/pool/pool.h"
 #include "ui/cli/src/editor/bridge.h"
 #include "ui/cli/src/editor/definitions.h"
-#include "ui/cli/src/editor/document.h"
-#include "ui/cli/src/editor/view.h"
+#include "includes/editor/document.h"
+#include "includes/editor/view.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

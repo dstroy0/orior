@@ -2,11 +2,11 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/editor/document.h"
+#include "includes/editor/document.h"
 #include "ui/cli/src/notebooks/notebook_cells_internal.h"
 #include "ui/cli/src/notebooks/notebook_edit.h"
 #include "ui/cli/src/notebooks/notebook_kernel.h"
-#include "ui/cli/src/text/json_tree.h"
+#include "includes/json_tree/json_tree.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

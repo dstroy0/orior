@@ -4,9 +4,9 @@
 // the answer's body, undone where it came packed, and whether that body is text
 #include "../../../../includes/pool/pool.h"
 #include "../editor/archive.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "requests_internal.h"
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 
 int cli_requests_head_store(const CliRequestsTextSizeAnswerCtx *args)
 {

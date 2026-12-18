@@ -5,12 +5,12 @@
 #ifndef VALIDATE_INTERNAL_H
 #define VALIDATE_INTERNAL_H
 #include "../../../../includes/pool/pool.h"
-#include "../text/json_tree.h"
-#include "../toolchains/toolchains.h"
+#include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/toolchains/toolchains.h"
 #include "embed_dispatch_layout.h"
-#include "plugins.h"
+#include "../../../../includes/plugins/plugins.h"
 #include "validate.h"
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 
 typedef struct CliValidateProgramCtx CliValidateProgramCtx;
 typedef struct CliValidateTextCtx CliValidateTextCtx;

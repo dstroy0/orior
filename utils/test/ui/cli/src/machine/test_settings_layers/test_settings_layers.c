@@ -7,8 +7,8 @@
 // Each case writes the reader's settings and the tree's into a folder of its own, reads both chains, and then the
 // layers over them. The pool's temporary cells refuse the one that a case names. The start of the layers' texts is a
 // stand-in, which can refuse the cell or give one that cannot grow past a few bytes
-#include "ui/cli/src/machine/settings.h"
-#include "ui/cli/src/machine/settings_internal.h"
+#include "includes/machine/settings.h"
+#include "includes/machine/settings_internal.h"
 #include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

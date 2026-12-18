@@ -5,8 +5,8 @@
 // Requests view's head and rows, with the presses passed to its table
 #include "comms.h"
 
-#include "../../cli/src/command_line/cli_internal.h"
-#include "../../cli/src/comms/comms.h"
+#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/comms/comms.h"
 #include "requests.h"
 
 typedef struct
@@ -153,7 +153,7 @@ static unsigned int comms_head_hit(const GuiPaneCfg *args)
 static const char *const s_comms_view_commands[CLI_COMMS_VIEWS] = {"comms-channels", "comms-requests", "network",
                                                                    "report-issue"};
 
-// An action taken: a tab chooses its view, or the layer is listed again. Each runs its command through the window,
+// An action taken: a tab chooses its view, or the layer lists again. Each runs its command through the window,
 // which runs every command. Else the Requests view takes its own action
 static void comms_action(const GuiPaneCfg *args)
 {

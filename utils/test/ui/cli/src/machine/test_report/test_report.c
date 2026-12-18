@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_report.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/machine/report.c
+// includes/machine/report.c
 //
 // Its cases come from the first suite test_report.
 //
 // test_report.c: error reports: a path is scrubbed in any case, the recent list holds the newest twenty, a fingerprint
 // ignores numbers, a panic is categorized by orior's first frame, and a report page stays within its limit
-#include "ui/cli/src/machine/report.h"
+#include "includes/machine/report.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 void setUp(void)

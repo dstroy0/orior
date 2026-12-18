@@ -8,7 +8,7 @@
 #include "ui/cli/src/remote/remote_programs.h"
 #include "ui/cli/src/remote/remote_symbols.h"
 #include "ui/cli/src/remote/remote_views.h"
-#include "ui/cli/src/servers/servers_internal.h"
+#include "includes/servers/servers_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

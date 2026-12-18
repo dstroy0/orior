@@ -3,8 +3,8 @@
 // purpose_comment.c: the first comment of a file's text, read with its language's comment marks, joined into its first
 // sentences
 #include "../editor/files_internal.h"
-#include "../plugins/plugins.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/plugins/plugins.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "../toolchains/format.h"
 #include "purpose_lines.h"

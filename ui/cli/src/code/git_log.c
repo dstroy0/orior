@@ -17,10 +17,10 @@
 #include "embed_types.h"
 #include "git.h"
 
-#include "../command_line/commands.h"
+#include "../../../../includes/command_line/commands.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
-#include "../text/typed.h"
+#include "../../../../includes/text/typed.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_atomic.h"
 

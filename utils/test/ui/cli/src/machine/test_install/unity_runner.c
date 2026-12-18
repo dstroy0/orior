@@ -2,11 +2,11 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/machine/install_internal.h"
-#include "ui/cli/src/machine/state.h"
+#include "includes/install/install_internal.h"
+#include "includes/machine/state.h"
 #include "includes/messages/messages.h"
-#include "ui/cli/src/toolchains/toolchains.h"
-#include "ui/cli/src/toolchains/toolchains_internal.h"
+#include "includes/toolchains/toolchains.h"
+#include "includes/toolchains/toolchains_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

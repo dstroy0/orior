@@ -3,9 +3,9 @@
 // servers_plugins_program.c: what a plugin's server starts as. That is the program that its toolchain finds, and the
 // arguments and options that it starts with. In each, `{folder}` is the folder that holds the program
 #include "../../../../includes/messages/messages.h"
-#include "../toolchains/toolchains.h"
-#include "servers_internal.h"
-#include "../command_line/cli_internal_calls.h"
+#include "../../../../includes/toolchains/toolchains.h"
+#include "../../../../includes/servers/servers_internal.h"
+#include "../../../../includes/command_line/cli_internal_calls.h"
 
 // the program that a plugin's server starts as, found by its toolchain where `server` names one, into `program`. The
 // folder that holds it goes into `folder`, each sized for CLI_PATH_MAX_LEN. 1, or 0 with why

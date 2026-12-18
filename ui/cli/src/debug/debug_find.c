@@ -4,10 +4,10 @@
 // a program built for debugging, into build/debug/. The CMake or Meson build that makes it builds it, or the `builds`
 // of the toolchain of its language
 #include "../../../../includes/pool/pool.h"
-#include "../programs/executables.h"
-#include "../toolchains/toolchains.h"
+#include "../../../../includes/executables/executables.h"
+#include "../../../../includes/toolchains/toolchains.h"
 #include "debug_internal.h"
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"

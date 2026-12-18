@@ -2,13 +2,13 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/command_line/cli_internal.h"
-#include "ui/cli/src/command_line/cli_internal_calls.h"
+#include "includes/command_line/cli_internal.h"
+#include "includes/command_line/cli_internal_calls.h"
 #include "includes/pool/pool.h"
 #include "includes/messages/messages.h"
 #include "ui/cli/src/plugins/validate_internal.h"
 #include "includes/text/text.h"
-#include "ui/cli/src/toolchains/toolchains.h"
+#include "includes/toolchains/toolchains.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

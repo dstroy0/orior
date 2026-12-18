@@ -4,7 +4,7 @@
 #include "unity.h"
 #include "embed_atomic.h"
 #include "ui/cli/src/editor/files.h"
-#include "ui/cli/src/machine/net.h"
+#include "includes/machine/net.h"
 #include "ui/cli/src/requests/requests_internal.h"
 
 /*=======External Functions This Runner Calls=====*/

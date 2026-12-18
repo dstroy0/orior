@@ -3,7 +3,7 @@
 // validate_tool.c: the tool plugins, those that come with orior and the reader's, each read from its plugin.json as
 // serde reads a Tool. The call passes over a plugin of type "tool" that is not one. Of two of one id, the later stays
 #include "embed_types.h"
-#include "plugins.h"
+#include "../../../../includes/plugins/plugins.h"
 #include "validate_internal.h"
 
 #include "../../../../includes/text/text.h"

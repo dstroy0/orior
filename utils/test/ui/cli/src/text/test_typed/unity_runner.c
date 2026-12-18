@@ -2,7 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/text/typed.h"
+#include "includes/text/typed.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

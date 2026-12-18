@@ -5,7 +5,7 @@
 #include "../../../../includes/pool/pool.h"
 #include "../editor/files_internal.h"
 #include "../machine/cores.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 
 // the bytes that a file's text takes once read as UTF-8

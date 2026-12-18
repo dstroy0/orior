@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_container.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/comms/container.c
+// includes/container/container.c
 //
 // Its cases come from the first suite test_container.
 //
@@ -13,9 +13,9 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "includes/platform/platform.h"
-#include "ui/cli/src/command_line/command_line.h"
+#include "includes/command_line/command_line.h"
 #include "includes/container/container.h"
-#include "ui/cli/src/runs/runner.h"
+#include "includes/runner/runner.h"
 #include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

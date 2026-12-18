@@ -6,9 +6,9 @@
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/messages/messages.h"
 #include "includes/text/text.h"
-#include "ui/query/src/learn/tables_internal.h"
-#include "ui/query/src/query_internal.h"
-#include "ui/query/src/query_loops.h"
+#include "includes/learn/tables_internal.h"
+#include "includes/system_calls/query_internal.h"
+#include "includes/system_calls/query_loops.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

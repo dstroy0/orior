@@ -3,7 +3,7 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/platform/platform.h"
-#include "ui/cli/src/command_line/command_line_internal.h"
+#include "includes/command_line/command_line_internal.h"
 #include "includes/messages/messages.h"
 
 /*=======External Functions This Runner Calls=====*/

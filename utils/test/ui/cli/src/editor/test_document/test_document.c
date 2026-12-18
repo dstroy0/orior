@@ -12,13 +12,13 @@
 // colored by a grammar and read through its view; its uses and brackets read off its grammar's roles; texts colored at
 // once by walkers on threads of their own read as one walked alone; and a paged text is colored the same way through
 // the pages
-#include "ui/cli/src/code/symbols.h"
+#include "includes/code/symbols.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/editor/document.h"
+#include "includes/editor/document.h"
 #include "ui/cli/src/editor/document_internal.h"
 #include "ui/cli/src/editor/highlight.h"
 #include "ui/cli/src/editor/pages.h"
-#include "ui/cli/src/plugins/plugins.h"
+#include "includes/plugins/plugins.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // a grammar whose comments run over lines: `""` is its name 0, `comment` 1 and `identifier` 2

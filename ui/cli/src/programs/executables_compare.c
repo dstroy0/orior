@@ -7,11 +7,11 @@
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
-#include "../toolchains/toolchains.h"
+#include "../../../../includes/toolchains/toolchains.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "executables_internal.h"
-#include "../command_line/cli_internal_calls.h"
+#include "../../../../includes/executables/executables_internal.h"
+#include "../../../../includes/command_line/cli_internal_calls.h"
 
 // the max ranges of difference reported, and the max bytes of a tree's .env read
 #define CLI_COMPARE_RANGES 3u

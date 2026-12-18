@@ -24,12 +24,12 @@
 // ask starts it again. A quiet stops the host. Each ask adds to the time of its plugin, and the read of the times gives
 // the slowest plugin first
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/command_line/command_line.h"
-#include "ui/cli/src/plugins/plugins.h"
-#include "ui/cli/src/programs/executables.h"
+#include "includes/command_line/command_line.h"
+#include "includes/plugins/plugins.h"
+#include "includes/executables/executables.h"
 #include "ui/cli/src/scripts/scripts.h"
-#include "ui/cli/src/servers/servers.h"
-#include "ui/cli/src/text/json_tree.h"
+#include "includes/servers/servers.h"
+#include "includes/json_tree/json_tree.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // The plugin's code: a count that it keeps, and a growth past its memory. A read of a file that reads lists, and a

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_tables.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/query/src/learn/tables.c
+// includes/learn/tables.c
 //
 // The suite reads the compiler's version off the output of nvcc. A V inside a word is not the version, and an output
 // with no version gives none. The suite reads the architectures off the list of nvcc.
@@ -12,9 +12,9 @@
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/messages/messages.h"
 #include "includes/text/text.h"
-#include "ui/query/src/learn/tables_internal.h"
-#include "ui/query/src/query_internal.h"
-#include "ui/query/src/query_loops.h"
+#include "includes/learn/tables_internal.h"
+#include "includes/system_calls/query_internal.h"
+#include "includes/system_calls/query_loops.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_root[QUERY_PATH_MAX_LEN];
@@ -306,7 +306,7 @@ static const QueryTextNsTable s_test_print = {.print = print_given};
 #define query_loops_context_err_msg_name_run s_test_runs
 #define query_count_name_internal s_test_latest
 #define query_text_internal s_test_print
-#include "ui/query/src/learn/tables.c"
+#include "includes/learn/tables.c"
 #undef query_loops_context_err_msg_name_run
 #undef query_count_name_internal
 #undef query_text_internal

@@ -8,8 +8,8 @@
 //
 // test_runner.c: stop ends a build and every process it started at once, a setting is set in the step's environment and
 // leads its line, a variable set when a param has a value is set only then, and words split as a shell splits them
-#include "ui/cli/src/command_line/catalog.h"
-#include "ui/cli/src/runs/runner.h"
+#include "includes/command_line/catalog.h"
+#include "includes/runner/runner.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static CliJob s_jobs[256];

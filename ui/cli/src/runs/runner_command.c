@@ -5,11 +5,11 @@
 #include "../code/git.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/messages/messages.h"
-#include "../programs/executables.h"
+#include "../../../../includes/executables/executables.h"
 #include "../../../../includes/text/text.h"
-#include "../toolchains/toolchains.h"
-#include "runner.h"
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/toolchains/toolchains.h"
+#include "../../../../includes/runner/runner.h"
+#include "../../../../includes/command_line/cli_internal.h"
 
 typedef struct
 {

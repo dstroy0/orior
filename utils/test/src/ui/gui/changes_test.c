@@ -8,7 +8,7 @@
 // pointer; and no tree leaves no rows
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/code/git.h"
-#include "../../../../../ui/cli/src/command_line/commands.h"
+#include "../../../../../includes/command_line/commands.h"
 #include "../../../../../ui/gui/src/changes.h"
 #include "../cli/cli_check.h"
 

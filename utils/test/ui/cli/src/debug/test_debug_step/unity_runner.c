@@ -3,7 +3,7 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/debug/dap.h"
+#include "includes/debug/dap.h"
 #include "ui/cli/src/debug/debug_internal.h"
 #include "includes/messages/messages.h"
 

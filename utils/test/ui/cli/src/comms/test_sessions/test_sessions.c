@@ -16,7 +16,7 @@
 // The source compiles here too, under stand-ins. A far end's loop runs in this process on standard handles of the
 // case's own. They read frames that the case wrote, and write the answers into a buffer of the case's. The pool's
 // guard refuses the cell that a case names. Every other pipe and cell is the tree's own
-#include "ui/cli/src/command_line/cli_internal.h"
+#include "includes/command_line/cli_internal.h"
 #include "ui/cli/src/comms/sessions.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -1246,10 +1246,12 @@ void test_a_session_that_takes_the_tree_says_why_it_cannot(void)
     TEST_ASSERT_FALSE(asked(
         cli_sessions_join, (CliSessionsCfg){.address = "me@web1:/srv", .request = s_git, .count = 1u, .root = s_tree}));
     s_spawn_refused = 0;
-    // on this machine, a folder that is no repository and holds a file cannot take the clone. The folder is outside
-    // any repository, as one inside a repository would be its
+    // on this machine, a folder that is no repository and holds a file cannot take the clone. The folder must be
+    // outside any repository, as one inside a repository would be its. The harness puts the temporary folder inside
+    // the tree. The ceiling of git stops its search at that folder
     char temporary[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_folder_internal.temp_folder, CliFolderCtx, .folder_out = temporary);
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set("GIT_CEILING_DIRECTORIES", temporary));
     char taken[CLI_PATH_MAX_LEN];
     VerbaLinea named = {taken, sizeof(taken), 0ULL};
     mmgr_line_put(&named, temporary);
@@ -1262,9 +1264,11 @@ void test_a_session_that_takes_the_tree_says_why_it_cannot(void)
     mmgr_line_put(&line, "local:");
     mmgr_line_put(&line, taken);
     (void)mmgr_line_finish(&line);
-    TEST_ASSERT_FALSE(
-        asked(cli_sessions_join, (CliSessionsCfg){.address = address, .request = s_git, .count = 1u, .root = s_tree}));
+    const int joined =
+        asked(cli_sessions_join, (CliSessionsCfg){.address = address, .request = s_git, .count = 1u, .root = s_tree});
+    (void)platform_environment_set("GIT_CEILING_DIRECTORIES", "");
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = taken);
+    TEST_ASSERT_FALSE(joined);
 }
 
 void test_a_job_of_this_machine_whose_cell_the_pool_refuses_answers_nothing(void)

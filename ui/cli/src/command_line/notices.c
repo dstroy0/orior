@@ -11,16 +11,16 @@
 //
 // A notice's text and the types put away are movable cells, each read by a copy into a temporary cell. The two rings
 // are MMgr's, each in one fixed cell.
-#include "command_line.h"
+#include "../../../../includes/command_line/command_line.h"
 #include "../../../../includes/job_ring/job_ring.h"
 
-#include "../machine/state.h"
+#include "../../../../includes/machine/state.h"
 #include "../../../../includes/text/text.h"
-#include "commands.h"
+#include "../../../../includes/command_line/commands.h"
 #include "memoria_anularis/memoria_anularis.h"
-#include "notices_internal.h"
+#include "../../../../includes/command_line/notices_internal.h"
 #include "../../../../includes/pool/pool.h"
-#include "rings.h"
+#include "../../../../includes/command_line/rings.h"
 
 // the key of orior's folder the types put away are under, a line each
 #define CLI_NOTICES_AWAY_KEY "notices-away"

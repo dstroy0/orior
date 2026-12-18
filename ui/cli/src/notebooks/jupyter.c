@@ -5,11 +5,11 @@
 // reference
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
-#include "jupyter_internal.h"
-#include "../command_line/cli_internal_calls.h"
+#include "../../../../includes/jupyter/jupyter_internal.h"
+#include "../../../../includes/command_line/cli_internal_calls.h"
 
 #include "../../../../includes/messages/messages.h"
-#include "../text/reply.h"
+#include "../../../../includes/text/reply.h"
 #include "../../../../includes/text/text.h"
 
 // The jobs of the kernels, on a claim and job ring of their own

@@ -2,7 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/servers/servers_internal.h"
+#include "includes/servers/servers_internal.h"
 #include "embed_atomic.h"
 #include "includes/callback_cfg/callback_cfg.h"
 

@@ -5,7 +5,7 @@
 // copied for cmd reads as bash reads it. Each caret takes the character after it as it is, and a caret at the end of a
 // line joins it to the next.
 #include "../../../../includes/messages/messages.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "requests_internal.h"
 
 typedef struct

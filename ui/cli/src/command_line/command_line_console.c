@@ -8,24 +8,24 @@
 // Also the tree's jobs listed, shown and run, and its tests and its bridge listed. Then the words of `imp protocol`,
 // sent to a window open on the tree, or run here. Last, a word that names a file of the tree
 #include "../comms/sessions.h"
-#include "../deploy/devcontainer.h"
+#include "../../../../includes/deploy/devcontainer.h"
 #include "../editor/files.h"
-#include "../machine/install.h"
-#include "../machine/reach.h"
-#include "../machine/report.h"
+#include "../../../../includes/install/install.h"
+#include "../../../../includes/machine/reach.h"
+#include "../../../../includes/machine/report.h"
 #include "../../../../includes/tessera_service/tessera_service.h"
 #include "../../../../includes/messages/messages.h"
 #include "../programs/disasm_verify.h"
 #include "../remote/remote.h"
 #include "../runs/protocol.h"
-#include "../runs/runner.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/runner/runner.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "command_line_internal.h"
+#include "../../../../includes/command_line/command_line_internal.h"
 #include "embed_types.h"
-#include "cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 
 // What one call works in: its scratch texts, a cell of the temporary tier that each entry takes and gives back. Also
 // whether the command got to no part of the console

@@ -2,12 +2,12 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/command_line/cli_internal.h"
+#include "includes/command_line/cli_internal.h"
 #include "includes/pool/pool.h"
 #include "ui/cli/src/databases/mysql_internal.h"
-#include "ui/cli/src/machine/net.h"
+#include "includes/machine/net.h"
 #include "includes/messages/messages.h"
-#include "ui/cli/src/text/json_tree.h"
+#include "includes/json_tree/json_tree.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

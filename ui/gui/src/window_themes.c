@@ -5,8 +5,8 @@
 #include "../../../includes/formats/png/png.h"
 #include "../../../includes/messages/messages.h"
 #include "../../../includes/window/backdrop.h"
-#include "../../cli/src/command_line/cli_internal_calls.h"
-#include "../../cli/src/text/reply.h"
+#include "../../../includes/command_line/cli_internal_calls.h"
+#include "../../../includes/text/reply.h"
 #include "window_internal.h"
 
 // The themes: the entry's list in the window's cell, and the theme chosen drawn over the scheme's colors and the color

@@ -3,12 +3,12 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/command_line/command_line.h"
-#include "ui/cli/src/plugins/plugins.h"
-#include "ui/cli/src/programs/executables.h"
+#include "includes/command_line/command_line.h"
+#include "includes/plugins/plugins.h"
+#include "includes/executables/executables.h"
 #include "ui/cli/src/scripts/scripts.h"
-#include "ui/cli/src/servers/servers.h"
-#include "ui/cli/src/text/json_tree.h"
+#include "includes/servers/servers.h"
+#include "includes/json_tree/json_tree.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

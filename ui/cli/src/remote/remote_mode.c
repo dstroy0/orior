@@ -10,7 +10,7 @@
 #include "remote_symbols.h"
 #include "remote_tree.h"
 #include "remote_views.h"
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 
 // The mode: whether it runs, what it joins and the way it joins it, its link, and its ssh. Over docker, wsl or this
 // machine, the program of the way carries the link on its pipes, and `piped_ended` is 1 once a pipe ended. Then the
@@ -433,7 +433,8 @@ static void mode_thread(void *context)
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_mode_wake);
 }
 
-// the wait until the mode's thread ended. The wake is read before the test, so an end between the two ends the wait
+// the wait until the mode's thread ended. The call reads the wake before the test. An end between the two thus ends
+// the wait
 static void mode_thread_waited(void)
 {
     for (;;)

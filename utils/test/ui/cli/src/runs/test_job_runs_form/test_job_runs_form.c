@@ -17,7 +17,7 @@
 //   - Select all on the lines of a run, and the follow of the last row.
 //   - a real run with its lines and its end, and a run stopped.
 //   - every cell let go as the store reads the catalog again and as the store ends.
-#include "ui/cli/src/runs/job_runs_internal.h"
+#include "includes/runner/job_runs_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the catalog's storage, and the tree a real run runs in

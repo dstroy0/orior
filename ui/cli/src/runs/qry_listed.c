@@ -11,7 +11,7 @@
 #include "../text/sort.h"
 #include "qry.h"
 
-#include "../command_line/command_line.h"
+#include "../../../../includes/command_line/command_line.h"
 #include "../../../../includes/pool/pool.h"
 #include "../editor/files.h"
 #include "../../../../includes/messages/messages.h"

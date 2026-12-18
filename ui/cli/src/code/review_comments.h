@@ -12,8 +12,8 @@
 // array, and the next start reads it back. The window's thread alone calls these (review_comments.c)
 #ifndef CLI_REVIEW_COMMENTS_H
 #define CLI_REVIEW_COMMENTS_H
-#include "../command_line/cli_internal.h"
-#include "../machine/state.h"
+#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/machine/state.h"
 #include "diff_view.h"
 #include "embed_dispatch_layout.h"
 

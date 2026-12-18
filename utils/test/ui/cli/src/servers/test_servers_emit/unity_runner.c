@@ -4,8 +4,8 @@
 #include "unity.h"
 #include "embed_atomic.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/command_line/cli_internal.h"
-#include "ui/cli/src/servers/servers_internal.h"
+#include "includes/command_line/cli_internal.h"
+#include "includes/servers/servers_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

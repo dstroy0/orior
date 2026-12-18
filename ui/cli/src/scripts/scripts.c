@@ -7,19 +7,19 @@
 //
 // The host reports to the overseer as a plugin, under the plugin's id, within its resources. A watcher thread stops
 // each host after a quiet, and the state that the plugin keeps goes into plugin_state/<id>.json first
-#include "../command_line/command_line.h"
+#include "../../../../includes/command_line/command_line.h"
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
 #include "../machine/overseer.h"
 #include "../../../../includes/messages/messages.h"
-#include "../plugins/plugins.h"
-#include "../programs/executables.h"
-#include "../servers/lsp.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/plugins/plugins.h"
+#include "../../../../includes/executables/executables.h"
+#include "../../../../includes/servers/lsp.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "scripts_internal.h"
-#include "../command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/cli_internal_calls.h"
 
 // the most bytes of a plugin's code, the most bytes of its stored state, and how often the watcher looks, in
 // milliseconds

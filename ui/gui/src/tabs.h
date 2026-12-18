@@ -13,7 +13,7 @@
 #include "../../../includes/window/frame.h"
 #include "../../../includes/window/glyphs.h"
 #include "../../../includes/window/palette.h"
-#include "../../cli/src/editor/view.h"
+#include "../../../includes/editor/view.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct GuiTabsGlyphsFrameCountCfg GuiTabsGlyphsFrameCountCfg;

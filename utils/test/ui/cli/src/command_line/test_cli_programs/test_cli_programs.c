@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_cli_programs.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/command_line/cli_programs.c
+// includes/system_calls/cli_programs.c
 //
 // Its cases come from the first suites test_container, test_debug and test_ssh.
 //
@@ -15,7 +15,7 @@
 #include "includes/codecs/chacha20/chacha20.h"
 #include "includes/codecs/ed25519/x25519.h"
 #include "includes/platform/platform.h"
-#include "ui/cli/src/command_line/command_line.h"
+#include "includes/command_line/command_line.h"
 #include "includes/container/container.h"
 #include "ui/cli/src/comms/link.h"
 #include "ui/cli/src/debug/debug_internal.h"
@@ -27,11 +27,11 @@
 #include "ui/cli/src/remote/remote_symbols.h"
 #include "ui/cli/src/remote/remote_tree.h"
 #include "ui/cli/src/remote/remote_views.h"
-#include "ui/cli/src/runs/runner.h"
-#include "ui/cli/src/servers/servers.h"
+#include "includes/runner/runner.h"
+#include "includes/servers/servers.h"
 #include "ui/cli/src/tests/test_runs.h"
 #include "includes/text/text.h"
-#include "ui/cli/src/toolchains/toolchains.h"
+#include "includes/toolchains/toolchains.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static CliProcess s_list_result[1u << 14u];

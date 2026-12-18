@@ -5,9 +5,9 @@
 // its rows a few lines at a time, and sends an interrupt from another thread. Each process's place is a cell taken as
 // it opens and given back as it closes. Its place here is empty while none is open in it
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 #include "../../../../includes/messages/messages.h"
-#include "../servers/lsp.h"
+#include "../../../../includes/servers/lsp.h"
 #include "../tests/test_runs.h"
 #include "../../../../includes/text/text.h"
 #include "db_internal.h"

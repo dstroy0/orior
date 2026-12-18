@@ -24,11 +24,11 @@
 #include "../../../../includes/messages/messages.h"
 #include "git.h"
 
-#include "../command_line/commands.h"
-#include "../editor/document.h"
+#include "../../../../includes/command_line/commands.h"
+#include "../../../../includes/editor/document.h"
 #include "../editor/files.h"
-#include "../editor/view.h"
-#include "../text/typed.h"
+#include "../../../../includes/editor/view.h"
+#include "../../../../includes/text/typed.h"
 #include "embed_atomic.h"
 
 // why the call commits nothing, and the bytes that git's own words of a commit, a pull or a push may take. Also the max

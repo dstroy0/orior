@@ -5,7 +5,7 @@
 // sealed by the server's RSA key, where caching_sha2_password requests it whole
 #include "../../../../includes/messages/messages.h"
 #include "../text/digest.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "mysql_internal.h"
 
 typedef struct

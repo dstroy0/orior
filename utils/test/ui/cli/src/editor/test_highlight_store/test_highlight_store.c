@@ -16,7 +16,7 @@
 // function, their types and the locals of a body
 #include "includes/job_ring/job_ring.h"
 #include "ui/cli/src/editor/highlight.h"
-#include "ui/cli/src/plugins/plugins.h"
+#include "includes/plugins/plugins.h"
 #include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -697,7 +697,7 @@ void test_the_tex_grammar_names_each_command_by_its_spec_list_and_each_mode_by_i
         memor.cpy(&(MemoriaCfg){.dst = s_state_retained, .src = s_state, .bytes = CLI_UNITY_LENGTH(s_state) + 1u});
         TEST_ASSERT_EQUAL_STRING_MESSAGE(s_ended[at], s_state, s_document[at]);
     }
-    // a sectioning command and its title
+    // a command of a section and its title
     TEST_ASSERT_EQUAL_STRING_LEN("0 keyword|", s_line_runs[0], 10u);
     CLI_TEST_ASSERT_CONTAINS("|9 declaration.heading", s_line_runs[0]);
     // a TeX primitive, a name that no spec list holds, and a parameter

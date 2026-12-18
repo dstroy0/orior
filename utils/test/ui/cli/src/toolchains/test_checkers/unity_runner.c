@@ -4,9 +4,9 @@
 #include "unity.h"
 #include "ui/cli/src/machine/trust.h"
 #include "includes/messages/messages.h"
-#include "ui/cli/src/text/json_tree.h"
+#include "includes/json_tree/json_tree.h"
 #include "ui/cli/src/toolchains/checkers_internal.h"
-#include "ui/cli/src/toolchains/toolchains.h"
+#include "includes/toolchains/toolchains.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

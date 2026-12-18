@@ -3,7 +3,7 @@
 // diff_view_internal.h: the open view the two sources of diff_view share (diff_view.c, diff_view_open.c)
 #ifndef DIFF_VIEW_INTERNAL_H
 #define DIFF_VIEW_INTERNAL_H
-#include "../editor/document.h"
+#include "../../../../includes/editor/document.h"
 #include "diff_view.h"
 
 // no line on a row's side, and the max bytes of the where sentence with its end

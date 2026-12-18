@@ -9,7 +9,7 @@
 // that gets the file as a slice gets the ask about the slice's lines, with the diagnostics on them.
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
-#include "servers_internal.h"
+#include "../../../../includes/servers/servers_internal.h"
 
 typedef struct
 {

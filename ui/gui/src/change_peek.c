@@ -10,7 +10,7 @@
 
 #include "../../../includes/window/frame.h"
 #include "../../../includes/window/panel.h"
-#include "../../cli/src/command_line/cli_internal.h"
+#include "../../../includes/command_line/cli_internal.h"
 #include "../../cli/src/editor/document_changes.h"
 #include "../../cli/src/editor/view_edits.h"
 #include "../../../includes/messages/messages.h"

@@ -9,11 +9,11 @@
 #include "crumbs.h"
 #include "embed_types.h"
 
-#include "../command_line/commands.h"
+#include "../../../../includes/command_line/commands.h"
 #include "../../../../includes/pool/pool.h"
 #include "../editor/files.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
-#include "symbols.h"
+#include "../../../../includes/code/symbols.h"
 
 // no line past the last; and the max digits a line takes as a menu row's word
 #define CRUMBS_PAST (~0ULL)

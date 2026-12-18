@@ -2,7 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/command_line/command_line.h"
+#include "includes/command_line/command_line.h"
 #include "includes/messages/messages.h"
 #include "ui/gui/src/window_internal.h"
 

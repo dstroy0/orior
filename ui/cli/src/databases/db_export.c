@@ -4,9 +4,9 @@
 // The code reads the run on to its end and does not run it again. It reports how many it wrote after each 4096 that it
 // reads on
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../servers/lsp.h"
+#include "../../../../includes/servers/lsp.h"
 #include "db_internal.h"
-#include "../command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/cli_internal_calls.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"

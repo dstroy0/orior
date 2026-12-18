@@ -8,7 +8,7 @@
 // into the cell. Escape lets the cell go, and the view stays open. A press on an add row adds a cell after its cell.
 // The menu of a row is its cell's menu
 #include "../../../../../includes/window/block.h"
-#include "../../../../../ui/cli/src/command_line/commands.h"
+#include "../../../../../includes/command_line/commands.h"
 #include "../../../../../ui/cli/src/notebooks/notebook_cells.h"
 #include "../../../../../ui/gui/src/notebook.h"
 #include "../cli/cli_check.h"

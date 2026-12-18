@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // document.c: a text's lines of UTF-16 units as the page splits them, and find over them. The sift finds text. The
 // regular expressions that the colorer reads find a pattern, or text without case outside ASCII
-#include "document.h"
+#include "../../../../includes/editor/document.h"
 #include "../../../../includes/regexp/regexp.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../text/sift.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"

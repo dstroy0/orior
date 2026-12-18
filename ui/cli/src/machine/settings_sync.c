@@ -4,9 +4,9 @@
 // from one
 #include "../code/git.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../command_line/commands.h"
+#include "../../../../includes/command_line/commands.h"
 #include "../../../../includes/pool/pool.h"
-#include "../deploy/devcontainer.h"
+#include "../../../../includes/deploy/devcontainer.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "settings_sync_internal.h"

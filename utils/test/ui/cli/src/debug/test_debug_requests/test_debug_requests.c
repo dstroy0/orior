@@ -72,9 +72,9 @@ static int s_tree_own;
 #include "ui/cli/src/debug/debug_requests.c"
 #include "ui/cli/src/debug/debug_start.h"
 #include "ui/cli/src/debug/profile.h"
-#include "ui/cli/src/runs/runner.h"
+#include "includes/runner/runner.h"
 #include "ui/cli/src/tests/test_runs.h"
-#include "ui/cli/src/toolchains/toolchains.h"
+#include "includes/toolchains/toolchains.h"
 #undef cli_debug_err_msg_id_internal
 #undef cli_debug_session_command_internal
 #undef cli_debug_session_err_msg_internal

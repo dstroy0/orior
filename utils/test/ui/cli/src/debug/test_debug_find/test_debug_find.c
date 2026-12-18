@@ -6,9 +6,9 @@
 #include "includes/pool/pool.h"
 #include "ui/cli/src/debug/debug_internal.h"
 #include "includes/messages/messages.h"
-#include "ui/cli/src/programs/executables.h"
+#include "includes/executables/executables.h"
 #include "includes/text/text.h"
-#include "ui/cli/src/toolchains/toolchains.h"
+#include "includes/toolchains/toolchains.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // The toolchains that the test's manifest holds

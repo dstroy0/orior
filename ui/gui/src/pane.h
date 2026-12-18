@@ -18,7 +18,7 @@
 #include "../../../includes/window/icons.h"
 #include "../../../includes/window/palette.h"
 #include "../../../includes/window/side_menu.h"
-#include "../../cli/src/editor/document.h"
+#include "../../../includes/editor/document.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct GuiPaneCfg GuiPaneCfg;

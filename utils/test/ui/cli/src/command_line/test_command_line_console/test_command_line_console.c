@@ -6,19 +6,19 @@
 //
 // Stand-ins take each part that a command of the console reaches, and each records its call. The messages, the
 // settings of a folder of the case and the paths of its files stay the tree's own
-#include "ui/cli/src/command_line/command_line_internal.h"
+#include "includes/command_line/command_line_internal.h"
 #include "ui/cli/src/comms/sessions.h"
-#include "ui/cli/src/deploy/devcontainer.h"
-#include "ui/cli/src/machine/install.h"
-#include "ui/cli/src/machine/reach.h"
-#include "ui/cli/src/machine/report.h"
-#include "ui/cli/src/machine/state.h"
+#include "includes/deploy/devcontainer.h"
+#include "includes/install/install.h"
+#include "includes/machine/reach.h"
+#include "includes/machine/report.h"
+#include "includes/machine/state.h"
 #include "includes/tessera_service/tessera_service.h"
 #include "includes/messages/messages.h"
 #include "ui/cli/src/programs/disasm_verify.h"
 #include "ui/cli/src/remote/remote.h"
 #include "ui/cli/src/runs/protocol.h"
-#include "ui/cli/src/runs/runner.h"
+#include "includes/runner/runner.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // what the command printed on its output and on its errors, each line ended by a newline, and the calls of the parts
@@ -555,9 +555,9 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
     (*(s_tree_own ? &cli_command_line_catalog_among_internal : &s_test_among))
 #include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/command_line/command_line_console.c"
-#include "ui/cli/src/command_line/commands.h"
-#include "ui/cli/src/comms/comms.h"
-#include "ui/cli/src/comms/interface.h"
+#include "includes/command_line/commands.h"
+#include "includes/comms/comms.h"
+#include "includes/comms/interface.h"
 #include "ui/cli/src/tests/test_runs.h"
 #include "includes/text/text.h"
 #undef g_platform_guard

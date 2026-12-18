@@ -11,7 +11,7 @@
 #include "../code/symbols_internal.h"
 #include "../../../../includes/pool/pool.h"
 #include "../editor/files.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "cargo_tests.h"
 
 #include "../../../../includes/text/text.h"

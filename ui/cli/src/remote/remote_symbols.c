@@ -4,7 +4,7 @@
 // end reads its own tree on a thread of its servers and answers (remote_symbols.h)
 #include "remote_symbols.h"
 #include "../../../../includes/job_ring/job_ring.h"
-#include "../servers/servers_internal.h"
+#include "../../../../includes/servers/servers_internal.h"
 #include "remote_internal.h"
 #include "remote_mode.h"
 #include "remote_programs.h"

@@ -9,12 +9,12 @@
 // language. The machine's processes, the debug sessions, the start of a session and the Debug pane's own commands are
 // the case's too. The start records what the window asked for, and starts no debugger. The breakpoints, the JSON, the
 // menus and the view switches are the tree's own, in a tree of the case
-#include "ui/cli/src/command_line/command_line.h"
-#include "ui/cli/src/debug/debug.h"
-#include "ui/cli/src/debug/debug_pane.h"
-#include "ui/cli/src/editor/view.h"
+#include "includes/command_line/command_line.h"
+#include "includes/debug/debug.h"
+#include "includes/debug/debug_pane.h"
+#include "includes/editor/view.h"
 #include "includes/messages/messages.h"
-#include "ui/cli/src/plugins/plugins.h"
+#include "includes/plugins/plugins.h"
 #include "ui/gui/src/window_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

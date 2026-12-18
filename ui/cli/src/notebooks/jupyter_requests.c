@@ -4,8 +4,8 @@
 // code run. Also what it runs, interrupted, and whether it still runs. Last, the kernel stopped, with its process ended
 // where it does not stop
 #include "../../../../includes/messages/messages.h"
-#include "jupyter_internal.h"
-#include "../command_line/cli_internal_calls.h"
+#include "../../../../includes/jupyter/jupyter_internal.h"
+#include "../../../../includes/command_line/cli_internal_calls.h"
 
 void cli_kernel_end(const CliJupyterAtCtx *args)
 {

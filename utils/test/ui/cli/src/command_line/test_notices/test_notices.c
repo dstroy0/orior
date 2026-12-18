@@ -9,8 +9,8 @@
 // test_notices.c: the notices: one answering a command displayed at once for five seconds, a failure fifteen in its
 // first line, one answering nothing waiting for the keys to rest or a break, Do Not Disturb stopping every one until it
 // ends, and Silence putting a type away until it is displayed again
-#include "ui/cli/src/command_line/command_line.h"
-#include "ui/cli/src/machine/state.h"
+#include "includes/command_line/command_line.h"
+#include "includes/machine/state.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 void setUp(void)

@@ -4,11 +4,11 @@
 // comes. When the run ends, the file reads the recording, reports what it holds, and ends the run
 #include "../../../../includes/messages/messages.h"
 #include "../tests/test_runs.h"
-#include "../toolchains/toolchains.h"
+#include "../../../../includes/toolchains/toolchains.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "recording_internal.h"
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 
 // the bytes of one line of the run's output reported
 #define CLI_RECORDING_OUTPUT_LINE 65536u

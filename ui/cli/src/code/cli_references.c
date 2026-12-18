@@ -8,14 +8,14 @@
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
-#include "../editor/view.h"
+#include "../../../../includes/editor/view.h"
 #include "../../../../includes/messages/messages.h"
-#include "../servers/servers.h"
+#include "../../../../includes/servers/servers.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "references.h"
-#include "symbols.h"
+#include "../../../../includes/code/symbols.h"
 
 // the max bytes the paths, the texts and the records each grow to as the tree answers
 #define CLI_REFERENCES_CAPACITY (8ULL << 20u)

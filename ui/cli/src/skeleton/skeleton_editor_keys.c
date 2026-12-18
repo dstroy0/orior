@@ -9,8 +9,8 @@
 // A put of keys takes the body, adds each key to the take at the frame on show, and writes the body once
 #include "skeleton_editor_internal.h"
 
-#include "../editor/document.h"
-#include "../editor/view.h"
+#include "../../../../includes/editor/document.h"
+#include "../../../../includes/editor/view.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the bytes of a `time` of a write at most: its word, its time, and a curve with four handles

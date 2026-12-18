@@ -3,11 +3,11 @@
 // cli_containers.c: docker and kubectl run, and docker's list, logs and acts, and what docker writes read
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
-#include "../runs/runner.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/runner/runner.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "containers_internal.h"
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 
 typedef struct
 {

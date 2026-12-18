@@ -2,7 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/query/src/query_internal.h"
+#include "includes/system_calls/query_internal.h"
 #include "includes/pool/pool.h"
 #include "includes/messages/messages.h"
 #include "ui/cli/src/plugins/validate_internal.h"

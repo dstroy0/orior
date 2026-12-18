@@ -2,11 +2,11 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/command_line/cli_internal.h"
-#include "ui/cli/src/command_line/cli_internal_calls.h"
+#include "includes/command_line/cli_internal.h"
+#include "includes/command_line/cli_internal_calls.h"
 #include "includes/pool/pool.h"
 #include "includes/messages/messages.h"
-#include "ui/cli/src/notebooks/zmtp.h"
+#include "includes/jupyter/zmtp.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

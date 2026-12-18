@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_commands_list.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/query/src/commands_list.c
+// includes/command_line/commands_list.c
 //
 // Its cases come from the first suite test_query_words.
 //
@@ -14,8 +14,8 @@
 // The readings of a table differ from a pull. nvcc gives the version and the architectures. The query reads its words
 // and reports a file that is not there. The writers read their words
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/query/src/learn/tables_internal.h"
-#include "ui/query/src/query_loops.h"
+#include "includes/learn/tables_internal.h"
+#include "includes/system_calls/query_loops.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_root[QUERY_PATH_MAX_LEN];

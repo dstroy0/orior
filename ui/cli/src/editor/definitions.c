@@ -9,14 +9,14 @@
 
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
-#include "../text/typed.h"
+#include "../../../../includes/text/typed.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "bridge.h"
 #include "defs.h"
-#include "document.h"
-#include "view.h"
+#include "../../../../includes/editor/document.h"
+#include "../../../../includes/editor/view.h"
 
 // the oracle table of a type, from the tree's top, in three parts with the type between them
 #define DEFINITIONS_TABLE_HEAD "includes/file_defs/"

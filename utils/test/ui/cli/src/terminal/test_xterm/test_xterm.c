@@ -6,7 +6,7 @@
 //
 // Most cases read output onto an xterm whose text the document store holds, and read its rows back as units. A few
 // page the text over a file of the case. A stand-in guard refuses a temporary cell of one size
-#include "ui/cli/src/editor/document.h"
+#include "includes/editor/document.h"
 #include "ui/cli/src/editor/pages.h"
 #include "includes/terminal/xterm.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
@@ -31,11 +31,11 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
 #define g_platform_guard s_test_guard
 #include "embed_types.h"
 #include "includes/pool/pool.h"
-#include "ui/cli/src/editor/view.h"
-#include "ui/cli/src/machine/state.h"
+#include "includes/editor/view.h"
+#include "includes/machine/state.h"
 #include "ui/cli/src/terminal/keys.h"
 #include "includes/terminal/shells.h"
-#include "ui/cli/src/terminal/terminal_tabs.h"
+#include "includes/terminal/terminal_tabs.h"
 #include "ui/cli/src/terminal/xterm.c"
 #undef g_platform_guard
 

@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // link_address.c: an address of a machine, read and written. Also the programs that run a shell line there, and a line
 // that runs there, with what it wrote read back
-#include "../machine/net.h"
-#include "../runs/runner.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/machine/net.h"
+#include "../../../../includes/runner/runner.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "link.h"
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"

@@ -9,7 +9,7 @@
 // the paths again and lets go of the files read
 #include "latex_faces.h"
 #include "latex_internal.h"
-#include "../command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/cli_internal_calls.h"
 
 #include "preview.h"
 
@@ -44,7 +44,7 @@ static int s_chosen;
 static unsigned int s_changes;
 
 // One walk of the rows of a kind. It holds the folder of the plugin, the first file of the kind and its count of
-// styles. Then whether a family of the kind was found, and the stamp of the rows so far
+// styles. Then whether the walk found a family of the kind, and the stamp of the rows so far
 typedef struct
 {
     const char *folder;
@@ -117,7 +117,7 @@ static int faces_named(const char *folder, const char *text, unsigned int length
     }
     memor.cpy(&(MemoriaCfg){.dst = name, .src = text, .bytes = length});
     name[length] = '\0';
-    // a name of fewer than CLI_PATH_MAX_LEN bytes, so its span is inside a word
+    // a name of fewer than CLI_PATH_MAX_LEN bytes. Its span is thus inside a word
     const unsigned int slash =
         (unsigned int)cellul.span_not(&(CatenaFinitaCfg){.src = name, .cap = length, .other = "/\\"});
     if (slash >= length)

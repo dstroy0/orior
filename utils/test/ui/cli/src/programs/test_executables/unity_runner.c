@@ -3,10 +3,10 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/messages/messages.h"
-#include "ui/cli/src/programs/executables.h"
-#include "ui/cli/src/programs/executables_internal.h"
-#include "ui/cli/src/text/json_tree.h"
-#include "ui/cli/src/toolchains/toolchains.h"
+#include "includes/executables/executables.h"
+#include "includes/executables/executables_internal.h"
+#include "includes/json_tree/json_tree.h"
+#include "includes/toolchains/toolchains.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

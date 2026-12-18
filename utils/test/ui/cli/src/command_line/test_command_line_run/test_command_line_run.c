@@ -13,16 +13,16 @@
 // snapshots runs at the terminal, and a tree with no build tells why
 #include "ui/cli/src/command_line/at_terminal.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/command_line/command_line.h"
-#include "ui/cli/src/command_line/command_line_internal.h"
-#include "ui/cli/src/command_line/commands.h"
-#include "ui/cli/src/comms/comms.h"
-#include "ui/cli/src/comms/interface.h"
+#include "includes/command_line/command_line.h"
+#include "includes/command_line/command_line_internal.h"
+#include "includes/command_line/commands.h"
+#include "includes/comms/comms.h"
+#include "includes/comms/interface.h"
 #include "ui/cli/src/machine/settings_sync.h"
-#include "ui/cli/src/runs/runner.h"
+#include "includes/runner/runner.h"
 #include "ui/cli/src/tests/test_runs.h"
 #include "includes/text/text.h"
-#include "ui/query/src/query_internal.h"
+#include "includes/system_calls/query_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // What the run wrote to its output and its errors, a line each with a newline after it. The source compiles here too.

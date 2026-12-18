@@ -6,9 +6,9 @@
 #ifndef SYMBOLS_INTERNAL_H
 #define SYMBOLS_INTERNAL_H
 #include "../editor/highlight.h"
-#include "../plugins/plugins.h"
+#include "../../../../includes/plugins/plugins.h"
 #include "embed_dispatch_layout.h"
-#include "symbols.h"
+#include "../../../../includes/code/symbols.h"
 
 typedef struct CliSymbolsPathCtx CliSymbolsPathCtx;
 typedef struct CliSymbolsReadLanguagesTextCtx CliSymbolsReadLanguagesTextCtx;

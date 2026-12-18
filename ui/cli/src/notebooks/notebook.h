@@ -13,7 +13,7 @@
 // Every call works in a tree its caller passes it, `tokens` sized for `tokens_max` for the JSON it reads
 #ifndef NOTEBOOK_H
 #define NOTEBOOK_H
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliNotebookTextCfg CliNotebookTextCfg;

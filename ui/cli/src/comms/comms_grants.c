@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // comms_grants.c: what a grant names: whether it grants a channel, and whether one grant lies within another
-#include "comms_internal.h"
+#include "../../../../includes/comms/comms_internal.h"
 
 #include "../../../../includes/text/text.h"
 

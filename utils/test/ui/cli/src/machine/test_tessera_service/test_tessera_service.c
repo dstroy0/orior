@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_tessera_service.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/machine/tessera_service.c
+// includes/tessera_service/tessera_service.c
 //
 // The programs that a job runs, bash's search, orior's own program and the rights of the system are stand-ins. The
 // job that holds the rights is a stand-in too. The tree, the temp folder and the account's file are folders and files
@@ -10,7 +10,7 @@
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/tessera_service/tessera_service.h"
 #include "includes/messages/messages.h"
-#include "ui/cli/src/programs/executables.h"
+#include "includes/executables/executables.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----
@@ -174,7 +174,7 @@ static const CliPathCapacityNs s_test_own = {.program_own = program_own_given};
 #define cli_raised_held raised_held_given
 #define cli_raised_run raised_run_given
 #define cli_tessera_service_raised raised_given
-#include "ui/cli/src/machine/tessera_service.c"
+#include "includes/tessera_service/tessera_service.c"
 #undef query_started_internal
 #undef query_process_piece_internal
 #undef query_process_internal

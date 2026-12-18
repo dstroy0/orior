@@ -14,11 +14,11 @@
 // and past the entries' count. The pool's guard refuses the temporary cell that a case names
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/pool/pool.h"
-#include "ui/cli/src/notebooks/jupyter_internal.h"
+#include "includes/jupyter/jupyter_internal.h"
 #include "ui/cli/src/text/digest.h"
 #include "ui/cli/src/text/sort.h"
 #include "includes/text/text.h"
-#include "ui/cli/src/toolchains/toolchains.h"
+#include "includes/toolchains/toolchains.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // where 1, the Pythons, data folders and ipykernel are the case's own

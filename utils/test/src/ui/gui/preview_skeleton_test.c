@@ -16,7 +16,7 @@
 // path, the line and the reason. Its diagnostic is at its line
 #include "../../../../../includes/reddo/reddo2d/answer.h"
 #include "../../../../../includes/window/block.h"
-#include "../../../../../ui/cli/src/editor/view.h"
+#include "../../../../../includes/editor/view.h"
 #include "../../../../../ui/cli/src/preview/preview_skeleton.h"
 #include "../../../../../ui/cli/src/servers/sheets.h"
 #include "../../../../../ui/gui/src/preview.h"

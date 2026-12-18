@@ -2,12 +2,12 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/command_line/command_line.h"
-#include "ui/cli/src/debug/debug.h"
-#include "ui/cli/src/debug/debug_pane.h"
-#include "ui/cli/src/editor/view.h"
+#include "includes/command_line/command_line.h"
+#include "includes/debug/debug.h"
+#include "includes/debug/debug_pane.h"
+#include "includes/editor/view.h"
 #include "includes/messages/messages.h"
-#include "ui/cli/src/plugins/plugins.h"
+#include "includes/plugins/plugins.h"
 #include "ui/gui/src/window_internal.h"
 
 /*=======External Functions This Runner Calls=====*/

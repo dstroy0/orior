@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // git_written.c: what git reports of the tree written as the page reads it: each list a JSON array of objects, each
 // field by its name
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "git.h"
 
 typedef struct

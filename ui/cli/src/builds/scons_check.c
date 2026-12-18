@@ -10,9 +10,9 @@
 // cellblock, counted to the checks' own mark, and gives them back before it returns
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../editor/files.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "scons_internal.h"
-#include "../command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/cli_internal_calls.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"

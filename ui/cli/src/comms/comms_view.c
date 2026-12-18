@@ -12,7 +12,7 @@
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/messages/messages.h"
 #include "../requests/requests.h"
-#include "comms_internal.h"
+#include "../../../../includes/comms/comms_internal.h"
 
 // no channel; the group rows, Parts and Channels; and the bytes a counting line takes its texts in at once
 #define COMMS_NONE 0xffffffffu

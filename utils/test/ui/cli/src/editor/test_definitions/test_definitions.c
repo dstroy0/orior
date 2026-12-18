@@ -10,8 +10,8 @@
 #include "includes/pool/pool.h"
 #include "ui/cli/src/editor/bridge.h"
 #include "ui/cli/src/editor/definitions.h"
-#include "ui/cli/src/editor/document.h"
-#include "ui/cli/src/editor/view.h"
+#include "includes/editor/document.h"
+#include "includes/editor/view.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static const char s_key[] = "check:definitions";

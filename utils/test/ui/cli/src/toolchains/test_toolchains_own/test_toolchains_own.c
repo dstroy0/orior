@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_toolchains_own.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/toolchains/toolchains_own.c
+// includes/toolchains/toolchains_own.c
 //
 // Its cases come from the first suite test_toolchains.
 //
@@ -12,9 +12,9 @@
 // as numbers; a folder on the PATH is not added twice; a tool in a chosen folder is found there first; and the PATH a
 // step runs with begins with the folders put ahead of it
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/command_line/cli_internal.h"
+#include "includes/command_line/cli_internal.h"
 #include "includes/text/text.h"
-#include "ui/cli/src/toolchains/toolchains_internal.h"
+#include "includes/toolchains/toolchains_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- stand-ins ----
@@ -219,7 +219,7 @@ static void *temporary_given(size_t size, const CellOwner *owner)
 #define cli_toolchains_json_nodes_more s_test_manifest
 #define g_cli_system_facts s_test_facts
 #define g_platform_guard s_test_guard
-#include "ui/cli/src/toolchains/toolchains_own.c"
+#include "includes/toolchains/toolchains_own.c"
 #undef cli_path_capacity_internal
 #undef query_capacity_path_internal
 #undef query_name_value_internal

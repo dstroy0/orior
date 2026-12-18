@@ -6,13 +6,13 @@
 // and a stage job's subject
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
-#include "../toolchains/toolchains.h"
+#include "../../../../includes/toolchains/toolchains.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "command_line_internal.h"
+#include "../../../../includes/command_line/command_line_internal.h"
 #include "embed_types.h"
 #include "../../../../includes/job_ring/job_ring.h"
-#include "cli_internal_calls.h"
+#include "../../../../includes/command_line/cli_internal_calls.h"
 
 static CliCatalog s_catalog;
 

@@ -8,9 +8,9 @@
 // reported. The steps are bash scripts of the tree. A job that builds a program writes it where npm's build puts it.
 //
 // The source compiles here too, under a stand-in of the pool's guard that refuses the temporary cell a case names
-#include "ui/cli/src/command_line/catalog.h"
+#include "includes/command_line/catalog.h"
 #include "includes/pool/pool.h"
-#include "ui/cli/src/runs/runner.h"
+#include "includes/runner/runner.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the temporary cell at count `s_refused` that the pool refuses, none where 0, counted from the run's start

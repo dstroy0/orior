@@ -4,7 +4,7 @@
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/builds/compile_db_program.c
 #include "ui/cli/src/builds/compile_db_internal.h"
-#include "ui/cli/src/text/json_tree.h"
+#include "includes/json_tree/json_tree.h"
 #include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

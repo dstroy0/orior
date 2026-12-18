@@ -3,7 +3,7 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/pool/pool.h"
-#include "ui/cli/src/debug/dap.h"
+#include "includes/debug/dap.h"
 #include "ui/cli/src/debug/recording.h"
 #include "ui/cli/src/debug/recording_internal.h"
 #include "includes/messages/messages.h"

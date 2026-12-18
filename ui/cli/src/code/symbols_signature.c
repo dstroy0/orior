@@ -6,7 +6,7 @@
 // first. This file reads no language but by its plugin's grammar
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "symbols_internal.h"
 #include "symbols_tree.h"

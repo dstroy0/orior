@@ -12,7 +12,7 @@
 #include "../editor/files.h"
 #include "symbols_internal.h"
 #include "symbols_tree.h"
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 
 // the max types of declaration of one file whose texts the code reads once and shares among its declarations
 #define CLI_SYMBOLS_TYPES 16u

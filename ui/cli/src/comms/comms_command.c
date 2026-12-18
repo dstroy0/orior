@@ -2,15 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // comms_command.c: the catalog's Comms commands run by name. Each runs on the request that the shown view's cursor is
 // in, where it takes one. Thus the window reaches all of them through one entry
-#include "../command_line/command_line.h"
-#include "../editor/view.h"
-#include "../machine/net.h"
+#include "../../../../includes/command_line/command_line.h"
+#include "../../../../includes/editor/view.h"
+#include "../../../../includes/machine/net.h"
 #include "../../../../includes/messages/messages.h"
-#include "../plugins/plugins.h"
+#include "../../../../includes/plugins/plugins.h"
 #include "../requests/requests.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
-#include "comms_internal.h"
+#include "../../../../includes/comms/comms_internal.h"
 
 // what a command chooses: the view it shows, or none
 #define COMMAND_NO_VIEW 0xffffffffu

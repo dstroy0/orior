@@ -7,7 +7,7 @@
 #include "../machine/settings_sync.h"
 #include "../../../../includes/messages/messages.h"
 #include "../tests/test_runs.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "at_terminal.h"

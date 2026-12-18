@@ -3,7 +3,7 @@
 // python_paths.c: a Python script read line by line for what it puts on `sys.path`
 // name in the tree counted, the max used first
 #include "../editor/files_internal.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "purpose_lines.h"
 #include "python_paths_internal.h"

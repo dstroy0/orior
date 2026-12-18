@@ -5,9 +5,9 @@
 // read the cellblock's peaks and the owner table off their atomic words. The call writes them at a command's end
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/job_ring/job_ring.h"
-#include "rings.h"
+#include "../../../../includes/command_line/rings.h"
 
-#include "cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 #include "../../../../includes/text/text.h"
 
 // One owner as the table holds it. The call reads its counts off their atomic words and writes them after. A line that

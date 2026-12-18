@@ -3,13 +3,13 @@
 // files_seen.c: what the tree lists off its trunk. That is git's list where git can read it, every file that it tracks
 // or would track, or else every file walked from the top. Also the tree's files set out flat for the length of one
 // call, sorted, in the temporary tier
-#include "../code/symbols.h"
+#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/pool/pool.h"
 #include "../machine/trust.h"
 #include "../../../../includes/text/text.h"
 #include "files_internal.h"
-#include "../command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/cli_internal_calls.h"
 
 // A walk of the tree's folders. It holds those still to look in, each a cell that holds its path, and the folder it
 // looks in now. Then where each file it finds goes

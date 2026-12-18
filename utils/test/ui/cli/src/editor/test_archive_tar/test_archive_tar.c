@@ -14,9 +14,9 @@
 #include "includes/file_defs/qry/qry.h"
 #include "includes/file_defs/qry/qry_read.h"
 #include "ui/cli/src/editor/archive.h"
-#include "ui/cli/src/editor/document.h"
+#include "includes/editor/document.h"
 #include "ui/cli/src/editor/files.h"
-#include "ui/cli/src/runs/runner.h"
+#include "includes/runner/runner.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static unsigned char s_text[200000];

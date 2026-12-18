@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // query_jobs.c: the query's programs found through the toolchains. Every command of the query is a job of the protocol
 // group, whose one step is impero itself with the command's words. Also `imp protocol` run here
-#include "../../../query/src/query_loops.h"
-#include "../command_line/catalog.h"
+#include "../../../../includes/system_calls/query_loops.h"
+#include "../../../../includes/command_line/catalog.h"
 #include "../../../../includes/messages/messages.h"
-#include "../programs/executables.h"
-#include "../toolchains/toolchains.h"
+#include "../../../../includes/executables/executables.h"
+#include "../../../../includes/toolchains/toolchains.h"
 #include "protocol.h"
-#include "../command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/cli_internal_calls.h"
 
 typedef struct
 {

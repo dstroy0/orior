@@ -5,10 +5,10 @@
 #include "includes/pool/pool.h"
 #include "includes/messages/messages.h"
 #include "ui/cli/src/runs/run_file.h"
-#include "ui/cli/src/text/json_tree.h"
+#include "includes/json_tree/json_tree.h"
 #include "includes/text/text.h"
-#include "ui/cli/src/toolchains/toolchains.h"
-#include "ui/query/src/query_internal.h"
+#include "includes/toolchains/toolchains.h"
+#include "includes/system_calls/query_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

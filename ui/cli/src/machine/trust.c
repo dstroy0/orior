@@ -4,7 +4,7 @@
 #include "../../../../includes/regexp/regexp.h"
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/messages/messages.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "trust_internal.h"
 

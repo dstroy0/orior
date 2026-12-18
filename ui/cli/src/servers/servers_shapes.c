@@ -9,7 +9,7 @@
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "servers_internal.h"
+#include "../../../../includes/servers/servers_internal.h"
 
 void cli_servers_read_state_begin(const CliServersReadStateAnswerCtx *args)
 {

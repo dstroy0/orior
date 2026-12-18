@@ -5,7 +5,7 @@
 // bitmap with its alpha and an empty mask
 #include "../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../includes/platform/platform.h"
-#include "../../../../../ui/cli/src/command_line/cli_internal.h"
+#include "../../../../../includes/command_line/cli_internal.h"
 #include "../../../../../ui/gui/src/window.h"
 
 // the sizes the file holds, the system's own from the list's smallest to the largest it shows

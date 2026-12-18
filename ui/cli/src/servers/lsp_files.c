@@ -7,7 +7,7 @@
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
 #include "lsp_internal.h"
-#include "../command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/cli_internal_calls.h"
 
 // the max files that all servers have open at once, the places of the table of them, and the longest URI of one
 #define CLI_LSP_FILES 2048u

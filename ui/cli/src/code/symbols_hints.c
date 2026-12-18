@@ -12,7 +12,7 @@
 // place, where that parameter has a name, and the argument is not that name alone
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/pool/pool.h"
-#include "../text/edits.h"
+#include "../../../../includes/text/edits.h"
 #include "../text/sort.h"
 #include "../../../../includes/text/text.h"
 #include "symbols_internal.h"

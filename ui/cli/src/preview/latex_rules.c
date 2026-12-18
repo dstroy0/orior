@@ -1,15 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// latex_rules.c: the rules of LaTeX as the language plugin of the text gives them. The plugin's typeset section holds
-// them. Its tables commands and environments hold rows: a name, the action of the engine that it takes, and the values
-// that the action reads. Its kernel is the text that LaTeX reads before a document. Its classes and packages hold the
-// text that each class and each package reads where the document loads it. Each such text is an array of lines of TeX.
-// Its fonts hold the families of the faces that the text sets in (latex_faces.c).
+// latex_rules.c: the rules of LaTeX as the typeset section of the text's language plugin gives them. Its tables
+// commands and environments hold rows: a name, the action of the engine that it takes, and the values that the action
+// reads. Its kernel is the text that LaTeX reads before a document. Its classes and packages hold the text that each
+// class and each package reads where the document loads it, in lines of TeX. Its fonts hold the families of the faces
+// that the text sets in (latex_faces.c).
 //
 // The plugins module keeps the plugin's tree. Each read here walks that tree, and keeps none of it
 #include "latex_internal.h"
 
-#include "../plugins/plugins.h"
+#include "../../../../includes/plugins/plugins.h"
 
 // The read that one walk of a plugin makes. It names the table, and the member of it that the walk reads, NULL for the
 // table itself. Then the call for each row and its context, and the count of rows passed. Last, the text of the lines

@@ -8,10 +8,10 @@
 // job's show. The lines the command puts out land in the case's record, each after `|out:` or `|err:`. The pool's
 // temporary cells are a stand-in that refuses the one a case names
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/command_line/catalog.h"
-#include "ui/cli/src/command_line/command_line.h"
-#include "ui/cli/src/command_line/command_line_internal.h"
-#include "ui/cli/src/command_line/commands.h"
+#include "includes/command_line/catalog.h"
+#include "includes/command_line/command_line.h"
+#include "includes/command_line/command_line_internal.h"
+#include "includes/command_line/commands.h"
 #include "includes/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

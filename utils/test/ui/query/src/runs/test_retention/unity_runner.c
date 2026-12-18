@@ -7,8 +7,8 @@
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/messages/messages.h"
 #include "includes/text/text.h"
-#include "ui/query/src/query_internal.h"
-#include "ui/query/src/runs/retention_internal.h"
+#include "includes/system_calls/query_internal.h"
+#include "includes/runs/retention_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

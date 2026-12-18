@@ -15,7 +15,7 @@
 #include "includes/pool/pool.h"
 #include "ui/cli/src/editor/view_edits.h"
 #include "ui/cli/src/editor/view_tidy.h"
-#include "ui/cli/src/text/edits.h"
+#include "includes/text/edits.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static const char s_key[] = "view_edits_check";

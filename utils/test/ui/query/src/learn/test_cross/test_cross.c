@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_cross.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/query/src/learn/cross.c
+// includes/learn/cross.c
 //
 // Its cases come from the first suite test_query_words.
 //
@@ -16,9 +16,9 @@
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/messages/messages.h"
 #include "includes/text/text.h"
-#include "ui/query/src/learn/tables_internal.h"
-#include "ui/query/src/query_internal.h"
-#include "ui/query/src/query_loops.h"
+#include "includes/learn/tables_internal.h"
+#include "includes/system_calls/query_internal.h"
+#include "includes/system_calls/query_loops.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_root[QUERY_PATH_MAX_LEN];
@@ -284,7 +284,7 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
 #define query_text_internal s_test_print
 #define query_loops_context_err_msg_name_run s_test_runs
 #define query_loops_context_err_msg s_test_compile
-#include "ui/query/src/learn/cross.c"
+#include "includes/learn/cross.c"
 #undef g_platform_guard
 #undef query_loops_err_msg_context
 #undef query_loops_err_msg

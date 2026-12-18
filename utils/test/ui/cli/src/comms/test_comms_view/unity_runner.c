@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/comms/comms.h"
-#include "ui/cli/src/machine/net.h"
+#include "includes/comms/comms.h"
+#include "includes/machine/net.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

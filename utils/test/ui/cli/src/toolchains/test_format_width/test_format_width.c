@@ -13,7 +13,7 @@
 #include "includes/text/text.h"
 #include "ui/cli/src/toolchains/format.h"
 #include "ui/cli/src/toolchains/format_internal.h"
-#include "ui/cli/src/toolchains/toolchains.h"
+#include "includes/toolchains/toolchains.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // The tool of a language, as the case's JSON gives it where the case gives one. Else it is the manifest's own

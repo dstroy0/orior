@@ -4,7 +4,7 @@
 // best first. A file whose name equals the typed text scores over any match, and one whose name starts with it scores
 // half that. One opened lately scores over the match itself. The rank is one pass over the sorted files into a bounded
 // list, kept in score order. A binary search finds a file's place in it, and the answer is one cell with its size
-#include "../code/symbols.h"
+#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/pool/pool.h"
 #include "files_internal.h"

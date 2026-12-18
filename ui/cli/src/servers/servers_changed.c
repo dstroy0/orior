@@ -9,9 +9,9 @@
 // is of the same toolchain.
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/pool/pool.h"
-#include "../plugins/plugins.h"
+#include "../../../../includes/plugins/plugins.h"
 #include "../../../../includes/text/text.h"
-#include "servers_internal.h"
+#include "../../../../includes/servers/servers_internal.h"
 
 // the toolchain of a file no server of the round serves
 #define CLI_SERVERS_CHANGED_NONE 0xffffffffu

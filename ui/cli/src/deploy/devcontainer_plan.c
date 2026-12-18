@@ -5,7 +5,7 @@
 #include "../../../../includes/formats/cfg_json/cfg_json.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "devcontainer_internal.h"
 

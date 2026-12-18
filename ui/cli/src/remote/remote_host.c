@@ -4,9 +4,9 @@
 // that its hello names. The serve passes the standard streams of what ssh runs through to the host (remote.h)
 #include "../../../../includes/codecs/blake3/blake3.h"
 #include "../../../../includes/messages/messages.h"
-#include "../plugins/plugins.h"
+#include "../../../../includes/plugins/plugins.h"
 #include "../scripts/scripts.h"
-#include "../toolchains/toolchains.h"
+#include "../../../../includes/toolchains/toolchains.h"
 #include "remote_internal.h"
 #include "remote_programs.h"
 #include "remote_symbols.h"
@@ -465,8 +465,8 @@ static void host_thread_run(void *context)
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_host_thread_wake);
 }
 
-// the wait until the host's thread ended, where a serve began one. The wake is read before the test, so an end between
-// the two ends the wait
+// the wait until the host's thread ended, where a serve began one. The call reads the wake before the test. An end
+// between the two thus ends the wait
 static void host_thread_waited(void)
 {
     for (;;)

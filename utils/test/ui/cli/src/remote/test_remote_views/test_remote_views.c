@@ -6,14 +6,14 @@
 //
 // The far end opens, edits and saves the files of a folder of the case with the window's own views. Stand-ins take
 // the link, the queue of the mode, the language servers, the problems and the wakes
-#include "ui/cli/src/command_line/cli_internal.h"
-#include "ui/cli/src/editor/view.h"
+#include "includes/command_line/cli_internal.h"
+#include "includes/editor/view.h"
 #include "includes/messages/messages.h"
-#include "ui/cli/src/plugins/plugins.h"
+#include "includes/plugins/plugins.h"
 #include "ui/cli/src/remote/remote_internal.h"
 #include "ui/cli/src/remote/remote_mode.h"
 #include "ui/cli/src/remote/remote_views.h"
-#include "ui/cli/src/servers/servers.h"
+#include "includes/servers/servers.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // The calls of the parts, each a word after a space. Then the kinds of the messages into the link and to the mode

@@ -14,8 +14,8 @@
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../machine/overseer.h"
-#include "../toolchains/toolchains.h"
-#include "servers_internal.h"
+#include "../../../../includes/toolchains/toolchains.h"
+#include "../../../../includes/servers/servers_internal.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"

@@ -13,7 +13,7 @@
 // file.
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/code/git.h"
-#include "../../../../../ui/cli/src/command_line/commands.h"
+#include "../../../../../includes/command_line/commands.h"
 #include "../../../../../includes/text/text.h"
 #include "../../../../../ui/gui/src/git.h"
 #include "../cli/cli_check.h"

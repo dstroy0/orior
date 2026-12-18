@@ -6,7 +6,7 @@
 // (cli_references.c)
 #ifndef CLI_REFERENCES_H
 #define CLI_REFERENCES_H
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 
 // the max bytes of a reference row's text with its end, and the rows: a file, and a reference under it
 #define CLI_REFERENCES_ROW_TEXT 1024u
@@ -63,9 +63,9 @@ int cli_references_callers(const CliReferencesPlaceCfg *args);
 // first. How many it wrote, with the files into `files_out`. 0 where the tree knows no name there or `name` is no name,
 // or -1 with why given
 int cli_references_rename(const CliReferencesPlaceCfg *args);
-// The lines around `line` of the file at `path` of the tree `root`, into `preview_out`. The editor's text is read where
-// it holds one, else the disk's. The line is the middle line, or nearer the top at the start of the file. 1, or 0 where
-// neither holds the file
+// The lines around `line` of the file at `path` of the tree `root`, into `preview_out`. The call reads the editor's
+// text where it holds one, else the disk's. The line is the middle line, or nearer the top at the start of the file.
+// 1, or 0 where neither holds the file
 int cli_references_preview(const CliReferencesPlaceCfg *args);
 // the row `at`, read or pressed, and the report's bytes
 typedef struct

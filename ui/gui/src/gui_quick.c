@@ -6,7 +6,7 @@
 
 #include "../../../includes/raster/raster.h"
 #include "../../../includes/window/panel.h"
-#include "../../cli/src/command_line/cli_internal.h"
+#include "../../../includes/command_line/cli_internal.h"
 
 // The box's parts in the frame: the box, the field in its head, and the rows under it. Then a row's height, and how
 // many rows the box shows from the first row in sight

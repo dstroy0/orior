@@ -3,7 +3,7 @@
 // plugins_text.c: a plugin arranged as its file arranges it, a sample in its language, and the plugin written to a
 // folder of its own
 #include "../../../../includes/messages/messages.h"
-#include "plugins.h"
+#include "../../../../includes/plugins/plugins.h"
 
 // the widest line of a plugin's file as the call lays it out
 #define CLI_WIDE 110ULL

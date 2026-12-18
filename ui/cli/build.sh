@@ -159,7 +159,12 @@ while IFS= read -r source; do
     esac
 done < <(find "$TOP/ui/cli/src" "$TOP/ui/query/src" "$TOP/includes/arith" "$TOP/includes/regexp" "$TOP/includes/utf8" "$TOP/includes/coverage" "$TOP/includes/font" "$TOP/includes/raster" "$TOP/includes/frame_buffer" \
               "$TOP/includes/glass" "$TOP/includes/window" "$TOP/includes/compositor" "$TOP/includes/vector" "$TOP/includes/reddo/physics" "$TOP/includes/reddo/audio" "$TOP/includes/reddo/reddo2d" "$TOP/includes/file_paging" \
-              "$TOP/includes/system_calls" "$TOP/includes/job_ring" "$TOP/includes/messages" -name '*.c' -not -path '*/bundle/*' -not -path '*/regexp/platform/*' | sort)
+              "$TOP/includes/system_calls" "$TOP/includes/job_ring" "$TOP/includes/messages" \
+              "$TOP/includes/command_line" "$TOP/includes/container" "$TOP/includes/deploy" "$TOP/includes/executables" \
+              "$TOP/includes/install" "$TOP/includes/json_tree" "$TOP/includes/jupyter" "$TOP/includes/learn" \
+              "$TOP/includes/machine" "$TOP/includes/runner" "$TOP/includes/runs" "$TOP/includes/sea" \
+              "$TOP/includes/servers" "$TOP/includes/tessera_service" "$TOP/includes/text" "$TOP/includes/tls" \
+              "$TOP/includes/toolchains" "$TOP/includes/tools" -name '*.c' -not -path '*/bundle/*' -not -path '*/regexp/platform/*' | sort)
 # the calls of the command line into the system, from the folders of the platform. They are the files of each
 # system, but not those of the probe, tessera_run and the window, which other programs link. The client of X11, the
 # pads and the sound of each system are the window's alone
@@ -478,7 +483,8 @@ fi
 words_of "$TARGET"
 for source in "$OUT/plugins_bundled.c" "$HERE/src/command_line/impero.c"; do
     name="$(basename "$source" .c)"
-    "${WORDS[@]}" -I "$HERE/src" -o "$OUT/$name.o" "$source" || { echo "  build failed: $name.c did not compile"; exit 1; }
+    "${WORDS[@]}" -I "$HERE/src" -I "$TOP/includes" -o "$OUT/$name.o" "$source" ||
+        { echo "  build failed: $name.c did not compile"; exit 1; }
 done
 if [[ "$LIBRARY" = 1 ]]; then
     rm -f "$OUT/$CLI_NAME.lib"

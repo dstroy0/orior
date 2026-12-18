@@ -5,7 +5,7 @@
 // goes to the CLI's pane
 #include "database.h"
 
-#include "../../cli/src/command_line/cli_internal.h"
+#include "../../../includes/command_line/cli_internal.h"
 #include "../../cli/src/databases/db_pane.h"
 
 typedef struct

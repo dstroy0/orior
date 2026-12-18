@@ -10,10 +10,10 @@
 //
 // Each runs on the stopped thread, and a Python session's Step Into goes through the step across. The field takes a
 // watch's expression in Variables, and an expression to evaluate in the chosen frame in Console.
-#include "../command_line/commands.h"
+#include "../../../../includes/command_line/commands.h"
 #include "../../../../includes/messages/messages.h"
 #include "debug_internal.h"
-#include "debug_pane_internal.h"
+#include "../../../../includes/debug/debug_pane_internal.h"
 
 // what a step needs to act: the session stopped, running, stopped and stepping back, a start remembered, or followed
 #define BAR_PAUSED 0u
@@ -239,9 +239,9 @@ int cli_debug_pane_step_run(const CliDebugPaneBarCfg *args)
     {
         return EMBED_CALL(cli_debug_pane_run, CliDebugPaneBarCfg, .root = args->root, .at = at);
     }
-    // Why the step cannot act now. With no session followed nothing is debugged, and Restart has no start. A step
-    // backward needs a recorded run that waits at a stop, and a step forward needs a stop. Pause, on a session that
-    // waits at a stop, gives the status line that tells where it stopped
+    // Why the step cannot act now. With no session followed the debugger has no program, and Restart has no start. A
+    // step backward needs a recorded run that waits at a stop, and a step forward needs a stop. Pause, on a session
+    // that waits at a stop, gives the status line that tells where it stopped
     const int session = g_cli_debug_pane.has_session;
     const unsigned int need = (at < CLI_DEBUG_STEPS) ? s_steps[at].need : BAR_SESSION;
     const char *const why =

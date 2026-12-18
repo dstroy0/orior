@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_executables_go.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/programs/executables_go.c
+// includes/executables/executables_go.c
 //
 // Go's main packages by folder
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/command_line/catalog.h"
-#include "ui/cli/src/programs/executables_internal.h"
+#include "includes/command_line/catalog.h"
+#include "includes/executables/executables_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static CliNames s_names;

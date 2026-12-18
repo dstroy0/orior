@@ -11,10 +11,10 @@
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/reddo/reddo2d/answer.h"
 #include "../builds/builds.h"
-#include "../command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/cli_internal_calls.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include "servers_internal.h"
+#include "../../../../includes/servers/servers_internal.h"
 
 // The work of a bake, in one cell of the temporary tier. It holds the sheet as reddo2d makes it, and the sheet as the
 // store takes it. A page that finds no cell marks the bake as lost

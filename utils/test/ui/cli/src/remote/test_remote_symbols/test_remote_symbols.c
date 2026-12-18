@@ -9,7 +9,7 @@
 #include "ui/cli/src/remote/remote_programs.h"
 #include "ui/cli/src/remote/remote_symbols.h"
 #include "ui/cli/src/remote/remote_views.h"
-#include "ui/cli/src/servers/servers_internal.h"
+#include "includes/servers/servers_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // What the test's link answers a message sent, whether the far end answers it at once, and whether its answer reaches

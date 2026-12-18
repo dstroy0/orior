@@ -6,7 +6,7 @@
 #include "skeleton_editor_internal.h"
 
 #include "../../../../includes/arith/arith.h"
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

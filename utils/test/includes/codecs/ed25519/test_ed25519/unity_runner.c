@@ -11,7 +11,7 @@
 #include "ui/cli/src/remote/remote_symbols.h"
 #include "ui/cli/src/remote/remote_tree.h"
 #include "ui/cli/src/remote/remote_views.h"
-#include "ui/cli/src/servers/servers.h"
+#include "includes/servers/servers.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

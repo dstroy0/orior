@@ -5,7 +5,7 @@
 // and quotes taken off. A setting carries on to the lines indented under it. Last, a name matched to a rule
 #include "testing.h"
 #include "../../../../includes/pool/pool.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 
 void cli_test_write(const CliTestingCfg *args)

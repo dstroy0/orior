@@ -4,8 +4,8 @@
 // parts before it, and the call reads each `${name}`. It reports every problem once
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/messages/messages.h"
-#include "settings_internal.h"
-#include "state.h"
+#include "../../../../includes/machine/settings_internal.h"
+#include "../../../../includes/machine/state.h"
 
 // A setting as every part sets it, the last located: its key, and the chain and the node of its value
 typedef struct

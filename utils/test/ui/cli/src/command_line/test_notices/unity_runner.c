@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/command_line/command_line.h"
-#include "ui/cli/src/machine/state.h"
+#include "includes/command_line/command_line.h"
+#include "includes/machine/state.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

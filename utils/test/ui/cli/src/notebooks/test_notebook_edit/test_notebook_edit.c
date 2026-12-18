@@ -12,7 +12,7 @@
 // character does not. The notebook takes its own keys and lets the other keys go. The checks add, retype, move, clear
 // and delete cells, and each edit marks the notebook as changed. A deleted cell that ran stays among the deleted cells.
 // The menu of a cell refuses a move past either end.
-#include "ui/cli/src/command_line/commands.h"
+#include "includes/command_line/commands.h"
 #include "ui/cli/src/notebooks/notebook_cells_internal.h"
 #include "ui/cli/src/notebooks/notebook_edit.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

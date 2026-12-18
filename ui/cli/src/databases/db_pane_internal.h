@@ -6,7 +6,7 @@
 // db_pane_tree.c, db_pane_act.c, db_form.c)
 #ifndef DB_PANE_INTERNAL_H
 #define DB_PANE_INTERNAL_H
-#include "../text/typed.h"
+#include "../../../../includes/text/typed.h"
 #include "db_grid.h"
 #include "db_pane.h"
 #include "embed_atomic.h"

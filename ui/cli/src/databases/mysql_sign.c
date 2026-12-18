@@ -3,11 +3,11 @@
 // mysql_sign.c: a MySQL connection made and let go. The call reads the server's handshake, and sends the answer to its
 // scramble as the account's plugin requires. It follows a switch to another plugin. Where caching_sha2_password
 // requires the whole password over a connection with no encryption, the call seals it by the server's RSA key
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 #include "../../../../includes/pool/pool.h"
-#include "../machine/net.h"
+#include "../../../../includes/machine/net.h"
 #include "../../../../includes/messages/messages.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "mysql_internal.h"
 
 // The records of the links, one for each link open at once, and the stamp of each place's grant. A record holds its

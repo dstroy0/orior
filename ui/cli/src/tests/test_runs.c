@@ -7,9 +7,9 @@
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
 #include "../machine/cores.h"
-#include "../programs/executables.h"
+#include "../../../../includes/executables/executables.h"
 #include "test_runs_internal.h"
-#include "../command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/cli_internal_calls.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"

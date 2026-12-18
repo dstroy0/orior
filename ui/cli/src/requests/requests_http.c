@@ -6,12 +6,12 @@
 // part took
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/tls/tls.h"
-#include "../machine/net.h"
+#include "../../../../includes/machine/net.h"
 #include "../../../../includes/messages/messages.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "requests_internal.h"
-#include "../command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/cli_internal_calls.h"
 
 // A connection: its socket, its TLS session where it is https, and the work state that the call reads its bytes into
 typedef struct

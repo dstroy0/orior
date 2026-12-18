@@ -10,11 +10,11 @@
 // The source compiles here too, under a stand-in of the pool's guard that refuses the temporary cell a case names. A
 // case can fill the movable tier, and give it back
 #include "includes/pool/pool.h"
-#include "ui/cli/src/editor/document.h"
+#include "includes/editor/document.h"
 #include "ui/cli/src/editor/pages.h"
-#include "ui/cli/src/editor/view.h"
+#include "includes/editor/view.h"
 #include "ui/cli/src/editor/view_internal.h"
-#include "ui/cli/src/plugins/plugins.h"
+#include "includes/plugins/plugins.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the temporary cell at count `s_refused` that the pool refuses, none where 0

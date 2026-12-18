@@ -8,7 +8,7 @@
 // parse at a time. Thus a request for the same parse in the meantime waits for it, and the answer comes from the store.
 // The call writes the answer into the storage that its answers fill.
 #include "../../../../includes/pool/pool.h"
-#include "servers_internal.h"
+#include "../../../../includes/servers/servers_internal.h"
 
 // The head of a parse cached: its text's hash, whether it is orior's own, and its lines', runs', folds' and spans'
 // counts

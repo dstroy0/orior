@@ -13,7 +13,7 @@
 #include "ui/cli/src/editor/archive.h"
 #include "ui/cli/src/requests/requests_internal.h"
 #include "includes/text/text.h"
-#include "ui/cli/src/toolchains/toolchains.h"
+#include "includes/toolchains/toolchains.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 void setUp(void)

@@ -474,7 +474,7 @@ The system has one daemon. It gates the host's processors and every GPU that NVM
 every user, and answers at one endpoint. Two daemons would each count a device as theirs, and race for it.
 
 **`imp file tessera <job>` runs a job of the service,** and only when the reader names it. No build and no test runs
-one (`ui/cli/src/machine/tessera_service.c`, with a file of each system: `linux_tessera_service.c`,
+one (`includes/tessera_service/tessera_service.c`, with a file of each system: `linux_tessera_service.c`,
 `macos_tessera_service.c`, `windows_tessera_service.c` under `includes/platform`):
 
 | job | what it does |

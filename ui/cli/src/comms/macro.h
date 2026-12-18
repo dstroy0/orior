@@ -9,7 +9,7 @@
 // words, the code puts one there. Thus the far window moves a hand of the sender's name and never its own pointer
 #ifndef MACRO_H
 #define MACRO_H
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliDoorMacroCfg CliDoorMacroCfg;

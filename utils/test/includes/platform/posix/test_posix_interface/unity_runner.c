@@ -4,10 +4,10 @@
 #include "unity.h"
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/job_ring/job_ring.h"
-#include "ui/cli/src/comms/comms.h"
-#include "ui/cli/src/comms/interface.h"
-#include "ui/cli/src/comms/interface_internal.h"
-#include "ui/cli/src/comms/interface_serve.h"
+#include "includes/comms/comms.h"
+#include "includes/comms/interface.h"
+#include "includes/comms/interface_internal.h"
+#include "includes/comms/interface_serve.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

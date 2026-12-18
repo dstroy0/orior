@@ -5,7 +5,7 @@
 #ifndef CARRY_INTERNAL_H
 #define CARRY_INTERNAL_H
 #include "../../../../includes/pool/pool.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "embed_dispatch_layout.h"
 #include "settings_sync.h"
 

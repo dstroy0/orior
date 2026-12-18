@@ -16,7 +16,7 @@
 #ifndef BUILDS_H
 #define BUILDS_H
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../text/edits.h"
+#include "../../../../includes/text/edits.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliBuildsTextCfg CliBuildsTextCfg;

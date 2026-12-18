@@ -4,9 +4,9 @@
 // the CLI's print with the view's text
 #include "printform.h"
 
-#include "../../cli/src/command_line/cli_internal.h"
-#include "../../cli/src/command_line/command_line.h"
-#include "../../cli/src/editor/document.h"
+#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/command_line/command_line.h"
+#include "../../../includes/editor/document.h"
 #include "../../../includes/messages/messages.h"
 #include "../../cli/src/print/print.h"
 

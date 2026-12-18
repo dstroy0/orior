@@ -14,10 +14,10 @@
 // the max. When a process ends, the cellblock gets back every place that the process joined
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/job_ring/job_ring.h"
-#include "ui/cli/src/comms/comms.h"
-#include "ui/cli/src/comms/interface.h"
-#include "ui/cli/src/comms/interface_internal.h"
-#include "ui/cli/src/comms/interface_serve.h"
+#include "includes/comms/comms.h"
+#include "includes/comms/interface.h"
+#include "includes/comms/interface_internal.h"
+#include "includes/comms/interface_serve.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_address[CLI_PATH_MAX_LEN];

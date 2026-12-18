@@ -7,7 +7,7 @@
 // (at_terminal.c, at_terminal_tests.c)
 #ifndef AT_TERMINAL_H
 #define AT_TERMINAL_H
-#include "cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliAtTerminalCommandCfg CliAtTerminalCommandCfg;

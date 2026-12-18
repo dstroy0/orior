@@ -4,7 +4,7 @@
 // max CLI_HITS_MAX of them. Also the text of a found line as a hit keeps it
 #include "../../../../includes/regexp/regexp.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../text/sift.h"
 #include "../../../../includes/text/text.h"
 #include "files_internal.h"

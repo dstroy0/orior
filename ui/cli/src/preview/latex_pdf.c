@@ -16,7 +16,7 @@
 #include "../../../../includes/messages/messages.h"
 #include "../../../includes/utf8/utf8.h"
 #include "../editor/archive.h"
-#include "../editor/document.h"
+#include "../../../../includes/editor/document.h"
 #include "endian/endian.h"
 
 // The mark of a glyph that the text uses, in the high bit. The low bits hold the first character that maps to it

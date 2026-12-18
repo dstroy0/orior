@@ -17,9 +17,9 @@
 #ifndef GIT_H
 #define GIT_H
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 #include "../../../../includes/pool/pool.h"
-#include "../machine/state.h"
+#include "../../../../includes/machine/state.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliGitRootCfg CliGitRootCfg;

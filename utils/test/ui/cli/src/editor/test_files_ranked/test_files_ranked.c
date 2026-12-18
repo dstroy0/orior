@@ -11,9 +11,9 @@
 // that its repository ignores lists its files from the disk. Git tracks a file in a folder that starts after git's
 // view, and not one in an ignored folder
 #include "ui/cli/src/code/git.h"
-#include "ui/cli/src/code/symbols.h"
+#include "includes/code/symbols.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/command_line/commands.h"
+#include "includes/command_line/commands.h"
 #include "ui/cli/src/editor/files.h"
 #include "ui/cli/src/editor/files_internal.h"
 #include "ui/cli/src/editor/files_search_hits.h"

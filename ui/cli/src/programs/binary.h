@@ -17,7 +17,7 @@
 #ifndef BINARY_H
 #define BINARY_H
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliBinaryErrMsgCfg CliBinaryErrMsgCfg;

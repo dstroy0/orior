@@ -8,8 +8,8 @@
 // the process's folder. Other cases remove a path. A tree goes whole at any depth, past the 45 levels where a call for
 // each level overran a Windows thread's stack. A link in a tree goes while what it leads to stays. A tree with an entry
 // that cannot go stays
-#include "ui/cli/src/command_line/cli_internal.h"
-#include "ui/query/src/query_internal.h"
+#include "includes/command_line/cli_internal.h"
+#include "includes/system_calls/query_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 #if !defined(_WIN32)
 #include "includes/platform/posix/posix_kernel.h"

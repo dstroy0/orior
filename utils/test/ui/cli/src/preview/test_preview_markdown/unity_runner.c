@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/editor/document.h"
-#include "ui/cli/src/editor/view.h"
+#include "includes/editor/document.h"
+#include "includes/editor/view.h"
 #include "ui/cli/src/preview/preview.h"
 #include "ui/cli/src/preview/preview_markdown.h"
 

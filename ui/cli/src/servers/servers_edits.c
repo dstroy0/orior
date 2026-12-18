@@ -5,7 +5,7 @@
 // that its lines came from. One on a bracket that the slice closes is none
 #include "../../../../includes/pool/pool.h"
 #include "../text/sort.h"
-#include "servers_internal.h"
+#include "../../../../includes/servers/servers_internal.h"
 
 // One edit of a workspace edit: the file it changes, its span, the node of its text, and its place among the edits
 typedef struct

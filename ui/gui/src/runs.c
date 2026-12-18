@@ -3,8 +3,8 @@
 // runs.c: the Runs pane's rows as the runs listing lists them
 #include "runs.h"
 
-#include "../../cli/src/command_line/cli_internal.h"
-#include "../../cli/src/command_line/commands.h"
+#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/command_line/commands.h"
 #include "../../../includes/messages/messages.h"
 #include "../../cli/src/runs/qry.h"
 

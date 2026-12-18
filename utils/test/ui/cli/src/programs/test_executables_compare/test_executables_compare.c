@@ -9,9 +9,9 @@
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/pool/pool.h"
 #include "includes/messages/messages.h"
-#include "ui/cli/src/programs/executables_internal.h"
+#include "includes/executables/executables_internal.h"
 #include "includes/text/text.h"
-#include "ui/cli/src/toolchains/toolchains.h"
+#include "includes/toolchains/toolchains.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // What the test's calls give: the tree's commit, whether its tree is clean and whether git answers. Also the folder

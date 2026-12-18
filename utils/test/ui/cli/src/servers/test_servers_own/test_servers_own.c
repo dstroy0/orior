@@ -11,7 +11,7 @@
 #include "ui/cli/src/builds/builds.h"
 #include "ui/cli/src/code/schema.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/servers/servers_internal.h"
+#include "includes/servers/servers_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----

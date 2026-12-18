@@ -3,8 +3,8 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/job_ring/job_ring.h"
-#include "ui/cli/src/machine/net.h"
-#include "ui/cli/src/machine/report_internal.h"
+#include "includes/machine/net.h"
+#include "includes/machine/report_internal.h"
 #include "includes/messages/messages.h"
 #include "includes/text/text.h"
 

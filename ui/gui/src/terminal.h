@@ -14,8 +14,8 @@
 #include "../../../includes/window/frame.h"
 #include "../../../includes/window/glyphs.h"
 #include "../../../includes/window/palette.h"
-#include "../../cli/src/editor/view.h"
-#include "../../cli/src/terminal/terminal_tabs.h"
+#include "../../../includes/editor/view.h"
+#include "../../../includes/terminal/terminal_tabs.h"
 #include "embed_dispatch_layout.h"
 #include "thread.h"
 

@@ -4,10 +4,10 @@
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/comms/entry.c
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/comms/comms.h"
+#include "includes/comms/comms.h"
 #include "ui/cli/src/comms/entry.h"
-#include "ui/cli/src/editor/document.h"
-#include "ui/cli/src/editor/view.h"
+#include "includes/editor/document.h"
+#include "includes/editor/view.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static const char s_view_key[] = "entry_check";

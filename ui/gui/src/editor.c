@@ -7,13 +7,13 @@
 #include "../../../includes/arith/arith.h"
 
 #include "../../../includes/window/frame.h"
-#include "../../cli/src/code/symbols.h"
-#include "../../cli/src/command_line/commands.h"
+#include "../../../includes/code/symbols.h"
+#include "../../../includes/command_line/commands.h"
 #include "../../../includes/pool/pool.h"
 #include "../../cli/src/comms/entry.h"
 #include "../../cli/src/editor/document_changes.h"
 #include "../../../includes/messages/messages.h"
-#include "../../cli/src/plugins/plugins.h"
+#include "../../../includes/plugins/plugins.h"
 #include "../../cli/src/scripts/scripts.h"
 #include "../../../includes/text/text.h"
 #include "gutter.h"
@@ -658,7 +658,7 @@ int gui_editor_position_rect(const GuiEditorPositionCellCfg *args)
                 .cell = EMBED_CALL(editor_cell_get, EditorCtx, .editor = args->editor_read,
                                    .line_line_pointer = &frame->row[at], .col = args->col) +
                         args->past);
-            // a wrapped row is drawn moved left by the cells of its line before it
+            // a wrapped row draws moved left by the cells of its line before it
             const int found =
                 (int)arith_round_f32(text_x + ((float)(edge - (long long)frame->row[at].skip) * args->cell));
             // A place the view has slid past, left of the text's edge or past the editor's right edge, is out of

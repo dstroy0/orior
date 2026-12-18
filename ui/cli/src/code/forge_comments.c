@@ -11,9 +11,9 @@
 #include "forge_comments.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
-#include "../command_line/command_line.h"
-#include "../command_line/commands.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/command_line/command_line.h"
+#include "../../../../includes/command_line/commands.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../text/sort.h"
 
 // the max time of a run of gh, and the places of the ring of the reports as a shift

@@ -3,11 +3,11 @@
 // bookmarks.h: the tree's bookmarked lines, a list in order, each a file's path under the tree and its line from 0.
 // Ctrl+F11 turns the bookmark of the cursor's line, and Ctrl+Shift+F11 lists them. The table is the process's own, at
 // a fixed bound, and it holds the bookmarks of one tree. Each change goes into orior's folder under the tree's key as a
-// JSON array of "path:line" texts, each line from 1, and the next start reads them back (bookmarks.c)
+// JSON array of "path:line" texts, each line from 1. The next start reads them back (bookmarks.c)
 #ifndef CLI_BOOKMARKS_H
 #define CLI_BOOKMARKS_H
-#include "../command_line/cli_internal.h"
-#include "../machine/state.h"
+#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/machine/state.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliBookmarksCfg CliBookmarksCfg;

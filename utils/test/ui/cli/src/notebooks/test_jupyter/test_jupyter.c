@@ -8,7 +8,7 @@
 // the wait on it. They also take its sockets, its readers, its request of what it is, the system's parts and the clock.
 // The connection file and its read are the tree's own, in a folder of the case. A process check of the case writes
 // the ports a kernel bound
-#include "ui/cli/src/notebooks/jupyter_internal.h"
+#include "includes/jupyter/jupyter_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----

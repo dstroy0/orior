@@ -12,10 +12,10 @@
 // the rows each once into a movable cell of the view
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
-#include "../editor/document.h"
+#include "../../../../includes/editor/document.h"
 #include "../editor/files.h"
 #include "../editor/history.h"
-#include "../editor/view.h"
+#include "../../../../includes/editor/view.h"
 #include "../../../../includes/messages/messages.h"
 #include "diff_view_internal.h"
 #include "git.h"

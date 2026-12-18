@@ -6,9 +6,9 @@
 // in
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/messages/messages.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
-#include "executables_internal.h"
+#include "../../../../includes/executables/executables_internal.h"
 
 // the max places where the call looks for the .NET runtime, and the max numbers of a version read
 #define CLI_DOTNET_POSITIONS 8u

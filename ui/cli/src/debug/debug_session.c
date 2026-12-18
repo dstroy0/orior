@@ -7,7 +7,7 @@
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/messages/messages.h"
 #include "debug_internal.h"
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 
 CliDebugWorkState g_cli_debug = {.wake = CLI_WAKE_INIT};
 

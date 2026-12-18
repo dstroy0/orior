@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/machine/settings.h"
-#include "ui/cli/src/machine/settings_internal.h"
+#include "includes/machine/settings.h"
+#include "includes/machine/settings_internal.h"
 #include "includes/text/text.h"
 
 /*=======External Functions This Runner Calls=====*/

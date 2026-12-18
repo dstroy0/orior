@@ -3,10 +3,10 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/command_line/catalog.h"
+#include "includes/command_line/catalog.h"
 #include "ui/cli/src/runs/protocol.h"
-#include "ui/cli/src/runs/runner.h"
-#include "ui/query/src/query_loops.h"
+#include "includes/runner/runner.h"
+#include "includes/system_calls/query_loops.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

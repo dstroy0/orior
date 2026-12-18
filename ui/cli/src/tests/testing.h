@@ -14,8 +14,8 @@
 // its file first, `src/files.rs::listing::name` (testing.c, testing_found.c).
 #ifndef TESTING_H
 #define TESTING_H
-#include "../command_line/cli_internal.h"
-#include "../machine/state.h"
+#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/machine/state.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliTestingRulesTextCfg CliTestingRulesTextCfg;

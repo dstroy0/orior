@@ -10,7 +10,7 @@
 
 #include "../../../includes/window/frame.h"
 #include "../../../includes/window/panel.h"
-#include "../../cli/src/command_line/cli_internal.h"
+#include "../../../includes/command_line/cli_internal.h"
 #include "../../../includes/messages/messages.h"
 
 // The peek as last positioned: its box, empty for none, the close control, the preview, and each row of the list. Then
@@ -271,8 +271,8 @@ EMBED_INLINE void peek_count(VerbaLinea *out)
                                      .number_count = 1u});
 }
 
-// The head drawn in `rect`: the title and the folder from the left, the close control and the count from the right,
-// and a line under them
+// The head drawn in `rect`: the title and the folder from the left, and the close control and the count from the
+// right. A line goes under them
 EMBED_INLINE void peek_head_draw(const ReferencePeekCtx *args)
 {
     const GuiReferencePeekCfg *const peek = args->peek;

@@ -4,7 +4,7 @@
 #include "unity.h"
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/messages/messages.h"
-#include "ui/cli/src/programs/executables.h"
+#include "includes/executables/executables.h"
 #include "ui/cli/src/tests/cargo_report.h"
 #include "ui/cli/src/tests/cargo_tests_internal.h"
 #include "ui/cli/src/tests/test_runs_internal.h"

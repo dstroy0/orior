@@ -3,7 +3,7 @@
 // interface_requests.c: what a joined process requests of the interface, a frame at a time. It is to listen on a
 // channel, or to send a body on one. The body is in the frame or, where it is long, in the region passed over with it
 #include "../../../../includes/messages/messages.h"
-#include "interface_serve.h"
+#include "../../../../includes/comms/interface_serve.h"
 
 typedef struct
 {

@@ -6,7 +6,7 @@
 #include "includes/file_defs/qry/qry.h"
 #include "includes/job_ring/job_ring.h"
 #include "ui/cli/src/runs/qry.h"
-#include "ui/cli/src/text/json_tree.h"
+#include "includes/json_tree/json_tree.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- stand-ins ----

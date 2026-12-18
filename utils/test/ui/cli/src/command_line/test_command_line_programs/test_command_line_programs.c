@@ -8,7 +8,7 @@
 // an atlas of the game names. It passes an atlas that names a sheet. A refusal goes to the errors with its path, its
 // line and its reason
 #include "includes/platform/platform.h"
-#include "ui/cli/src/command_line/command_line_internal.h"
+#include "includes/command_line/command_line_internal.h"
 #include "includes/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

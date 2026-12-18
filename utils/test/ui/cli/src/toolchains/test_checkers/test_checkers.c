@@ -9,9 +9,9 @@
 // tree's own
 #include "ui/cli/src/machine/trust.h"
 #include "includes/messages/messages.h"
-#include "ui/cli/src/text/json_tree.h"
+#include "includes/json_tree/json_tree.h"
 #include "ui/cli/src/toolchains/checkers_internal.h"
-#include "ui/cli/src/toolchains/toolchains.h"
+#include "includes/toolchains/toolchains.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the manifest that the call reads, as JSON. NULL reads the tree's own manifest

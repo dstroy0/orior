@@ -5,7 +5,7 @@
 #ifndef CATALOG_INTERNAL_H
 #define CATALOG_INTERNAL_H
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "catalog.h"
+#include "../../../../includes/command_line/catalog.h"
 #include "embed_dispatch_layout.h"
 #include "../../../../includes/pool/pool.h"
 

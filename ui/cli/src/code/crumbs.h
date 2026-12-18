@@ -12,9 +12,9 @@
 // (cli_crumbs.c).
 #ifndef CRUMBS_H
 #define CRUMBS_H
-#include "../command_line/cli_internal.h"
-#include "../editor/document.h"
-#include "../machine/state.h"
+#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/editor/document.h"
+#include "../../../../includes/machine/state.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliCrumbsCfg CliCrumbsCfg;

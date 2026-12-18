@@ -3,11 +3,11 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/pool/pool.h"
-#include "ui/cli/src/plugins/plugins.h"
-#include "ui/cli/src/text/json_tree.h"
+#include "includes/plugins/plugins.h"
+#include "includes/json_tree/json_tree.h"
 #include "ui/cli/src/toolchains/format.h"
 #include "ui/cli/src/toolchains/format_internal.h"
-#include "ui/cli/src/toolchains/toolchains.h"
+#include "includes/toolchains/toolchains.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

@@ -4,8 +4,8 @@
 #include "tests.h"
 
 #include "../../../includes/glass/glass.h"
-#include "../../cli/src/command_line/cli_internal.h"
-#include "../../cli/src/command_line/commands.h"
+#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/command_line/commands.h"
 #include "../../../includes/messages/messages.h"
 #include "../../cli/src/tests/testing.h"
 #include "../../../includes/text/text.h"

@@ -4,7 +4,7 @@
 #include "hover.h"
 
 #include "../../../includes/window/frame.h"
-#include "../../cli/src/command_line/cli_internal.h"
+#include "../../../includes/command_line/cli_internal.h"
 
 void gui_hover_init(const GuiHoverCfg *args)
 {

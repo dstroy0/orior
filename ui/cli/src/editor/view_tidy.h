@@ -6,7 +6,7 @@
 // answer written back that way (view_tidy.c)
 #ifndef VIEW_TIDY_H
 #define VIEW_TIDY_H
-#include "view.h"
+#include "../../../../includes/editor/view.h"
 
 typedef struct CliViewTidyCfg CliViewTidyCfg;
 typedef struct CliViewReplaceCfg CliViewReplaceCfg;

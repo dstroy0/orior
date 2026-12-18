@@ -3,11 +3,11 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/command_line/cli_internal.h"
+#include "includes/command_line/cli_internal.h"
 #include "includes/pool/pool.h"
 #include "includes/messages/messages.h"
-#include "ui/cli/src/programs/executables_internal.h"
-#include "ui/cli/src/text/reply.h"
+#include "includes/executables/executables_internal.h"
+#include "includes/text/reply.h"
 #include "includes/text/text.h"
 
 /*=======External Functions This Runner Calls=====*/

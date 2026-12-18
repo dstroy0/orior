@@ -20,7 +20,7 @@
 // thread opens, reads and closes the review (review.c, review_compare.c, review_text.c)
 #ifndef REVIEW_H
 #define REVIEW_H
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliReviewOpenCfg CliReviewOpenCfg;

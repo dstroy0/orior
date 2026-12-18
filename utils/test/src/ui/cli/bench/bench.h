@@ -4,7 +4,7 @@
 #ifndef CLI_BENCH_H
 #define CLI_BENCH_H
 
-#include "../../../../../../ui/cli/src/command_line/cli_internal.h"
+#include "../../../../../../includes/command_line/cli_internal.h"
 
 // One file of the corpus loaded: its bytes and their count
 typedef struct

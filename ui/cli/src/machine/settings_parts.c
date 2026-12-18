@@ -3,7 +3,7 @@
 // settings_parts.c: the parts of a settings file, each with where it is. That is its own settings and its system's, and
 // on the reader's own settings.json its machine's. Also a type of file's settings, each set aside
 #include "../../../../includes/messages/messages.h"
-#include "settings_internal.h"
+#include "../../../../includes/machine/settings_internal.h"
 
 typedef struct
 {

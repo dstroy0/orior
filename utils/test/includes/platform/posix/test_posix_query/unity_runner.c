@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/command_line/cli_internal.h"
-#include "ui/query/src/query_internal.h"
+#include "includes/command_line/cli_internal.h"
+#include "includes/system_calls/query_internal.h"
 #include "includes/platform/posix/posix_kernel.h"
 
 /*=======External Functions This Runner Calls=====*/

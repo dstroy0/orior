@@ -7,7 +7,7 @@
 
 #include "../../../includes/arith/arith.h"
 #include "../../../includes/window/icons.h"
-#include "../../cli/src/editor/view.h"
+#include "../../../includes/editor/view.h"
 #include "preview.h"
 
 // a word on the hover's ground where it is `lit`, and in the text color. Else in the second text color on no ground

@@ -16,7 +16,7 @@
 // fsmonitor hook. The window never asks about a tree with no code of its own.
 #ifndef TRUST_H
 #define TRUST_H
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 #include "../../../../includes/pool/pool.h"
 #include "embed_dispatch_layout.h"
 

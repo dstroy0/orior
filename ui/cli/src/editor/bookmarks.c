@@ -5,7 +5,7 @@
 #include "bookmarks.h"
 
 #include "../../../../includes/messages/messages.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 
 // the key of the tree's bookmarks in orior's folder, the tree's path after it
 #define BOOKMARKS_KEY "bookmarks:"

@@ -14,8 +14,8 @@
 #include "skeleton_editor_internal.h"
 
 #include "../../../../includes/reddo/reddo2d/graph.h"
-#include "../editor/document.h"
-#include "../editor/view.h"
+#include "../../../../includes/editor/document.h"
+#include "../../../../includes/editor/view.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

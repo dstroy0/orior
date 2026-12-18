@@ -3,10 +3,10 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/command_line/catalog.h"
-#include "ui/cli/src/command_line/command_line.h"
-#include "ui/cli/src/command_line/command_line_internal.h"
-#include "ui/cli/src/command_line/commands.h"
+#include "includes/command_line/catalog.h"
+#include "includes/command_line/command_line.h"
+#include "includes/command_line/command_line_internal.h"
+#include "includes/command_line/commands.h"
 #include "includes/messages/messages.h"
 
 /*=======External Functions This Runner Calls=====*/

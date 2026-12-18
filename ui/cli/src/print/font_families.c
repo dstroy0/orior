@@ -4,7 +4,7 @@
 // with
 #include "font_families.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 
 typedef struct
 {

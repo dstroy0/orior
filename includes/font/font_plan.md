@@ -153,7 +153,7 @@ The macros must go through the comms layer before this step can start.
 
 A font is a program from somebody else. It goes through the same model as the plugins:
 
-- the comms layer (`ui/cli/src/comms/comms.h`): a part registers and gets a key. The key names the channels that the
+- the comms layer (`includes/comms/comms.h`): a part registers and gets a key. The key names the channels that the
   part listens on and sends on. The layer refuses and counts a message on a channel that the key does not name. A
   part grants the parts it starts only channels of its own.
 - the script plugins (`ui/cli/src/scripts/scripts.h`): `plugin.json` declares rights, the reader answers each right,

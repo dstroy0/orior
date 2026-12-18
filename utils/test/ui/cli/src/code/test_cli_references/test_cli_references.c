@@ -8,12 +8,12 @@
 //
 // test_references.c: the tree lists the references of a name by file, and the callers of a function, each with its
 // line. A file's row closes and opens its references, and a reference's row names its place. The tree finds the
-// definition in effect. A rename writes the name in every file's view. The rename refuses a new name that is no name.
-// A place on no name gives nothing. The lines around a place are read for its preview
+// definition in effect. A rename writes the name in every file's view, and refuses a new name that is no name. A
+// place on no name gives nothing, and the preview of a place reads the lines around it
 #include "ui/cli/src/code/references.h"
-#include "ui/cli/src/code/symbols.h"
+#include "includes/code/symbols.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/editor/view.h"
+#include "includes/editor/view.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static const char s_shape_text[] = "#ifndef SHAPE_H\n#define SHAPE_H\nint area(int side);\n#define SIDES 4\n#endif\n";
@@ -157,7 +157,7 @@ void test_the_lines_around_a_place_are_read_for_its_preview(void)
     CliReferencesPreview preview;
     TEST_ASSERT_EQUAL_INT(1, cli_references_preview(&(CliReferencesPlaceCfg){
                                  .root = s_tree, .path = "src/use.c", .line = 3u, .preview_out = &preview}));
-    // the place is near the top, so the preview starts at the first line and holds the file's six lines
+    // the place is near the top. The preview thus starts at the first line and holds the file's six lines
     TEST_ASSERT_EQUAL_UINT64(0ULL, preview.first);
     TEST_ASSERT_EQUAL_UINT(6u, preview.count);
     CLI_TEST_ASSERT_TEXT("    int w = area(n) + SIDES;", preview.text[3], preview.length[3]);

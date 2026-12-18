@@ -9,7 +9,7 @@
 // read refuses shows one run: the path, the line and the reason
 #include "../../../../../includes/reddo/reddo2d/answer.h"
 #include "../../../../../includes/window/block.h"
-#include "../../../../../ui/cli/src/editor/view.h"
+#include "../../../../../includes/editor/view.h"
 #include "../../../../../ui/cli/src/preview/preview_game.h"
 #include "../../../../../ui/gui/src/preview.h"
 #include "../cli/cli_check.h"

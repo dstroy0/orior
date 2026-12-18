@@ -8,11 +8,11 @@
 // on the PATH. The search finds no cl past the room that the call gives
 #include "includes/platform/platform.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/command_line/cli_internal.h"
+#include "includes/command_line/cli_internal.h"
 #include "includes/messages/messages.h"
 #include "includes/text/text.h"
-#include "ui/query/src/query_internal.h"
-#include "ui/query/src/tools/tools_internal.h"
+#include "includes/system_calls/query_internal.h"
+#include "includes/tools/tools_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- stand-ins ----

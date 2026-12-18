@@ -6,7 +6,7 @@
 #include "../../../includes/messages/messages.h"
 #include "run.h"
 
-#include "../../cli/src/runs/job_runs.h"
+#include "../../../includes/runner/job_runs.h"
 
 #define RUN_PLACEHOLDER cli_message("run-pane.filter-jobs")
 #define RUN_START cli_message("run-pane.start")

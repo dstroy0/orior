@@ -3,14 +3,14 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/pool/pool.h"
-#include "ui/cli/src/debug/dap_internal.h"
+#include "includes/debug/dap_internal.h"
 #include "ui/cli/src/debug/debug_internal.h"
 #include "includes/messages/messages.h"
 #include "ui/cli/src/debug/debug_start.h"
 #include "ui/cli/src/debug/profile.h"
-#include "ui/cli/src/runs/runner.h"
+#include "includes/runner/runner.h"
 #include "ui/cli/src/tests/test_runs.h"
-#include "ui/cli/src/toolchains/toolchains.h"
+#include "includes/toolchains/toolchains.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

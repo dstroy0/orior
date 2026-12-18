@@ -4,7 +4,7 @@
 // of each program's name, put first on the PATH (host.c)
 #ifndef HOST_H
 #define HOST_H
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliHostIntoCfg CliHostIntoCfg;

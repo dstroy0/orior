@@ -4,7 +4,7 @@
 #include "unity.h"
 #include "includes/messages/messages.h"
 #include "includes/text/text.h"
-#include "ui/query/src/learn/learn_internal.h"
+#include "includes/learn/learn_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

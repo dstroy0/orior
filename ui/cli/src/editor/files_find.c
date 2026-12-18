@@ -4,14 +4,14 @@
 // each word of a query
 #include "../../../../includes/regexp/regexp.h"
 #include "../code/git_internal.h"
-#include "../code/symbols.h"
+#include "../../../../includes/code/symbols.h"
 #include "../machine/trust.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "files_internal.h"
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 
 // the max paths a find returns
 #define CLI_FOUND_MAX 500u

@@ -18,7 +18,7 @@
 // comment or a block comment, as a JSON file with comments writes one (schema_*.c)
 #ifndef SCHEMA_H
 #define SCHEMA_H
-#include "../text/edits.h"
+#include "../../../../includes/text/edits.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliSchemaLineCfg CliSchemaLineCfg;

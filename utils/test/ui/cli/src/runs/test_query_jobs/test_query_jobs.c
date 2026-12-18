@@ -9,10 +9,10 @@
 // test_query_jobs.c: every command of the query is a job of the protocol group, a job's command line is its values, and
 // the toolchains find the C compiler where one is installed
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/command_line/catalog.h"
+#include "includes/command_line/catalog.h"
 #include "ui/cli/src/runs/protocol.h"
-#include "ui/cli/src/runs/runner.h"
-#include "ui/query/src/query_loops.h"
+#include "includes/runner/runner.h"
+#include "includes/system_calls/query_loops.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static CliJob s_jobs[64];

@@ -5,7 +5,7 @@
 // ui/cli/src/databases/mysql_rows.c
 #include "ui/cli/src/databases/mysql_internal.h"
 #include "includes/messages/messages.h"
-#include "ui/cli/src/text/json_tree.h"
+#include "includes/json_tree/json_tree.h"
 #include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

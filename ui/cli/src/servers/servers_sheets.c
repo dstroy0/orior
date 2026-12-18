@@ -13,7 +13,7 @@
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "servers_internal.h"
+#include "../../../../includes/servers/servers_internal.h"
 
 // A place of the store: whether a sheet is in it, the key of its file, and the count of the check that put it. Then
 // the time of its last read or put on the clock of the store, and the sheet

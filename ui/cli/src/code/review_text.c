@@ -3,7 +3,7 @@
 // review_text.c: the measures that the review takes of a text. They are its whitespace at either end, the lines that
 // two texts both contain, and whether a text calls a name
 #include "../editor/files_internal.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "review_internal.h"
 

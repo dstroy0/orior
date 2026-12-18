@@ -6,10 +6,10 @@
 // the status line. A continue, an exit and an end go into the rows and the status line.
 //
 // Here too are the stores' cells, the status line's, and the shown view
-#include "../command_line/commands.h"
+#include "../../../../includes/command_line/commands.h"
 #include "../../../../includes/messages/messages.h"
 #include "debug_internal.h"
-#include "debug_pane_internal.h"
+#include "../../../../includes/debug/debug_pane_internal.h"
 
 // the command whose keys the opening sentence names. Then the status line once the followed session ends, and the
 // bytes of a scratch that the code writes a session's answer into

@@ -3,9 +3,9 @@
 // edits.c: edits written as the page reads them, and written over a text. One walk of the text's lines finds each place
 // as a byte. The call takes its places in the order of their lines, then writes the spans in the order of their bytes.
 // It writes those of one span in the order that the caller gave them
-#include "edits.h"
+#include "../../../../includes/text/edits.h"
 #include "../../../../includes/pool/pool.h"
-#include "json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "sort.h"
 
 // One place of an edit in the order that the call takes them in. It holds its place among the places, and the keys

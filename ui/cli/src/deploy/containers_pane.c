@@ -6,13 +6,13 @@
 // Profile pane's sink does, and wakes the view's thread. The step pops the cell, waits for the job's ticket, and takes
 // the cell in place of the last one
 #include "containers_pane.h"
-#include "../command_line/commands.h"
+#include "../../../../includes/command_line/commands.h"
 #include "../../../../includes/messages/messages.h"
-#include "../runs/runner.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/runner/runner.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "containers.h"
 #include "containers_internal.h"
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 
 // the bytes of the status line, of an act's name, and the seconds that kubectl waits for the cluster. Also the places
 // of the ring of the reports as a shift

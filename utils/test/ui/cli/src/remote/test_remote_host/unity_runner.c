@@ -7,16 +7,16 @@
 #include "ui/cli/src/remote/remote.h"
 #include "ui/cli/src/remote/remote_tree.h"
 #include "includes/platform/platform.h"
-#include "ui/cli/src/command_line/cli_internal.h"
+#include "includes/command_line/cli_internal.h"
 #include "includes/messages/messages.h"
-#include "ui/cli/src/plugins/plugins.h"
+#include "includes/plugins/plugins.h"
 #include "ui/cli/src/remote/remote_internal.h"
 #include "ui/cli/src/remote/remote_programs.h"
 #include "ui/cli/src/remote/remote_symbols.h"
 #include "ui/cli/src/remote/remote_views.h"
 #include "ui/cli/src/scripts/scripts.h"
-#include "ui/cli/src/toolchains/toolchains.h"
-#include "ui/query/src/query_internal.h"
+#include "includes/toolchains/toolchains.h"
+#include "includes/system_calls/query_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

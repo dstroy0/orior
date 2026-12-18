@@ -14,8 +14,8 @@
 // (remote_symbols.c)
 #ifndef REMOTE_SYMBOLS_H
 #define REMOTE_SYMBOLS_H
-#include "../code/symbols.h"
-#include "../text/edits.h"
+#include "../../../../includes/code/symbols.h"
+#include "../../../../includes/text/edits.h"
 #include "remote.h"
 
 // the milliseconds that an asker waits for the far imp's answer

@@ -3,9 +3,9 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/machine/settings.h"
-#include "ui/cli/src/plugins/plugins.h"
-#include "ui/cli/src/servers/servers_internal.h"
+#include "includes/machine/settings.h"
+#include "includes/plugins/plugins.h"
+#include "includes/servers/servers_internal.h"
 #include "ui/cli/src/toolchains/checkers.h"
 
 /*=======External Functions This Runner Calls=====*/

@@ -13,7 +13,7 @@
 // cli_print_release. Those calls run in one job of the print ring of print_text.c at a time
 #ifndef PRINT_H
 #define PRINT_H
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliPrintLayoutCfg CliPrintLayoutCfg;

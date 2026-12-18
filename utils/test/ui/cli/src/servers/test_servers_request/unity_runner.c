@@ -4,10 +4,10 @@
 #include "unity.h"
 #include "ui/cli/src/builds/builds.h"
 #include "ui/cli/src/code/schema.h"
-#include "ui/cli/src/code/symbols.h"
+#include "includes/code/symbols.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/servers/servers_internal.h"
-#include "ui/cli/src/text/edits.h"
+#include "includes/servers/servers_internal.h"
+#include "includes/text/edits.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

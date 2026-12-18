@@ -12,7 +12,7 @@
 // for the one edit. The call traces each round's band in a cell of its own for the walk back, and both go as the edit
 // ends. Past CLI_DIFF_MAX_EDITS rounds, the texts read as too far apart.
 #include "../../../../includes/pool/pool.h"
-#include "../editor/document.h"
+#include "../../../../includes/editor/document.h"
 #include "memoria_operor/memoria_operor.h"
 
 // The two runs a shortest edit compares: the lines of each from where the shared start ends, and how many

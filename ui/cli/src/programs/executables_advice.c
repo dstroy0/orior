@@ -10,8 +10,8 @@
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "executables_internal.h"
-#include "../command_line/cli_internal_calls.h"
+#include "../../../../includes/executables/executables_internal.h"
+#include "../../../../includes/command_line/cli_internal_calls.h"
 
 typedef struct
 {

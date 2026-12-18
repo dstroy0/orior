@@ -3,13 +3,13 @@
 // plugins_settings.c: the settings of each plugin, its plugin.json read once into a tree and kept in memory. Every
 // reader of a plugin gets the kept tree, and a dotted key reaches a setting. A change of a setting changes the kept
 // tree in place (plugins.h)
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 #include "../../../../includes/pool/pool.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "plugins.h"
+#include "../../../../includes/plugins/plugins.h"
 
 // One plugin as the table keeps it. The record holds the plugin's id, whether it is the reader's, and its folder. It
 // holds the place of its text among the plugins that come with orior, or the cell of the reader's text. It also holds

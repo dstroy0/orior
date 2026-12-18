@@ -7,7 +7,7 @@
 // to its line; and with the setting off nothing is positioned
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/frame.h"
-#include "../../../../../ui/cli/src/command_line/commands.h"
+#include "../../../../../includes/command_line/commands.h"
 #include "../../../../../ui/gui/src/crumbs.h"
 #include "../cli/cli_check.h"
 

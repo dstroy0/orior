@@ -4,9 +4,9 @@
 // writes it
 #include "../editor/files.h"
 #include "../../../../includes/messages/messages.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
-#include "command_line_internal.h"
+#include "../../../../includes/command_line/command_line_internal.h"
 
 // the bytes that hold a search's hits, and a hit's line
 #define CLI_SEARCH_HITS_CAPACITY (32ULL << 20u)

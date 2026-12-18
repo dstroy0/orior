@@ -3,11 +3,11 @@
 // interface_serve.c: the interface's container side. That is the processes that join, each in a place of its own. Each
 // has a thread that reads what it asks and a thread that sends it what it gets. The messages on its channels go in a
 // queue between them. A body past the capacity of a queued message goes in a region of the transfer layer
-#include "interface_serve.h"
+#include "../../../../includes/comms/interface_serve.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../command_line/cli_internal.h"
-#include "../command_line/rings.h"
-#include "comms_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/rings.h"
+#include "../../../../includes/comms/comms_internal.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/container/container.h"

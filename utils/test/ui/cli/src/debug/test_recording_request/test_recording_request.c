@@ -6,7 +6,7 @@
 //
 // The client is the case's. It hands the replay each request, and the case keeps each message that the replay sends
 #include "includes/pool/pool.h"
-#include "ui/cli/src/debug/dap.h"
+#include "includes/debug/dap.h"
 #include "ui/cli/src/debug/recording.h"
 #include "ui/cli/src/debug/recording_internal.h"
 #include "includes/messages/messages.h"

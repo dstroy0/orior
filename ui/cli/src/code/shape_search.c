@@ -8,7 +8,7 @@
 // The call does not read the code's tokens past CLI_SHAPE_TOKENS, or the pattern's past CLI_SHAPE_PATTERN. One search
 // runs at a time
 #include "../../../../includes/pool/pool.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "shape_internal.h"
 

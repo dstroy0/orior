@@ -5,7 +5,7 @@
 #ifndef CARGO_TESTS_INTERNAL_H
 #define CARGO_TESTS_INTERNAL_H
 #include "../../../../includes/pool/pool.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "cargo_tests.h"
 #include "embed_dispatch_layout.h"
 

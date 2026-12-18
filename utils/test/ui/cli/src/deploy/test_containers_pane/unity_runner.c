@@ -2,12 +2,12 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/command_line/commands.h"
+#include "includes/command_line/commands.h"
 #include "ui/cli/src/deploy/containers.h"
 #include "ui/cli/src/deploy/containers_internal.h"
 #include "ui/cli/src/deploy/containers_pane.h"
 #include "includes/messages/messages.h"
-#include "ui/cli/src/runs/runner.h"
+#include "includes/runner/runner.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

@@ -11,12 +11,12 @@
 // definition in effect. A rename writes the name in every file's view. The rename refuses a new name that is no name.
 // A place on no name gives nothing
 #include "ui/cli/src/code/references.h"
-#include "ui/cli/src/code/symbols.h"
+#include "includes/code/symbols.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/editor/document.h"
-#include "ui/cli/src/editor/view.h"
-#include "ui/cli/src/plugins/plugins.h"
-#include "ui/cli/src/servers/servers_internal.h"
+#include "includes/editor/document.h"
+#include "includes/editor/view.h"
+#include "includes/plugins/plugins.h"
+#include "includes/servers/servers_internal.h"
 #include "ui/cli/src/servers/servers_panels_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

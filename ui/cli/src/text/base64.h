@@ -4,7 +4,7 @@
 // (base64.c)
 #ifndef BASE64_H
 #define BASE64_H
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliBase64TextCfg CliBase64TextCfg;

@@ -6,7 +6,7 @@
 
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "debug_internal.h"
 
 // the key of the tree's breakpoints in orior's folder, the tree's path after it

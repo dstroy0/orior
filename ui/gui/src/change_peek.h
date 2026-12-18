@@ -14,7 +14,7 @@
 #include "../../../includes/window/glyphs.h"
 #include "../../../includes/window/icons.h"
 #include "../../../includes/window/palette.h"
-#include "../../cli/src/editor/document.h"
+#include "../../../includes/editor/document.h"
 #include "editor.h"
 #include "embed_dispatch_layout.h"
 typedef struct GuiChangePeekCfg GuiChangePeekCfg;

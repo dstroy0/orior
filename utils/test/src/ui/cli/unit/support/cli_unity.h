@@ -6,9 +6,9 @@
 #define CLI_UNITY_H
 
 #include "ui/cli/src/builds/builds.h"
-#include "ui/cli/src/command_line/cli_internal.h"
-#include "ui/cli/src/editor/view.h"
-#include "ui/cli/src/text/json_tree.h"
+#include "includes/command_line/cli_internal.h"
+#include "includes/editor/view.h"
+#include "includes/json_tree/json_tree.h"
 #include "unity.h"
 
 // the size of a NUL-terminated string, no longer than the pool

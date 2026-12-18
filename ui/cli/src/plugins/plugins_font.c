@@ -8,15 +8,15 @@
 // window's glyph cache reads the program at each draw while the process runs. A load gives back the programs of the
 // load before it
 #include "../../../../includes/font/font_input.h"
-#include "../command_line/command_line.h"
+#include "../../../../includes/command_line/command_line.h"
 #include "../../../../includes/pool/pool.h"
-#include "../comms/comms.h"
+#include "../../../../includes/comms/comms.h"
 #include "../comms/entry.h"
 #include "../../../../includes/messages/messages.h"
 #include "../scripts/scripts.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
-#include "plugins.h"
+#include "../../../../includes/plugins/plugins.h"
 
 // The message of each answer of the font program that refuses it, at the place of its answer
 static const char *const s_font_reasons[FONT_EDGE_ALONE + 1u] = {
@@ -52,7 +52,7 @@ static int s_input_on;
 static unsigned int s_input_font;
 static FontInputState s_input;
 
-// The bytes of the body of a macro of text entry: a text of the input escaped as JSON, at six bytes for each byte at
+// The bytes of the body of a macro of text entry. The body holds the input's text escaped as JSON, six bytes a byte at
 // most, and the room of the object about it
 #define PLUGINS_FONT_BODY ((6u * FONT_INPUT_TEXT) + 64u)
 // 1 where a loaded font gives a step with a part west

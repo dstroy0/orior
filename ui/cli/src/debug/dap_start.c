@@ -3,10 +3,10 @@
 // dap_start.c: a debug adapter begun. It is a program started for the session, or one that listens at an address,
 // connected to. The file dap_within.c begins one that runs in impero
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../machine/net.h"
+#include "../../../../includes/machine/net.h"
 #include "../../../../includes/messages/messages.h"
-#include "dap_internal.h"
-#include "../command_line/cli_internal_calls.h"
+#include "../../../../includes/debug/dap_internal.h"
+#include "../../../../includes/command_line/cli_internal_calls.h"
 
 // how long an adapter that listens at an address has to take the connection, in milliseconds
 #define CLI_DAP_CONNECTING 5000u

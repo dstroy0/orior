@@ -5,7 +5,7 @@
 #include "git.h"
 
 #include "../../cli/src/code/git.h"
-#include "../../cli/src/command_line/cli_internal.h"
+#include "../../../includes/command_line/cli_internal.h"
 #include "changes.h"
 #include "explorer.h"
 

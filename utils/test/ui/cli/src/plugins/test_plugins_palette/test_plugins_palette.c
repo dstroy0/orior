@@ -13,7 +13,7 @@
 #include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/editor/highlight.h"
 #include "ui/cli/src/plugins/plugin_catalog.h"
-#include "ui/cli/src/plugins/plugins.h"
+#include "includes/plugins/plugins.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_out[1u << 18u];

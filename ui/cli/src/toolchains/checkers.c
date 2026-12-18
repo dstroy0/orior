@@ -4,11 +4,11 @@
 #include "../../../../includes/pool/pool.h"
 #include "../machine/trust.h"
 #include "../../../../includes/messages/messages.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "checkers_internal.h"
-#include "toolchains.h"
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/toolchains/toolchains.h"
+#include "../../../../includes/command_line/cli_internal.h"
 
 // The work state that a check reads into: the manifest, in a cell of its own, and the toolchain found. Also the
 // checker's words, the PATH that it runs with, and its findings

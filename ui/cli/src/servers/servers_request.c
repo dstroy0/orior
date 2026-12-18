@@ -13,10 +13,10 @@
 // (symbols_complete.c). What the tree does not answer is none.
 #include "../builds/builds.h"
 #include "../code/schema.h"
-#include "../code/symbols.h"
+#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/pool/pool.h"
-#include "servers_internal.h"
+#include "../../../../includes/servers/servers_internal.h"
 
 #include "../../../../includes/text/text.h"
 

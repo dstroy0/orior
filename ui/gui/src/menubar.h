@@ -12,7 +12,7 @@
 #include "../../../includes/window/frame.h"
 #include "../../../includes/window/glyphs.h"
 #include "../../../includes/window/palette.h"
-#include "../../cli/src/command_line/commands.h"
+#include "../../../includes/command_line/commands.h"
 #include "embed_dispatch_layout.h"
 #include "thread.h"
 

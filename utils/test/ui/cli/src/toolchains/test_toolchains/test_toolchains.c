@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_toolchains.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/toolchains/toolchains.c
+// includes/toolchains/toolchains.c
 //
 // Its cases come from the first suites test_debug, test_format, test_run_file and test_toolchains.
 //
@@ -11,18 +11,18 @@
 // from zero. Breakpoints carry their conditions, counts and messages, and memory comes as base64. A step sets
 // debugpy's rules and lldb's patterns, and C, Rust and Python each have a debugger
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/command_line/cli_internal.h"
+#include "includes/command_line/cli_internal.h"
 #include "ui/cli/src/debug/debug_internal.h"
 #include "ui/cli/src/debug/debug_start.h"
 #include "ui/cli/src/debug/profile.h"
 #include "ui/cli/src/runs/run_file.h"
-#include "ui/cli/src/runs/runner.h"
+#include "includes/runner/runner.h"
 #include "ui/cli/src/tests/test_runs.h"
 #include "includes/text/text.h"
 #include "ui/cli/src/toolchains/format.h"
 #include "ui/cli/src/toolchains/format_internal.h"
-#include "ui/cli/src/toolchains/toolchains.h"
-#include "ui/cli/src/toolchains/toolchains_internal.h"
+#include "includes/toolchains/toolchains.h"
+#include "includes/toolchains/toolchains_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // whether a tool of the manifest debugs `language`, or builds `type`

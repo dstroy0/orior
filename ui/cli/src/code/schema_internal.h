@@ -10,7 +10,7 @@
 #include "../../../../includes/regexp/regexp.h"
 #include "../builds/builds.h"
 #include "../../../../includes/messages/messages.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "embed_dispatch_layout.h"
 #include "schema.h"

@@ -9,9 +9,9 @@
 // published diagnostics. A stand-in guard refuses one temporary cell of a count
 #include "embed_atomic.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/plugins/plugins.h"
-#include "ui/cli/src/servers/servers_internal.h"
-#include "ui/cli/src/text/keyed.h"
+#include "includes/plugins/plugins.h"
+#include "includes/servers/servers_internal.h"
+#include "includes/text/keyed.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----

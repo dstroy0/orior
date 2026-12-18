@@ -5,7 +5,7 @@
 #include "reviewview.h"
 
 #include "../../cli/src/code/review.h"
-#include "../../cli/src/command_line/cli_internal.h"
+#include "../../../includes/command_line/cli_internal.h"
 
 typedef struct
 {

@@ -4,7 +4,7 @@
 // its bytes. Also the regions that a frame passes over: what its transfer describes of one, and one taken from what a
 // transfer describes
 #include "../../../../includes/messages/messages.h"
-#include "interface_internal.h"
+#include "../../../../includes/comms/interface_internal.h"
 
 int cli_ipc_frame_read(const CliIpcErrMsgEndCtx *args)
 {

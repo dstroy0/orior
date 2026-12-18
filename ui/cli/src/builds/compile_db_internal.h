@@ -5,8 +5,8 @@
 #ifndef COMPILE_DB_INTERNAL_H
 #define COMPILE_DB_INTERNAL_H
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../text/json_tree.h"
-#include "../text/reply.h"
+#include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/text/reply.h"
 #include "compile_db.h"
 #include "embed_dispatch_layout.h"
 

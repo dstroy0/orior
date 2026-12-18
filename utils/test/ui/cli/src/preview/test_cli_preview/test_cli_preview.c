@@ -13,8 +13,8 @@
 // top and the top of a line answering each other, the wheel leading the view and the follow leading nothing back, the
 // editor's scroll moving the top, the cursor's line marking its block, a press following a link, and a step positioning
 // the text again only where it changed
-#include "ui/cli/src/editor/document.h"
-#include "ui/cli/src/editor/view.h"
+#include "includes/editor/document.h"
+#include "includes/editor/view.h"
 #include "ui/cli/src/preview/preview.h"
 #include "ui/cli/src/preview/preview_markdown.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

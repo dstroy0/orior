@@ -14,7 +14,7 @@
 #include "includes/messages/messages.h"
 #include "ui/cli/src/text/base64.h"
 #include "ui/cli/src/text/digest.h"
-#include "ui/cli/src/text/json_tree.h"
+#include "includes/json_tree/json_tree.h"
 #include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

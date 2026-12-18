@@ -5,8 +5,8 @@
 // subject where the menu splits them. It shows as the window shows it when the reader chooses it
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
-#include "command_line_internal.h"
-#include "commands.h"
+#include "../../../../includes/command_line/command_line_internal.h"
+#include "../../../../includes/command_line/commands.h"
 
 // the max groups one menu of jobs names
 #define CLI_MENU_GROUPS 64u

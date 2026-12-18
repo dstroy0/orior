@@ -4,7 +4,7 @@
 // the sizes that a count of them sets. Then it puts, sorts and releases them. Also the files of the tree that a reader
 // picks, by their places in it, set out in one movable cell. The reader owns the cell and reads it by index. The cells
 // are the one cellblock's, counted to the files' own mark, which their report writes
-#include "../code/symbols.h"
+#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"

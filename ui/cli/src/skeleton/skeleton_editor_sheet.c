@@ -9,7 +9,7 @@
 // also keeps a mark of each key of a bone, for the key buttons
 #include "skeleton_editor_internal.h"
 
-#include "../editor/document.h"
+#include "../../../../includes/editor/document.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

@@ -10,10 +10,10 @@
 #include "includes/pool/pool.h"
 #include "ui/cli/src/editor/files.h"
 #include "ui/cli/src/editor/files_internal.h"
-#include "ui/cli/src/machine/state.h"
+#include "includes/machine/state.h"
 #include "includes/messages/messages.h"
 #include "includes/text/text.h"
-#include "ui/cli/src/text/typed.h"
+#include "includes/text/typed.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the temporary and the movable cell at the counts that the pool refuses, none where 0

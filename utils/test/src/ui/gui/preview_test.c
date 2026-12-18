@@ -8,7 +8,7 @@
 // cursor's line draws its block's mark; and a scroll of the editor moves the preview's top with no scroll going back to
 // the editor
 #include "../../../../../includes/window/block.h"
-#include "../../../../../ui/cli/src/editor/view.h"
+#include "../../../../../includes/editor/view.h"
 #include "../../../../../ui/gui/src/preview.h"
 #include "../cli/cli_check.h"
 

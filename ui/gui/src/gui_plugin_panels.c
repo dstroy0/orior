@@ -6,7 +6,7 @@
 // while a field has the keys
 #include "plugin_panels.h"
 
-#include "../../cli/src/command_line/cli_internal.h"
+#include "../../../includes/command_line/cli_internal.h"
 #include "../../cli/src/scripts/scripts.h"
 #include "../../../includes/text/text.h"
 
@@ -159,9 +159,9 @@ static unsigned int plugin_panels_head_hit(const GuiPaneCfg *args)
     return (action < actions) ? GUI_PLUGIN_PANELS_ACTION + action : 0u;
 }
 
-// an action taken: a panel put on display, or a tab's or an action's command sent to its plugin
-// A kind of the head's actions: the first action of the kind, the count of its actions, and the catalog's ID of the
-// command that each runs with the action's number as its word
+// an action taken: a panel put on display, or a tab's or an action's command sent to its plugin.
+// A kind of the head's actions: the first action of the kind and the count of its actions. Then the catalog's ID of
+// the command that each runs, with the action's number as its word
 typedef struct
 {
     unsigned int first;
@@ -219,7 +219,7 @@ int gui_plugin_panels_command_run(const GuiPaneCfg *args)
     return 1;
 }
 
-// An action taken: a panel's choice, a tab or an action runs its command through the window with its number, and the
+// An action taken: a panel's choice, a tab or an action runs its command through the window with its number. The
 // window runs every command
 static void plugin_panels_action(const GuiPaneCfg *args)
 {

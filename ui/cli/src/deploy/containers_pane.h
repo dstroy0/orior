@@ -13,7 +13,7 @@
 // (containers_pane.c)
 #ifndef CONTAINERS_PANE_H
 #define CONTAINERS_PANE_H
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 #include "embed_dispatch_layout.h"
 
 // the kinds of the list: Docker's containers and the cluster's pods

@@ -4,7 +4,7 @@
 // copies the Git pane's buttons (changes.c) and the Search pane's field (search.c).
 #include "definitions.h"
 
-#include "../../cli/src/command_line/cli_internal.h"
+#include "../../../includes/command_line/cli_internal.h"
 #include "../../cli/src/command_line/command_job.h"
 #include "../../cli/src/editor/definitions.h"
 #include "../../../includes/messages/messages.h"

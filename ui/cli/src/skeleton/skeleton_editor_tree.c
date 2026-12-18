@@ -7,7 +7,7 @@
 // count. Then each row goes into the table of the editor with the name that it shows, and the cell goes back
 #include "skeleton_editor_internal.h"
 
-#include "../editor/document.h"
+#include "../../../../includes/editor/document.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 
 int skeleton_editor_read(const SkeletonEditorRead *args)

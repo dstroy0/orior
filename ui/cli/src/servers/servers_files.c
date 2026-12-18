@@ -9,7 +9,7 @@
 // diagnostics that it last gave. A server whose spec slices gets the tree's slice for the view in place of each text
 // (servers_slice.c)
 #include "../../../../includes/pool/pool.h"
-#include "servers_internal.h"
+#include "../../../../includes/servers/servers_internal.h"
 
 // the max files the editor has open
 #define CLI_SERVERS_TEXTS 4096u

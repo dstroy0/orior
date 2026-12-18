@@ -2,12 +2,12 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/command_line/cli_internal.h"
-#include "ui/cli/src/command_line/cli_internal_calls.h"
+#include "includes/command_line/cli_internal.h"
+#include "includes/command_line/cli_internal_calls.h"
 #include "includes/messages/messages.h"
-#include "ui/cli/src/notebooks/jupyter.h"
-#include "ui/cli/src/notebooks/jupyter_internal.h"
-#include "ui/query/src/query_internal.h"
+#include "includes/jupyter/jupyter.h"
+#include "includes/jupyter/jupyter_internal.h"
+#include "includes/system_calls/query_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

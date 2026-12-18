@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_settings.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/machine/settings.c
+// includes/machine/settings.c
 //
 // Its cases come from the first suite test_settings_chain.
 //
 // test_settings_chain.c: the settings of a tree follow the chain of `takes`, and the file that a file takes comes
 // first. Each is a problem: a repeat in the chain, a file not found, a file that is not an object, and a bad
 // `takes`
-#include "ui/cli/src/machine/settings.h"
+#include "includes/machine/settings.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_root[CLI_PATH_MAX_LEN];

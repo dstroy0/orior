@@ -10,7 +10,7 @@
 // extent of a job counts what a copy of it takes
 #include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/command_line/catalog_internal.h"
-#include "ui/cli/src/runs/runner.h"
+#include "includes/runner/runner.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static CliJob s_jobs[2048];

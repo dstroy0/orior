@@ -10,8 +10,8 @@
 //
 // A skeleton of reddo2d reads as the rows of its tree, and a skeleton that refuses keeps the rows of its last read
 #include "../../../../../includes/window/block.h"
-#include "../../../../../ui/cli/src/code/symbols.h"
-#include "../../../../../ui/cli/src/editor/document.h"
+#include "../../../../../includes/code/symbols.h"
+#include "../../../../../includes/editor/document.h"
 #include "../../../../../ui/gui/src/structure.h"
 #include "../cli/cli_check.h"
 

@@ -8,11 +8,11 @@
 // The corpus is a file of paths, one a line; the tree's top is the second argument
 #include "../../../../../../includes/error_frame/error_note.h"
 #include "../../../../../../includes/regexp/regexp.h"
-#include "../../../../../../ui/cli/src/code/symbols.h"
+#include "../../../../../../includes/code/symbols.h"
 #include "../../../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../../../ui/cli/src/editor/files.h"
 #include "../../../../../../ui/cli/src/editor/highlight.h"
-#include "../../../../../../ui/cli/src/text/json_tree.h"
+#include "../../../../../../includes/json_tree/json_tree.h"
 #include "../../../../../../ui/cli/src/text/sift.h"
 #include "../../../../../../includes/text/text.h"
 #include "bench.h"

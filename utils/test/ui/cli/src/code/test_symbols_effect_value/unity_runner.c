@@ -2,7 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/code/symbols.h"
+#include "includes/code/symbols.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

@@ -8,7 +8,7 @@
 // thread never starts, and so each reader runs on the case's own thread. The recordings are files of the case, read
 // as the recorder writes them
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/debug/dap.h"
+#include "includes/debug/dap.h"
 #include "ui/cli/src/debug/recording_internal.h"
 #include "includes/messages/messages.h"
 #include "ui/cli/src/tests/test_runs.h"

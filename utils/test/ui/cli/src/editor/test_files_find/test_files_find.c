@@ -7,8 +7,8 @@
 // The runs of git are stand-ins. The one that asks for the tree's prefix gives the prefix that a case names. The
 // search gives the exit code, output and errors that a case names, and records its words. The words that trust adds
 // before git's own are a stand-in too. Thus the suite starts no process, and runs alike on each system
-#include "ui/cli/src/command_line/cli_internal.h"
-#include "ui/cli/src/command_line/cli_internal_calls.h"
+#include "includes/command_line/cli_internal.h"
+#include "includes/command_line/cli_internal_calls.h"
 #include "includes/pool/pool.h"
 #include "ui/cli/src/editor/files.h"
 #include "ui/cli/src/editor/files_internal.h"

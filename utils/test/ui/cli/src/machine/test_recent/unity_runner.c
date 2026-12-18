@@ -3,7 +3,7 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "ui/cli/src/machine/recent.h"
-#include "ui/cli/src/machine/state.h"
+#include "includes/machine/state.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

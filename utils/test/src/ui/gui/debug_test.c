@@ -8,7 +8,7 @@
 // takes the keys, text typed and Enter add a watch, and Escape lets the keys go; a step pressed reaches its request;
 // and the console's lines scroll under the wheel
 #include "../../../../../includes/window/block.h"
-#include "../../../../../ui/cli/src/debug/debug_pane.h"
+#include "../../../../../includes/debug/debug_pane.h"
 #include "../../../../../ui/gui/src/debug.h"
 #include "../cli/cli_check.h"
 

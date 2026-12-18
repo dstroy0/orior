@@ -5,7 +5,7 @@
 #include "prints.h"
 #include "../../../../includes/pool/pool.h"
 #include "../editor/files_internal.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "git.h"
 

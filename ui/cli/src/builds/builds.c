@@ -3,17 +3,17 @@
 // builds.c: a build file's type by its name. Also its check, its completion, the names that SCons gives it, and the
 // line that updates every snapshot dependency of its build. Each goes to the reader of its type. One check runs at a
 // time, with its findings in their own capacity
-#include "../command_line/command_line.h"
+#include "../../../../includes/command_line/command_line.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
-#include "../toolchains/toolchains.h"
+#include "../../../../includes/toolchains/toolchains.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "gradle_internal.h"
 #include "maven_internal.h"
 #include "scons_internal.h"
 #include "version_catalog_internal.h"
-#include "../command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/cli_internal_calls.h"
 
 unsigned int cli_build_type_get(const CliBuildsPathCfg *args)
 {

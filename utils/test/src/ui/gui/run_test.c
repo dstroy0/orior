@@ -8,7 +8,7 @@
 // going does nothing; a run's lines are drawn in their spans' colors with the escape bytes gone, its end last; the pane
 // follows its last row as lines arrive; and the wheel scrolls no further than the last row fills the panel
 #include "../../../../../includes/window/block.h"
-#include "../../../../../ui/cli/src/runs/job_runs.h"
+#include "../../../../../includes/runner/job_runs.h"
 #include "../../../../../ui/gui/src/run.h"
 #include "../cli/cli_check.h"
 

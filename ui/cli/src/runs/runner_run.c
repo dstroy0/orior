@@ -7,10 +7,10 @@
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/pool/pool.h"
 #include "../programs/binary.h"
-#include "../programs/executables.h"
-#include "../toolchains/toolchains.h"
+#include "../../../../includes/executables/executables.h"
+#include "../../../../includes/toolchains/toolchains.h"
 #include "runner_internal.h"
-#include "../command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/cli_internal_calls.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"

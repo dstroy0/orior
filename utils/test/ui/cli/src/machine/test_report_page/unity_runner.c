@@ -2,7 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/machine/report.h"
+#include "includes/machine/report.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

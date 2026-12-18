@@ -3,11 +3,11 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/pool/pool.h"
-#include "ui/cli/src/editor/document.h"
+#include "includes/editor/document.h"
 #include "ui/cli/src/editor/pages.h"
-#include "ui/cli/src/editor/view.h"
+#include "includes/editor/view.h"
 #include "ui/cli/src/editor/view_internal.h"
-#include "ui/cli/src/plugins/plugins.h"
+#include "includes/plugins/plugins.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

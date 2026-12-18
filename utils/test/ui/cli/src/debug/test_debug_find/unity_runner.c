@@ -5,9 +5,9 @@
 #include "includes/pool/pool.h"
 #include "ui/cli/src/debug/debug_internal.h"
 #include "includes/messages/messages.h"
-#include "ui/cli/src/programs/executables.h"
+#include "includes/executables/executables.h"
 #include "includes/text/text.h"
-#include "ui/cli/src/toolchains/toolchains.h"
+#include "includes/toolchains/toolchains.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

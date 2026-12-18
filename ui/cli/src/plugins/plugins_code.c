@@ -9,9 +9,9 @@
 // code first, takes one cell at that count, then reads the code into it
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
-#include "plugins.h"
+#include "../../../../includes/plugins/plugins.h"
 
 // the max files a plugin's `main` names
 #define CLI_PLUGINS_MAINS 32u

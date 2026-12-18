@@ -11,7 +11,7 @@
 // has a job of every group
 #include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/command_line/catalog_internal.h"
-#include "ui/cli/src/runs/runner.h"
+#include "includes/runner/runner.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 void setUp(void)

@@ -6,11 +6,11 @@
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "lsp.h"
+#include "../../../../includes/servers/lsp.h"
 
 // the max bytes of a text that the call escapes at once as it writes it, and the capacity that they take escaped
 #define CLI_LSP_PIECE 2048u

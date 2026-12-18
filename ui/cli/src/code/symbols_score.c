@@ -4,7 +4,7 @@
 #include "../../../../includes/regexp/regexp.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "symbols.h"
+#include "../../../../includes/code/symbols.h"
 
 // the max characters of a query or a name compared
 #define CLI_SCORED_CHARACTERS 1024u

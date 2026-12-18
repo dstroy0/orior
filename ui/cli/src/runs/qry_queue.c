@@ -8,7 +8,7 @@
 // channel's ring stays fixed outside the pool. It takes its place as the channel gets its first record, and stays while
 // its thread runs. Thus a channel that never got a record contains nothing.
 #include "../../../../includes/job_ring/job_ring.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "qry.h"
 
 // One channel: its ring, where the next item goes and where the thread takes the next, and the bytes taken, an atomic

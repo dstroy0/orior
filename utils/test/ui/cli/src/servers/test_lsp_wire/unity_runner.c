@@ -4,7 +4,7 @@
 #include "unity.h"
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/pool/pool.h"
-#include "ui/cli/src/servers/lsp.h"
+#include "includes/servers/lsp.h"
 #include "ui/cli/src/servers/lsp_internal.h"
 #include "ui/cli/src/tests/test_runs.h"
 

@@ -14,7 +14,7 @@
 #ifndef ENVS_H
 #define ENVS_H
 #include "embed_dispatch_layout.h"
-#include "toolchains.h"
+#include "../../../../includes/toolchains/toolchains.h"
 
 typedef struct CliEnvsRootCfg CliEnvsRootCfg;
 typedef struct CliEnvsCfg CliEnvsCfg;

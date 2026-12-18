@@ -13,8 +13,8 @@
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/editor/bridge.h"
 #include "../../../../../ui/cli/src/editor/definitions.h"
-#include "../../../../../ui/cli/src/editor/document.h"
-#include "../../../../../ui/cli/src/editor/view.h"
+#include "../../../../../includes/editor/document.h"
+#include "../../../../../includes/editor/view.h"
 #include "../../../../../ui/gui/src/definitions.h"
 #include "../cli/cli_check.h"
 

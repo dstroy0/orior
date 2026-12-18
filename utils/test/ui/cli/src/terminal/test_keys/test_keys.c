@@ -21,13 +21,13 @@
 // where it was asked for
 #include "embed_types.h"
 #include "includes/pool/pool.h"
-#include "ui/cli/src/editor/document.h"
+#include "includes/editor/document.h"
 #include "ui/cli/src/editor/pages.h"
-#include "ui/cli/src/editor/view.h"
-#include "ui/cli/src/machine/state.h"
+#include "includes/editor/view.h"
+#include "includes/machine/state.h"
 #include "ui/cli/src/terminal/keys.h"
 #include "includes/terminal/shells.h"
-#include "ui/cli/src/terminal/terminal_tabs.h"
+#include "includes/terminal/terminal_tabs.h"
 #include "includes/terminal/xterm.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

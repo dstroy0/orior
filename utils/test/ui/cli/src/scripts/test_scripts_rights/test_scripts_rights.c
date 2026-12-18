@@ -21,9 +21,9 @@
 //
 // A host past its memory ends, and the next ask starts it again. A quiet stops the host
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/plugins/plugins.h"
+#include "includes/plugins/plugins.h"
 #include "ui/cli/src/scripts/scripts.h"
-#include "ui/cli/src/text/json_tree.h"
+#include "includes/json_tree/json_tree.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // The plugin's code: a count that it keeps, and a growth past its memory. A read of a file that reads lists, and a

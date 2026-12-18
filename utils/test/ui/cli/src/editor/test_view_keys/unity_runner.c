@@ -3,11 +3,11 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/editor/document.h"
+#include "includes/editor/document.h"
 #include "ui/cli/src/editor/pages.h"
-#include "ui/cli/src/editor/view.h"
-#include "ui/cli/src/machine/state.h"
-#include "ui/cli/src/plugins/plugins.h"
+#include "includes/editor/view.h"
+#include "includes/machine/state.h"
+#include "includes/plugins/plugins.h"
 #include "includes/text/text.h"
 
 /*=======External Functions This Runner Calls=====*/

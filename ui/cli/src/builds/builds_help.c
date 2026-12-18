@@ -4,7 +4,7 @@
 // byte. Also a file's findings and their fixes, stored and written as the protocol's diagnostics. Then the completion
 // items of the typed text, a folder as a path in the tree, and a snapshot's version
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "builds.h"
 

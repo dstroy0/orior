@@ -15,9 +15,9 @@
 // its type. Past CLI_DEBUG_CONSOLE_LINES lines, the oldest line goes, and its bytes go with the next compaction. The
 // call reads every entry and text out of its cell by copy where it uses it.
 #include "debug_internal.h"
-#include "debug_pane_internal.h"
+#include "../../../../includes/debug/debug_pane_internal.h"
 
-#include "../command_line/rings.h"
+#include "../../../../includes/command_line/rings.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 

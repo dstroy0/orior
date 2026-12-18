@@ -17,7 +17,7 @@
 #define COMPILE_DB_H
 #include "../../../../includes/compile_db/compile_db_calls.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliCompileDbRootCfg CliCompileDbRootCfg;

@@ -5,7 +5,7 @@
 #include "includes/pool/pool.h"
 #include "ui/cli/src/editor/view_edits.h"
 #include "ui/cli/src/editor/view_tidy.h"
-#include "ui/cli/src/text/edits.h"
+#include "includes/text/edits.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

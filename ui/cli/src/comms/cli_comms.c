@@ -6,12 +6,12 @@
 // message live in movable cells, read by value and written back
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/job_ring/job_ring.h"
-#include "comms_internal.h"
+#include "../../../../includes/comms/comms_internal.h"
 
-#include "../command_line/rings.h"
+#include "../../../../includes/command_line/rings.h"
 
 #include "../../../../includes/messages/messages.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 
 // The parts, the listeners and the traffic. Only a job of the comms reads and writes them, but `stamp`, an atomic

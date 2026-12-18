@@ -19,8 +19,8 @@
 // The source compiles here under a stand-in of the pool's guard, which refuses the cell that a case names
 #include "embed_atomic.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/command_line/cli_internal.h"
-#include "ui/cli/src/servers/servers_internal.h"
+#include "includes/command_line/cli_internal.h"
+#include "includes/servers/servers_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the temporary cell at count `s_refused` that the pool refuses, none where 0, and whether it refuses each movable cell

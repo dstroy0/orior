@@ -8,9 +8,9 @@
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/glyphs.h"
 #include "../../../../../ui/cli/src/builds/builds.h"
-#include "../../../../../ui/cli/src/command_line/cli_internal.h"
-#include "../../../../../ui/cli/src/editor/view.h"
-#include "../../../../../ui/cli/src/text/json_tree.h"
+#include "../../../../../includes/command_line/cli_internal.h"
+#include "../../../../../includes/editor/view.h"
+#include "../../../../../includes/json_tree/json_tree.h"
 
 // The system's pages the window's block lays out in, the CLI's (ui/gui/src/gui_pages.c). Then the faces the window's
 // glyphs read, this system's (ui/gui/src/faces.c)

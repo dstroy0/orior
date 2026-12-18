@@ -3,7 +3,7 @@
 // faces.c: the window's faces as this system holds them, each face's file found once among its families
 #include "faces.h"
 
-#include "../../cli/src/command_line/cli_internal.h"
+#include "../../../includes/command_line/cli_internal.h"
 #include "../../cli/src/preview/latex_faces.h"
 #include "../../cli/src/print/font_families.h"
 

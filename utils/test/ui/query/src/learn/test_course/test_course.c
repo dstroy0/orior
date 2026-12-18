@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_course.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/query/src/learn/course.c
+// includes/learn/course.c
 //
 // Its cases come from the first suite test_query_words.
 //
@@ -15,9 +15,9 @@
 // and reports a file that is not there. The writers read their words
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/messages/messages.h"
-#include "ui/query/src/learn/tables_internal.h"
-#include "ui/query/src/query_internal.h"
-#include "ui/query/src/query_loops.h"
+#include "includes/learn/tables_internal.h"
+#include "includes/system_calls/query_internal.h"
+#include "includes/system_calls/query_loops.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_root[QUERY_PATH_MAX_LEN];
@@ -206,7 +206,7 @@ static const QueryTextNsTable s_test_print = {.print = print_given};
 #define query_loops_context_run s_test_run
 #define query_err_msg_writer_internal s_test_join
 #define query_text_internal s_test_print
-#include "ui/query/src/learn/course.c"
+#include "includes/learn/course.c"
 #undef query_tables_run
 #undef query_learn_run
 #undef query_write_run

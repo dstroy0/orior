@@ -7,9 +7,9 @@
 // The form of the chosen job is one cell, taken at its max as the reader chooses the job. It holds a start for each
 // param and one past the last, then the values' bytes one after another, CLI_JOB_RUNS_FIELD_MAX a param. The values
 // after a changed one move in place. A choice of many is a word among the value's words, with a space between them.
-#include "job_runs_internal.h"
+#include "../../../../includes/runner/job_runs_internal.h"
 
-#include "../command_line/command_line_internal.h"
+#include "../../../../includes/command_line/command_line_internal.h"
 #include "../../../../includes/text/text.h"
 
 typedef struct

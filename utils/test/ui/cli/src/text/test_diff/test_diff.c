@@ -10,7 +10,7 @@
 // change of one line for one; a line put in and one taken out are two changes; an older text of one empty line is one
 // change putting every new line in; lines that hash alike and differ are told apart; and texts too far apart are
 // refused
-#include "ui/cli/src/editor/document.h"
+#include "includes/editor/document.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the units and lines each side's text is positioned into, and the changes found, at their max

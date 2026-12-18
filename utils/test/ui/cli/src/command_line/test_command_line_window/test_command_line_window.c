@@ -6,9 +6,9 @@
 //
 // The environment, the start of the remote mode and the close of the programs are the case's own. The start records
 // what the window asked of it and starts no link. The read of an address is the tree's own
-#include "ui/cli/src/command_line/command_line.h"
+#include "includes/command_line/command_line.h"
 #include "ui/cli/src/remote/remote_mode.h"
-#include "ui/query/src/query_internal.h"
+#include "includes/system_calls/query_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----

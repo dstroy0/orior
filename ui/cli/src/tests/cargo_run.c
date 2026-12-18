@@ -5,10 +5,10 @@
 // message and place. Also the first error of a build that failed
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/messages/messages.h"
-#include "../programs/executables.h"
+#include "../../../../includes/executables/executables.h"
 #include "cargo_report.h"
 #include "test_runs_internal.h"
-#include "../command_line/cli_internal.h"
+#include "../../../../includes/command_line/cli_internal.h"
 
 // A target that the given tests reach: its first test found, and how many tests it has. Also the tests of it that the
 // run asks for, by their places among those found, and whether the run named each one

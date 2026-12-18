@@ -4,7 +4,7 @@
 #include "unity.h"
 #include "ui/cli/src/code/shape_internal.h"
 #include "ui/cli/src/code/symbols_internal.h"
-#include "ui/cli/src/text/edits.h"
+#include "includes/text/edits.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

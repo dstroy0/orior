@@ -6,7 +6,7 @@
 #include "signature.h"
 
 #include "../../../includes/window/frame.h"
-#include "../../cli/src/command_line/cli_internal.h"
+#include "../../../includes/command_line/cli_internal.h"
 #include "../../../includes/text/text.h"
 
 void gui_signature_init(const GuiSignatureCfg *args)

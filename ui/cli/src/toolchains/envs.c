@@ -5,7 +5,7 @@
 #include "../code/purpose_lines.h"
 #include "../../../../includes/pool/pool.h"
 #include "../editor/files_internal.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"

@@ -5,11 +5,11 @@
 // row chosen moved by the keys, the prefix typed on narrowing the list, a row accepted written over the prefix, and
 // Escape closing the list
 #include "../../../../../ui/cli/src/code/git.h"
-#include "../../../../../ui/cli/src/code/symbols.h"
-#include "../../../../../ui/cli/src/editor/document.h"
-#include "../../../../../ui/cli/src/editor/view.h"
-#include "../../../../../ui/cli/src/plugins/plugins.h"
-#include "../../../../../ui/cli/src/servers/servers.h"
+#include "../../../../../includes/code/symbols.h"
+#include "../../../../../includes/editor/document.h"
+#include "../../../../../includes/editor/view.h"
+#include "../../../../../includes/plugins/plugins.h"
+#include "../../../../../includes/servers/servers.h"
 #include "../cli/cli_check.h"
 
 // whether the row `row` of the list displayed reads `label`

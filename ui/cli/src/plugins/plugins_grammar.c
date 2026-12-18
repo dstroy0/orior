@@ -8,7 +8,7 @@
 #include "../editor/highlight.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
-#include "plugins.h"
+#include "../../../../includes/plugins/plugins.h"
 
 // the max plugins with a stored grammar, and the bytes for a whole grammar
 #define CLI_PLUGIN_GRAMMARS_MAX 1024u

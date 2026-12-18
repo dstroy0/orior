@@ -13,7 +13,7 @@
 #include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/editor/highlight.h"
 #include "ui/cli/src/plugins/plugin_catalog.h"
-#include "ui/cli/src/plugins/plugins.h"
+#include "includes/plugins/plugins.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // `text` written to the file `name` of the folder `folder`, the folders it is in made

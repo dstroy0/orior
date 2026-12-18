@@ -9,14 +9,14 @@
 #include "../../../../includes/messages/messages.h"
 #include "../plugins/validate.h"
 #include "../runs/run_file.h"
-#include "../runs/runner.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/runner/runner.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "../toolchains/format.h"
-#include "../toolchains/toolchains.h"
-#include "command_line_internal.h"
+#include "../../../../includes/toolchains/toolchains.h"
+#include "../../../../includes/command_line/command_line_internal.h"
 #include "../../../../includes/pool/pool.h"
-#include "cli_internal_calls.h"
+#include "../../../../includes/command_line/cli_internal_calls.h"
 
 // A command's work state, a cell taken as the command starts and given back as it ends. That is the tree that the call
 // reads a text into, a printed line, a read file, and what the call makes of it

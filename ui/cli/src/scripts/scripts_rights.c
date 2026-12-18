@@ -9,11 +9,11 @@
 // right of each plugin, and plugin_state/<id>.rights.json keeps the answers
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
-#include "../plugins/plugins.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/plugins/plugins.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../text/patterns.h"
 #include "scripts_internal.h"
-#include "../command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/cli_internal_calls.h"
 
 // the most items of one list of a plugin.json, and the most bytes of one item with its end
 #define CLI_SCRIPTS_RIGHTS_ITEMS 64u

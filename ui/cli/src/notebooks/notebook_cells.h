@@ -19,8 +19,8 @@
 // it on the view's (notebook_cells.c, notebook_cells_rows.c).
 #ifndef NOTEBOOK_CELLS_H
 #define NOTEBOOK_CELLS_H
-#include "../command_line/cli_internal.h"
-#include "../editor/view.h"
+#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/editor/view.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliNotebookCellsOpenCfg CliNotebookCellsOpenCfg;

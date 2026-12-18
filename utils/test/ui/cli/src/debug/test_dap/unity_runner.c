@@ -3,7 +3,7 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/pool/pool.h"
-#include "ui/cli/src/debug/dap_internal.h"
+#include "includes/debug/dap_internal.h"
 #include "includes/messages/messages.h"
 
 /*=======External Functions This Runner Calls=====*/

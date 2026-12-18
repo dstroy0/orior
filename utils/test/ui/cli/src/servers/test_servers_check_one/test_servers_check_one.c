@@ -7,7 +7,7 @@
 // Stand-ins take the language server, its requests and its slices, the store, the clock and the waits. A wait moves the
 // clock or lands a wake, and no case sleeps. The files of a folder of the case, the keys, the JSON and the jobs of the
 // received ring stay the tree's own
-#include "ui/cli/src/servers/servers_internal.h"
+#include "includes/servers/servers_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the calls of the parts, each a word after a space

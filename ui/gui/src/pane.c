@@ -5,7 +5,7 @@
 #include "pane.h"
 
 #include "../../../includes/glass/glass.h"
-#include "../../cli/src/command_line/cli_internal.h"
+#include "../../../includes/command_line/cli_internal.h"
 #include "../../cli/src/machine/overseer.h"
 #include "changes.h"
 #include "comments.h"

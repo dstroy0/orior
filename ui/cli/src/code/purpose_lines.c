@@ -4,7 +4,7 @@
 // known, and a comment's lines with their marks taken off
 #include "purpose_lines.h"
 #include "../editor/files_internal.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 
 CliSpan cli_purpose_trimmed_start(const CliPurposeLinesSpanCfg *args)

@@ -4,7 +4,7 @@
 // a setting's text in force, read from them
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/text/text.h"
-#include "settings_internal.h"
+#include "../../../../includes/machine/settings_internal.h"
 
 typedef struct
 {

@@ -2,16 +2,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_executables.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/programs/executables.c
+// includes/executables/executables.c
 //
 // A manifest of the case names the toolchains. Stand-ins take the PATH and the program found on it, and the run of a
 // program. They also take the lines of a job's run, a job's values, and the artifacts of CMake and Meson. The names
 // of the build scripts, the files of a folder of the case and the JSON stay the tree's own
 #include "includes/messages/messages.h"
-#include "ui/cli/src/programs/executables.h"
-#include "ui/cli/src/programs/executables_internal.h"
-#include "ui/cli/src/text/json_tree.h"
-#include "ui/cli/src/toolchains/toolchains.h"
+#include "includes/executables/executables.h"
+#include "includes/executables/executables_internal.h"
+#include "includes/json_tree/json_tree.h"
+#include "includes/toolchains/toolchains.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the calls of the parts, each a word after a space
@@ -218,7 +218,7 @@ static int s_tree_own;
 #define cli_executables_out_internal s_test_build_folder
 #define cli_executables_name_out_internal s_test_artifacts
 #define cli_executables_text_exe_internal s_test_spec
-#include "ui/cli/src/programs/executables.c"
+#include "includes/executables/executables.c"
 #undef g_platform_guard
 #undef cli_toolchains_json_nodes_more
 #undef cli_toolchains_path_allocated

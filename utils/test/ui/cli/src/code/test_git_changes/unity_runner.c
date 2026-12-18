@@ -3,12 +3,12 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "ui/cli/src/code/git.h"
-#include "ui/cli/src/command_line/commands.h"
+#include "includes/command_line/commands.h"
 #include "includes/pool/pool.h"
-#include "ui/cli/src/editor/document.h"
+#include "includes/editor/document.h"
 #include "ui/cli/src/editor/files.h"
-#include "ui/cli/src/editor/view.h"
-#include "ui/cli/src/text/typed.h"
+#include "includes/editor/view.h"
+#include "includes/text/typed.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

@@ -9,10 +9,10 @@
 #include "../builds/builds.h"
 #include "../code/git.h"
 #include "../machine/settings_sync.h"
-#include "../machine/state.h"
+#include "../../../../includes/machine/state.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
-#include "commands.h"
+#include "../../../../includes/command_line/commands.h"
 
 int cli_at_terminal_runs(const CliAtTerminalCommandCfg *args)
 {

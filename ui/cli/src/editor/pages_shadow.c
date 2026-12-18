@@ -4,7 +4,7 @@
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "pages_internal.h"
-#include "../command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/cli_internal_calls.h"
 
 void cli_page_adjacent(const CliPagesPathCtx *args)
 {

@@ -8,7 +8,7 @@
 #ifndef GUI_WINDOW_SIGNATURE_H
 #define GUI_WINDOW_SIGNATURE_H
 #include "../../../includes/window/panel.h"
-#include "../../cli/src/text/edits.h"
+#include "../../../includes/text/edits.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct GuiSignatureRasterCfg GuiSignatureRasterCfg;

@@ -387,7 +387,7 @@ static int s_tree_own;
 #include "includes/codecs/ed25519/x25519.h"
 #include "ui/cli/src/remote/remote_mode.c"
 #include "ui/cli/src/remote/remote_ssh.h"
-#include "ui/cli/src/servers/servers.h"
+#include "includes/servers/servers.h"
 #undef g_platform_guard
 #undef cli_remote
 #undef cli_remote_ssh
@@ -418,7 +418,7 @@ static int s_tree_own;
 #undef cli_clock_milliseconds
 
 // The tree's start, or the start that the case gives. That start runs no thread, and it refuses where the case says.
-// A start that holds marks the thread as ended, so the end of the mode waits for nothing
+// A start that holds marks the thread as ended. The end of the mode thus waits for nothing
 static int thread_start_given(const CliThreadCtx *args)
 {
     if (s_tree_own)

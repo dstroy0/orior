@@ -8,9 +8,9 @@
 #include "../../../includes/messages/messages.h"
 #include "../../cli/src/code/diff_view.h"
 #include "../../cli/src/code/review_comments.h"
-#include "../../cli/src/command_line/cli_internal.h"
-#include "../../cli/src/command_line/command_line.h"
-#include "../../cli/src/editor/document.h"
+#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/command_line/command_line.h"
+#include "../../../includes/editor/document.h"
 
 // A review comment of the view's file as the body sets it out. Its place in the CLI's table, and the right line where
 // it sits. Then whether no line holds its text. The draft is the comment CLI_COMMENTS_NONE

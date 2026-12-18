@@ -7,8 +7,8 @@
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "command_line_internal.h"
-#include "commands.h"
+#include "../../../../includes/command_line/command_line_internal.h"
+#include "../../../../includes/command_line/commands.h"
 
 // What the call makes the help into: the widest usage that the left column takes, and where the call writes the help
 typedef struct

@@ -13,9 +13,9 @@
 // change of a drag as the drag makes it. Each key goes into the body of the active animation (skeleton_editor_keys.c)
 #include "skeleton_editor_internal.h"
 
-#include "../command_line/cli_internal_calls.h"
-#include "../editor/document.h"
-#include "../editor/view.h"
+#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/editor/document.h"
+#include "../../../../includes/editor/view.h"
 #include "memoria_operor/memoria_operor.h"
 
 void skeleton_editor_posed(const Reddo2dSkeleton *skeleton, Reddo2dPose *pose)

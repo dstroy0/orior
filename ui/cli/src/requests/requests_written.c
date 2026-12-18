@@ -3,7 +3,7 @@
 // requests_written.c: a file of requests read and written as serde writes its requests and variables. Also the key that
 // its answers go under
 #include "../../../../includes/messages/messages.h"
-#include "../text/json_tree.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "requests_internal.h"
 
 typedef struct

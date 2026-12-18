@@ -6,7 +6,7 @@
 // place of the pane's, the whole head offering the check, its rows of two heights; and a pointer leaving the side
 // marks no row
 #include "../../../../../includes/window/block.h"
-#include "../../../../../ui/cli/src/command_line/commands.h"
+#include "../../../../../includes/command_line/commands.h"
 #include "../../../../../includes/text/text.h"
 #include "../../../../../ui/gui/src/explorer.h"
 #include "../../../../../ui/gui/src/problems.h"

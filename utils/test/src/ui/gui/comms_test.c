@@ -8,9 +8,9 @@
 // while in sight and none while not, the step answering 1 only as the layer's stamp moves; and the twelve Comms
 // commands run by name, Copy as curl filling the clipboard's text from a view of the check's own file of requests
 #include "../../../../../includes/window/block.h"
-#include "../../../../../ui/cli/src/command_line/command_line.h"
-#include "../../../../../ui/cli/src/comms/comms.h"
-#include "../../../../../ui/cli/src/editor/view.h"
+#include "../../../../../includes/command_line/command_line.h"
+#include "../../../../../includes/comms/comms.h"
+#include "../../../../../includes/editor/view.h"
 #include "../../../../../ui/cli/src/requests/requests.h"
 #include "../../../../../ui/gui/src/comms.h"
 #include "../cli/cli_check.h"

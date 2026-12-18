@@ -6,7 +6,7 @@
 #define DEBUG_INTERNAL_H
 #include "../builds/compile_db.h"
 #include "../../../../includes/pool/pool.h"
-#include "debug.h"
+#include "../../../../includes/debug/debug.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliDebugErrMsgCtx CliDebugErrMsgCtx;
