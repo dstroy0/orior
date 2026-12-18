@@ -26,6 +26,7 @@
 // takes the -M of the compress. The lower of a crystal takes its lanes on the device.
 // Each call above takes a .ksh where it takes a .kcr
 #include "../../includes/entry/entry_crystal.h"
+#include "../../includes/file_defs/krep/disk/krep_disk.h"
 #include "../../includes/platform/platform.h"
 #include "../../includes/platform/platform_mount.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -50,6 +51,8 @@ typedef struct
     int force;
     // 1 where -p asks for the time of each phase after the run
     int phases;
+    // 1 where -s asks for a seal (.ksg) beside each file of the crystal
+    int sealed;
     const char *out;
     // the folder that -F mounts
     const char *folder;
@@ -89,7 +92,7 @@ static void arto_text(int errors, const char *text)
 
 static void arto_usage(void)
 {
-    arto_text(1, "use: arto [-f] [-o <out.kcr>] [-m <member>] [-a <axes>] [-n <channel>] [-M <bytes>] <source>\n"
+    arto_text(1, "use: arto [-f] [-s] [-o <out.kcr>] [-m <member>] [-a <axes>] [-n <channel>] [-M <bytes>] <source>\n"
                  "     a source is a file, or a folder that is one store, such as a zarr\n"
                  "     arto -d [-o <folder>] <in.kcr>\n"
                  "     arto -t <in.kcr>...\n"
@@ -102,6 +105,7 @@ static void arto_usage(void)
                  "     file back\n"
                  "     -M is the bytes of arto's memory; a FITS image whose crystal passes it goes into a shard as\n"
                  "     tiles\n"
+                 "     -s writes a seal (.ksg) beside each file of the crystal; arto writes none without it\n"
                  "     -p with any run gives the milliseconds of each phase of the work after it\n");
 }
 
@@ -174,6 +178,10 @@ static int arto_parsed(int argc, char **argv, ArtoArgs *args)
         else if (arto_same(word, "-p"))
         {
             args->phases = 1;
+        }
+        else if (arto_same(word, "-s"))
+        {
+            args->sealed = 1;
         }
         else if (arto_same(word, "-o"))
         {
@@ -1012,6 +1020,7 @@ int program_main(int argc, char **argv)
     // the budget of the run, and the pool of the device at it where the program reaches one
     args.memory = entry_memory_budget(args.memory);
     int failed = 0;
+    krep_disk_sealing(args.sealed);
     if (args.mode == ARTO_COMPRESS)
     {
         failed = arto_compress(&args) ? 0 : 1;

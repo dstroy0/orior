@@ -459,31 +459,6 @@ unsigned long long qry_member_filed(const char *path, const void *bytes, unsigne
                : qry_member_handed(name, bytes, size);
 }
 
-// the most bytes of the name that a file has beside its place as the call writes it: a dot, this process's id and
-// `.writing`
-#define QRY_MEMBER_WRITING_MAX_LEN 48u
-
-// A file of a type that ksg seals, written with its seal beside it, as a run's writer puts each file of the tree
-// (qry_writer_file_in_place). Both go beside their places under a name of this process's own, then into their
-// places. Two writes of one path at once in one process are the caller's fault. The result is 1, or 0 where it did
-// not go
-static int qry_member_sealed(const char *path, const void *bytes, unsigned long long size)
-{
-    char beside[QRY_MEMBER_WRITING_MAX_LEN];
-    VerbaLinea named = {beside, sizeof(beside), 0u, NULL, NULL, 0u};
-    mmgr_line_ch(&named, '.');
-    mmgr_line_decimal(&named, platform_process_id(), 1u);
-    mmgr_line_put(&named, ".writing");
-    // The writer holds four paths and a leaf's line, too large for a thread's stack, and so it takes a cell
-    KsgWriting *const writing =
-        (KsgWriting *)platform_cell_taken(sizeof(KsgWriting), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    const int begun = (writing != NULL) && (mmgr_line_finish(&named) != 0u) && ksg_writing_begun(writing, path, beside);
-    const int put = begun && ksg_writing_put(writing, (const char *)bytes, size);
-    const int ok = begun && ksg_writing_ended(writing, put) && put;
-    platform_cell_released(writing, platform_place_g_program_owner);
-    return ok;
-}
-
 unsigned long long qry_member_written(const char *path, const void *bytes, unsigned long long size)
 {
     if (qry_member_run() != NULL)
@@ -492,6 +467,6 @@ unsigned long long qry_member_written(const char *path, const void *bytes, unsig
     }
     // with no run, the file is the disk's, written whole where it lies. One of a type that ksg seals takes its seal
     const int written =
-        ksg_type_sealed(path) ? qry_member_sealed(path, bytes, size) : platform_file_written(path, bytes, size);
+        ksg_type_sealed(path) ? ksg_writing_whole(path, bytes, size) : platform_file_written(path, bytes, size);
     return written ? qry_member_clock() : 0ULL;
 }

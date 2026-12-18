@@ -98,3 +98,24 @@ int ksg_writing_ended(KsgWriting *writing, int whole)
     }
     return ok && ((writing->seal < 0) || platform_file_placed(writing->seal_part, writing->seal_path));
 }
+
+// the most bytes of the name that a file has beside its place as ksg_writing_whole writes it: a dot, this process's id
+// and `.writing`
+#define KSG_WRITING_BESIDE_MAX_LEN 48u
+
+int ksg_writing_whole(const char *path, const void *bytes, unsigned long long size)
+{
+    char beside[KSG_WRITING_BESIDE_MAX_LEN];
+    VerbaLinea named = {beside, sizeof(beside), 0u, NULL, NULL, 0u};
+    mmgr_line_ch(&named, '.');
+    mmgr_line_decimal(&named, platform_process_id(), 1u);
+    mmgr_line_put(&named, ".writing");
+    // The writer holds four paths and a leaf's line, too large for a thread's stack, and so it takes a cell
+    KsgWriting *const writing =
+        (KsgWriting *)platform_cell_taken(sizeof(KsgWriting), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    const int begun = (writing != NULL) && (mmgr_line_finish(&named) != 0u) && ksg_writing_begun(writing, path, beside);
+    const int put = begun && ksg_writing_put(writing, (const char *)bytes, size);
+    const int ok = begun && ksg_writing_ended(writing, put) && put;
+    platform_cell_released(writing, platform_place_g_program_owner);
+    return ok;
+}

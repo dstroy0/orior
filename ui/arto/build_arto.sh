@@ -31,9 +31,10 @@ for portable in "${PORTABLE[@]}"; do
         [ -f "$source" ] && SOURCES+=("$source")
     done
 done
-# krep keeps its k-files on the disk through krep_disk.c, with no part of qry and no seal. DICOM reads its decimals as
-# exact integers
-SOURCES+=("$TOP/includes/file_defs/krep/disk/krep_disk.c" "${EXACT_TYPES_INTEGERS[@]}" "${PLATFORM_MOUNT[@]}")
+# krep keeps its k-files on the disk through krep_disk.c, with no part of qry. With -s, ksg_writing.c writes each
+# file's seal beside it. DICOM reads its decimals as exact integers
+SOURCES+=("$TOP/includes/file_defs/krep/disk/krep_disk.c" "$TOP/includes/file_defs/ksg/ksg_seal.c"
+          "$TOP/includes/file_defs/ksg/ksg_writing.c" "${EXACT_TYPES_INTEGERS[@]}" "${PLATFORM_MOUNT[@]}")
 case "$(uname -s)" in
 MINGW* | MSYS* | CYGWIN*)
     # On Windows arto compiles with clang for the target of MSVC. Then lld optimizes it whole through thin LTO, as it

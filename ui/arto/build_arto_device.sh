@@ -66,8 +66,10 @@ for portable in "${PORTABLE[@]}"; do
         [ -f "$source" ] && SOURCES+=("$source")
     done
 done
-# krep keeps its k-files on the disk through krep_disk.c, with no part of qry and no seal
-SOURCES+=("$TOP/includes/file_defs/krep/disk/krep_disk.c" "${EXACT_TYPES_INTEGERS[@]}" "${PLATFORM_MOUNT[@]}")
+# krep keeps its k-files on the disk through krep_disk.c, with no part of qry. With -s, ksg_writing.c writes each
+# file's seal beside it
+SOURCES+=("$TOP/includes/file_defs/krep/disk/krep_disk.c" "$TOP/includes/file_defs/ksg/ksg_seal.c"
+          "$TOP/includes/file_defs/ksg/ksg_writing.c" "${EXACT_TYPES_INTEGERS[@]}" "${PLATFORM_MOUNT[@]}")
 
 # the process stage, the pool and the system calls of the platform, with no run of tessera
 PLATFORM_SOURCES=()

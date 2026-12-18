@@ -3548,3 +3548,4 @@ number	source
 0x0dde	includes/file_defs/qry/writer/qry_krep_store.c
 0x0ddf	utils/test/includes/platform/posix/test_platform_posix/test_platform_posix.c
 0x0de0	utils/test/includes/platform/posix/test_platform_posix/unity_runner.c
+0x0de1	includes/file_defs/krep/disk/krep_disk.h

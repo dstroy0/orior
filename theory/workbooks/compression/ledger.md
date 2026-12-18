@@ -2162,3 +2162,26 @@ The size of one write call is a knob of each host. The sweep of the CLI times th
 The ignore list named the old path of the header of the sweep, under src/. A header from a sweep was thus free to go into a commit. The list now names the new path.
 
 The recheck passed, and its 28 crystals from arto match main. The suites test_sweep (28), test_settle (11), test_platform_posix (4) and test_ksg_seal (3) passed with 0 failed, each built by hand on the library of the CLI. So did the five suites of the writer of qry, three of the platform and test_file_paging. The files of Windows compile with the headers of MinGW and no error.
+
+## arto writes a seal with -s, and the recheck's FITS set changes on every run (R3)
+
+The program arto writes no seal by default. The user chose -s to write one, and arto then calls the writer of ksg itself. The sealed write of qry moved down into ksg as ksg_writing_whole. The write of qry with no run calls it, and the disk body of arto calls it too. A switch in krep_disk.c turns the seal on, and -s sets it.
+
+| arto on the 28 files of the recheck | result |
+|---|---|
+| crystals of arto -s that equal the crystals of plain arto | 28 of 28 |
+| seals that arto -s writes | 56 |
+| of those, the seals equal to the seals of the ksg tool, byte for byte | 56 |
+| of those, the seals that ksg check holds | 56 |
+| seals that plain arto writes | 0 |
+| bytes of crystal | 48,546,401 |
+| bytes of seal | 6,197,280 |
+| symbols of qry_ in arto | 0 |
+
+The ksg tool seals a file on the disk through its own path, apart from ksg_writing. The two paths thus agree on each of the 56 seals.
+
+The byte counts differ from the entry before, which gave 48,546,400 and 6,197,120. The code did not cause this. The recheck made its 26 FITS files anew on each run, and astropy writes the clock into the MTIME of each gzip tile. Two sets made two seconds apart differ in 5 files, and each of the 97 bytes that differ in gzip2_i32.fits is an MTIME byte. Each run compared HEAD and main on one set, and so each verdict holds. The counts of two runs do not compare.
+
+The recheck now makes the set once and keeps it, with a sha256 of each file. A run stops where the kept set changed. The counts in this entry are on the kept set. The generator in the tree still writes the clock, and that find stays open.
+
+The checks passed. The suites of ksg and of the writer of qry passed with 0 failed, and so did test_settle (11). The ksg check passed with the tool built with no file of qry. The CLI builds, the host pass passes 92 files, and the changed files compile for Windows with no error.

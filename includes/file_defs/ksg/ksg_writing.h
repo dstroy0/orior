@@ -44,6 +44,11 @@ extern "C"
     // takes them away. The result is 1 where they went into their places, else 0
     int ksg_writing_ended(KsgWriting *writing, int whole);
 
+    // The `size` bytes at `bytes` written whole as the file `path`, with its seal where ksg seals its type. Both go
+    // beside their places under a name of this process's own, then into their places. Two writes of one path at once
+    // in one process are the caller's fault. The result is 1, or 0 where the file did not go
+    int ksg_writing_whole(const char *path, const void *bytes, unsigned long long size);
+
 #ifdef __cplusplus
 }
 #endif
