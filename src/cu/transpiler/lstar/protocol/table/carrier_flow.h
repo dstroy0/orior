@@ -161,15 +161,36 @@ static inline int carrier_piece_next(CarrierPiece text, char separator, size_t *
     {
         return 0;
     }
-    size_t end = *at;
-    while ((end < text.length) && (text.text[end] != separator))
-    {
-        end += 1u;
-    }
+    // the separator is a char, and the call compares it as a byte
+    const char *const found = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = &text.text[*at],
+                                                       .bytes = text.length - *at, .val = (uint8_t)separator);
+    // a separator found lies within the text, past `*at`
+    const size_t end = (found != NULL) ? (size_t)(found - text.text) : text.length;
     piece->text = &text.text[*at];
     piece->length = end - *at;
     *at = end + 1u;
     return 1;
+}
+
+// the bytes of `text` that are `separator`
+static inline unsigned long long carrier_separators_counted(CarrierPiece text, char separator)
+{
+    unsigned long long count = 0ULL;
+    size_t at = 0u;
+    while (at < text.length)
+    {
+        // the separator is a char, and the call compares it as a byte
+        const char *const found = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = &text.text[at],
+                                                           .bytes = text.length - at, .val = (uint8_t)separator);
+        if (found == NULL)
+        {
+            break;
+        }
+        count += 1ULL;
+        // a separator found lies within the text, past `at`
+        at = (size_t)(found - text.text) + 1u;
+    }
+    return count;
 }
 
 // the place of the first space or tab of `piece`, or its length where it has none

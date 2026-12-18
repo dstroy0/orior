@@ -51,11 +51,8 @@ static int named_again(CarrierPiece after, const char *written)
 // the lines a found text holds: its line ends, and one more where it does not end at one
 static long found_lines(CarrierPiece found)
 {
-    long lines = 0;
-    for (size_t at = 0u; at < found.length; at += 1u)
-    {
-        lines += (found.text[at] == '\n') ? 1 : 0;
-    }
+    // a found text is at max one file's lines, which a long counts
+    const long lines = (long)carrier_separators_counted(found, '\n');
     return lines + (((found.length != 0u) && (found.text[found.length - 1u] == '\n')) ? 0 : 1);
 }
 
@@ -86,8 +83,7 @@ static int clock_cut_written(const Ruleset *sass, const CarrierChain *chain, con
 }
 
 int operator_link(const Ruleset *sass, const Carriers *carriers, unsigned long seed, const char *operator_name,
-                  const CostRows *rows, const unsigned long long *own, unsigned long long own_count,
-                  OperatorLink *link)
+                  const CostRows *rows, const unsigned long long *own, unsigned long long own_count, OperatorLink *link)
 {
     link->word = NULL;
     identity_text_begun(&link->clock_cut);

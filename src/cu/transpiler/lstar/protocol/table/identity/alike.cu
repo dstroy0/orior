@@ -52,7 +52,8 @@ static void record_stored(const char *key, const char *answer, unsigned int word
         {
             return;
         }
-        retained = (QueryRecorded *)platform_array_at(&s_identity_record.records, s_identity_record.records.count - 1ULL);
+        retained =
+            (QueryRecorded *)platform_array_at(&s_identity_record.records, s_identity_record.records.count - 1ULL);
     }
     (void)identity_name_set(retained->answer, sizeof(retained->answer), answer, PLATFORM_TEXT_TO_TERMINATOR);
     retained->word = word;
@@ -305,11 +306,9 @@ int host_answers_read(const char *answers, int whole, HostAnswers *host)
     }
     // the blob kept whole on the persistent tier, each answer terminated in place
     host->text = (char *)platform_cell_taken(size + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    unsigned long long lines = 1ULL;
-    for (unsigned long long at = 0ULL; at < size; at += 1ULL)
-    {
-        lines += (bytes[at] == '\n') ? 1ULL : 0ULL;
-    }
+    // a blob is at max the buffer's bytes, which a size_t counts
+    const CarrierPiece blob = {(const char *)bytes, (size_t)size};
+    const unsigned long long lines = 1ULL + carrier_separators_counted(blob, '\n');
     host->chain = (host->text != NULL)
                       ? (HostCases *)platform_cell_cleared(lines, sizeof(HostCases), platform_place_g_program_owner,
                                                            PLATFORM_TIER_PERSISTENT)
@@ -419,15 +418,11 @@ int chain_code_read(const char *engine, const char *number, IdentityCode *code, 
     }
     (void)platform_array_counted(code, read);
     // the links' cell taken once at the listing's lines, a link a line at max
-    unsigned long long lines = 1ULL;
-    for (size_t at = 0u; at < listing_size; at += 1u)
-    {
-        lines += (listing[at] == '\n') ? 1ULL : 0ULL;
-    }
+    const CarrierPiece text = {listing, listing_size};
+    const unsigned long long lines = 1ULL + carrier_separators_counted(text, '\n');
     unsigned long long count = 0ULL;
     if (platform_array_counted(links, 0ULL) && platform_array_counted(links, lines))
     {
-        const CarrierPiece text = {listing, listing_size};
         size_t cut = 0u;
         CarrierPiece line;
         while (identity_line_next(text, &cut, &line))
