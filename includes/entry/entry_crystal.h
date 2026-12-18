@@ -419,10 +419,11 @@ extern "C"
 
     // The shard at `shard` read, each crystal checked against its seal and rebuilt, and the parent written again and
     // checked against its CRC-32 and bytes. Where `folder` is not NULL the parent goes there by its name. `heard`,
-    // where not NULL, takes the word of each piece as it reaches the file. The record's root is the root of the
-    // crystals' roots. 1, or 0 with the error set
+    // where not NULL, takes the word of each piece as it reaches the file. On a device, the tiles of a grid load in
+    // batches under `lanes_most`, the budget in lanes at ENTRY_TILE_LANE_BYTES each. The record's root is the root of
+    // the crystals' roots. 1, or 0 with the error set
     int entry_shard_filed(const char *shard, const char *folder, const EntryFileHeard *heard,
-                          EngineSampleRecord *record, EngineError *error);
+                          unsigned long long lanes_most, EngineSampleRecord *record, EngineError *error);
 
 #ifdef __cplusplus
 }

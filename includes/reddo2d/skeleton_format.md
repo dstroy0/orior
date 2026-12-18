@@ -315,7 +315,7 @@ leaves out goes at its end. The writes of one drag undo as one step.
 View, Float with the word `work` moves the skeleton editor into a window of its own, and the main window shows the text.
 With the word `preview` it moves the preview into a window of its own, and the text keeps the width of the main window.
 The floated window names the tab on display in its title row. Each press, drag, key and typed text in it goes to the
-editor or to the preview, and a key that the editor passes goes to the text. The same command, or the close mark, puts
+editor or to the preview. A key that the editor passes goes to the text. The same command, or the close mark, puts
 it back in the main window.
 
 ## The answers

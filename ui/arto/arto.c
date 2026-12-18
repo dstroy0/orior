@@ -376,7 +376,7 @@ static int arto_decompress(const ArtoArgs *args)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &record, .bytes = sizeof(record), .val = 0);
     if (entry_is_shard(crystal))
     {
-        if (entry_shard_filed(crystal, folder, NULL, &record, &error) == 0)
+        if (entry_shard_filed(crystal, folder, NULL, args->memory / ENTRY_TILE_LANE_BYTES, &record, &error) == 0)
         {
             arto_failed(crystal, "its parent was not written from its crystals", &error);
             return 0;
@@ -415,7 +415,8 @@ static int arto_decompress(const ArtoArgs *args)
     return 1;
 }
 
-static int arto_test(const char *crystal)
+// The crystal or shard at `crystal` checked against its seals. A shard's grid loads in batches under `lanes_most`
+static int arto_test(const char *crystal, unsigned long long lanes_most)
 {
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
@@ -432,7 +433,7 @@ static int arto_test(const char *crystal)
     const int sharded = entry_is_shard(crystal);
     if (sharded)
     {
-        if (entry_shard_filed(crystal, NULL, NULL, &record, &error) == 0)
+        if (entry_shard_filed(crystal, NULL, NULL, lanes_most, &record, &error) == 0)
         {
             arto_failed(crystal, "did not verify against its seals and its parent", &error);
             return 0;
@@ -609,6 +610,8 @@ typedef struct
     unsigned long long taken;
     // the crystal whose parent the worker writes, for the word of each piece
     unsigned long long bridging;
+    // the budget in lanes, under which a shard's grid loads in batches
+    unsigned long long lanes_most;
     embed_atomic_u32 working;
     embed_atomic_u32 stopping;
     PlatformWorker worker;
@@ -731,7 +734,7 @@ static void arto_mount_bridged(ArtoMountCtx *ctx, unsigned long long crystal)
              arto_cached(ctx, named, folder, sizeof(folder));
     if (ok && entry_is_shard(path))
     {
-        ok = entry_shard_filed(path, folder, &heard, &record, &error);
+        ok = entry_shard_filed(path, folder, &heard, ctx->lanes_most, &record, &error);
     }
     else if (ok)
     {
@@ -937,6 +940,7 @@ static int arto_mount(const ArtoArgs *args)
         return 0;
     }
     ctx->cache = cache;
+    ctx->lanes_most = args->memory / ENTRY_TILE_LANE_BYTES;
     ctx->crystal_count = (unsigned long long)(args->argc - args->first_path);
     ctx->crystals = (ArtoMountCrystal *)platform_cell_cleared((size_t)ctx->crystal_count, sizeof(ArtoMountCrystal),
                                                               platform_place_g_program_owner, 0);
@@ -1037,7 +1041,8 @@ int program_main(int argc, char **argv)
     {
         for (int at = args.first_path; at < argc; at += 1)
         {
-            const int ok = (args.mode == ARTO_TEST) ? arto_test(argv[at]) : arto_list(argv[at]);
+            const int ok = (args.mode == ARTO_TEST) ? arto_test(argv[at], args.memory / ENTRY_TILE_LANE_BYTES)
+                                                    : arto_list(argv[at]);
             failed |= (ok == 0) ? 1 : 0;
         }
     }
