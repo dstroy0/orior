@@ -222,7 +222,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_relay_reads_each_shape_of_request, "test_the_relay_reads_each_shape_of_request", 1160);
   run_test(test_the_runs_of_git_that_fail_say_why, "test_the_runs_of_git_that_fail_say_why", 1193);
   run_test(test_a_session_that_takes_the_tree_says_why_it_cannot, "test_a_session_that_takes_the_tree_says_why_it_cannot", 1227);
-  run_test(test_a_job_of_this_machine_whose_cell_the_pool_refuses_answers_nothing, "test_a_job_of_this_machine_whose_cell_the_pool_refuses_answers_nothing", 1270);
+  run_test(test_a_job_of_this_machine_whose_cell_the_pool_refuses_answers_nothing, "test_a_job_of_this_machine_whose_cell_the_pool_refuses_answers_nothing", 1274);
 
   return UNITY_END();
 }
