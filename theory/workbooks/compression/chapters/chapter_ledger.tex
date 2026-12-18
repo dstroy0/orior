@@ -3683,3 +3683,80 @@ the host pass of the 12 device files of the detector, its 12 wrappers, its paths
 \bottomrule
 \end{longtable}
 }
+
+\section{\texorpdfstring{Arto cuts a zarr image into tiles (host)}{Arto cuts a zarr image into tiles (host)}}
+
+Arto cuts a zarr image past the budget of \texttt{-\allowbreak{}M} into tiles (174624909), as it cuts a FITS or a TIFF image. Each chunk's record in the side bytes holds a fourth word for each axis, the size of a tile on it. The writer then fills each chunk from the tiles that meet it. It codes the chunk again when the last of them comes. \texttt{zarr\_\allowbreak{}read} reads a box of an array, and the tile read is a box.
+
+Three shapes of tile are in the build, chosen by \texttt{ENTRY\_\allowbreak{}ZARR\_\allowbreak{}TILE\_\allowbreak{}SHAPE}:
+
+\begin{itemize}
+\item chunks: whole chunks, the inner axes first.
+\item slabs: a run on the first axis of the chunk that does not fit, as the largest divisor of the chunk's size that fits. The axes after it take the whole chunk, and the axes before it take one place.
+\item squares: a y and x square as \texttt{entry\_\allowbreak{}tile\_\allowbreak{}side} cuts a TIFF grid, with the axes above y whole.
+\end{itemize}
+
+A slab of a zstd chunk with no checksum is one run of the chunk's bytes, in order. Its chunk thus streams on both sides. The read keeps a zstd stream open on the chunk file from one slab to the next, with a window of 2 MiB and one block. The writer gives each slab to a stream of the libzstd replay, which keeps the window and eight blocks. The window moves down, and each index of the hash tables moves down by the same count. Each test of the search thus gives what it gives in one shot, and the frame is the same byte for byte.
+
+A chunk of squares or of chunks holds its elements whole until its last tile.
+
+The sample is the organoid store (\texttt{organoid\_\allowbreak{}001.\allowbreak{}ome.\allowbreak{}zarr}). Level 0 is \texttt{[5,2,76,389,610]} of 16-bit elements, in chunks of \texttt{[1,1,76,389,610]} of 36,068,080 bytes. An image is one channel of one array, and so it holds five chunks.
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1926\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1359\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2467\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1540\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1354\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1354\linewidth-2\tabcolsep\relax}}
+\toprule
+shape & \texttt{-\allowbreak{}M} & bytes of the shard & encode, s & \texttt{arto -\allowbreak{}t}, s & \texttt{arto -\allowbreak{}d}, s \\
+\midrule
+\endhead
+whole images & 2 GiB & 82,155,354 &  & 63.3 &  \\
+chunks & 50 MB, 128 MiB & fails: the tile of one chunk takes 36 MB &  &  &  \\
+chunks & 256 MiB & 79,357,843 & 136.9 & 57.7 &  \\
+chunks & 512 MiB & 79,470,214 & 104.7 & 48.2 &  \\
+slabs, whole chunk & 50 MB & fails: the whole chunk takes 36 MB &  &  &  \\
+slabs, whole chunk & 128 MiB & 79,137,928 & 117.7 & 49.0 & 47.6 \\
+slabs, whole chunk & 256 MiB & 79,452,957 & 91.3 & 44.3 & 44.9 \\
+squares & 50 MB, 128 MiB & fails: the whole chunk takes 36 MB &  &  &  \\
+squares & 256 MiB & 82,291,904 & 189.6 & 77.6 & 81.0 \\
+slabs, streamed & 50 MB & 79,947,912 & 99.8 & 49.7 & 56.2 \\
+\bottomrule
+\end{longtable}
+}
+
+\texttt{-\allowbreak{}M} of 50 MB is 50,327,272 bytes. Each \texttt{-\allowbreak{}d} writes the whole store back, and each file equals its source. The build keeps streamed slabs, the one shape that fits 50 MB.
+
+A slab cuts the image on z alone, and each tile holds whole planes. A square cuts y and x. The square shard is 2.9 percent larger than the slab shard at 50 MB. The slab shard at 50 MB is 2.7 percent smaller than the shard of whole images.
+
+xz \texttt{-\allowbreak{}9e} gives 79,951,944 bytes from the slab shard at 50 MB, zstd \texttt{-\allowbreak{}19} gives 79,949,756 and bzip2 \texttt{-\allowbreak{}9} gives 80,303,348. Each is larger than the shard.
+
+Every number comes from the PC (Intel Core i7-5960X, 64 GB).
+
+Status: measured. A zarr store of large chunks compresses at 50 MB on the host.
+
+\section{\texorpdfstring{Arto cuts a zarr image into tiles (device)}{Arto cuts a zarr image into tiles (device)}}
+
+The device arto takes the tiles of a zarr image in batches, as it takes a grid's tiles. A batch holds its tiles on the persistent tier. The cells of a streamed chunk last across many tiles. Taken during a batch, they lie above the batch's cells and pin a hole when the batch gives its cells back.
+
+The cursor and the writer thus take a chunk's cells before the batch that reads the chunk's first tile. A batch ends before a tile that starts another streamed chunk. The streamed chunks also hold their part of the budget, as \texttt{zarr\_\allowbreak{}shard\_\allowbreak{}working} counts them.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.3139\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3449\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3413\linewidth-2\tabcolsep\relax}}
+\toprule
+at \texttt{-\allowbreak{}M} 50 MB, streamed slabs & device & host \\
+\midrule
+\endhead
+encode, s & 52.7 & 99.8 \\
+\texttt{arto -\allowbreak{}t}, s & 26.5 & 49.7 \\
+\texttt{arto -\allowbreak{}d}, s & 27.0 & 56.2 \\
+bytes of the shard & 79,947,912 & 79,947,912 \\
+root & 9da9e3e72908ad19 & 9da9e3e72908ad19 \\
+\bottomrule
+\end{longtable}
+}
+
+The two shards are the same byte for byte. The device's \texttt{-\allowbreak{}d} writes the whole store back, and each file equals its source. The most bytes that the program holds during the encode are about 17 MB. The six files keep their roots.
+
+Every number comes from the PC (Intel Core i7-5960X, 64 GB, RTX 3070), with no sim on the GPU.
+
+Status: measured. On the device, a zarr store of large chunks compresses and loads at 50 MB in half the time of the host.
