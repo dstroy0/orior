@@ -324,11 +324,13 @@ static float pose_cubic(float one, float two, float t)
 float reddo2d_pose_curved(const Reddo2dPoseCfg *args)
 {
     const Reddo2dKey *const key = args->key_read;
-    if (key->curve == REDDO2D_CURVE_STEPPED)
+    // a curve of its own comes before the curve of its `time`, and each value of a bezier of its own takes its curve
+    const unsigned int curve = (key->owned != 0u) ? key->own : key->curve;
+    if (curve == REDDO2D_CURVE_STEPPED)
     {
         return 0.0f;
     }
-    if (key->curve == REDDO2D_CURVE_LINEAR)
+    if ((curve == REDDO2D_CURVE_LINEAR) || (key->owned != 0u))
     {
         return args->percent;
     }
@@ -343,4 +345,32 @@ float reddo2d_pose_curved(const Reddo2dPoseCfg *args)
         high = below ? high : middle;
     }
     return pose_cubic(key->bezier[1], key->bezier[3], (low + high) * 0.5f);
+}
+
+float reddo2d_pose_bezier(const Reddo2dPoseCfg *args)
+{
+    const float *const handles = args->handles_read;
+    const double span = args->stop - args->start;
+    if (span <= 0.0)
+    {
+        return args->from;
+    }
+    // The handles go to the frame of the step: the time from 0 to 1 and the value from 0 at `from`. The span of a step
+    // and its handles lie far inside the range of a float
+    const float one = (float)(((double)handles[0] - args->start) / span);
+    const float two = (float)(((double)handles[2] - args->start) / span);
+    const float percent = (float)((args->time - args->start) / span);
+    float low = 0.0f;
+    float high = 1.0f;
+    for (unsigned int step = 0u; step < 24u; step += 1u)
+    {
+        const float middle = (low + high) * 0.5f;
+        const int below = pose_cubic(one, two, middle) < percent;
+        low = below ? middle : low;
+        high = below ? high : middle;
+    }
+    const float along = (low + high) * 0.5f;
+    const float back = 1.0f - along;
+    return (back * back * back * args->from) + (3.0f * back * back * along * handles[1]) +
+           (3.0f * back * along * along * handles[3]) + (along * along * along * args->to);
 }

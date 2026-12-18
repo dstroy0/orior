@@ -50,8 +50,16 @@ typedef struct
 // the lines from its statement up to the next key or `time`. The lines that a `time` leads to come before its
 // statement, and `lead` counts them.
 //
-// Then come the line of its statement from 1, and 1 where the selection holds it. Last comes the line of its
-// statement after a write, from the first line of the body
+// Then come the line of its statement from 1, and 1 where the selection holds it. Then comes the line of its
+// statement after a write, from the first line of the body.
+//
+// The curve of its own ends the record. `group` is the same for each key of one timeline, and `timeline` is that
+// timeline. `owned` is 1 where the statement gives a curve of its own, and `own` is that curve. Then come the count of
+// its curves and the value of each at the key (skeleton.h).
+//
+// The entry keeps each handle of a bezier of its own against its key, and thus the handle follows a move. A cx is a
+// part of the step to the next key. A cy is an offset from the value at its end of the step. Last come the time and
+// the rise of each value of the step at the take. A key with no next key after a write keeps them
 typedef struct
 {
     double time;
@@ -64,6 +72,15 @@ typedef struct
     unsigned int statement;
     unsigned int selected;
     unsigned int line;
+    unsigned int group;
+    unsigned int timeline;
+    unsigned int owned;
+    unsigned int own;
+    unsigned int curves;
+    float values[REDDO2D_CURVES];
+    float handles[REDDO2D_CURVES][4];
+    double span;
+    float rise[REDDO2D_CURVES];
 } Reddo2dDopesheetEntry;
 
 // A key of a row: its frame, the place of its record in the table of keys, its curve, and the line of its statement

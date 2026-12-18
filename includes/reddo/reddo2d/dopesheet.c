@@ -102,7 +102,9 @@ static void dopesheet_keys_put(DopesheetWalk *walk, Reddo2dDopesheetRow *row, un
         }
         const DopesheetOrder *const order = &walk->orders[at];
         const Reddo2dKey *const key = &walk->skeleton->keys[order->key];
-        walk->keys[walk->keys_count] = (Reddo2dDopesheetKey){order->frame, order->key, key->curve, key->line};
+        // a curve of its own comes before the curve of its `time`
+        const unsigned int curve = (key->owned != 0u) ? key->own : key->curve;
+        walk->keys[walk->keys_count] = (Reddo2dDopesheetKey){order->frame, order->key, curve, key->line};
         walk->keys_count += 1u;
         row->keys += 1u;
     }

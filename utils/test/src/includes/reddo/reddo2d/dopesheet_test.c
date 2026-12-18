@@ -3,7 +3,7 @@
 // dopesheet_test.c: the check of the Dopesheet of an animation. The animation keys two bones and an event at the fps of
 // 10. The overview holds each key, and a row of each record follows it in the order of the tables. An expanded bone
 // has a row of each of its timelines under it. Each key stands at its frame with its curve and its line. A table with
-// too little room holds what fits, and says so
+// too little room holds what fits, and says so. A curve of its own keeps its shape across a move and a new value
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/dopesheet.h"
 #include "../../../ui/cli/cli_check.h"
@@ -287,6 +287,84 @@ static void key_checked(void)
               "the text of the keys reads whole");
 }
 
+// The skeleton of the curve of its own. The first key of hero has a bezier from 0 to 10 across 0.3 seconds
+static const char s_curved[] = "skeleton c\n"
+                               "fps 10\n"
+                               "bone hero\n"
+                               "animation walk\n"
+                               "time 0\n"
+                               "hero.rotate(deg 0) curve bezier 0.1 5 0.2 10\n"
+                               "time 0.3\n"
+                               "hero.rotate(deg 10)\n"
+                               "end\n";
+
+// The bodies that the writes of the curve must give. The move of the second key to 0.6 stretches the handles of the
+// first across the new step. A new value of 4 at the first key moves its handle by 4 with it
+static const char s_stretched[] = "time 0\n"
+                                  "hero.rotate(deg 0) curve bezier 0.2 5 0.4 10\n"
+                                  "time 0.6\n"
+                                  "hero.rotate(deg 10)\n";
+static const char s_raised[] = "time 0\n"
+                               "hero.rotate(deg 4) curve bezier 0.1 9 0.2 10\n"
+                               "time 0.3\n"
+                               "hero.rotate(deg 10)\n";
+
+// the take of the walk of the skeleton of the curve into `entries`, with its body. 1 where it reads and takes
+static int curved_taken(Reddo2dDopesheetEntry *entries, Reddo2dDopesheetBody *body, unsigned int *count)
+{
+    const unsigned int length = (unsigned int)(sizeof(s_curved) - 1u);
+    return text_read(s_curved, length) &&
+           (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u,
+                       .text = s_curved, .length = length, .body_out = body, .entries_out = entries, .entries_room = 4u,
+                       .entries_count_out = count, .owner = g_cli_view_owner) == REDDO2D_READ);
+}
+
+// whether the `length` bytes at `put` are the terminated text `wanted`
+static int body_is(const char *put, unsigned long long length, const char *wanted)
+{
+    const unsigned long long wanted_length = cellul.len(&(CatenaFinitaCfg){.src = wanted, .cap = 512u});
+    return (length == wanted_length) &&
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = wanted, .bytes = (size_t)length) == 0);
+}
+
+// A curve of its own across the writes. The take keeps its handles against the key. A move of the next key stretches
+// them across the new step, and a new value of the key moves its handle with it
+static void own_curve_checked(void)
+{
+    Reddo2dDopesheetEntry entries[4];
+    Reddo2dDopesheetBody body;
+    unsigned int count = 0u;
+    cli_check(curved_taken(entries, &body, &count) && (count == 2u) && (entries[0].owned == 1u) &&
+                  (entries[0].own == REDDO2D_CURVE_BEZIER) && (entries[0].curves == 1u) &&
+                  (entries[0].group == entries[1].group),
+              "the take keeps the curve of its own of a key, and the keys of one timeline share a group");
+    char put[512];
+    unsigned int lines = 0u;
+    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    entries[1].selected = 1u;
+    const int moved =
+        EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = s_curved + body.from,
+                   .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED, .shift = 0.3,
+                   .out = &out, .lines_out = &lines, .owner = g_cli_view_owner);
+    cli_check(moved && body_is(put, out.at, s_stretched), "a move of the next key stretches the handles of a curve");
+    char text[512];
+    count = 0u;
+    int keyed = curved_taken(entries, &body, &count);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = s_curved + body.from, .bytes = body.bytes);
+    unsigned int length = body.bytes;
+    const Reddo2dPoseValues values = {.rotation = 4.0f, .scale_x = 1.0f, .scale_y = 1.0f};
+    keyed =
+        keyed && EMBED_CALL(reddo2d_dopesheet.keyed, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u,
+                            .bone = 0u, .tool = REDDO2D_TOOL_ROTATE, .frame = 0u, .values_read = &values,
+                            .entries = entries, .entries_count = count, .entries_room = 4u, .entries_count_out = &count,
+                            .text_out = text, .length = length, .text_room = sizeof(text), .length_out = &length);
+    out = mmgr_line_over(put, sizeof(put));
+    keyed = keyed && EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = text,
+                                .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED,
+                                .shift = 0.0, .out = &out, .lines_out = &lines, .owner = g_cli_view_owner);
+    cli_check(keyed && body_is(put, out.at, s_raised), "a new value of a key moves the handle of its curve with it");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -295,5 +373,6 @@ int program_main(int word_count, char **words)
     dopesheet_checked();
     write_checked();
     key_checked();
+    own_curve_checked();
     return cli_on_check();
 }

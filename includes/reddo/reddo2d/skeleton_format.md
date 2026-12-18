@@ -245,6 +245,36 @@ A play in a game can give a start of its own. A start past the last key is a ref
 is `linear`, `stepped`, or `bezier cx1 cy1 cx2 cy2`. The four numbers of a bezier go from 0 to 1 across the time and
 the value of the step. A time with no curve is linear.
 
+A key can give a curve of its own after its brackets, as the JSON of Spine 4 gives it. The curve of its own comes
+before the curve of its `time`:
+
+```
+root.translate(px 0 0) curve bezier 0.1 0 0.2 4 0.1 0 0.3 8
+root.rotate(deg 0) curve stepped
+```
+
+A bezier of its own has four numbers for each curve of the key: cx1, cy1, cx2 and cy2. Each cx is a time in seconds
+inside the step. Each cy is a value in the unit of its curve. A key has a curve for each value that changes from key
+to key:
+
+| Timeline | Curves |
+|---|---|
+| `rotate`, `translatex`, `translatey`, `scalex`, `scaley`, `shearx`, `sheary`, `alpha` | 1 |
+| `translate`, `scale`, `shear` | 2, x then y |
+| `rgba` | 4, red, green, blue and alpha, each from 0 to 1 |
+| `rgb` | 3 |
+| `rgba2` | 7, the four of the color then the three of the dark color |
+| `rgb2` | 6 |
+| `mix` | 2 for an ik (the mix and the softness), 6 for a transform, 3 for a path, 1 for a physics constraint |
+| `position`, `spacing`, and the values of a physics constraint | 1 |
+| `deform` | 1, from 0 at the key to 1 at the next key |
+
+`attachment`, `draworder`, `inherit`, `reset` and an event have no curve. A curve on one of them, or a bezier with
+the wrong count of numbers, is a refusal for the count of words.
+
+A move of a key in the Dopesheet takes the handles with it, and so does a new value of the key. Each handle keeps its
+place in the step and its height from its key, as Spine keeps them.
+
 A key is a chain: the name of a bone, a `slot` or a constraint, a dot, the timeline, and the values in brackets. The
 values of a bone go from its setup pose, as Spine gives them. A turn, a place and a shear add to the setup pose, and a
 scale multiplies it. A timeline holds the setup pose before its first key.

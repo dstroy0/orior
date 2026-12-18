@@ -68,6 +68,10 @@ unsigned int skeleton_statement_read(SkeletonRead *read, const StatementWord *wo
 // at `line`. The answer is REDDO2D_READ, or a refusal of skeleton_format.md
 unsigned int skeleton_animation_read(SkeletonRead *read, const StatementWord *words, unsigned int count,
                                      const char *line, unsigned int length);
+// The curve of its own that the statement of `key` gives, from the `count` words after its brackets. The answer is
+// REDDO2D_READ, or a refusal (skeleton_curve.c)
+unsigned int skeleton_curve_read(const SkeletonRead *read, Reddo2dKey *key, const StatementWord *words,
+                                 unsigned int count);
 // whether the rows of the timelines are in the order of their verbs: 1, or 0
 int skeleton_timelines_sorted(void);
 // The names of the first walk found: the parents of the bones, and the bones of the `slot` records. Then the links,

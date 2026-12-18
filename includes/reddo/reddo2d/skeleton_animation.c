@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_animation.c: the statements of the second walk of a skeleton, the lines of its animations. A `time` gives
 // the time and the curve of the keys after it. A key is a chain that chain.c reads against the sorted names of the
-// skeleton and the rows of the timelines below. Then the timeline of its row reads the words in its brackets
+// skeleton and the rows of the timelines below. Then the timeline of its row reads the words in its brackets. The
+// words after its brackets give its curve of its own (skeleton_curve.c)
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "skeleton_internal.h"
@@ -356,10 +357,20 @@ static unsigned int skeleton_values_read(const SkeletonRead *read, const Reddo2d
     return (!whole || (alpha && ((key->value[0] < 0.0) || (key->value[0] > 1.0)))) ? REDDO2D_RANGE : REDDO2D_READ;
 }
 
-// A key of a timeline: the chain of the line, read against the names. The answer is REDDO2D_READ, or a refusal
-static unsigned int skeleton_chain_key(SkeletonRead *read, const char *line, unsigned int length)
+// A key of a timeline: the chain of the line, read against the names. The words after its brackets give its own
+// curve. The answer is REDDO2D_READ, or a refusal
+static unsigned int skeleton_chain_key(SkeletonRead *read, const StatementWord *words, unsigned int count,
+                                       const char *line, unsigned int whole)
 {
     const Reddo2dSkeleton *const skeleton = read->skeleton;
+    const char *const close = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = line, .cap = whole, .byte = ')');
+    // the bracket, where found, lies inside the line
+    const unsigned int length = (close != NULL) ? (unsigned int)(close - line) + 1u : whole;
+    unsigned int tail = count;
+    for (unsigned int at = count; at > 0u; at -= 1u)
+    {
+        tail = (words[at - 1u].text >= (line + length)) ? (at - 1u) : tail;
+    }
     Reddo2dChain chain;
     unsigned int answer = EMBED_CALL(reddo2d_chain.read, Reddo2dChainCfg, .text = line, .length = length,
                                      .names = skeleton->names, .names_count = skeleton->count.names,
@@ -403,6 +414,8 @@ static unsigned int skeleton_chain_key(SkeletonRead *read, const char *line, uns
     key->target = chain.name;
     key->timeline = chain.verb;
     answer = skeleton_values_read(read, &chain, key);
+    answer = ((answer == REDDO2D_READ) && (tail < count)) ? skeleton_curve_read(read, key, words + tail, count - tail)
+                                                          : answer;
     // the key lies in the table of keys, which is below REDDO2D_KEYFRAMES
     read->deform = (chain.verb == REDDO2D_TIMELINE_DEFORM) ? (unsigned int)(key - skeleton->keys) : REDDO2D_NONE;
     return answer;
@@ -453,7 +466,7 @@ unsigned int skeleton_animation_read(SkeletonRead *read, const StatementWord *wo
         return REDDO2D_NO_HEAD;
     }
     return statement_word_is(words[0], "event") ? skeleton_event_key(read, words, count)
-                                                : skeleton_chain_key(read, line, length);
+                                                : skeleton_chain_key(read, words, count, line, length);
 }
 
 int skeleton_timelines_sorted(void)

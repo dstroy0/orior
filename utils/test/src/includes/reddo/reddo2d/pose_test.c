@@ -3,7 +3,9 @@
 // pose_test.c: the check of the pose of a skeleton. The setup puts each bone in the world through its parent. The keys
 // of an animation put a turn, a color, an attachment and a draw order at a time. An ik of one bone points it at its
 // target, and an ik of two bones puts the end of the child on its target. A transform constraint gives a bone the
-// turn of its target, and the child of that bone takes its matrix again. A curve gives its value at a percent
+// turn of its target, and the child of that bone takes its matrix again. A curve gives its value at a percent.
+//
+// A key with a curve of its own takes each value through its own bezier
 #include "../../../../../../includes/arith/arith.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/pose.h"
@@ -59,6 +61,51 @@ static const char s_copy[] = "skeleton copy\n"
                              "bone root.follow x 5\n"
                              "bone root.follow.tip x 2\n"
                              "transform root.turn bones root.follow target root.lead mixX 0\n";
+
+// The skeleton of the curves of its own. The curve of x is straight, the curve of y eases in, and the turn goes in
+// steps
+static const char s_eased[] = "skeleton eased\n"
+                              "bone root\n"
+                              "slot root.skin attachment open\n"
+                              "skin default\n"
+                              "attachment root.skin.open point\n"
+                              "end\n"
+                              "animation move\n"
+                              "time 0\n"
+                              "root.translate(px 0 0) curve bezier 0.3333 3.3333 0.6667 6.6667 0.42 0 1 10\n"
+                              "root.rotate(deg 0) curve stepped\n"
+                              "time 1\n"
+                              "root.translate(px 10 10)\n"
+                              "root.rotate(deg 90)\n"
+                              "end\n";
+
+// a key whose bezier has too few handles
+static const char s_short[] = "skeleton short\n"
+                              "bone root\n"
+                              "animation move\n"
+                              "time 0\n"
+                              "root.rotate(deg 0) curve bezier 0.25 0 0.75\n"
+                              "end\n";
+
+// a key of an attachment, which has no curve
+static const char s_flat[] = "skeleton flat\n"
+                             "bone root\n"
+                             "slot root.skin\n"
+                             "skin default\n"
+                             "attachment root.skin.open point\n"
+                             "end\n"
+                             "animation move\n"
+                             "time 0\n"
+                             "root.skin.attachment(open) curve stepped\n"
+                             "end\n";
+
+// a key with a word after its brackets that is no curve
+static const char s_twist[] = "skeleton twist\n"
+                              "bone root\n"
+                              "animation move\n"
+                              "time 0\n"
+                              "root.rotate(deg 0) twist stepped\n"
+                              "end\n";
 
 // the length of a terminated text of the check, a few hundred bytes at most
 static unsigned int length_of(const char *text)
@@ -184,6 +231,34 @@ static void curve_checked(void)
               "a stepped curve holds its key");
 }
 
+// The curves of its own of a key. Each value takes its own bezier, through handles in seconds and in its unit. A curve
+// with the wrong count of handles, a curve on a key with no curve, and a word that is no curve each refuse
+static void own_curve_checked(void)
+{
+    cli_check(posed(s_eased) == REDDO2D_READ, "a key with a curve of its own reads");
+    const Reddo2dKey *moved = &s_skeleton.keys[0];
+    for (unsigned int at = s_skeleton.count.keys; at > 0u; at -= 1u)
+    {
+        const Reddo2dKey *const key = &s_skeleton.keys[at - 1u];
+        moved = ((key->timeline == REDDO2D_TIMELINE_TRANSLATE) && (key->time == 0.0)) ? key : moved;
+    }
+    cli_check((moved->owned == 1u) && (moved->own == REDDO2D_CURVE_BEZIER) && near(moved->handles[1][2], 1.0f) &&
+                  near(moved->handles[1][3], 10.0f),
+              "a bezier of its own keeps four handles for each value");
+    cli_check(
+        EMBED_CALL(reddo2d_skeleton.curves, Reddo2dSkeletonCfg, .skeleton_read = &s_skeleton, .key_read = moved) == 2u,
+        "a place has a curve for each of its two values");
+    EMBED_CALL(reddo2d_pose.animated, Reddo2dPoseCfg, .pose = &s_pose, .animation = 0u, .time = 0.5);
+    const Reddo2dPoseBone *const root = bone_of("root");
+    const float x = root->local.x;
+    cli_check((x > 4.99f) && (x < 5.01f), "a straight curve of its own goes half way at half the time");
+    cli_check(root->local.y < 4.0f, "an ease in of its own gives less than half way at half the time");
+    cli_check(near(root->local.rotation, 0.0f), "a stepped curve of its own holds its key");
+    cli_check(posed(s_short) == REDDO2D_WORD_COUNT, "a bezier with too few handles refuses");
+    cli_check(posed(s_flat) == REDDO2D_WORD_COUNT, "a curve on a key of an attachment refuses");
+    cli_check(posed(s_twist) == REDDO2D_UNKNOWN, "a word after the brackets that is no curve refuses");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -194,5 +269,6 @@ int program_main(int word_count, char **words)
     ik_checked();
     transform_checked();
     curve_checked();
+    own_curve_checked();
     return cli_on_check();
 }

@@ -5,18 +5,37 @@
 // once, and writes a `time` before each time with keys. The lines of each key go back as the text had them.
 //
 // A time keeps REDDO2D_DOPESHEET_TICKS places after the point, and two keys at the same kept time share one `time`.
-// That `time` takes the curve of the first of them in the order of the text
-#include "dopesheet.h"
+// That `time` takes the curve of the first of them in the order of the text. A key with a curve of its own takes its
+// curve again after the write. The curve goes against its new time and the next key of its timeline
+// (dopesheet_curve.c)
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "dopesheet_internal.h"
 
-#include "statement.h"
-
-// A key in the order of a write: its kept time, its place in the keys, and 1 for the moved copy of a selected key
+// A key in the order of a write: its kept time, its place in the keys, and 1 for the moved copy of a selected key.
+// Last comes the place in the order of the next key of its timeline, REDDO2D_NONE where none is
 typedef struct
 {
     long long tick;
     unsigned int at;
     unsigned int copy;
+    unsigned int next;
 } DopesheetPlace;
+
+// A key of a write by its timeline: the group of its timeline, and its place in the order of the write
+typedef struct
+{
+    unsigned int group;
+    unsigned int order;
+} DopesheetLink;
+
+// the order of two keys of a write by timeline: by the group of their timeline, then by their place in the write
+static int dopesheet_link_order(const void *left, const void *right)
+{
+    const DopesheetLink *const one = (const DopesheetLink *)left;
+    const DopesheetLink *const other = (const DopesheetLink *)right;
+    const int groups = (one->group < other->group) ? -1 : ((one->group > other->group) ? 1 : 0);
+    return (groups != 0) ? groups : ((one->order < other->order) ? -1 : ((one->order > other->order) ? 1 : 0));
+}
 
 // the time `time` kept at REDDO2D_DOPESHEET_TICKS places after the point, and 0 for a time before 0
 static long long dopesheet_tick(double time)
@@ -45,11 +64,14 @@ static int dopesheet_time_line(StatementLine line)
            statement_word_is(words[0], "time");
 }
 
-// A key of a take: the line of its statement from 1, and its place in the keys of the skeleton
+// A key of a take: the line of its statement from 1, and its place in the keys of the skeleton. Then come the place of
+// the first key of its timeline, and the place of the next key of its timeline, REDDO2D_NONE where none is
 typedef struct
 {
     unsigned int line;
     unsigned int key;
+    unsigned int group;
+    unsigned int next;
 } DopesheetLine;
 
 // the order of two keys of a take: by the line of their statement, then by their place
@@ -59,6 +81,15 @@ static int dopesheet_line_order(const void *left, const void *right)
     const DopesheetLine *const other = (const DopesheetLine *)right;
     const int lines = (one->line < other->line) ? -1 : ((one->line > other->line) ? 1 : 0);
     return (lines != 0) ? lines : ((one->key < other->key) ? -1 : ((one->key > other->key) ? 1 : 0));
+}
+
+// Whether two keys lie on one timeline, as the pose finds one: one timeline of one target, and one mesh for a deform
+static int dopesheet_same_timeline(const Reddo2dKey *one, const Reddo2dKey *other)
+{
+    const int deform = one->timeline == REDDO2D_TIMELINE_DEFORM;
+    return (one->timeline == other->timeline) && (one->target == other->target) &&
+           (!deform ||
+            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = one->name, .other = other->name, .cap = REDDO2D_CHAIN_BYTES));
 }
 
 // The walk of the body of a take. It holds the keys of the skeleton, and the keys of the animation in the order of
@@ -86,19 +117,21 @@ static int dopesheet_entry_put(const Reddo2dDopesheetCfg *args, DopesheetWalk *w
     {
         return 0;
     }
-    const Reddo2dKey *const key = &walk->keys[walk->lines[walk->key].key];
+    const DopesheetLine *const held = &walk->lines[walk->key];
+    const Reddo2dKey *const key = &walk->keys[held->key];
     const unsigned int from = (walk->lead_from != REDDO2D_NONE) ? walk->lead_from : (line.at - body->from);
     Reddo2dDopesheetEntry *const entry = &args->entries_out[*args->entries_count_out];
-    *entry = (Reddo2dDopesheetEntry){key->time,
-                                     key->curve,
-                                     {key->bezier[0], key->bezier[1], key->bezier[2], key->bezier[3]},
-                                     from,
-                                     line.next - body->from - from,
-                                     walk->lead_lines + 1u,
-                                     walk->lead_lines,
-                                     number,
-                                     0u,
-                                     0u};
+    *entry = (Reddo2dDopesheetEntry){.time = key->time,
+                                     .curve = key->curve,
+                                     .bezier = {key->bezier[0], key->bezier[1], key->bezier[2], key->bezier[3]},
+                                     .from = from,
+                                     .bytes = line.next - body->from - from,
+                                     .lines = walk->lead_lines + 1u,
+                                     .lead = walk->lead_lines,
+                                     .statement = number,
+                                     .group = held->group};
+    dopesheet_curve_taken(args->skeleton_read, key, (held->next != REDDO2D_NONE) ? &walk->keys[held->next] : NULL,
+                          entry);
     walk->open = *args->entries_count_out;
     *args->entries_count_out += 1u;
     walk->lead_from = REDDO2D_NONE;
@@ -167,10 +200,15 @@ unsigned int reddo2d_dopesheet_taken(const Reddo2dDopesheetCfg *args)
     {
         return REDDO2D_NO_CELL;
     }
+    // the keys of one timeline lie together in the order of their time, as the read sorts them
+    unsigned int group = animation->first_key;
     for (unsigned int key = 0u; key < animation->keys; key += 1u)
     {
         const unsigned int place = animation->first_key + key;
-        lines[key] = (DopesheetLine){skeleton->keys[place].line, place};
+        const int joined = (key + 1u < animation->keys) &&
+                           dopesheet_same_timeline(&skeleton->keys[place], &skeleton->keys[place + 1u]);
+        lines[key] = (DopesheetLine){skeleton->keys[place].line, place, group, joined ? (place + 1u) : REDDO2D_NONE};
+        group = joined ? group : (place + 1u);
     }
     const unsigned int sorted =
         statement_sorted(lines, animation->keys, sizeof(DopesheetLine), dopesheet_line_order, args->owner);
@@ -193,8 +231,7 @@ unsigned int reddo2d_dopesheet_taken(const Reddo2dDopesheetCfg *args)
     return answer;
 }
 
-// the number `number` onto `out` at REDDO2D_DOPESHEET_TICKS places after the point, with no sign of a rounded 0
-static void dopesheet_number_put(VerbaLinea *out, double number)
+void dopesheet_number_put(VerbaLinea *out, double number)
 {
     const double away = (number < 0.0) ? -0.5 : 0.5;
     // a handle of a curve and a time are far inside a long long at their places
@@ -238,13 +275,70 @@ static unsigned int dopesheet_places_put(const Reddo2dDopesheetCfg *args, Dopesh
         const int kept = !selected || (args->write == REDDO2D_DOPESHEET_COPIED);
         const int copied = selected && (args->write != REDDO2D_DOPESHEET_DELETED) &&
                            ((args->write == REDDO2D_DOPESHEET_MOVED) || (moved != tick));
-        places[count] = (DopesheetPlace){tick, at, 0u};
+        places[count] = (DopesheetPlace){tick, at, 0u, REDDO2D_NONE};
         // a key is kept or not, and so it adds 1 or 0
         count += (unsigned int)kept;
-        places[count] = (DopesheetPlace){moved, at, 1u};
+        places[count] = (DopesheetPlace){moved, at, 1u, REDDO2D_NONE};
         count += (unsigned int)copied;
     }
     return count;
+}
+
+// The next key of each timeline in the `count` places of a write, sorted, into their `next`. One sort by timeline puts
+// the keys of each timeline together in their order. 1, or 0 where the sort has no cell
+static int dopesheet_nexts_found(const Reddo2dDopesheetCfg *args, DopesheetPlace *places, unsigned int count)
+{
+    if (count == 0u)
+    {
+        return 1;
+    }
+    DopesheetLink *const links = (DopesheetLink *)g_platform_guard->temporary_buf_alloc(
+        (unsigned long long)count * sizeof(DopesheetLink), args->owner);
+    if (links == NULL)
+    {
+        return 0;
+    }
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        links[at] = (DopesheetLink){args->entries[places[at].at].group, at};
+    }
+    const unsigned int sorted =
+        statement_sorted(links, count, sizeof(DopesheetLink), dopesheet_link_order, args->owner);
+    for (unsigned int at = 0u; (sorted != REDDO2D_NONE) && (at + 1u < count); at += 1u)
+    {
+        places[links[at].order].next = (links[at + 1u].group == links[at].group) ? links[at + 1u].order : REDDO2D_NONE;
+    }
+    g_platform_guard->buf_release(links, args->owner);
+    return sorted != REDDO2D_NONE;
+}
+
+// The lines of the key at the place `at` of the write onto `out`. A key with no curve of its own goes as the text had
+// it. A key with one puts its statement with its curve again, and the other lines as the text had them
+static void dopesheet_key_put(const Reddo2dDopesheetCfg *args, const DopesheetPlace *places, unsigned int at)
+{
+    const DopesheetPlace *const place = &places[at];
+    const Reddo2dDopesheetEntry *const entry = &args->entries[place->at];
+    VerbaLinea *const out = args->out;
+    if (entry->owned == 0u)
+    {
+        (void)mmgr_line_put_n(out, args->text + entry->from, entry->bytes);
+        return;
+    }
+    const unsigned int end = entry->from + entry->bytes;
+    unsigned int walk = entry->from;
+    for (unsigned int lead = 0u; lead < entry->lead; lead += 1u)
+    {
+        walk = statement_line(args->text, end, walk).next;
+    }
+    const StatementLine statement = statement_line(args->text, end, walk);
+    // the lines before the statement and its blanks lie inside the key, after its first byte
+    (void)mmgr_line_put_n(out, args->text + entry->from, (unsigned int)(statement.text - (args->text + entry->from)));
+    const DopesheetPlace *const next = (place->next != REDDO2D_NONE) ? &places[place->next] : NULL;
+    // a kept time is far inside the places of a double
+    dopesheet_curve_put(out, statement, entry, (double)place->tick / REDDO2D_DOPESHEET_TICKS,
+                        (next != NULL) ? &args->entries[next->at] : NULL,
+                        (next != NULL) ? ((double)next->tick / REDDO2D_DOPESHEET_TICKS) : 0.0);
+    (void)mmgr_line_put_n(out, args->text + statement.next, end - statement.next);
 }
 
 int reddo2d_dopesheet_written(const Reddo2dDopesheetCfg *args)
@@ -264,6 +358,7 @@ int reddo2d_dopesheet_written(const Reddo2dDopesheetCfg *args)
     const unsigned int count = (places != NULL) ? dopesheet_places_put(args, places) : 0u;
     const unsigned int sorted =
         statement_sorted(places, count, sizeof(DopesheetPlace), dopesheet_place_order, args->owner);
+    const int linked = (sorted != REDDO2D_NONE) && dopesheet_nexts_found(args, places, count);
     (void)mmgr_line_put_n(out, args->text, body->head);
     unsigned int line = body->head_lines;
     long long last = -1LL;
@@ -272,7 +367,7 @@ int reddo2d_dopesheet_written(const Reddo2dDopesheetCfg *args)
     {
         args->entries[at].line = REDDO2D_NONE;
     }
-    for (unsigned int at = 0u; (sorted != REDDO2D_NONE) && (at < count); at += 1u)
+    for (unsigned int at = 0u; linked && (at < count); at += 1u)
     {
         Reddo2dDopesheetEntry *const entry = &args->entries[places[at].at];
         if (places[at].tick != last)
@@ -281,7 +376,7 @@ int reddo2d_dopesheet_written(const Reddo2dDopesheetCfg *args)
             line += 1u;
             last = places[at].tick;
         }
-        (void)mmgr_line_put_n(out, args->text + entry->from, entry->bytes);
+        dopesheet_key_put(args, places, at);
         entry->line = ((places[at].copy != 0u) || (entry->line == REDDO2D_NONE)) ? (line + entry->lead) : entry->line;
         line += entry->lines;
     }
@@ -290,5 +385,5 @@ int reddo2d_dopesheet_written(const Reddo2dDopesheetCfg *args)
         g_platform_guard->buf_release(places, args->owner);
     }
     *args->lines_out = line;
-    return (sorted != REDDO2D_NONE) && mmgr_line_ok(out);
+    return linked && mmgr_line_ok(out);
 }

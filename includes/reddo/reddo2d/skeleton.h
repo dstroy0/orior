@@ -208,10 +208,12 @@ typedef struct Reddo2dSkeletonCfg Reddo2dSkeletonCfg;
 #define REDDO2D_DEFORM_FIRST 1u
 #define REDDO2D_DEFORM_COUNT 2u
 
-// the curves of a key
+// The curves of a key. A key has a curve for each of its values that changes from key to key, as in Spine. These are
+// REDDO2D_CURVES at most: the seven channels of a color and a dark color
 #define REDDO2D_CURVE_LINEAR 0u
 #define REDDO2D_CURVE_STEPPED 1u
 #define REDDO2D_CURVE_BEZIER 2u
+#define REDDO2D_CURVES 7u
 
 // the directions of a tag
 #define REDDO2D_TAG_FORWARD 0u
@@ -351,7 +353,11 @@ typedef struct
 
 // A key. It holds the place of its bone, `slot`, constraint or event in the table of names, and its timeline. Then come
 // its time, its curve, the four numbers of a bezier, its values, and its line. `name` is the attachment of an
-// attachment key.
+// attachment key. The curve and the bezier are those of its `time`.
+//
+// `owned` is 1 where the statement of the key gives a curve of its own, and `own` is that curve. A bezier of its own
+// has four handles for each curve of the key: cx1, cy1, cx2 and cy2. Each cx is a time in seconds, and each cy a
+// value in the unit of its curve, as the JSON of Spine 4 gives them.
 //
 // For an event key, `given` has a bit for each value that the key gives. Its `text` holds the place and the length
 // of its string, 0 for none. `name` is the mesh of a deform key, and its values are REDDO2D_DEFORM_*
@@ -367,6 +373,9 @@ typedef struct
     unsigned int given;
     unsigned int text[2];
     unsigned int line;
+    unsigned int owned;
+    unsigned int own;
+    float handles[REDDO2D_CURVES][4];
 } Reddo2dKey;
 
 // a tag of frames: its name, its first and last frame, and its direction
@@ -448,6 +457,10 @@ unsigned int reddo2d_skeleton_found(const Reddo2dSkeletonCfg *args);
 unsigned int reddo2d_skeleton_attachment(const Reddo2dSkeletonCfg *args);
 // The verb of the timeline `timeline`, as a key of the timeline names it. It is "event" for the timeline of events
 const char *reddo2d_skeleton_timeline(const Reddo2dSkeletonCfg *args);
+// The count of the curves of the key `key_read` of `skeleton_read`, REDDO2D_CURVES at most. The value of each curve at
+// the key goes into `values_out` where it is not NULL, which holds REDDO2D_CURVES. A channel of a color goes from 0
+// to 1. A deform key gives 0, or 1 where `end` is 1 and the key ends the step before it
+unsigned int reddo2d_skeleton_curves(const Reddo2dSkeletonCfg *args);
 
 struct Reddo2dSkeletonCfg
 {
@@ -464,6 +477,9 @@ struct Reddo2dSkeletonCfg
     unsigned int skin;
     unsigned int slot;
     unsigned int timeline;
+    const Reddo2dKey *key_read;
+    float *values_out;
+    int end;
 };
 
 typedef struct
@@ -475,8 +491,9 @@ typedef struct
     unsigned int (*found)(const Reddo2dSkeletonCfg *args);
     unsigned int (*attachment)(const Reddo2dSkeletonCfg *args);
     const char *(*timeline)(const Reddo2dSkeletonCfg *args);
+    unsigned int (*curves)(const Reddo2dSkeletonCfg *args);
 } Reddo2dSkeletonNs;
-EMBED_TABLE_LAYOUT(Reddo2dSkeletonNs, counted, bytes, laid, read, found, attachment, timeline);
+EMBED_TABLE_LAYOUT(Reddo2dSkeletonNs, counted, bytes, laid, read, found, attachment, timeline, curves);
 EMBED_TABLE_STORAGE Reddo2dSkeletonNs reddo2d_skeleton EMBED_UNUSED = {
     .counted = reddo2d_skeleton_counted,
     .bytes = reddo2d_skeleton_bytes,
@@ -485,6 +502,7 @@ EMBED_TABLE_STORAGE Reddo2dSkeletonNs reddo2d_skeleton EMBED_UNUSED = {
     .found = reddo2d_skeleton_found,
     .attachment = reddo2d_skeleton_attachment,
     .timeline = reddo2d_skeleton_timeline,
+    .curves = reddo2d_skeleton_curves,
 };
 
 #endif

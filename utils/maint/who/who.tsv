@@ -3736,3 +3736,6 @@ number	source
 0x0e9a	utils/test/includes/period/period_test_main.cu
 0x0e9b	utils/test/includes/period/period_test_reference.cu
 0x0e9c	utils/test/includes/unit/period/period_device_wrap.cu
+0x0e9d	includes/reddo/reddo2d/dopesheet_curve.c
+0x0e9e	includes/reddo/reddo2d/dopesheet_internal.h
+0x0e9f	includes/reddo/reddo2d/skeleton_curve.c

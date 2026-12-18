@@ -17,6 +17,8 @@
 #define SKELETON_KEYS_BODY (1u << 16u)
 // the bytes of a `time` of a write at most: its word, its time, and a curve with four handles
 #define SKELETON_KEYS_TIME 160u
+// the bytes of a curve of its own of a write at most: its words, and four handles of 24 bytes for each curve
+#define SKELETON_KEYS_CURVE (16u + (REDDO2D_CURVES * 4u * 24u))
 
 // The take of a key edit: the keys of the body of the active animation and their count, and the body. Then the bytes
 // of the body and the bytes of each new key after them, and their length. Then the fps of the skeleton, the least time
@@ -285,7 +287,15 @@ static int keys_written(unsigned int write, double shift, unsigned int drag)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
     SkeletonKeysTake *const take = &s_keys_take;
-    const size_t room = (2u * (size_t)take->length) + (((2u * (size_t)take->count) + 1u) * SKELETON_KEYS_TIME);
+    size_t owned = 0u;
+    for (unsigned int at = 0u; at < take->count; at += 1u)
+    {
+        // a key with a curve of its own adds 1, and each other key 0
+        owned += (size_t)(take->entries[at].owned != 0u);
+    }
+    // a key and its moved copy each put their curve of their own again
+    const size_t room = (2u * (size_t)take->length) + (((2u * (size_t)take->count) + 1u) * SKELETON_KEYS_TIME) +
+                        (2u * owned * SKELETON_KEYS_CURVE);
     char *const put = g_platform_guard->temporary_buf_alloc(room, g_cli_skeleton_owner);
     if (put == NULL)
     {
