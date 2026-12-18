@@ -464,9 +464,11 @@ static int arto_shard_list(const char *shard)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     unsigned long long count = 0ULL;
     int ok = krep_shard_indexed(shard, NULL, NULL, 0ULL, &count, &error) != 0;
-    KrepShardPart *const parts = ok ? (KrepShardPart *)platform_cell_cleared((size_t)count + 1u, sizeof(KrepShardPart),
-                                                                             platform_place_g_program_owner, 0)
-                                    : NULL;
+    // the parts and each crystal's bytes end with this call: cells of the temporary tier
+    KrepShardPart *const parts =
+        ok ? (KrepShardPart *)platform_cell_cleared((size_t)count + 1u, sizeof(KrepShardPart),
+                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+           : NULL;
     unsigned long long indexed = 0ULL;
     unsigned long long base[KREP_CRYSTAL_HEAD_WORDS];
     ok = ok && (parts != NULL) && (krep_shard_indexed(shard, NULL, parts, count, &indexed, &error) != 0) &&
@@ -486,8 +488,8 @@ static int arto_shard_list(const char *shard)
             EngineSeal seal;
             EMBED_CALL(memor.set, MemoriaCfg, .dst = &seal, .bytes = sizeof(seal), .val = 0);
             // one crystal's bytes at a time, from the disk; the parse copies what it keeps
-            unsigned char *const bytes =
-                (unsigned char *)platform_cell_taken((size_t)parts[part].count + 1u, platform_place_g_program_owner, 0);
+            unsigned char *const bytes = (unsigned char *)platform_cell_taken(
+                (size_t)parts[part].count + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
             KrepFileRead crystal = {bytes, parts[part].count, 0ULL, 0};
             ok = (bytes != NULL) && (krep_shard_part_read(shard, &parts[part], bytes, &error) != 0) &&
                  (krep_crystal_parse(&crystal, &head, &seal, base, &error) != 0);
@@ -657,8 +659,10 @@ static int arto_mount_listed(void *context, const char *name, unsigned long long
         return 1;
     }
     const unsigned long long blocks = (bytes + ARTO_MOUNT_BLOCK - 1ULL) / ARTO_MOUNT_BLOCK;
+    // the mount serves the file's blocks until it ends, and no call holds that life: the persistent tier
     embed_atomic_u32 *const filled = (embed_atomic_u32 *)platform_cell_cleared(
-        (size_t)((blocks != 0ULL) ? blocks : 1ULL), sizeof(embed_atomic_u32), platform_place_g_program_owner, 0);
+        (size_t)((blocks != 0ULL) ? blocks : 1ULL), sizeof(embed_atomic_u32), platform_place_g_program_owner,
+        PLATFORM_TIER_PERSISTENT);
     if ((filled == NULL) || ((ctx->names_used + length) > ctx->names_capacity))
     {
         platform_cell_released(filled, platform_place_g_program_owner);
@@ -890,12 +894,15 @@ static int arto_mount_tree(ArtoMountCtx *ctx)
         if (pass == 0)
         {
             counted = ctx->file_count;
+            // the mount serves the tree until it ends, and no call holds that life: the persistent tier
             ctx->files = (PlatformMountFile *)platform_cell_cleared((size_t)counted + 1u, sizeof(PlatformMountFile),
-                                                                    platform_place_g_program_owner, 0);
+                                                                    platform_place_g_program_owner,
+                                                                    PLATFORM_TIER_PERSISTENT);
             ctx->held = (ArtoMountFile *)platform_cell_cleared((size_t)counted + 1u, sizeof(ArtoMountFile),
-                                                               platform_place_g_program_owner, 0);
-            ctx->names =
-                (char *)platform_cell_taken((size_t)ctx->names_capacity + 1u, platform_place_g_program_owner, 0);
+                                                               platform_place_g_program_owner,
+                                                               PLATFORM_TIER_PERSISTENT);
+            ctx->names = (char *)platform_cell_taken((size_t)ctx->names_capacity + 1u, platform_place_g_program_owner,
+                                                     PLATFORM_TIER_PERSISTENT);
             if ((ctx->files == NULL) || (ctx->held == NULL) || (ctx->names == NULL))
             {
                 arto_text(1, "arto: the mount's tree takes more memory than -M gives\n");
@@ -942,10 +949,11 @@ static int arto_mount(const ArtoArgs *args)
     ctx->cache = cache;
     ctx->lanes_most = args->memory / ENTRY_TILE_LANE_BYTES;
     ctx->crystal_count = (unsigned long long)(args->argc - args->first_path);
+    // the mount serves the crystals until it ends, and no call holds that life: the persistent tier
     ctx->crystals = (ArtoMountCrystal *)platform_cell_cleared((size_t)ctx->crystal_count, sizeof(ArtoMountCrystal),
-                                                              platform_place_g_program_owner, 0);
+                                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     ctx->asked = (unsigned long long *)platform_cell_cleared((size_t)ctx->crystal_count, sizeof(unsigned long long),
-                                                             platform_place_g_program_owner, 0);
+                                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     int ok = (ctx->crystals != NULL) && (ctx->asked != NULL);
     for (unsigned long long crystal = 0ULL; ok && (crystal < ctx->crystal_count); crystal += 1ULL)
     {

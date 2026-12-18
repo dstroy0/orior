@@ -1466,6 +1466,38 @@
         "src/cu/engine"
       ]
     },
+    "arto": {
+      "desc": "Builds arto into build/arto/arto with cc alone.",
+      "script": "ui/arto/build_arto.sh",
+      "src": [
+        "+<../ui/arto/*>",
+        "+<../includes/entry/*>",
+        "+<../includes/formats/*>",
+        "+<../includes/codecs/*>",
+        "+<../includes/file_defs/krep/*>"
+      ],
+      "tests": []
+    },
+    "tiff_shard": {
+      "desc": "Builds tiff_shard_check and holds a TIFF's grid of tiles to the file written back byte for byte (tiff_shard_check.c).",
+      "script": "utils/test/includes/formats/tiff/tiff_shard_check.sh",
+      "src": [
+        "+<../includes/formats/tiff/*>"
+      ],
+      "tests": [
+        "includes/formats/tiff"
+      ]
+    },
+    "tiff_subfile": {
+      "desc": "Builds tiff_subfile_check and holds the TIFF reader to its subfile rules (tiff_subfile_check.c).",
+      "script": "utils/test/includes/formats/tiff/tiff_subfile_check.sh",
+      "src": [
+        "+<../includes/formats/tiff/*>"
+      ],
+      "tests": [
+        "includes/formats/tiff"
+      ]
+    },
     "obsignatio_job": {
       "desc": "The seals of the lanes and of a stream of bits as jobs of the device, their bytes crossed in through tessera and their signa crossed out. The lanes job agrees with obsignatio_lanes node for node, with rows below one chunk and across three chunks. The bits job agrees with obsignatio_bits signum for signum, and an offset past the stream errors both ways.",
       "script": "utils/test/src/cu/engine/runtime/obsignatio/obsignatio_job_test.sh",

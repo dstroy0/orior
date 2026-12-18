@@ -3,6 +3,7 @@
 // fits.c: the units of a FITS file walked header by header, and the lattice of one read as little-endian elements.
 // The lattice is an image, a row per group of random groups, or a table's rows of bytes. A unit with no data gives
 // its header
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "fits_internal.h"
 
 unsigned int fits_multiply(unsigned long long left, unsigned long long right, unsigned long long *product)

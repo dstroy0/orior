@@ -5,6 +5,7 @@
 #include "../../codecs/zip/zip.h"
 #include "../../codecs/zstd/zstd.h"
 #include "../../platform/platform.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "zarr_internal.h"
 
