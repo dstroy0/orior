@@ -13,9 +13,9 @@
 // goes into the tables of the editor at the frames of the skeleton, and the cells go back
 #include "skeleton_editor_internal.h"
 
-#include "../../../../includes/reddo/reddo2d/graph.h"
 #include "../../../../includes/editor/document.h"
 #include "../../../../includes/editor/view.h"
+#include "../../../../includes/reddo/reddo2d/graph.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -216,7 +216,8 @@ static void graph_curve_put(const GraphCurve *curve, unsigned int value, unsigne
                                   key->line,
                                   0u,
                                   key->handled,
-                                  {key->handles[0] * fps, key->handles[1], key->handles[2] * fps, key->handles[3]}};
+                                  {key->handles[0] * fps, key->handles[1], key->handles[2] * fps, key->handles[3]},
+                                  key->curve};
     }
     editor->graph_point_count += points;
     editor->graph_key_count += sheet->keys;

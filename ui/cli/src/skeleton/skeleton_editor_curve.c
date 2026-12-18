@@ -12,6 +12,8 @@
 // A drag of a handle of a bezier holds its one curve. The handle follows the pointer inside its step, and the key takes
 // a bezier of its own (dopesheet_curve.c). A key outside the selection becomes the selection at the press.
 //
+// A curve button gives each selected key its curve, as one step of undo.
+//
 // The cursor of the text names the record of the Graph. Thus each write puts the cursor back on the key that it was on,
 // or at its place against the body
 #include "skeleton_editor_internal.h"
@@ -134,8 +136,7 @@ static void curve_drag_begun(const SkeletonKeysTake *take, const CliSkeletonEdit
     drag->rise = 0.0f;
     drag->written = 0;
     Position cursor = {0ULL, 0ULL};
-    drag->placed =
-        EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = g_skeleton_editor.key, .cursor = &cursor);
+    drag->placed = EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = g_skeleton_editor.key, .cursor = &cursor);
     const unsigned long long end = (unsigned long long)take->body.line - 1ULL + take->lines;
     // a line of a text that reads as a skeleton is far inside an unsigned int
     drag->cursor_entry = curve_entry_found(take, (unsigned int)(cursor.line + 1ULL));
@@ -344,6 +345,25 @@ int cli_skeleton_graph_moved(const CliSkeletonEditorCfg *args)
     drag->rise = written ? rise : drag->rise;
     drag->written = drag->written || written;
     return written;
+}
+
+int cli_skeleton_graph_curved(const CliSkeletonEditorCfg *args)
+{
+    s_curve_drag.held = 0;
+    if (!skeleton_editor_keys_taken())
+    {
+        return 0;
+    }
+    SkeletonKeysTake *const take = skeleton_editor_keys_take();
+    unsigned int curved = 0u;
+    for (unsigned int at = 0u; at < take->count; at += 1u)
+    {
+        // a selected key with a curve adds 1, and each other key 0
+        curved += (take->entries[at].selected != 0u) &&
+                  (unsigned int)EMBED_CALL(reddo2d_dopesheet.curved, Reddo2dDopesheetCfg, .entries = take->entries,
+                                           .entries_count = take->count, .entry = at, .curve = args->curve);
+    }
+    return (curved != 0u) && skeleton_editor_keys_written(REDDO2D_DOPESHEET_MOVED, 0.0, VIEW_DRAG_NONE);
 }
 
 int skeleton_editor_curve_held(void)

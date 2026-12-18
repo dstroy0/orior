@@ -503,6 +503,51 @@ static void handle_checked(void)
     cli_check(refused, "a turn has one curve, and a handle of a second curve refuses");
 }
 
+// The body that the curve buttons must give. The turn at 0 takes linear in place of the bezier of its time. The
+// place at 0 takes a bezier with the handles of a line. The turn at 1 takes stepped. The place at 1 takes the linear
+// curve of its time, and so keeps no curve of its own
+static const char s_buttoned[] = "time 0 curve bezier 0.25 0 0.75 1\n"
+                                 "hero.rotate(deg 0) curve linear\n"
+                                 "hero.translate(px 0 0) curve bezier 0.3333 3.3333 0.6667 6.6667 0.3333 6.6667 0.6667 "
+                                 "13.3333\n"
+                                 "time 1\n"
+                                 "hero.rotate(deg 90) curve stepped\n"
+                                 "hero.translate(px 10 20)\n";
+
+// The curve buttons on each key of a take, and a curve past bezier refuses
+static void curve_checked(void)
+{
+    const unsigned int length = (unsigned int)(sizeof(s_handles) - 1u);
+    Reddo2dDopesheetEntry entries[8];
+    Reddo2dDopesheetBody body;
+    unsigned int count = 0u;
+    int curved =
+        text_read(s_handles, length) &&
+        (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u,
+                    .text = s_handles, .length = length, .body_out = &body, .entries_out = entries, .entries_room = 8u,
+                    .entries_count_out = &count, .owner = g_view_owner) == REDDO2D_READ) &&
+        (count == 4u);
+    static const unsigned int s_curves[4] = {REDDO2D_CURVE_LINEAR, REDDO2D_CURVE_BEZIER, REDDO2D_CURVE_STEPPED,
+                                             REDDO2D_CURVE_LINEAR};
+    for (unsigned int at = 0u; at < 4u; at += 1u)
+    {
+        curved = curved && EMBED_CALL(reddo2d_dopesheet.curved, Reddo2dDopesheetCfg, .entries = entries,
+                                      .entries_count = count, .entry = at, .curve = s_curves[at]);
+    }
+    const int refused = !EMBED_CALL(reddo2d_dopesheet.curved, Reddo2dDopesheetCfg, .entries = entries,
+                                    .entries_count = count, .entry = 0u, .curve = REDDO2D_CURVE_BEZIER + 1u);
+    char put[1024];
+    unsigned int lines = 0u;
+    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    curved = curved &&
+             EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = s_handles + body.from,
+                        .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED, .shift = 0.0,
+                        .out = &out, .lines_out = &lines, .owner = g_view_owner);
+    cli_check(curved && body_is(put, out.at, s_buttoned),
+              "a curve button gives each key its curve, and a bezier takes the handles of a line");
+    cli_check(refused, "a curve past bezier refuses");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -514,5 +559,6 @@ int program_main(int word_count, char **words)
     own_curve_checked();
     value_checked();
     handle_checked();
+    curve_checked();
     return cli_on_check();
 }

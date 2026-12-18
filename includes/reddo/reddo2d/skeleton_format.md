@@ -405,6 +405,11 @@ A key on a bezier shows its two handles: the handle out of the key and the handl
 handle selects its key, and a drag moves the handle with the pointer, inside the step. The key takes a bezier of its
 own, and its other curves keep the shape that their `time` gave them. The `time` keeps its curve.
 
+The curve buttons Linear, Stepped and Bezier stand in a strip at the foot of the Graph. A press on one gives each
+selected key that curve of its own, as one step of undo. Bezier gives the handles of a line, a third and two thirds
+into the step, and Bezier on a bezier resets them so. A key with no curve of its own takes none for the curve of its
+`time`. The button of the curve that each selected key has stands lit.
+
 In animate mode a key button follows each tool of the main toolbar, and Auto Key follows the axes. A key button is
 green where the lit bone has no key of its tool at the frame on show. It shows red where the bone has a key there,
 and yellow where the bone has a change of the tool that no key holds.

@@ -9,9 +9,9 @@
 #include "skeletonview_internal.h"
 
 #include "../../../includes/arith/arith.h"
+#include "../../../includes/editor/view.h"
 #include "../../../includes/window/icons.h"
 #include "../../../includes/window/input_event.h"
-#include "../../../includes/editor/view.h"
 
 // the steps between two numbers of the ruler, in frames, from the least
 #define SHEET_STEPS 9u
@@ -32,11 +32,15 @@ void skeletonview_sheet_laid(const SkeletonviewCtx *args)
     const int names = (sheet.width > (2 * wide)) ? wide : (sheet.width / 2);
     const int head = (sheet.height < bar) ? sheet.height : bar;
     const int ruler = (sheet.height - head < laid->row) ? (sheet.height - head) : laid->row;
-    const int rows = sheet.height - head - ruler;
+    // the Graph keeps a strip at its foot for its buttons
+    const int room = sheet.height - head - ruler;
+    const int foot = (args->shown->tab == CLI_SKELETON_EDITOR_GRAPH) ? ((room < bar) ? room : bar) : 0;
+    const int rows = room - foot;
     laid->head = (Rect){sheet.x, sheet.y, sheet.width, head};
     laid->ruler = (Rect){sheet.x + names, sheet.y + head, sheet.width - names, ruler};
     laid->names = (Rect){sheet.x, laid->ruler.y + ruler, names, rows};
     laid->keys = (Rect){laid->ruler.x, laid->names.y, laid->ruler.width, rows};
+    laid->foot = (Rect){sheet.x, laid->names.y + rows, sheet.width, foot};
     // the ruler shows each frame and the end of the last, a few thousand at most, far inside a float
     laid->step = (float)laid->ruler.width / (float)(args->shown->frames + 1u);
 }
@@ -158,8 +162,7 @@ EMBED_INLINE void sheet_cursor_put(const SkeletonviewCtx *args)
     const ViewInput placed = {.type = VIEW_POSITION, .row = args->line - 1ULL, .column = 0ULL};
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = args->key, .input = &placed,
-                     .err_msg = &err_msg);
+    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = args->key, .input = &placed, .err_msg = &err_msg);
 }
 
 // A press on the name of a row of a timeline picks its tool. A press on the name of another row puts the cursor of the
@@ -298,8 +301,8 @@ EMBED_INLINE void sheet_ruler_draw(const SkeletonviewCtx *args)
         VerbaLinea line = {number, sizeof(number), 0u, NULL, NULL, 0u};
         mmgr_line_decimal(&line, frame, 1u);
         EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work,
-                   .rect = (Rect){laid->ruler.x, laid->ruler.y, laid->ruler.width, laid->ruler.height / 2},
-                   .x = x + 2, .text = number, .length = line.at, .color = palette->text_2);
+                   .rect = (Rect){laid->ruler.x, laid->ruler.y, laid->ruler.width, laid->ruler.height / 2}, .x = x + 2,
+                   .text = number, .length = line.at, .color = palette->text_2);
     }
 }
 
@@ -374,10 +377,9 @@ EMBED_INLINE void sheet_name_draw(const SkeletonviewCtx *args)
                                   : NULL;
         if (mask_bits != NULL)
         {
-            EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = work->raster,
-                       .mask_bits = mask_bits, .x = args->rect.x + (pad / 2),
-                       .y = args->rect.y + ((args->rect.height - indent) / 2), .color = palette->text_2,
-                       .clip = args->laid->names);
+            EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = work->raster, .mask_bits = mask_bits,
+                       .x = args->rect.x + (pad / 2), .y = args->rect.y + ((args->rect.height - indent) / 2),
+                       .color = palette->text_2, .clip = args->laid->names);
         }
     }
     const int depth = (row->kind == REDDO2D_DOPESHEET_OVERVIEW) ? 0 : (timeline ? 2 : 1);
@@ -408,8 +410,8 @@ EMBED_INLINE void sheet_keys_draw(const SkeletonviewCtx *args)
         const int x = EMBED_CALL(sheet_frame_x, SkeletonviewCtx, .laid = args->laid, .at = key->frame);
         const Rect square = {x - (side / 2), args->rect.y + ((args->rect.height - side) / 2), side, side};
         EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = work->raster,
-                   .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = square,
-                                      .other = args->laid->keys),
+                   .rect =
+                       EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = square, .other = args->laid->keys),
                    .color = (key->selected != 0u) ? palette->signal : palette->link);
     }
 }
@@ -431,15 +433,14 @@ EMBED_INLINE void sheet_box_draw(const SkeletonviewCtx *args)
     const int width = ((one_x < other_x) ? (other_x - one_x) : (one_x - other_x)) + 1;
     const int height = ((one_y < other_y) ? (other_y - one_y) : (one_y - other_y)) + 1;
     const Rect sides[4] = {{left, top, width, 1},
-                              {left, top + height - 1, width, 1},
-                              {left, top, 1, height},
-                              {left + width - 1, top, 1, height}};
+                           {left, top + height - 1, width, 1},
+                           {left, top, 1, height},
+                           {left + width - 1, top, 1, height}};
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
-        EMBED_CALL(
-            raster_rect_color.fill, RasterRectColorCfg, .raster = work->raster,
-            .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = sides[at], .other = laid->keys),
-            .color = work->palette->link);
+        EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = work->raster,
+                   .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = sides[at], .other = laid->keys),
+                   .color = work->palette->link);
     }
 }
 
@@ -468,8 +469,7 @@ void skeletonview_sheet_rows_draw(const SkeletonviewCtx *args)
             EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = name, .color = palette->hover);
         }
         EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
-                   .rect = (Rect){laid->keys.x, rect.y + rect.height - 1, laid->keys.width, 1},
-                   .color = palette->line);
+                   .rect = (Rect){laid->keys.x, rect.y + rect.height - 1, laid->keys.width, 1}, .color = palette->line);
         EMBED_CALL(sheet_name_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid, .at = at,
                    .rect = name);
         EMBED_CALL(sheet_keys_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid, .at = at,
@@ -479,8 +479,7 @@ void skeletonview_sheet_rows_draw(const SkeletonviewCtx *args)
     // the frame on show is a line of the signal color down the ruler and the keys
     const int x = EMBED_CALL(sheet_frame_x, SkeletonviewCtx, .laid = laid, .at = shown->at);
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
-               .rect = (Rect){x, laid->ruler.y, 1, laid->ruler.height + laid->keys.height},
-               .color = palette->signal);
+               .rect = (Rect){x, laid->ruler.y, 1, laid->ruler.height + laid->keys.height}, .color = palette->signal);
     if (shown->boxing)
     {
         EMBED_CALL(sheet_box_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid);

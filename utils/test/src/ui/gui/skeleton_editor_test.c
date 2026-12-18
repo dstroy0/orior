@@ -24,10 +24,10 @@
 //
 // The tab Graph shows the curves of the bone of the cursor in a plot, and keeps the selection of the Dopesheet. A text
 // that the read refuses shows its refusal
-#include "../../../../../includes/window/block.h"
-#include "../../../../../includes/window/input_event.h"
 #include "../../../../../includes/command_line/command_line.h"
 #include "../../../../../includes/editor/view.h"
+#include "../../../../../includes/window/block.h"
+#include "../../../../../includes/window/input_event.h"
 #include "../../../../../ui/cli/src/skeleton/skeleton_editor.h"
 #include "../../../../../ui/gui/src/skeletonview.h"
 #include "../cli/cli_check.h"
@@ -134,12 +134,10 @@ static int editor_stepped(const char *key, const char *relative)
 }
 
 // the raster cleared and the view drawn over it
-static void drawn(Raster *raster, const Work *work, const WindowFrame *frame, Glyphs *glyphs,
-                  const Palette *palette)
+static void drawn(Raster *raster, const Work *work, const WindowFrame *frame, Glyphs *glyphs, const Palette *palette)
 {
-    memor.set(&(MemoriaCfg){.dst = raster->pixels,
-                            .val = 0,
-                            .bytes = (unsigned long long)raster->width * raster->height * sizeof(Color)});
+    memor.set(&(MemoriaCfg){
+        .dst = raster->pixels, .val = 0, .bytes = (unsigned long long)raster->width * raster->height * sizeof(Color)});
     EMBED_CALL(window_work.draw, WorkCfg, .work_read = work, .frame = frame, .raster = raster, .glyphs = glyphs,
                .palette = palette);
 }
@@ -165,8 +163,8 @@ static Rect box_placed(const WindowFrame *frame)
 // four groups, with the skin under Skins. The row of the bone stands on the hover's ground while the cursor is on its
 // statement. A press on the row of the slot puts the cursor on its statement, and a press on a group with no records
 // takes nothing
-static void tree_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
-                         const Palette *palette, const char *key)
+static void tree_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs, const Palette *palette,
+                         const char *key)
 {
     CliSkeletonEditorShown shown;
     EMBED_CALL(cli_skeleton_editor.view, CliSkeletonEditorCfg, .shown_out = &shown);
@@ -281,8 +279,8 @@ static int stepped_at(const char *key, unsigned long long now_ms)
 
 // The play of the animation: Play shows the next frame at the end of the time of each frame. With no loop it stops at
 // the last frame, and with the loop it goes round to the first. A second press on Play ends the play
-static void play_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
-                         const Palette *palette, const char *key)
+static void play_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs, const Palette *palette,
+                         const char *key)
 {
     const Rect rect = frame->editor;
     const int side = GUI_SKELETONVIEW_BAR - (2 * GUI_SKELETONVIEW_GAP);
@@ -328,8 +326,8 @@ static int sheet_frame_x(const WindowFrame *frame, unsigned int at)
 // and 2. A press on the ruler shows its frame. A press on a key selects it, shows its frame, and puts the cursor on its
 // statement. The mark of the bone expands it to its row of rotate, whose two keys a line joins. A press on the name
 // rotate picks Rotate, and a press on the name of the bone puts the cursor on its statement
-static void sheet_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
-                          const Palette *palette, const char *key)
+static void sheet_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs, const Palette *palette,
+                          const char *key)
 {
     CliSkeletonEditorShown shown = shown_read();
     cli_check((shown.sheet_rows == 2u) && (shown.key_count == 4u) && (shown.frames == 2u) &&
@@ -408,14 +406,14 @@ static int near(float one, float other)
     return ((one - other) < 0.01f) && ((other - one) < 0.01f);
 }
 
-// The plot of the Graph: at the right of the names, under the ruler, at the height of the Dopesheet's keys
+// The plot of the Graph: at the right of the names, under the ruler, over the strip of the curve buttons
 static Rect plot_placed(const WindowFrame *frame)
 {
     const Rect rect = frame->editor;
     const int top = rect.y + rect.height - GUI_SKELETONVIEW_SHEET_HEIGHT + GUI_SKELETONVIEW_BAR + GUI_SKELETONVIEW_ROW;
     return (Rect){rect.x + GUI_SKELETONVIEW_NAMES_WIDTH, top,
-                     rect.width - GUI_SKELETONVIEW_TREE - GUI_SKELETONVIEW_NAMES_WIDTH,
-                     GUI_SKELETONVIEW_SHEET_HEIGHT - GUI_SKELETONVIEW_BAR - GUI_SKELETONVIEW_ROW};
+                  rect.width - GUI_SKELETONVIEW_TREE - GUI_SKELETONVIEW_NAMES_WIDTH,
+                  GUI_SKELETONVIEW_SHEET_HEIGHT - (2 * GUI_SKELETONVIEW_BAR) - GUI_SKELETONVIEW_ROW};
 }
 
 // the place in `plot` of the frame `place[0]` and the value `place[1]`, through the box of the plot that the editor
@@ -596,10 +594,10 @@ static void handle_drag_checked(Work *work, const WindowFrame *frame, Glyphs *gl
 {
     static const char s_bezier[] = "time 0 curve bezier 0.25 0 0.75 1\n";
     const ViewInput curved = {.type = VIEW_REPLACE,
-                                 .text = s_bezier,
-                                 .length = sizeof(s_bezier) - 1u,
-                                 .from = {13ULL, 0ULL},
-                                 .to = {14ULL, 0ULL}};
+                              .text = s_bezier,
+                              .length = sizeof(s_bezier) - 1u,
+                              .from = {13ULL, 0ULL},
+                              .to = {14ULL, 0ULL}};
     view_input(key, &curved);
     (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
     CliSkeletonEditorShown shown = shown_read();
@@ -641,12 +639,59 @@ static void handle_drag_checked(Work *work, const WindowFrame *frame, Glyphs *gl
     (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
 }
 
+// The press on the curve button `at` of the Graph with the first key of rotate selected, then a step. 1 where the text
+// changed, the Graph shows the curve on the key, and the text holds `line`
+static int curve_buttoned(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key, unsigned int at,
+                          const char *line)
+{
+    const int edited = pressed(work, frame, glyphs, GUI_SKELETONVIEW_CURVING + at) == (int)WORK_EDITED;
+    (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
+    const CliSkeletonEditorShown shown = shown_read();
+    return edited && (shown.graph_keys[shown.graph[2].first_key].curve == at) && view_holds(key, line);
+}
+
+// The curve buttons in the strip at the foot of the plot, each found under its place. Stepped and then Bezier give the
+// first key that curve of its own. Linear then gives it a linear curve of its own, as the curve of a key in Spine. Two
+// undos and a third give the text back. The last key is the selection at the end, as the checks after it want
+static void curve_buttons_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key, Rect plot)
+{
+    const int strip_y = plot.y + plot.height + (GUI_SKELETONVIEW_BAR / 2);
+    unsigned int found = 0u;
+    for (int x = frame->editor.x; x < plot.x + plot.width; x += 1)
+    {
+        const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame,
+                                              .glyphs = glyphs, .x = x, .y = strip_y);
+        const unsigned int button = index - GUI_SKELETONVIEW_CURVING;
+        // each button found sets its bit
+        found |= (button < GUI_SKELETONVIEW_CURVE_WORDS) ? (1u << button) : 0u;
+    }
+    cli_check(found == 7u, "the strip at the foot of the plot holds the buttons Linear, Stepped and Bezier");
+    const unsigned int first = shown_read().graph[2].first_key;
+    (void)EMBED_CALL(cli_skeleton_graph.keyed, CliSkeletonEditorCfg, .at = first);
+    cli_check(curve_buttoned(work, frame, glyphs, key, REDDO2D_CURVE_STEPPED,
+                             "time 0\nroot.rotate(deg 0) curve stepped\ntime 1\n"),
+              "Stepped gives the selected key a stepped curve of its own");
+    cli_check(curve_buttoned(work, frame, glyphs, key, REDDO2D_CURVE_BEZIER,
+                             "time 0\nroot.rotate(deg 0) curve bezier 0.3333 60 0.6667 120\ntime 1\n") &&
+                  (shown_read().graph_keys[first].handled == 1u),
+              "Bezier gives the selected key a bezier with the handles of a line");
+    cli_check(curve_buttoned(work, frame, glyphs, key, REDDO2D_CURVE_LINEAR,
+                             "time 0\nroot.rotate(deg 0) curve linear\ntime 1\n"),
+              "Linear gives the key a linear curve, and the key keeps a curve of its own");
+    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
+    view_input(key, &undo);
+    view_input(key, &undo);
+    cli_check(undone(work, frame, glyphs, key), "three undos take back the three curves");
+    (void)EMBED_CALL(cli_skeleton_graph.keyed, CliSkeletonEditorCfg, .at = first + 1u);
+    (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
+}
+
 // The Graph of the bone root, whose statement holds the cursor: the overview, the bone, and the curve of rotate, with
 // its dot set. The curve is a line in the link color from 0 at frame 0 to 180 at frame 2. The key that the Dopesheet
 // selected stands selected in the Graph too. A dot hides and shows its curves, Frame fits the selected key, Auto fits
 // each curve, and the wheel zooms round the pointer. A press on the ruler shows its frame
-static void graph_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
-                          const Palette *palette, const char *key)
+static void graph_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs, const Palette *palette,
+                          const char *key)
 {
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_TAB + CLI_SKELETON_EDITOR_GRAPH) == (int)WORK_TAKEN) &&
                   (shown_read().tab == CLI_SKELETON_EDITOR_GRAPH),
@@ -729,15 +774,15 @@ static void graph_checked(Raster *raster, Work *work, const WindowFrame *frame, 
     right_drag_checked(work, frame, glyphs, plot, middle_x, middle_y);
     plot_edits_checked(work, frame, glyphs, key, plot);
     handle_drag_checked(work, frame, glyphs, key, plot);
+    curve_buttons_checked(work, frame, glyphs, key, plot);
     Position cursor = {0ULL, 0ULL};
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_CURVES + 1u) == (int)WORK_CURSOR) &&
                   EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
                   (cursor.line == 5ULL),
               "a press on the name of the bone puts the cursor on its statement");
-    cli_check(
-        (pressed(work, frame, glyphs, GUI_SKELETONVIEW_TAB + CLI_SKELETON_EDITOR_DOPESHEET) == (int)WORK_TAKEN) &&
-            (shown_read().tab == CLI_SKELETON_EDITOR_DOPESHEET),
-        "a press on the tab Dopesheet shows the Dopesheet again");
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_TAB + CLI_SKELETON_EDITOR_DOPESHEET) == (int)WORK_TAKEN) &&
+                  (shown_read().tab == CLI_SKELETON_EDITOR_DOPESHEET),
+              "a press on the tab Dopesheet shows the Dopesheet again");
 }
 
 // whether the key `at` of the row of the bone root stands selected
@@ -753,8 +798,8 @@ static int key_selected(unsigned int at)
 //
 // A drag moves a key a whole frame. With Ctrl and Shift the drag copies the key, and with Shift it moves the key part
 // of a frame. A double press deletes a key, and Delete deletes the selected keys. One undo takes back each edit
-static void edits_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
-                          const Palette *palette, const char *key)
+static void edits_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs, const Palette *palette,
+                          const char *key)
 {
     const unsigned int first = GUI_SKELETONVIEW_KEYS + shown_read().sheet[1].first;
     const Rect rect = frame->editor;
@@ -790,11 +835,11 @@ static void edits_checked(Raster *raster, Work *work, const WindowFrame *frame, 
                   (shown_read().keys[shown_read().sheet[1].first].frame == 1u) && key_selected(0u),
               "a drag moves the key a whole frame under a time of its own, and it stays selected");
     cli_check(undone(work, frame, glyphs, key), "one undo takes back the move");
-    cli_check((key_pressed(work, frame, glyphs, first, start_x, row_y, MOD_CONTROL | MOD_SHIFT, 1u) ==
-               (int)WORK_CURSOR) &&
-                  (moved_to(work, frame, glyphs, middle_x, row_y, 0u) == WORK_EDITED) &&
-                  view_holds(key, "time 0\nroot.rotate(deg 0)\ntime 0.5\nroot.rotate(deg 0)\ntime 1\n"),
-              "a drag with Ctrl and Shift copies the key");
+    cli_check(
+        (key_pressed(work, frame, glyphs, first, start_x, row_y, MOD_CONTROL | MOD_SHIFT, 1u) == (int)WORK_CURSOR) &&
+            (moved_to(work, frame, glyphs, middle_x, row_y, 0u) == WORK_EDITED) &&
+            view_holds(key, "time 0\nroot.rotate(deg 0)\ntime 0.5\nroot.rotate(deg 0)\ntime 1\n"),
+        "a drag with Ctrl and Shift copies the key");
     cli_check(undone(work, frame, glyphs, key), "one undo takes back the copy");
     cli_check((key_pressed(work, frame, glyphs, first, start_x, row_y, 0u, 1u) == (int)WORK_CURSOR) &&
                   (moved_to(work, frame, glyphs, middle_x - 3, row_y, MOD_SHIFT) == WORK_EDITED) &&
@@ -859,8 +904,8 @@ static int k_typed(Work *work, const WindowFrame *frame, Glyphs *glyphs)
 // stays. K keys it. With Auto Key each move keys it, and one undo takes back the drag.
 //
 // A key button keys its tool. A change of the frame on show loses a change
-static void keys_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
-                         const Palette *palette, const char *key, Rect box)
+static void keys_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs, const Palette *palette,
+                         const char *key, Rect box)
 {
     (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
                      .index = GUI_SKELETONVIEW_VIEWPORT, .x = box.x + 80, .y = box.y + 66);
@@ -896,8 +941,7 @@ static void keys_checked(Raster *raster, Work *work, const WindowFrame *frame, G
     cli_check(undone(work, frame, glyphs, key), "one undo takes back the key");
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_AUTO) == (int)WORK_TAKEN) && shown_read().auto_key,
               "a press on Auto Key turns it on");
-    cli_check((bone_dragged(work, frame, glyphs, box) == WORK_EDITED) &&
-                  view_holds(key, "root.translate(px 4 0)\n") &&
+    cli_check((bone_dragged(work, frame, glyphs, box) == WORK_EDITED) && view_holds(key, "root.translate(px 4 0)\n") &&
                   (moved_to(work, frame, glyphs, box.x + 144, box.y + 66, 0u) == WORK_EDITED) &&
                   view_holds(key, "root.translate(px 8 0)\n") && !view_holds(key, "px 4 0"),
               "with Auto Key each move of a drag keys the change");

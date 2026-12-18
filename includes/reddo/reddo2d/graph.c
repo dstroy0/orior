@@ -91,8 +91,10 @@ unsigned int reddo2d_graph_traced(const Reddo2dGraphCfg *args)
     {
         const Reddo2dKey *const key = &skeleton->keys[args->keys_read[at].key];
         const float from = graph_value(args, key, 0);
+        // a curve of its own comes before the curve of its `time`
+        const unsigned int curve = (key->owned != 0u) ? key->own : key->curve;
         Reddo2dGraphKey *const put = &args->keys_out[at];
-        *put = (Reddo2dGraphKey){key->time, from, key->line, 0u, {0.0f, 0.0f, 0.0f, 0.0f}};
+        *put = (Reddo2dGraphKey){key->time, from, key->line, 0u, {0.0f, 0.0f, 0.0f, 0.0f}, curve};
         graph_point_put(&walk, key->time, from);
         if (at + 1u == args->count)
         {
@@ -100,8 +102,6 @@ unsigned int reddo2d_graph_traced(const Reddo2dGraphCfg *args)
         }
         const Reddo2dKey *const next = &skeleton->keys[args->keys_read[at + 1u].key];
         const float to = graph_value(args, next, 1);
-        // a curve of its own comes before the curve of its `time`
-        const unsigned int curve = (key->owned != 0u) ? key->own : key->curve;
         const int stepped = curve == REDDO2D_CURVE_STEPPED;
         const int bezier = (curve == REDDO2D_CURVE_BEZIER) && (next->time > key->time);
         if (stepped)

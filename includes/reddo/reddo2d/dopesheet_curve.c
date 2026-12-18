@@ -6,7 +6,11 @@
 // Thus a move, a copy, a delete or a new value keeps the shape of each curve.
 //
 // A drag of a handle in the Graph gives the key a bezier of its own. Each other curve of the key keeps the shape that
-// its time gave it
+// its time gave it.
+//
+// A curve button of the Graph gives the key that curve. A bezier, new or again, takes the handles of a line, a third
+// and two thirds into the step. A key with no curve of its own takes none for the curve of its time. A key with a curve
+// of its own keeps one, as the curve of a key in Spine
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "dopesheet_internal.h"
 #include "statement.h"
@@ -44,13 +48,13 @@ void dopesheet_curve_taken(const Reddo2dSkeleton *skeleton, const Reddo2dKey *ke
     }
 }
 
-// The handles of each curve of `entry` against its key, from the curve that its time gives. A bezier of the time keeps
-// its shape. A linear or a stepped curve takes the handles of a line, a third and two thirds into the step
-static void dopesheet_curve_owned(Reddo2dDopesheetEntry *entry)
+// the handles of a line, a third and two thirds into the step, from 0 to 1 across the time and the value of the step
+static const float s_line[4] = {1.0f / 3.0f, 1.0f / 3.0f, 2.0f / 3.0f, 2.0f / 3.0f};
+
+// The handles of each curve of `entry` against its key, from `shape`, from 0 to 1 across the time and the value of the
+// step. The key takes a bezier of its own
+static void dopesheet_curve_owned(Reddo2dDopesheetEntry *entry, const float *shape)
 {
-    const int bezier = entry->curve == REDDO2D_CURVE_BEZIER;
-    const float line[4] = {1.0f / 3.0f, 1.0f / 3.0f, 2.0f / 3.0f, 2.0f / 3.0f};
-    const float *const shape = bezier ? entry->bezier : line;
     for (unsigned int curve = 0u; curve < entry->curves; curve += 1u)
     {
         const float rise = entry->rise[curve];
@@ -72,9 +76,10 @@ int reddo2d_dopesheet_handled(const Reddo2dDopesheetCfg *args)
     {
         return 0;
     }
+    // a bezier of the time keeps its shape, and a linear or a stepped curve takes the handles of a line
     if ((entry->owned == 0u) || (entry->own != REDDO2D_CURVE_BEZIER))
     {
-        dopesheet_curve_owned(entry);
+        dopesheet_curve_owned(entry, (entry->curve == REDDO2D_CURVE_BEZIER) ? entry->bezier : s_line);
     }
     // a handle stays inside its step, and a part of a step lies far inside the range of a float
     const double part = (args->seconds - entry->time) / entry->span;
@@ -86,6 +91,25 @@ int reddo2d_dopesheet_handled(const Reddo2dDopesheetCfg *args)
     float *const handles = entry->handles[args->value];
     handles[2u * args->handle] = across;
     handles[(2u * args->handle) + 1u] = number - ((args->handle == 0u) ? value : end);
+    return 1;
+}
+
+int reddo2d_dopesheet_curved(const Reddo2dDopesheetCfg *args)
+{
+    Reddo2dDopesheetEntry *const entry =
+        (args->entry < args->entries_count) ? &args->entries[args->entry] : (Reddo2dDopesheetEntry *)NULL;
+    if ((entry == NULL) || (entry->curves == 0u) || (args->curve > REDDO2D_CURVE_BEZIER))
+    {
+        return 0;
+    }
+    if (args->curve == REDDO2D_CURVE_BEZIER)
+    {
+        dopesheet_curve_owned(entry, s_line);
+        return 1;
+    }
+    // a key with no curve of its own needs none for the curve of its time
+    entry->owned = ((entry->owned != 0u) || (args->curve != entry->curve)) ? 1u : 0u;
+    entry->own = args->curve;
     return 1;
 }
 

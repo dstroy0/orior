@@ -24,15 +24,19 @@ _Static_assert((GUI_SKELETONVIEW_ROWS + CLI_SKELETON_EDITOR_TREE_ROWS < GUI_SKEL
                "the rows of the tree, the parts of the Dopesheet and the parts of the Graph stand apart");
 _Static_assert((GUI_SKELETONVIEW_TABS == 2u) && (CLI_SKELETON_EDITOR_GRAPH == 1u),
                "the tabs of the view are the views of the foot of the editor, in their order");
+_Static_assert((GUI_SKELETONVIEW_CURVE_WORDS == 3u) && (REDDO2D_CURVE_LINEAR == 0u) && (REDDO2D_CURVE_STEPPED == 1u) &&
+                   (REDDO2D_CURVE_BEZIER == 2u),
+               "the curve buttons of the Graph are the curves of a key, in their order");
 
 // The words of the toolbar, the words of the mode switch, and the names of the icons of the controls of the playback.
-// Then comes the word of Auto Key. Last come the words of the tabs, and the words of the Graph
+// Then comes the word of Auto Key. Last come the words of the tabs, the words of the Graph, and its curve buttons
 extern const char *const gui_skeletonview_words[GUI_SKELETONVIEW_WORDS];
 extern const char *const gui_skeletonview_modes[GUI_SKELETONVIEW_MODES];
 extern const char *const gui_skeletonview_icons[GUI_SKELETONVIEW_CONTROLS];
 extern const char gui_skeletonview_auto[];
 extern const char *const gui_skeletonview_tabs[GUI_SKELETONVIEW_TABS];
 extern const char *const gui_skeletonview_plot_words[GUI_SKELETONVIEW_PLOT_WORDS];
+extern const char *const gui_skeletonview_curve_words[GUI_SKELETONVIEW_CURVE_WORDS];
 
 // The view laid out: the toolbar at the foot, each of its words, and the viewport over it. Then the box of the frame
 // in the viewport and the pixels of one unit of the pose. The box is empty where nothing shows a frame. Then come the
@@ -48,7 +52,8 @@ extern const char *const gui_skeletonview_plot_words[GUI_SKELETONVIEW_PLOT_WORDS
 // The key button of each tool and Auto Key end the record. Each is empty in setup mode.
 //
 // The tabs of the foot follow, then Frame and Auto of the Graph. Frame and Auto are empty where the Graph is not on
-// show. The Graph takes the ruler, the names and the room of the keys of the Dopesheet
+// show. The Graph takes the ruler, the names and the room of the keys of the Dopesheet. Last come the strip at the foot
+// of the Graph and its curve buttons, each empty where the Graph is not on show
 typedef struct
 {
     Rect bar;
@@ -71,6 +76,8 @@ typedef struct
     Rect automatic;
     Rect tabs[GUI_SKELETONVIEW_TABS];
     Rect plotting[GUI_SKELETONVIEW_PLOT_WORDS];
+    Rect foot;
+    Rect curving[GUI_SKELETONVIEW_CURVE_WORDS];
 } SkeletonviewLaid;
 
 typedef struct
@@ -121,8 +128,7 @@ EMBED_INLINE void skeletonview_fill(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = work->raster,
-               .rect =
-                   EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect, .other = work->rect),
+               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect, .other = work->rect),
                .color = args->color);
 }
 

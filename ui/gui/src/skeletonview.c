@@ -21,6 +21,8 @@ const char *const gui_skeletonview_icons[GUI_SKELETONVIEW_CONTROLS] = {"first", 
 // the words of the tabs of the foot, and the words of the Graph, as Spine names them
 const char *const gui_skeletonview_tabs[GUI_SKELETONVIEW_TABS] = {"Dopesheet", "Graph"};
 const char *const gui_skeletonview_plot_words[GUI_SKELETONVIEW_PLOT_WORDS] = {"Frame", "Auto"};
+// the curve buttons of the Graph, as Spine names its curves, in the order of REDDO2D_CURVE_*
+const char *const gui_skeletonview_curve_words[GUI_SKELETONVIEW_CURVE_WORDS] = {"Linear", "Stepped", "Bezier"};
 
 // The box of the frame in the viewport, at the largest whole zoom that fits and GUI_SKELETONVIEW_ZOOM at most. A frame
 // larger than the viewport shrinks to fit it
@@ -57,9 +59,8 @@ EMBED_INLINE int skeletonview_word_width(const SkeletonviewCtx *args)
     const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_PAD);
     const float wide =
         (work->glyphs != NULL)
-            ? EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = work->glyphs,
-                         .face = FACE_HEAD, .size = EMBED_CALL(skeletonview_size, SkeletonviewCtx, .work = work),
-                         .text = args->text,
+            ? EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = work->glyphs, .face = FACE_HEAD,
+                         .size = EMBED_CALL(skeletonview_size, SkeletonviewCtx, .work = work), .text = args->text,
                          .length = EMBED_CALL(skeletonview_word_length, SkeletonviewCtx, .text = args->text))
             : 0.0f;
     // a word's width is a few dozen pixels, far inside an int
@@ -133,6 +134,17 @@ EMBED_INLINE void skeletonview_rows_laid(const SkeletonviewCtx *args)
         x -= width;
         laid->plotting[at - 1u] = (Rect){x, laid->sheet.y + gap, width, graph ? side : 0};
     }
+    // the curve buttons stand in the strip at the foot of the Graph, from its left
+    const int footed = laid->foot.height >= bar;
+    x = laid->foot.x + pad;
+    for (unsigned int at = 0u; at < GUI_SKELETONVIEW_CURVE_WORDS; at += 1u)
+    {
+        const int width = footed ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work,
+                                              .text = gui_skeletonview_curve_words[at])
+                                 : 0;
+        laid->curving[at] = (Rect){x, laid->foot.y + gap, width, footed ? high : 0};
+        x += width;
+    }
 }
 
 // The view laid out from the rectangle of the work, the zoom and what the model shows. The tree takes the right, the
@@ -190,14 +202,15 @@ static int skeletonview_hit(const WorkCfg *args)
         const Rect *rects;
         unsigned int count;
         unsigned int first;
-    } parts[7] = {{laid.words, GUI_SKELETONVIEW_WORDS, GUI_SKELETONVIEW_WORD},
+    } parts[8] = {{laid.words, GUI_SKELETONVIEW_WORDS, GUI_SKELETONVIEW_WORD},
                   {laid.modes, GUI_SKELETONVIEW_MODES, GUI_SKELETONVIEW_MODE},
                   {laid.keying, GUI_SKELETONVIEW_TOOLS, GUI_SKELETONVIEW_KEYING},
                   {&laid.automatic, 1u, GUI_SKELETONVIEW_AUTO},
                   {laid.controls, GUI_SKELETONVIEW_CONTROLS, GUI_SKELETONVIEW_CONTROL},
                   {laid.tabs, GUI_SKELETONVIEW_TABS, GUI_SKELETONVIEW_TAB},
-                  {laid.plotting, GUI_SKELETONVIEW_PLOT_WORDS, GUI_SKELETONVIEW_PLOTTING}};
-    for (unsigned int part = 0u; part < 7u; part += 1u)
+                  {laid.plotting, GUI_SKELETONVIEW_PLOT_WORDS, GUI_SKELETONVIEW_PLOTTING},
+                  {laid.curving, GUI_SKELETONVIEW_CURVE_WORDS, GUI_SKELETONVIEW_CURVING}};
+    for (unsigned int part = 0u; part < 8u; part += 1u)
     {
         for (unsigned int at = 0u; at < parts[part].count; at += 1u)
         {
@@ -248,8 +261,7 @@ EMBED_INLINE void skeletonview_cursor_put(const SkeletonviewCtx *args)
     const ViewInput placed = {.type = VIEW_POSITION, .row = args->line - 1ULL, .column = 0ULL};
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = args->key, .input = &placed,
-                     .err_msg = &err_msg);
+    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = args->key, .input = &placed, .err_msg = &err_msg);
 }
 
 // A press on a word of the toolbar picks it, and a press on a word of the mode switch sets the mode. A press on a
@@ -306,6 +318,14 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     {
         EMBED_CALL(cli_skeleton_graph.automatic, CliSkeletonEditorCfg, .key = NULL);
         return WORK_TAKEN;
+    }
+    if ((args->index >= GUI_SKELETONVIEW_CURVING) &&
+        (args->index < GUI_SKELETONVIEW_CURVING + GUI_SKELETONVIEW_CURVE_WORDS))
+    {
+        return EMBED_CALL(cli_skeleton_graph.curved, CliSkeletonEditorCfg,
+                          .curve = args->index - GUI_SKELETONVIEW_CURVING)
+                   ? WORK_EDITED
+                   : WORK_TAKEN;
     }
     const unsigned int sheet =
         (shown.tab == CLI_SKELETON_EDITOR_GRAPH)
@@ -446,8 +466,7 @@ static unsigned int skeletonview_key(const WorkCfg *args)
 static unsigned int skeletonview_text_typed(const WorkCfg *args)
 {
     const int keys = (args->length == 1ULL) && ((args->text[0] == 'k') || (args->text[0] == 'K'));
-    return (keys && EMBED_CALL(cli_skeleton_key.changes, CliSkeletonEditorCfg, .key = NULL)) ? WORK_EDITED
-                                                                                             : WORK_TAKEN;
+    return (keys && EMBED_CALL(cli_skeleton_key.changes, CliSkeletonEditorCfg, .key = NULL)) ? WORK_EDITED : WORK_TAKEN;
 }
 
 const WorkTable gui_skeletonview_table = {

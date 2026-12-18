@@ -6,8 +6,8 @@
 #include "skeletonview_internal.h"
 
 #include "../../../includes/arith/arith.h"
-#include "../../../includes/window/icons.h"
 #include "../../../includes/editor/view.h"
+#include "../../../includes/window/icons.h"
 #include "preview.h"
 
 // a word on the hover's ground where it is `lit`, and in the text color. Else in the second text color on no ground
@@ -36,8 +36,7 @@ EMBED_INLINE void skeletonview_key_draw(const SkeletonviewCtx *args)
     const int side = args->rect.width / 2;
     const int inset = (args->rect.width - side) / 2;
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
-               .rect = (Rect){args->rect.x + inset, args->rect.y + inset, side, side},
-               .color = colors[args->at & 3u]);
+               .rect = (Rect){args->rect.x + inset, args->rect.y + inset, side, side}, .color = colors[args->at & 3u]);
 }
 
 // The toolbar drawn: its ground and the line over it, then each word. The picked tool and axes stand on the hover's
@@ -211,6 +210,26 @@ EMBED_INLINE void skeletonview_sheet_draw(const SkeletonviewCtx *args)
                    .text = gui_skeletonview_plot_words[at],
                    .lit = (unsigned long long)((at == 1u) && shown->graph_auto));
     }
+    // A curve button stands lit where each selected key of the Graph has its curve. A curve past bezier marks keys of
+    // more than one curve
+    unsigned int curve = REDDO2D_NONE;
+    for (unsigned int at = 0u; plotted && (at < shown->graph_key_count); at += 1u)
+    {
+        const CliSkeletonGraphKey *const key = &shown->graph_keys[at];
+        const unsigned int first = (curve == REDDO2D_NONE) ? key->curve : curve;
+        curve = (key->selected == 0u) ? curve : ((key->curve == first) ? first : (REDDO2D_CURVE_BEZIER + 1u));
+    }
+    if (plotted && (laid->foot.height != 0))
+    {
+        EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
+                   .rect = (Rect){laid->foot.x, laid->foot.y, laid->foot.width, 1}, .color = palette->line);
+    }
+    for (unsigned int at = 0u; plotted && (at < GUI_SKELETONVIEW_CURVE_WORDS); at += 1u)
+    {
+        // a lit curve button is 1 or 0
+        EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->curving[at],
+                   .text = gui_skeletonview_curve_words[at], .lit = (unsigned long long)(at == curve));
+    }
     if (shown->span->frames == 0u)
     {
         return;
@@ -282,9 +301,8 @@ void skeletonview_drawn(const WorkCfg *args)
     // the lines of a skeleton count from 1, and the line of the cursor from 0
     Position cursor = {0ULL, 0ULL};
     const unsigned long long lit =
-        EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = shown.key, .cursor = &cursor)
-            ? (cursor.line + 1ULL)
-            : 0ULL;
+        EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = shown.key, .cursor = &cursor) ? (cursor.line + 1ULL)
+                                                                                                 : 0ULL;
     EMBED_CALL(skeletonview_viewport_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid, .lit = lit);
     EMBED_CALL(skeletonview_modes_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_bar_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);

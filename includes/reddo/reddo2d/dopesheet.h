@@ -11,7 +11,8 @@
 //
 // The edits of the keys rewrite the body of the animation (dopesheet_write.c). A key of the pose on show goes into the
 // body at its frame, as a statement of its tool (dopesheet_key.c). A key of the Graph takes a new value of one of its
-// curves in its statement (dopesheet_value.c). It also takes a new handle of its bezier (dopesheet_curve.c)
+// curves in its statement (dopesheet_value.c). It also takes a new handle of its bezier, or a new curve
+// (dopesheet_curve.c)
 #ifndef REDDO2D_DOPESHEET_H
 #define REDDO2D_DOPESHEET_H
 #include "edit.h"
@@ -161,6 +162,12 @@ int reddo2d_dopesheet_valued(const Reddo2dDopesheetCfg *args);
 //
 // The answer is 1, or 0 for no such curve or a deform
 int reddo2d_dopesheet_handled(const Reddo2dDopesheetCfg *args);
+// The curve `curve` given to the key `entry` of a take, REDDO2D_CURVE_LINEAR, _STEPPED or _BEZIER. A bezier takes the
+// handles of a line, a third and two thirds into the step, and a bezier again resets them so. A key with no curve of
+// its own takes none for the curve of its time. The next write puts the curve into its statement.
+//
+// The answer is 1, or 0 for a key with no curve or no such curve
+int reddo2d_dopesheet_curved(const Reddo2dDopesheetCfg *args);
 
 struct Reddo2dDopesheetCfg
 {
@@ -202,6 +209,7 @@ struct Reddo2dDopesheetCfg
     double number;
     unsigned int handle;
     double seconds;
+    unsigned int curve;
 };
 
 typedef struct
@@ -215,8 +223,9 @@ typedef struct
     int (*keyed)(const Reddo2dDopesheetCfg *args);
     int (*valued)(const Reddo2dDopesheetCfg *args);
     int (*handled)(const Reddo2dDopesheetCfg *args);
+    int (*curved)(const Reddo2dDopesheetCfg *args);
 } Reddo2dDopesheetNs;
-EMBED_TABLE_LAYOUT(Reddo2dDopesheetNs, made, name, record, taken, written, tool, keyed, valued, handled);
+EMBED_TABLE_LAYOUT(Reddo2dDopesheetNs, made, name, record, taken, written, tool, keyed, valued, handled, curved);
 EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .made = reddo2d_dopesheet_made,
     .name = reddo2d_dopesheet_name,
@@ -227,6 +236,7 @@ EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .keyed = reddo2d_dopesheet_keyed,
     .valued = reddo2d_dopesheet_valued,
     .handled = reddo2d_dopesheet_handled,
+    .curved = reddo2d_dopesheet_curved,
 };
 
 #endif

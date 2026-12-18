@@ -149,8 +149,8 @@ typedef struct
 } CliSkeletonGraphPoint;
 
 // A key of a curve of the Graph: its frame, its value, and the line of its statement from 1. Then 1 where the selection
-// holds it, and 1 where it has the handles of a bezier. Last come the frame and the value of the handle out of the
-// key, then those of the handle into the next key
+// holds it, and 1 where it has the handles of a bezier. Then come the frame and the value of the handle out of the
+// key, then those of the handle into the next key. The curve of the key ends the record, REDDO2D_CURVE_*
 typedef struct
 {
     float frame;
@@ -159,6 +159,7 @@ typedef struct
     unsigned int selected;
     unsigned int handled;
     float handles[4];
+    unsigned int curve;
 } CliSkeletonGraphKey;
 
 // A row of the tree: its kind, one of REDDO2D_TREE_*, its depth from 0, and the line of its statement from 1. A group
@@ -335,6 +336,7 @@ struct CliSkeletonEditorCfg
     int adds;
     int rows;
     unsigned int handle;
+    unsigned int curve;
 };
 
 typedef struct
@@ -467,6 +469,10 @@ void cli_skeleton_graph_boxed(const CliSkeletonEditorCfg *args);
 // follows the pointer, and its key takes a bezier of its own. 1 where the text changed. The drag and the box end at the
 // release of the editor (cli_skeleton_editor.released)
 int cli_skeleton_graph_moved(const CliSkeletonEditorCfg *args);
+// A curve button of Spine: each selected key with a curve takes the curve `curve`, REDDO2D_CURVE_LINEAR, _STEPPED or
+// _BEZIER, as one step of undo. A bezier takes the handles of a line, and a bezier again resets them so. 1 where the
+// text changed
+int cli_skeleton_graph_curved(const CliSkeletonEditorCfg *args);
 
 // the calls of the Graph of the skeleton editor
 typedef struct
@@ -485,9 +491,10 @@ typedef struct
     void (*boxed)(const CliSkeletonEditorCfg *args);
     int (*moved)(const CliSkeletonEditorCfg *args);
     int (*handled)(const CliSkeletonEditorCfg *args);
+    int (*curved)(const CliSkeletonEditorCfg *args);
 } CliSkeletonGraphNs;
 EMBED_TABLE_LAYOUT(CliSkeletonGraphNs, tabbed, dotted, framed, automatic, zoomed, scrolled, held, panned, stretched,
-                   keyed, grabbed, boxed, moved, handled);
+                   keyed, grabbed, boxed, moved, handled, curved);
 EMBED_TABLE_STORAGE CliSkeletonGraphNs cli_skeleton_graph EMBED_UNUSED = {
     .tabbed = cli_skeleton_graph_tabbed,
     .dotted = cli_skeleton_graph_dotted,
@@ -503,6 +510,7 @@ EMBED_TABLE_STORAGE CliSkeletonGraphNs cli_skeleton_graph EMBED_UNUSED = {
     .boxed = cli_skeleton_graph_boxed,
     .moved = cli_skeleton_graph_moved,
     .handled = cli_skeleton_graph_handled,
+    .curved = cli_skeleton_graph_curved,
 };
 
 #endif
