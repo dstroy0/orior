@@ -5,6 +5,9 @@
 #include "memoria_operor/memoria_operor.h"
 #include "tessera_ledger_test_internal.h"
 
+// The arrays of the ledgers of these tests, each at its bound. Each test closes its ledger before the next opens
+static TesseraLedgerRoom s_room;
+
 // A process that holds bytes as it requests gets them in its reservation beside its declaration. The ledger admits it
 // on what it does not find yet, since the device's measured use already counts what it holds. The rule of the budget
 // weighs its whole need against the recorded peak: what its process holds and its declaration. The reservation weighs
@@ -12,7 +15,7 @@
 static void test_located(TestResults *results)
 {
     TesseraLedger ledger;
-    tessera_ledger_open(&ledger);
+    tessera_ledger_open(&ledger, &s_room);
     tessera_ledger_device(&ledger, 0u, 1000ULL, 300ULL);
     TesseraEvent event;
     TesseraEvent events[TEST_EVENTS];
@@ -61,7 +64,7 @@ static void test_located(TestResults *results)
 static void test_overshoot(TestResults *results)
 {
     TesseraLedger ledger;
-    tessera_ledger_open(&ledger);
+    tessera_ledger_open(&ledger, &s_room);
     tessera_ledger_device(&ledger, 0u, 2000ULL, 0ULL);
     TesseraEvent event;
     TesseraEvent events[TEST_EVENTS];
@@ -100,7 +103,7 @@ static int test_idle_fired(TesseraLedger *ledger, unsigned long long now)
 static void test_idle(TestResults *results)
 {
     TesseraLedger ledger;
-    tessera_ledger_open(&ledger);
+    tessera_ledger_open(&ledger, &s_room);
     tessera_ledger_device(&ledger, 0u, 1000ULL, 0ULL);
     // the daemon's own idle time, which no job sets
     tessera_ledger_idle(&ledger, 0ULL, 5000ULL);
@@ -129,7 +132,7 @@ static void test_idle(TestResults *results)
 static void test_refused(TestResults *results)
 {
     TesseraLedger ledger;
-    tessera_ledger_open(&ledger);
+    tessera_ledger_open(&ledger, &s_room);
     tessera_ledger_device(&ledger, 0u, 1000ULL, 0ULL);
     TesseraEvent event;
     TesseraEvent events[TEST_EVENTS];
@@ -149,7 +152,7 @@ static void test_refused(TestResults *results)
 
     // a process with no job holds 900 of the 1000. A job of 200 waits, and its sweep comes each 100 while it waits.
     // Once the process frees 200, the next pass admits it
-    tessera_ledger_open(&ledger);
+    tessera_ledger_open(&ledger, &s_room);
     tessera_ledger_device(&ledger, 0u, 1000ULL, 900ULL);
     const TesseraJobRequest blocked = test_request(66ULL, 200ULL);
     unsigned long long sixth = 0ULL;
@@ -168,7 +171,7 @@ static void test_refused(TestResults *results)
     tessera_ledger_close(&ledger);
 
     // an override takes a job out of its over-budget state, and the job that then waits gets its sweep
-    tessera_ledger_open(&ledger);
+    tessera_ledger_open(&ledger, &s_room);
     tessera_ledger_device(&ledger, 0u, 1000ULL, 900ULL);
     const TesseraHistory seen = {.signum = blocked.signum, .owner = blocked.owner, .peak = 100ULL, .duration = 10ULL};
     test_check(results, tessera_ledger_remember(&ledger, &seen));
@@ -181,7 +184,7 @@ static void test_refused(TestResults *results)
     tessera_ledger_close(&ledger);
 
     // the pass refuses a job past the whole part, and the refusal that empties the ledger starts the idle time
-    tessera_ledger_open(&ledger);
+    tessera_ledger_open(&ledger, &s_room);
     tessera_ledger_device(&ledger, 0u, 1000ULL, 0ULL);
     tessera_ledger_idle(&ledger, 0ULL, 5000ULL);
     const TesseraJobRequest past = test_request(63ULL, 1500ULL);
@@ -195,7 +198,7 @@ static void test_refused(TestResults *results)
     tessera_ledger_close(&ledger);
 
     // a running job of no recorded run time holds 800. A job of 500 waits for it, and its release admits that job
-    tessera_ledger_open(&ledger);
+    tessera_ledger_open(&ledger, &s_room);
     tessera_ledger_device(&ledger, 0u, 1000ULL, 0ULL);
     const TesseraJobRequest holder = test_request(64ULL, 800ULL);
     const TesseraJobRequest waiter = test_request(65ULL, 500ULL);
@@ -269,12 +272,8 @@ static void test_scenario(TestResults *head_results, TestResults *finished, cons
                           unsigned int count, unsigned long long capacity)
 {
     TesseraLedger ledger;
-    tessera_ledger_open(&ledger);
-    // The history lasts in the ledger, which grows it, until tessera_ledger_close. It takes the tier of the ledger's
-    // arrays: the persistent tier
-    ledger.history = (TesseraHistory *)platform_cell_cleared(count, sizeof(TesseraHistory),
-                                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    ledger.history_capacity = count;
+    tessera_ledger_open(&ledger, &s_room);
+    // The history of each job goes into the room of the ledger, below its bound
     for (unsigned int job = 0u; job < count; job += 1u)
     {
         ledger.history[job].signum = test_signum(1000ULL + job);
@@ -380,7 +379,7 @@ static void test_backfill(TestResults *head_results, TestResults *finished)
 static void test_devices(TestResults *results)
 {
     TesseraLedger ledger;
-    tessera_ledger_open(&ledger);
+    tessera_ledger_open(&ledger, &s_room);
     tessera_ledger_device(&ledger, 0u, 1000ULL, 0ULL);
     tessera_ledger_device(&ledger, 1u, 1000ULL, 0ULL);
     TesseraEvent event;
@@ -421,7 +420,7 @@ static void test_devices(TestResults *results)
 static void test_lend(TestResults *results)
 {
     TesseraLedger ledger;
-    tessera_ledger_open(&ledger);
+    tessera_ledger_open(&ledger, &s_room);
     tessera_ledger_device(&ledger, 0u, 12ULL, 0ULL);
     TesseraEvent event;
     TesseraEvent events[TEST_EVENTS];
@@ -453,7 +452,7 @@ static void test_lend(TestResults *results)
 static void test_owners(TestResults *results)
 {
     TesseraLedger ledger;
-    tessera_ledger_open(&ledger);
+    tessera_ledger_open(&ledger, &s_room);
     tessera_ledger_device(&ledger, 0u, 12ULL, 0ULL);
     TesseraEvent event;
     TesseraEvent events[TEST_EVENTS];

@@ -107,6 +107,8 @@ typedef struct TesseraPeer
 typedef struct
 {
     TesseraLedger ledger;
+    // the arrays of the ledger, each at its bound, for the life of the daemon
+    TesseraLedgerRoom ledger_room;
     TesseraDaemonDevice devices[TESSERA_LEDGER_DEVICES];
     unsigned int device_count;
     char root[ENGINE_PATH_CAPACITY];

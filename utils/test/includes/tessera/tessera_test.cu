@@ -216,8 +216,10 @@ static void device_test_round(DeviceTestResults *results, unsigned int round)
 {
     TesseraCall calls[DEVICE_TEST_CALLS];
     device_test_calls(calls);
+    // the arrays of the host's ledger, each at its bound, which each round opens again
+    static TesseraLedgerRoom s_host_room;
     TesseraLedger host;
-    tessera_ledger_open(&host);
+    tessera_ledger_open(&host, &s_host_room);
     TesseraAnswer host_answers[DEVICE_TEST_CALLS];
     for (unsigned int at = 0u; at < DEVICE_TEST_CALLS; at += 1u)
     {

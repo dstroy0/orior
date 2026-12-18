@@ -124,6 +124,21 @@ extern "C"
 // the max events of the answer to one call: an admit starts at max this many jobs in one call
 #define TESSERA_CALL_EVENTS 16u
 
+// The bounds of the arrays of a host ledger: the jobs queued and running at once, the tracked peaks, and the
+// deadlines. A call that would pass a bound gets the answer full, as the core gives it
+#define TESSERA_LEDGER_JOBS 4096u
+#define TESSERA_LEDGER_HISTORY 65536u
+#define TESSERA_LEDGER_DEADLINES 16384u
+
+    // The arrays of a host ledger, each a static array at its bound. The caller holds the room for the life of the
+    // ledger, and the ledger points into it. Each open ledger takes a room of its own
+    typedef struct
+    {
+        TesseraJob jobs[TESSERA_LEDGER_JOBS];
+        TesseraHistory history[TESSERA_LEDGER_HISTORY];
+        TesseraDeadline heap[TESSERA_LEDGER_DEADLINES];
+    } TesseraLedgerRoom;
+
     // the ledger's decisions, each one call: the host daemon's ledger and the device's tessera (tessera_device.h) make
     // the same calls through one source (tessera_ledger_core.h)
     typedef enum
@@ -180,7 +195,8 @@ extern "C"
         TesseraEvent events[TESSERA_CALL_EVENTS];
     } TesseraAnswer;
 
-    int tessera_ledger_open(TesseraLedger *ledger);
+    // the ledger opened empty over the arrays of `room`, which the caller holds until it closes the ledger
+    int tessera_ledger_open(TesseraLedger *ledger, TesseraLedgerRoom *room);
 
     void tessera_ledger_close(TesseraLedger *ledger);
 

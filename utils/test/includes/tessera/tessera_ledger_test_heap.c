@@ -5,6 +5,9 @@
 #include "memoria_operor/memoria_operor.h"
 #include "tessera_ledger_test_internal.h"
 
+// The arrays of the ledgers of these tests, each at its bound. Each test closes its ledger before the next opens
+static TesseraLedgerRoom s_room;
+
 static unsigned long long test_state = 0x9E3779B97F4A7C15ULL;
 
 static unsigned long long test_random(void)
@@ -89,7 +92,7 @@ void test_headroom(TestResults *results)
     for (unsigned int round = 0u; round < 2000u; round += 1u)
     {
         TesseraLedger ledger;
-        tessera_ledger_open(&ledger);
+        tessera_ledger_open(&ledger, &s_room);
         const unsigned long long capacity = 1000000ULL + test_below(1000000ULL);
         tessera_ledger_device(&ledger, 0u, capacity, 0ULL);
         const unsigned int jobs = 1u + (unsigned int)test_below(8u);
@@ -124,7 +127,7 @@ void test_heap_order(TestResults *results)
     for (unsigned int round = 0u; round < 200u; round += 1u)
     {
         TesseraLedger ledger;
-        tessera_ledger_open(&ledger);
+        tessera_ledger_open(&ledger, &s_room);
         tessera_ledger_device(&ledger, 0u, 1ULL << 40u, 0ULL);
         const unsigned int jobs = 1u + (unsigned int)test_below(300u);
         for (unsigned int job = 0u; job < jobs; job += 1u)
@@ -161,7 +164,7 @@ void test_heap_order(TestResults *results)
 void test_budget(TestResults *results)
 {
     TesseraLedger ledger;
-    tessera_ledger_open(&ledger);
+    tessera_ledger_open(&ledger, &s_room);
     tessera_ledger_device(&ledger, 0u, 1000ULL, 0ULL);
     unsigned long long first = 0ULL;
     TesseraEvent event;
@@ -221,7 +224,7 @@ void test_budget(TestResults *results)
     // A job that declares 0 asks the ledger for nothing, and it is never over budget. Its process holds more than the
     // recorded peak of its signum, and the job waits for its sweep as any job in budget does
     TesseraLedger holding;
-    tessera_ledger_open(&holding);
+    tessera_ledger_open(&holding, &s_room);
     tessera_ledger_device(&holding, 0u, 1000ULL, 0ULL);
     const TesseraHistory held_before = {.signum = held.signum, .owner = held.owner, .peak = 250ULL, .duration = 90ULL};
     test_check(results, tessera_ledger_remember(&holding, &held_before));
@@ -236,7 +239,7 @@ void test_budget(TestResults *results)
     // A job that declares less than its recorded peak gets the peak as its reservation. With room for its declaration
     // but not for its peak, it waits. Once the peak fits, the ledger admits it and reserves the peak
     TesseraLedger saved;
-    tessera_ledger_open(&saved);
+    tessera_ledger_open(&saved, &s_room);
     tessera_ledger_device(&saved, 0u, 1000ULL, 700ULL);
     const TesseraHistory remembered = {
         .signum = request.signum, .owner = request.owner, .peak = 450ULL, .duration = 90ULL};

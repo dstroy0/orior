@@ -73,7 +73,7 @@ static int history_file_write(const char *path, const unsigned char *bytes, unsi
 static int history_read_fresh(void)
 {
     tessera_ledger_close(&g_daemon.ledger);
-    return tessera_ledger_open(&g_daemon.ledger) && daemon_history_load();
+    return tessera_ledger_open(&g_daemon.ledger, &g_daemon.ledger_room) && daemon_history_load();
 }
 
 int program_main(int count, char **arguments)
@@ -93,7 +93,7 @@ int program_main(int count, char **arguments)
     char history[ENGINE_PATH_CAPACITY];
     const int named = rooted && daemon_state_file("history", history);
     TesseraHistory saved[HISTORY_TEST_ENTRIES];
-    int remembered = named && tessera_ledger_open(&g_daemon.ledger);
+    int remembered = named && tessera_ledger_open(&g_daemon.ledger, &g_daemon.ledger_room);
     for (unsigned int entry = 0u; entry < HISTORY_TEST_ENTRIES; entry += 1u)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &saved[entry], .bytes = sizeof(saved[entry]), .val = 0);

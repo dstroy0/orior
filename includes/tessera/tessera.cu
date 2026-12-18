@@ -50,8 +50,10 @@ TesseraCapacity tessera_device_capacity(const TesseraCall *calls, unsigned long 
     // A ledger of the host makes the same calls. Before each call, the count of each array is what the call can add
     // to it. An empty array is not a null pointer, and so each count is 1 at least
     TesseraCapacity most = {1ULL, 1ULL, 1ULL};
+    // the arrays of the ledger of the replay, each at its bound, which the replay holds for its one ledger
+    static TesseraLedgerRoom s_replay_room;
     TesseraLedger ledger;
-    (void)tessera_ledger_open(&ledger);
+    (void)tessera_ledger_open(&ledger, &s_replay_room);
     for (unsigned long long at = 0ULL; at < count; at += 1ULL)
     {
         const TesseraCapacity needed = tessera_core_capacity(&ledger, calls[at].type);

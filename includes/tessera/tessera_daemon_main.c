@@ -187,7 +187,7 @@ static int daemon_run(int count, char **arguments)
         return daemon_error();
     }
     // the daemon reads its history before the endpoint exists: no client reaches a daemon that then errors on it
-    if (!tessera_ledger_open(&g_daemon.ledger))
+    if (!tessera_ledger_open(&g_daemon.ledger, &g_daemon.ledger_room))
     {
         {
             EngineNote engine_note;
