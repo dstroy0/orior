@@ -3428,3 +3428,80 @@ of 0.
 
 Status: measured. The flat form codes one tile at a time on one core, and the byte form waits for it. The next step runs
 the blocks of a batch on the ring beside the flat form.
+
+## The sieve reads the sites of the mosaic: ranks at each site, and a step with its remainders (R6)
+
+The entry on the 40 camera raws asked for two readers. One takes the ranks of each site of the mosaic, each site with
+a table of its own. The other takes a common step with its exceptions as a lattice of remainders. Both are now in
+arto -N, and the noise catalog's calls take them.
+
+The calls of the ranks and the step in the catalog take the side of the mosaic. The side 1 makes one site of the
+whole field, as before. The side 2 gives the four sites of a Bayer mosaic. A site holds the samples whose row and column
+leave the same remainders by the side.
+
+The step with its remainders splits each sample less the least into its quotient by the step and its remainder. The
+field keeps the quotients, and the remainders form a lattice of the field's extent. The reader takes the greatest
+step among the four sites. Where that is no more than the step of the whole field, the step's own reader takes it.
+
+Scales.lean proves both strips. `site_lt` holds each site below side times side. `site_rank_restore_strip` restores
+the ranks at a site from its own table. `remainder_restore_strip` restores a sample from its quotient and remainder, on
+the grid or off it. `remainder_lt` and `remainder_quotient_le` keep both parts in the lane. The kernel checks each
+theorem, with no sorry.
+
+The C test adds a mosaic of two frames of 3 by 3 samples, with one site off the step of the
+others. Its 66 cases pass, and the C table still equals the Lean's 38 rows.
+
+The runs below took a build of 04a85dfda with the two readers. That build prices each crystal by the tower alone. The
+40 mosaics ran on the Pi, one run at a time. Every exit is 0, and 40 of 40 restores give every sample back.
+
+| | bytes |
+|---|---|
+| kcr alone | 458,060,420 |
+| the sieve before | 391,122,952 |
+| the sieve with the two readers | 384,911,021 |
+| the scratch least of three, no heads priced | 385,578,056 |
+| xz -9e | 465,158,744 |
+
+The sieve gains 6,211,931 bytes. It ends lower on 26 sets and the same on 14, and higher on none. It ends under xz on
+all 40, where xz won two sets before. The ranks at each site are the first term kept on 24 sets.
+
+| set | the sieve before | now | xz -9e |
+|---|---|---|---|
+| HUAWEI VOG-L29 | 6,899,983 | 5,123,149 | 6,294,252 |
+| Blackmagic Pocket Cinema Camera 6K Pro | 14,629,827 | 10,827,187 | 14,580,564 |
+| Nikon D80 | 7,051,127 | 6,941,423 | 9,219,340 |
+| Leica M8 | 5,128,609 | 5,075,233 | 6,630,852 |
+| Blackmagic Micro Cinema Camera | 1,816,175 | 1,791,971 | 2,675,476 |
+| Fujifilm X100S | 17,507,583 | 17,499,637 | 19,298,888 |
+
+On the HUAWEI the step with its remainders comes first. Its quotients take 4,963,331 bytes and its remainders 181,954.
+The scratch coder took 4,963,173 and 181,795. Each gap is the head of a crystal, which the sieve prices. The ranks at
+each site then save 22,136 bytes more. The Fujifilm X100S kept no term before and now keeps the ranks at its sites.
+
+On 18 sets the sieve ends 17 to 526 bytes above the scratch least of three. On 11 of them the excess is no more than
+the head of the rest's crystal, 154 to 163 bytes. The sieve also pays a crystal for each term's table, head and all,
+and 8 bytes for each count. The scratch priced neither.
+
+The KanDao QooCam shows one more cost. Its rest takes 10,330,727 bytes against the scratch's 10,330,572, the head's 155.
+Its table takes 1,089 bytes against 718. The sieve prices a table as its sorted values. The scratch priced the steps
+between them, the form that the crystal's rank table takes. A sieve table of steps is thus open.
+
+The 31 sets of the sieve's earlier runs ran again on the same build. The device host's run of the two-pass sieve is
+the count before. kcr's count equals the device host's on all 31. Each restore gives every sample back. The sieve ends lower on 4
+sets and the same on 27, and higher on none.
+
+| set | the sieve before | now |
+|---|---|---|
+| adv_tile | 6,167,620 | 5,116,740 |
+| hst_acs | 56,700,954 | 56,408,070 |
+| keck_lris | 22,231,593 | 22,026,665 |
+| adv_checker | 865 | 435 |
+| the 31 sets | 707,320,348 | 705,771,226 |
+
+The ranks at each site come first on HST ACS and Keck LRIS. Neither camera holds a color mosaic. A guess, untested:
+their even and odd rows or columns pass through readouts of their own.
+
+Commit 2bfa2db14 of the device session changed the price of the sieve. Each crystal now takes the least of the words'
+four forms: the tower, flat, the byte coder and raw. On that build the HUAWEI ends at 5,037,384 bytes against 5,123,149.
+Its remainders take 96,189 bytes against 181,954, and the rest stays the same. The run took 76 s of wall time against
+31 s. The 71 sets run again on that build next.

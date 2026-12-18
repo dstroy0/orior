@@ -23,7 +23,7 @@
 
 #define ARTO_SIEVE_PLACE platform_place_g_program_owner
 #define ARTO_SIEVE_LINE_BYTES 2048u
-#define ARTO_SIEVE_READERS 8u
+#define ARTO_SIEVE_READERS 10u
 #define ARTO_SIEVE_NAMED_MOST 4u
 // the bytes of a term's shift, one word of the lane
 #define ARTO_SIEVE_LEVEL_BYTES 2ULL
@@ -36,6 +36,10 @@
 #define ARTO_SIEVE_POINTS_SHARE 16ULL
 // the words of a point as kcr prices it: its address after the last point's in three words, and its value
 #define ARTO_SIEVE_POINT_PLANES 4u
+// The side of the color mosaic that the readers of sites take. Each of the 40 camera raws that LibRaw read holds a
+// Bayer mosaic (the ledger, "The sieve over 40 camera raws")
+#define ARTO_SIEVE_MOSAIC_SIDE 2u
+#define ARTO_SIEVE_MOSAIC_SITES (ARTO_SIEVE_MOSAIC_SIDE * ARTO_SIEVE_MOSAIC_SIDE)
 
 // the kinds of reader
 #define ARTO_READ_TERM 0u
@@ -43,6 +47,8 @@
 #define ARTO_READ_RANKS 2u
 #define ARTO_READ_CLIPS 3u
 #define ARTO_READ_IMPULSES 4u
+#define ARTO_READ_SITE_RANKS 5u
+#define ARTO_READ_REMAINDERS 6u
 
 // the answers of a read: a failure, a term that changes nothing, and a term taken out of the field
 #define ARTO_READ_FAILED 0
@@ -64,7 +70,10 @@ typedef struct
 // The places in the catalog. The page stands for 1 dark current level, 17 DSNU, 23 a constant region and 24 dim z
 // correlation. The depths stand for 7 row bands and 8 column bands. The scalar stands for 26 the bump of the whole
 // sample, 33 a drift and 36 periodic interference. The step stands for 14 gain, and the ranks for 25 a transfer curve
-// that bends. The clips stand for 22 clipped samples, and the impulses for 31 impulses and 10 clock-induced charge
+// that bends. The clips stand for 22 clipped samples, and the impulses for 31 impulses and 10 clock-induced charge.
+//
+// The ranks at each site stand for 25 too, a curve for each color of the mosaic. The step with its remainders stands
+// for 14 too, a gain that most sites keep
 static const ArtoSieveReader arto_sieve_readers[ARTO_SIEVE_READERS] = {
     {"the mean image", ARTO_READ_TERM, NOISE_SHAPE_PAGE, 0u, {1u, 17u, 23u, 24u}, 4u},
     {"the row bands", ARTO_READ_TERM, NOISE_SHAPE_DEPTH, NOISE_AXIS_ROW, {7u, 0u, 0u, 0u}, 1u},
@@ -74,6 +83,8 @@ static const ArtoSieveReader arto_sieve_readers[ARTO_SIEVE_READERS] = {
     {"the ranks of the values", ARTO_READ_RANKS, NOISE_SHAPE_PAGE, 0u, {25u, 0u, 0u, 0u}, 1u},
     {"the clipped samples", ARTO_READ_CLIPS, NOISE_SHAPE_COORDINATE, 0u, {22u, 0u, 0u, 0u}, 1u},
     {"the impulses", ARTO_READ_IMPULSES, NOISE_SHAPE_COORDINATE, 0u, {31u, 10u, 0u, 0u}, 2u},
+    {"the ranks at each site of the mosaic", ARTO_READ_SITE_RANKS, NOISE_SHAPE_PAGE, 0u, {25u, 0u, 0u, 0u}, 1u},
+    {"the step with its remainders", ARTO_READ_REMAINDERS, NOISE_SHAPE_PAGE, 0u, {14u, 0u, 0u, 0u}, 1u},
 };
 
 // The state of one run. Each reader keeps its term until the rebuild, since a kept term must come back last first.
@@ -92,6 +103,13 @@ typedef struct
     unsigned short step;
     unsigned short *ranks;
     unsigned int rank_count;
+    // the tables of the sites, each from its site times NOISE_SITE_VALUES, and their counts
+    unsigned short *site_ranks;
+    unsigned int site_counts[ARTO_SIEVE_MOSAIC_SITES];
+    // a remainder for each sample, over the least and the step that the remainders' reader took
+    unsigned short *remainders;
+    unsigned short remainder_least;
+    unsigned short remainder_step;
     NoisePoint *points[ARTO_SIEVE_READERS];
     unsigned long long room;
     unsigned long long alone[ARTO_SIEVE_READERS];
@@ -205,7 +223,7 @@ static int arto_sieve_term_read(ArtoSieveRun *run, unsigned int at, unsigned lon
 // The step: a least value of 0 and a step of 1 map each sample to itself, and the reader then offers nothing
 static int arto_sieve_step_read(ArtoSieveRun *run, unsigned long long *own)
 {
-    if (noise_step_read(&run->field, &run->least, &run->step) == 0)
+    if (noise_step_read(&run->field, 1u, &run->least, &run->step) == 0)
     {
         return ARTO_READ_FAILED;
     }
@@ -226,7 +244,7 @@ static int arto_sieve_step_read(ArtoSieveRun *run, unsigned long long *own)
 // The coder prices the table of the values present as one row
 static int arto_sieve_ranks_read(ArtoSieveRun *run, unsigned long long *own)
 {
-    if (noise_ranks_read(&run->field, run->ranks, &run->rank_count, ARTO_SIEVE_PLACE) == 0)
+    if (noise_ranks_read(&run->field, 1u, run->ranks, &run->rank_count, ARTO_SIEVE_PLACE) == 0)
     {
         return ARTO_READ_FAILED;
     }
@@ -237,11 +255,87 @@ static int arto_sieve_ranks_read(ArtoSieveRun *run, unsigned long long *own)
     const unsigned long long extent[4] = {1ULL, 1ULL, 1ULL, run->rank_count};
     unsigned long long bytes = 0ULL;
     if ((arto_sieve_priced(run->ranks, extent, 1u, &bytes, &run->error) == 0) ||
-        (noise_ranks_stripped(&run->field, run->ranks, run->rank_count, ARTO_SIEVE_PLACE) == 0))
+        (noise_ranks_stripped(&run->field, 1u, run->ranks, &run->rank_count, ARTO_SIEVE_PLACE) == 0))
     {
         return ARTO_READ_FAILED;
     }
     *own = bytes + ARTO_SIEVE_COUNT_BYTES;
+    return ARTO_READ_TAKEN;
+}
+
+// The ranks at each site of the mosaic, each site with a table of its own. Where each site's values run from 0 with
+// no gap, every sample maps to itself, and the reader offers nothing. The coder prices the tables, site after site, as
+// one row. Each site pays the word of its count
+static int arto_sieve_site_ranks_read(ArtoSieveRun *run, unsigned long long *own)
+{
+    unsigned int *const counts = run->site_counts;
+    if (noise_ranks_read(&run->field, ARTO_SIEVE_MOSAIC_SIDE, run->site_ranks, counts, ARTO_SIEVE_PLACE) == 0)
+    {
+        return ARTO_READ_FAILED;
+    }
+    unsigned long long total = 0ULL;
+    int moved = 0;
+    for (unsigned int site = 0u; site < ARTO_SIEVE_MOSAIC_SITES; site += 1u)
+    {
+        const unsigned short *const table = &run->site_ranks[(unsigned long long)site * NOISE_SITE_VALUES];
+        for (unsigned int at = 0u; at < counts[site]; at += 1u)
+        {
+            run->coded[total] = table[at];
+            total += 1ULL;
+        }
+        moved = moved || ((counts[site] != 0u) && (table[counts[site] - 1u] != (counts[site] - 1u)));
+    }
+    if (moved == 0)
+    {
+        return ARTO_READ_EMPTY;
+    }
+    const unsigned long long extent[4] = {1ULL, 1ULL, 1ULL, total};
+    unsigned long long bytes = 0ULL;
+    if ((arto_sieve_priced(run->coded, extent, 1u, &bytes, &run->error) == 0) ||
+        (noise_ranks_stripped(&run->field, ARTO_SIEVE_MOSAIC_SIDE, run->site_ranks, counts, ARTO_SIEVE_PLACE) == 0))
+    {
+        return ARTO_READ_FAILED;
+    }
+    *own = bytes + (ARTO_SIEVE_MOSAIC_SITES * ARTO_SIEVE_COUNT_BYTES);
+    return ARTO_READ_TAKEN;
+}
+
+// The step with its remainders. Where three sites of the mosaic keep a step and the fourth leaves it, the step of the
+// whole field comes out at 1. The reader takes the greatest step among the sites. Where that is no more than the step
+// of the whole field, the step's own reader takes it, and this reader offers nothing. The remainders code as a crystal
+// of the field's extent, and the least and the step pay their words
+static int arto_sieve_remainders_read(ArtoSieveRun *run, unsigned long long *own)
+{
+    unsigned short least = 0u;
+    unsigned short whole = 0u;
+    unsigned short steps[ARTO_SIEVE_MOSAIC_SITES];
+    if ((noise_step_read(&run->field, 1u, &least, &whole) == 0) ||
+        (noise_step_read(&run->field, ARTO_SIEVE_MOSAIC_SIDE, &least, steps) == 0))
+    {
+        return ARTO_READ_FAILED;
+    }
+    unsigned short most = steps[0];
+    for (unsigned int site = 1u; site < ARTO_SIEVE_MOSAIC_SITES; site += 1u)
+    {
+        most = (steps[site] > most) ? steps[site] : most;
+    }
+    if (most <= whole)
+    {
+        return ARTO_READ_EMPTY;
+    }
+    if (noise_remainders_stripped(&run->field, least, most, run->remainders) == 0)
+    {
+        return ARTO_READ_FAILED;
+    }
+    run->remainder_least = least;
+    run->remainder_step = most;
+    const unsigned long long extent[4] = {run->field.frames, 1ULL, run->field.rows, run->field.columns};
+    unsigned long long bytes = 0ULL;
+    if (arto_sieve_priced(run->remainders, extent, 1u, &bytes, &run->error) == 0)
+    {
+        return ARTO_READ_FAILED;
+    }
+    *own = bytes + ARTO_SIEVE_STEP_BYTES;
     return ARTO_READ_TAKEN;
 }
 
@@ -329,6 +423,14 @@ static int arto_sieve_read(ArtoSieveRun *run, unsigned int at, unsigned long lon
     {
         return arto_sieve_step_read(run, own);
     }
+    if (kind == ARTO_READ_SITE_RANKS)
+    {
+        return arto_sieve_site_ranks_read(run, own);
+    }
+    if (kind == ARTO_READ_REMAINDERS)
+    {
+        return arto_sieve_remainders_read(run, own);
+    }
     return (kind == ARTO_READ_RANKS) ? arto_sieve_ranks_read(run, own) : arto_sieve_points_read(run, at, own);
 }
 
@@ -342,7 +444,15 @@ static void arto_sieve_restored(ArtoSieveRun *run, unsigned int at)
     }
     else if (kind == ARTO_READ_RANKS)
     {
-        (void)noise_ranks_restored(&run->field, run->ranks, run->rank_count);
+        (void)noise_ranks_restored(&run->field, 1u, run->ranks, &run->rank_count);
+    }
+    else if (kind == ARTO_READ_SITE_RANKS)
+    {
+        (void)noise_ranks_restored(&run->field, ARTO_SIEVE_MOSAIC_SIDE, run->site_ranks, run->site_counts);
+    }
+    else if (kind == ARTO_READ_REMAINDERS)
+    {
+        (void)noise_remainders_restored(&run->field, run->remainder_least, run->remainder_step, run->remainders);
     }
     else
     {
@@ -569,10 +679,17 @@ static int arto_sieve_cells(ArtoSieveRun *run, unsigned long long lanes)
     {
         most = (run->counts[at] > most) ? run->counts[at] : most;
     }
+    // The tables of the sites lie one after another. Each value present at a site takes a sample. The tables thus hold
+    // no more values than the lanes
+    const unsigned long long site_tables = ARTO_SIEVE_MOSAIC_SITES * (unsigned long long)NOISE_SITE_VALUES;
+    const unsigned long long site_most = (lanes < site_tables) ? lanes : site_tables;
+    most = (site_most > most) ? site_most : most;
     run->source = (unsigned short *)arto_sieve_cell(1, lanes * sizeof(unsigned short));
     run->coded = (unsigned short *)arto_sieve_cell(run->source != NULL, most * sizeof(unsigned short));
     run->ranks = (unsigned short *)arto_sieve_cell(run->coded != NULL, ARTO_SIEVE_LANE_VALUES * sizeof(unsigned short));
-    int ok = run->ranks != NULL;
+    run->site_ranks = (unsigned short *)arto_sieve_cell(run->ranks != NULL, site_tables * sizeof(unsigned short));
+    run->remainders = (unsigned short *)arto_sieve_cell(run->site_ranks != NULL, lanes * sizeof(unsigned short));
+    int ok = run->remainders != NULL;
     for (unsigned int at = 0u; at < ARTO_SIEVE_READERS; at += 1u)
     {
         const unsigned int kind = arto_sieve_readers[at].kind;
@@ -581,7 +698,7 @@ static int arto_sieve_cells(ArtoSieveRun *run, unsigned long long lanes)
             run->values[at] = (unsigned short *)arto_sieve_cell(ok, run->counts[at] * sizeof(unsigned short));
             ok = ok && (run->values[at] != NULL);
         }
-        else if (kind >= ARTO_READ_CLIPS)
+        else if ((kind == ARTO_READ_CLIPS) || (kind == ARTO_READ_IMPULSES))
         {
             run->points[at] = (NoisePoint *)arto_sieve_cell(ok, run->room * sizeof(NoisePoint));
             ok = ok && (run->points[at] != NULL);
@@ -602,6 +719,8 @@ static void arto_sieve_cells_released(ArtoSieveRun *run)
         platform_cell_released(run->points[at - 1u], ARTO_SIEVE_PLACE);
         platform_cell_released(run->values[at - 1u], ARTO_SIEVE_PLACE);
     }
+    platform_cell_released(run->remainders, ARTO_SIEVE_PLACE);
+    platform_cell_released(run->site_ranks, ARTO_SIEVE_PLACE);
     platform_cell_released(run->ranks, ARTO_SIEVE_PLACE);
     platform_cell_released(run->coded, ARTO_SIEVE_PLACE);
     platform_cell_released(run->source, ARTO_SIEVE_PLACE);

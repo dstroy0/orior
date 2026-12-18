@@ -424,13 +424,14 @@ A box stands round the selected keys of the curves on show where they stand at m
 or right edge scales the selected keys in time from the other edge, as one step of undo. The edge moves by whole
 frames, and Shift frees it. An edge past the other edge puts the keys in the other order.
 
-The axes buttons Left/right and Up/down of the Graph restrict a drag of keys to time or to value, and one of them stays
+The axes buttons Left/right and Up/down of the Graph restrict a drag of keys to time or to value. One of them stays
 on. With Snapping on, a drag that rises less than a press reaches keeps the values of its keys. The key of the press
-takes the value of a key near it that the drag does not move, and a key of its own curve comes first. Shift and Alt
-together turn that key snapping off for the drag. A line across the plot stands at the value of a snap.
+takes the value of a key near it that the drag does not move. A key of its own curve comes first.
 
-The handle modes Value and Shape of the Graph keep the handles of a bezier where a move or a scale of keys changes the
-step of a key. Value is the mode at the open. With Value, each handle keeps its part of the step, and thus it scales
+Shift and Alt together turn that key snapping off for the drag. A line across the plot stands at the value of a snap.
+
+A move or a scale of keys can change the step of a key. The handle modes Value and Shape of the Graph then keep the
+handles of its bezier. Value is the mode at the open. With Value, each handle keeps its part of the step, and thus it scales
 across with the step. With Shape, each handle keeps its seconds from its key, inside the new step, and the key takes a
 bezier of its own.
 

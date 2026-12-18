@@ -191,23 +191,49 @@ int noise_depth_read(const NoiseField *field, unsigned int axis, unsigned short 
 // map. The step is the least map: each sample less the least sample, over the greatest common divisor of those
 // differences. The ranks are the most: each value present maps to its place among the values present.
 
-// the least sample of the field and the greatest common divisor of each sample less it. The step of a field of one
-// value is 1. 1, or 0 for an empty field
-int noise_step_read(const NoiseField *field, unsigned short *least, unsigned short *step);
+// The sites of a color mosaic. A sensor of a mosaic repeats a square of colors over each frame, `side` by `side`. A
+// site holds the samples of one color: the samples whose row and column leave the same remainders by the side. A
+// Bayer mosaic has the side 2 and four sites. The side 1 makes one site of the whole field. Each site of a camera
+// raw holds a census of its own (the ledger, "The 40 camera raws against the general coders")
+#define NOISE_MOSAIC_SIDE_MOST 2u
+#define NOISE_MOSAIC_SITES_MOST 4u
+// the room of one site's values in a table of the ranks
+#define NOISE_SITE_VALUES 65536u
+
+// The least sample of the field goes in `least`. At each site, the step is the greatest common divisor of each of its
+// samples less that least. `steps` takes them, with room for side times side. A site of one value has the step 1. 1,
+// or 0 for an empty field or a side of 0 or past NOISE_MOSAIC_SIDE_MOST
+int noise_step_read(const NoiseField *field, unsigned int side, unsigned short *least, unsigned short *steps);
 // Each sample as (sample - least) / step. 1, or 0 for a step of 0 or a sample off the grid of the step. The refusal
 // checks every sample first, and the field then keeps its samples
 int noise_step_stripped(NoiseField *field, unsigned short least, unsigned short step);
 // each sample as least + step times sample, the restore of the strip
 int noise_step_restored(NoiseField *field, unsigned short least, unsigned short step);
 
-// The values present in the field, in their order, into `values` with room for 65,536. The count goes in `*count`. 1,
-// or 0 for an empty field or where the pool cannot meet the temporary cell of the owner at `place`
-int noise_ranks_read(const NoiseField *field, unsigned short *values, unsigned int *count, unsigned int place);
-// Each sample as its rank among `values`, the values present in their order. 1, or 0 where a sample is not among them,
-// or where the pool cannot meet the temporary cell of the owner at `place`. The field then keeps its samples
-int noise_ranks_stripped(NoiseField *field, const unsigned short *values, unsigned int count, unsigned int place);
-// each sample, a rank, as the value at that rank. 1, or 0 where a rank passes the count
-int noise_ranks_restored(NoiseField *field, const unsigned short *values, unsigned int count);
+// The step with its remainders, for a step that most samples keep and a few leave. Each sample less `least` splits
+// into its quotient by the step and its remainder. The field keeps the quotient, and `remainders` takes the remainder.
+// A sample off the grid keeps its offset in its remainder. 1, or 0 for a step of 0 or a sample below the least. The
+// refusal checks every sample first, and the field then keeps its samples
+int noise_remainders_stripped(NoiseField *field, unsigned short least, unsigned short step, unsigned short *remainders);
+// each sample as least + step times sample + its remainder, the restore of the strip. 1, or 0 for a step of 0 or a
+// remainder not below the step. The field then keeps its samples
+int noise_remainders_restored(NoiseField *field, unsigned short least, unsigned short step,
+                              const unsigned short *remainders);
+
+// The values present at each site, in their order, into `values`: site s from values + s * NOISE_SITE_VALUES. The
+// count of each site goes in `counts`, with room for side times side. 1, or 0 for an empty field, a side of 0 or past
+// NOISE_MOSAIC_SIDE_MOST, or where the pool cannot meet the temporary cell of the owner at `place`
+int noise_ranks_read(const NoiseField *field, unsigned int side, unsigned short *values, unsigned int *counts,
+                     unsigned int place);
+// Each sample as its rank among the values of its site. 1, or 0 for a side that the read refuses. 0 too where a sample
+// is not among its site's values, or where the pool cannot meet the temporary cell of the owner at `place`. The field
+// then keeps its samples
+int noise_ranks_stripped(NoiseField *field, unsigned int side, const unsigned short *values, const unsigned int *counts,
+                         unsigned int place);
+// each sample, a rank, as the value at that rank at its site. 1, or 0 for a side as the read refuses it or where a rank
+// passes its site's count. The field then keeps its samples
+int noise_ranks_restored(NoiseField *field, unsigned int side, const unsigned short *values,
+                         const unsigned int *counts);
 
 // The coordinate readers. A point's value is its sample less its nearer neighbor in the row, the one neighbor at an
 // end. The strip then leaves that neighbor's value at the point. The prediction reads the field before any strip,

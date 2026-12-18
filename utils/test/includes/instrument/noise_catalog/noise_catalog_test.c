@@ -18,7 +18,7 @@ typedef struct
     unsigned int seed;
     unsigned short field[TEST_SAMPLES];
     unsigned short kept[TEST_SAMPLES];
-    unsigned short values[65536];
+    unsigned short values[NOISE_MOSAIC_SITES_MOST * NOISE_SITE_VALUES];
 } NoiseCatalogTestCtx;
 
 static NoiseCatalogTestCtx s_test;
@@ -430,7 +430,7 @@ static void test_scales(void)
     NoiseField field = {.samples = samples, .frames = 1u, .rows = 2u, .columns = 2u};
     unsigned short least = 0u;
     unsigned short step = 0u;
-    const int read = noise_step_read(&field, &least, &step);
+    const int read = noise_step_read(&field, 1u, &least, &step);
     test_check(read && (least == 10u) && (step == 4u), "the step of 10, 14, 18 and 30: least 10, step 4");
     const unsigned short quotients[4] = {0u, 1u, 2u, 5u};
     const int stripped = noise_step_stripped(&field, least, step);
@@ -441,24 +441,81 @@ static void test_scales(void)
                "a step of 3 leaves 14 off its grid, and the field keeps its samples");
     unsigned short flat[2] = {7u, 7u};
     NoiseField one_value = {.samples = flat, .frames = 2u, .rows = 1u, .columns = 1u};
-    test_check(noise_step_read(&one_value, &least, &step) && (least == 7u) && (step == 1u),
+    test_check(noise_step_read(&one_value, 1u, &least, &step) && (least == 7u) && (step == 1u),
                "a field of one value has the step 1");
+    test_check(!noise_step_read(&field, 0u, &least, &step) && !noise_step_read(&field, 3u, &least, &step),
+               "the step refuses a side of 0 and a side past the most");
 
     unsigned short labels[4] = {500u, 7u, 500u, 9000u};
     const unsigned short labels_kept[4] = {500u, 7u, 500u, 9000u};
     unsigned short *const values = s_test.values;
     unsigned int count = 0u;
     NoiseField labelled = {.samples = labels, .frames = 1u, .rows = 1u, .columns = 4u};
-    const int ranked = noise_ranks_read(&labelled, values, &count, place);
+    const int ranked = noise_ranks_read(&labelled, 1u, values, &count, place);
     test_check(ranked && (count == 3u) && (values[0] == 7u) && (values[1] == 500u) && (values[2] == 9000u),
                "the values present in 500, 7, 500 and 9000 are 7, 500 and 9000");
     const unsigned short ranks[4] = {1u, 0u, 1u, 2u};
-    test_check(noise_ranks_stripped(&labelled, values, count, place) && test_samples_are(labels, ranks, 4u),
+    test_check(noise_ranks_stripped(&labelled, 1u, values, &count, place) && test_samples_are(labels, ranks, 4u),
                "the ranks strip them to 1, 0, 1 and 2");
-    test_check(noise_ranks_restored(&labelled, values, count) && test_samples_are(labels, labels_kept, 4u),
+    test_check(noise_ranks_restored(&labelled, 1u, values, &count) && test_samples_are(labels, labels_kept, 4u),
                "the ranks' restore gives them back");
-    test_check(!noise_ranks_stripped(&labelled, values, 2u, place) && test_samples_are(labels, labels_kept, 4u),
+    const unsigned int short_count = 2u;
+    test_check(!noise_ranks_stripped(&labelled, 1u, values, &short_count, place) &&
+                   test_samples_are(labels, labels_kept, 4u),
                "a table without 9000 is refused, and the field keeps its samples");
+}
+
+// A Bayer mosaic of two frames of 3 rows and 3 columns, the odd side that leaves a site short. Each site holds values
+// of its own, and one site leaves the step of 4 the others keep
+static void test_sites(void)
+{
+    const unsigned int place = platform_place_g_program_owner;
+    // the sites, row by row: 0 1 0 / 2 3 2 / 0 1 0. Sites 0, 1 and 2 keep a step of 4 over the least 100, and site 3
+    // holds 113 and 117, off that grid
+    unsigned short samples[18] = {100u, 204u, 108u, 300u, 113u, 304u, 104u, 208u, 112u,
+                                  108u, 204u, 100u, 308u, 117u, 300u, 112u, 212u, 104u};
+    unsigned short kept[18];
+    for (unsigned int at = 0u; at < 18u; at += 1u)
+    {
+        kept[at] = samples[at];
+    }
+    NoiseField field = {.samples = samples, .frames = 2u, .rows = 3u, .columns = 3u};
+    unsigned short least = 0u;
+    unsigned short steps[NOISE_MOSAIC_SITES_MOST] = {0u, 0u, 0u, 0u};
+    test_check(noise_step_read(&field, 2u, &least, steps) && (least == 100u) && (steps[0] == 4u) && (steps[1] == 4u) &&
+                   (steps[2] == 4u) && (steps[3] == 1u),
+               "the steps at the four sites over the least 100: 4, 4, 4 and 1");
+    unsigned short whole = 0u;
+    test_check(noise_step_read(&field, 1u, &least, &whole) && (whole == 1u), "the step of the whole field is 1");
+
+    unsigned short remainders[18];
+    test_check(noise_remainders_stripped(&field, least, 4u, remainders) && (samples[4] == 3u) &&
+                   (remainders[4] == 1u) && (samples[0] == 0u) && (remainders[0] == 0u) && (samples[3] == 50u),
+               "the step of 4 with its remainders: 113 to 3 and 1, 100 to 0 and 0, 300 to 50 and 0");
+    test_check(noise_remainders_restored(&field, least, 4u, remainders) && test_samples_are(samples, kept, 18u),
+               "the quotients and the remainders give every sample back");
+    remainders[2] = 4u;
+    test_check(!noise_remainders_restored(&field, least, 4u, remainders) && test_samples_are(samples, kept, 18u),
+               "a remainder of 4 under a step of 4 is refused, and the field keeps its samples");
+    test_check(!noise_remainders_stripped(&field, 101u, 4u, remainders) && test_samples_are(samples, kept, 18u),
+               "a least above a sample is refused, and the field keeps its samples");
+
+    unsigned short *const values = s_test.values;
+    unsigned int counts[NOISE_MOSAIC_SITES_MOST] = {0u, 0u, 0u, 0u};
+    test_check(noise_ranks_read(&field, 2u, values, counts, place) && (counts[0] == 4u) && (counts[1] == 3u) &&
+                   (counts[2] == 3u) && (counts[3] == 2u),
+               "the sites hold 4, 3, 3 and 2 values");
+    test_check((values[0] == 100u) && (values[3] == 112u) && (values[NOISE_SITE_VALUES] == 204u) &&
+                   (values[3u * NOISE_SITE_VALUES] == 113u) && (values[(3u * NOISE_SITE_VALUES) + 1u] == 117u),
+               "each site's table holds its own values in their order");
+    const unsigned short site_ranks[18] = {0u, 0u, 2u, 0u, 0u, 1u, 1u, 1u, 3u, 2u, 0u, 0u, 2u, 1u, 0u, 3u, 2u, 1u};
+    test_check(noise_ranks_stripped(&field, 2u, values, counts, place) && test_samples_are(samples, site_ranks, 18u),
+               "each sample strips to its rank at its own site");
+    test_check(noise_ranks_restored(&field, 2u, values, counts) && test_samples_are(samples, kept, 18u),
+               "the ranks at the sites give every sample back");
+    counts[3] = 1u;
+    test_check(!noise_ranks_stripped(&field, 2u, values, counts, place) && test_samples_are(samples, kept, 18u),
+               "a site's table without 117 is refused, and the field keeps its samples");
 }
 
 // The clips at the lane's ends, and one impulse on a row whose departures are 1 everywhere else
@@ -516,6 +573,7 @@ int program_main(int argc, char **argv)
     test_sieve();
     test_readers();
     test_scales();
+    test_sites();
     test_points();
     return (s_test.failed == 0u) ? 0 : 1;
 }

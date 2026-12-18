@@ -17,6 +17,11 @@ touches its own sample alone.
 - `steps_restore_strip`: the same over a whole frame.
 - `rank_restore_strip`: the value at a sample's rank is the sample.
 - `rank_lt`: a rank lies below the count of the values present.
+- `site_lt`: a site of a mosaic of side `s` lies below `s * s`.
+- `site_rank_restore_strip`: the ranks at each site, each site with a table of its own, restore.
+- `remainder_restore_strip`: a quotient by the step and its remainder restore the sample, on the grid or off it.
+- `remainder_lt`: a remainder lies below the step.
+- `remainder_quotient_le`: a quotient is never above its sample.
 - `points_commute`: the strips at two places apart commute.
 -/
 
@@ -78,6 +83,49 @@ theorem rank_restore_strip (vs : List Nat) (v : Nat) (hv : v ∈ vs) :
 
 /-- The case of the unit test: 500, 7, 500 and 9000 rank to 1, 0, 1 and 2 among 7, 500 and 9000. -/
 example : [500, 7, 500, 9000].map (rankOf [7, 500, 9000]) = [1, 0, 1, 2] := by decide
+
+/-- The site of a sample in a color mosaic of side `s`: the remainders of its row and its column by `s`. A Bayer
+mosaic has the side 2 and four sites. -/
+def siteOf (s row column : Nat) : Nat := (row % s) * s + column % s
+
+theorem site_lt (s row column : Nat) (hs : 0 < s) : siteOf s row column < s * s := by
+  unfold siteOf
+  have hr : row % s + 1 ≤ s := Nat.mod_lt row hs
+  have hc : column % s < s := Nat.mod_lt column hs
+  calc (row % s) * s + column % s < (row % s) * s + s := Nat.add_lt_add_left hc _
+    _ = (row % s + 1) * s := (Nat.succ_mul _ _).symm
+    _ ≤ s * s := Nat.mul_le_mul_right s hr
+
+/-- Each site holds a table of its own. The rank of a sample among the values of its site restores to the sample. -/
+theorem site_rank_restore_strip (tables : Nat → List Nat) (k v : Nat) (hv : v ∈ tables k) :
+    (tables k)[rankOf (tables k) v]'(rank_lt (tables k) v hv) = v :=
+  rank_restore_strip (tables k) v hv
+
+/-- A mosaic of side 2: the four samples of a square fall on the four sites. -/
+example : [siteOf 2 0 0, siteOf 2 0 1, siteOf 2 1 0, siteOf 2 1 1] = [0, 1, 2, 3] := by decide
+
+/-- The strip of a step with its remainders: a sample less the least, as its quotient by the step and its remainder.
+The step need not divide every sample less the least. A sample off the grid keeps its offset in the remainder. -/
+def remainderStrip (m g v : Nat) : Nat × Nat := ((v - m) / g, (v - m) % g)
+
+/-- The restore: the least, plus the step times the quotient, plus the remainder. -/
+def remainderRestore (m g : Nat) (qr : Nat × Nat) : Nat := m + g * qr.1 + qr.2
+
+theorem remainder_restore_strip (m g v : Nat) (hm : m ≤ v) : remainderRestore m g (remainderStrip m g v) = v := by
+  unfold remainderRestore remainderStrip
+  rw [Nat.add_assoc, Nat.div_add_mod]
+  omega
+
+theorem remainder_lt (m g v : Nat) (hg : 0 < g) : (remainderStrip m g v).2 < g :=
+  Nat.mod_lt _ hg
+
+theorem remainder_quotient_le (m g v : Nat) : (remainderStrip m g v).1 ≤ v :=
+  Nat.le_trans (Nat.div_le_self _ _) (Nat.sub_le _ _)
+
+/-- A case over the least 0 and the step 4. The samples 12, 13 and 16 strip to the quotients 3, 3 and 4. Their
+remainders are 0, 1 and 0, and each sample restores. -/
+example : [12, 13, 16].map (remainderStrip 0 4) = [(3, 0), (3, 1), (4, 0)] ∧
+    [12, 13, 16].map (fun v => remainderRestore 0 4 (remainderStrip 0 4 v)) = [12, 13, 16] := by decide
 
 /-- The strip at one point: the sample at place `i` less the point's value, in the lane. -/
 def pointStrip (f : Nat → Lane) (i : Nat) (v : Lane) : Nat → Lane := fun k => if k = i then f i - v else f k

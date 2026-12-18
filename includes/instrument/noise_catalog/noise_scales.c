@@ -7,7 +7,11 @@
 // The step came from the common factor (the ledger, "Frames apart and a common factor, run in arto itself"). There
 // MR-MONO2-8-16x-heart kept its samples on a step of 4, and the crystal of the quotients took 201,203 bytes against
 // 380,868. The ranks came from the ledger's entry on uniform noise. There the palette and the labels, each value mapped
-// to its rank, took under two thirds of their bytes
+// to its rank, took under two thirds of their bytes.
+//
+// The sites and the remainders came from the 40 camera raws (the ledger, "The 40 camera raws against the general
+// coders"). The ranks at each site of the mosaic gave the least bytes on 29 of the 40. On the HUAWEI VOG-L29, three
+// sites keep a step of 4, and the fourth leaves it 92,749 times. Its quotients and remainders ended under xz
 #include "../../platform/platform.h"
 #include "noise_catalog.h"
 
@@ -35,9 +39,57 @@ static unsigned int noise_divisor(unsigned int left, unsigned int right)
     return left;
 }
 
-int noise_step_read(const NoiseField *field, unsigned short *least, unsigned short *step)
+static int noise_side_held(unsigned int side)
 {
-    if (noise_scale_empty(field) || (least == (unsigned short *)0) || (step == (unsigned short *)0))
+    return (side != 0u) && (side <= NOISE_MOSAIC_SIDE_MOST);
+}
+
+// The samples of one site, frame by frame: the rows and the columns from the site's own remainders, by steps of the
+// side. Each site loop thus visits its own samples alone, with no division at a sample
+typedef struct
+{
+    unsigned long long frame;
+    unsigned int row;
+    unsigned int column;
+    unsigned int side;
+    unsigned int first_column;
+} NoiseSiteWalk;
+
+static NoiseSiteWalk noise_site_walk(unsigned int side, unsigned int site)
+{
+    const NoiseSiteWalk walk = {0ULL, site / side, site % side, side, site % side};
+    return walk;
+}
+
+// The place of the walk's sample in the field. Past the last frame, the count of the samples
+static unsigned long long noise_site_at(const NoiseField *field, const NoiseSiteWalk *walk)
+{
+    if ((walk->frame >= field->frames) || (walk->row >= field->rows) || (walk->column >= field->columns))
+    {
+        return noise_scale_samples(field);
+    }
+    return (((walk->frame * field->rows) + walk->row) * field->columns) + walk->column;
+}
+
+static void noise_site_next(const NoiseField *field, NoiseSiteWalk *walk)
+{
+    walk->column += walk->side;
+    if (walk->column >= field->columns)
+    {
+        walk->column = walk->first_column;
+        walk->row += walk->side;
+    }
+    if (walk->row >= field->rows)
+    {
+        walk->row %= walk->side;
+        walk->frame += 1ULL;
+    }
+}
+
+int noise_step_read(const NoiseField *field, unsigned int side, unsigned short *least, unsigned short *steps)
+{
+    if (noise_scale_empty(field) || !noise_side_held(side) || (least == (unsigned short *)0) ||
+        (steps == (unsigned short *)0))
     {
         return 0;
     }
@@ -47,13 +99,19 @@ int noise_step_read(const NoiseField *field, unsigned short *least, unsigned sho
     {
         low = (field->samples[at] < low) ? field->samples[at] : low;
     }
-    unsigned int divisor = 0u;
-    for (unsigned long long at = 0ULL; (at < samples) && (divisor != 1u); at += 1ULL)
+    for (unsigned int site = 0u; site < (side * side); site += 1u)
     {
-        divisor = noise_divisor((unsigned int)(field->samples[at] - low), divisor);
+        unsigned int divisor = 0u;
+        NoiseSiteWalk walk = noise_site_walk(side, site);
+        for (unsigned long long at = noise_site_at(field, &walk); (at < samples) && (divisor != 1u);
+             at = noise_site_at(field, &walk))
+        {
+            divisor = noise_divisor((unsigned int)(field->samples[at] - low), divisor);
+            noise_site_next(field, &walk);
+        }
+        steps[site] = (unsigned short)((divisor == 0u) ? 1u : divisor);
     }
     *least = low;
-    *step = (unsigned short)((divisor == 0u) ? 1u : divisor);
     return 1;
 }
 
@@ -93,44 +151,146 @@ int noise_step_restored(NoiseField *field, unsigned short least, unsigned short 
     return 1;
 }
 
-int noise_ranks_read(const NoiseField *field, unsigned short *values, unsigned int *count, unsigned int place)
+int noise_remainders_stripped(NoiseField *field, unsigned short least, unsigned short step, unsigned short *remainders)
 {
-    if (noise_scale_empty(field) || (values == (unsigned short *)0) || (count == (unsigned int *)0))
-    {
-        return 0;
-    }
-    unsigned char *const present =
-        (unsigned char *)platform_cell_cleared(NOISE_LANE_VALUES, 1ULL, place, PLATFORM_TIER_TEMPORARY);
-    if (present == (unsigned char *)0)
+    if (noise_scale_empty(field) || (step == 0u) || (remainders == (unsigned short *)0))
     {
         return 0;
     }
     const unsigned long long samples = noise_scale_samples(field);
     for (unsigned long long at = 0ULL; at < samples; at += 1ULL)
     {
-        present[field->samples[at]] = 1u;
-    }
-    unsigned int found = 0u;
-    for (unsigned int value = 0u; value < NOISE_LANE_VALUES; value += 1u)
-    {
-        if (present[value] != 0u)
+        if (field->samples[at] < least)
         {
-            values[found] = (unsigned short)value;
-            found += 1u;
+            return 0;
         }
     }
-    platform_cell_released(present, place);
-    *count = found;
+    for (unsigned long long at = 0ULL; at < samples; at += 1ULL)
+    {
+        const unsigned int offset = (unsigned int)(field->samples[at] - least);
+        remainders[at] = (unsigned short)(offset % step);
+        field->samples[at] = (unsigned short)(offset / step);
+    }
     return 1;
 }
 
-// The rank of each value, or the count past the last rank for a value that is not present. A count of 65,536 leaves
-// no word of 16 bits free for that mark, and so the map holds words of 32 bits
-int noise_ranks_stripped(NoiseField *field, const unsigned short *values, unsigned int count, unsigned int place)
+int noise_remainders_restored(NoiseField *field, unsigned short least, unsigned short step,
+                              const unsigned short *remainders)
 {
-    if (noise_scale_empty(field) || (values == (const unsigned short *)0) || (count > NOISE_LANE_VALUES))
+    if (noise_scale_empty(field) || (step == 0u) || (remainders == (const unsigned short *)0))
     {
         return 0;
+    }
+    const unsigned long long samples = noise_scale_samples(field);
+    for (unsigned long long at = 0ULL; at < samples; at += 1ULL)
+    {
+        if (remainders[at] >= step)
+        {
+            return 0;
+        }
+    }
+    for (unsigned long long at = 0ULL; at < samples; at += 1ULL)
+    {
+        field->samples[at] =
+            (unsigned short)(least + (step * (unsigned int)field->samples[at]) + (unsigned int)remainders[at]);
+    }
+    return 1;
+}
+
+int noise_ranks_read(const NoiseField *field, unsigned int side, unsigned short *values, unsigned int *counts,
+                     unsigned int place)
+{
+    if (noise_scale_empty(field) || !noise_side_held(side) || (values == (unsigned short *)0) ||
+        (counts == (unsigned int *)0))
+    {
+        return 0;
+    }
+    unsigned char *const present =
+        (unsigned char *)platform_cell_taken(NOISE_LANE_VALUES, place, PLATFORM_TIER_TEMPORARY);
+    if (present == (unsigned char *)0)
+    {
+        return 0;
+    }
+    const unsigned long long samples = noise_scale_samples(field);
+    for (unsigned int site = 0u; site < (side * side); site += 1u)
+    {
+        for (unsigned int value = 0u; value < NOISE_LANE_VALUES; value += 1u)
+        {
+            present[value] = 0u;
+        }
+        NoiseSiteWalk walk = noise_site_walk(side, site);
+        for (unsigned long long at = noise_site_at(field, &walk); at < samples; at = noise_site_at(field, &walk))
+        {
+            present[field->samples[at]] = 1u;
+            noise_site_next(field, &walk);
+        }
+        unsigned short *const site_values = &values[(unsigned long long)site * NOISE_SITE_VALUES];
+        unsigned int found = 0u;
+        for (unsigned int value = 0u; value < NOISE_LANE_VALUES; value += 1u)
+        {
+            if (present[value] != 0u)
+            {
+                site_values[found] = (unsigned short)value;
+                found += 1u;
+            }
+        }
+        counts[site] = found;
+    }
+    platform_cell_released(present, place);
+    return 1;
+}
+
+// The rank of each value of one site, or the count past the last rank for a value that is not present there. A count
+// of 65,536 leaves no word of 16 bits free for that mark, and so the map holds words of 32 bits
+static void noise_site_ranks(unsigned int *rank, const unsigned short *site_values, unsigned int count)
+{
+    for (unsigned int value = 0u; value < NOISE_LANE_VALUES; value += 1u)
+    {
+        rank[value] = NOISE_LANE_VALUES;
+    }
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        rank[site_values[at]] = at;
+    }
+}
+
+// The ranks of every sample of the field, site by site. Where `write` is 0, the pass checks alone that each sample is
+// among its site's values. 1, or 0 where one is not
+static int noise_ranks_pass(NoiseField *field, unsigned int side, const unsigned short *values,
+                            const unsigned int *counts, unsigned int *rank, int write)
+{
+    const unsigned long long samples = noise_scale_samples(field);
+    int ok = 1;
+    for (unsigned int site = 0u; ok && (site < (side * side)); site += 1u)
+    {
+        noise_site_ranks(rank, &values[(unsigned long long)site * NOISE_SITE_VALUES], counts[site]);
+        NoiseSiteWalk walk = noise_site_walk(side, site);
+        for (unsigned long long at = noise_site_at(field, &walk); ok && (at < samples);
+             at = noise_site_at(field, &walk))
+        {
+            const unsigned int one = rank[field->samples[at]];
+            ok = one != NOISE_LANE_VALUES;
+            field->samples[at] = (ok && write) ? (unsigned short)one : field->samples[at];
+            noise_site_next(field, &walk);
+        }
+    }
+    return ok;
+}
+
+int noise_ranks_stripped(NoiseField *field, unsigned int side, const unsigned short *values, const unsigned int *counts,
+                         unsigned int place)
+{
+    if (noise_scale_empty(field) || !noise_side_held(side) || (values == (const unsigned short *)0) ||
+        (counts == (const unsigned int *)0))
+    {
+        return 0;
+    }
+    for (unsigned int site = 0u; site < (side * side); site += 1u)
+    {
+        if (counts[site] > NOISE_SITE_VALUES)
+        {
+            return 0;
+        }
     }
     unsigned int *const rank = (unsigned int *)platform_cell_taken(
         (unsigned long long)NOISE_LANE_VALUES * sizeof(unsigned int), place, PLATFORM_TIER_TEMPORARY);
@@ -138,45 +298,42 @@ int noise_ranks_stripped(NoiseField *field, const unsigned short *values, unsign
     {
         return 0;
     }
-    for (unsigned int value = 0u; value < NOISE_LANE_VALUES; value += 1u)
-    {
-        rank[value] = NOISE_LANE_VALUES;
-    }
-    for (unsigned int at = 0u; at < count; at += 1u)
-    {
-        rank[values[at]] = at;
-    }
-    const unsigned long long samples = noise_scale_samples(field);
-    int ok = 1;
-    for (unsigned long long at = 0ULL; ok && (at < samples); at += 1ULL)
-    {
-        ok = rank[field->samples[at]] != NOISE_LANE_VALUES;
-    }
-    for (unsigned long long at = 0ULL; ok && (at < samples); at += 1ULL)
-    {
-        field->samples[at] = (unsigned short)rank[field->samples[at]];
-    }
+    // the first pass checks every sample before the second moves one. A refusal thus leaves the field as it came
+    const int ok = noise_ranks_pass(field, side, values, counts, rank, 0) &&
+                   noise_ranks_pass(field, side, values, counts, rank, 1);
     platform_cell_released(rank, place);
     return ok;
 }
 
-int noise_ranks_restored(NoiseField *field, const unsigned short *values, unsigned int count)
+int noise_ranks_restored(NoiseField *field, unsigned int side, const unsigned short *values, const unsigned int *counts)
 {
-    if (noise_scale_empty(field) || (values == (const unsigned short *)0))
+    if (noise_scale_empty(field) || !noise_side_held(side) || (values == (const unsigned short *)0) ||
+        (counts == (const unsigned int *)0))
     {
         return 0;
     }
     const unsigned long long samples = noise_scale_samples(field);
-    for (unsigned long long at = 0ULL; at < samples; at += 1ULL)
+    for (unsigned int site = 0u; site < (side * side); site += 1u)
     {
-        if (field->samples[at] >= count)
+        NoiseSiteWalk walk = noise_site_walk(side, site);
+        for (unsigned long long at = noise_site_at(field, &walk); at < samples; at = noise_site_at(field, &walk))
         {
-            return 0;
+            if (field->samples[at] >= counts[site])
+            {
+                return 0;
+            }
+            noise_site_next(field, &walk);
         }
     }
-    for (unsigned long long at = 0ULL; at < samples; at += 1ULL)
+    for (unsigned int site = 0u; site < (side * side); site += 1u)
     {
-        field->samples[at] = values[field->samples[at]];
+        const unsigned short *const site_values = &values[(unsigned long long)site * NOISE_SITE_VALUES];
+        NoiseSiteWalk walk = noise_site_walk(side, site);
+        for (unsigned long long at = noise_site_at(field, &walk); at < samples; at = noise_site_at(field, &walk))
+        {
+            field->samples[at] = site_values[field->samples[at]];
+            noise_site_next(field, &walk);
+        }
     }
     return 1;
 }
