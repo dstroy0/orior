@@ -81,7 +81,8 @@ unsigned int skeletonview_plot_press(const SkeletonviewCtx *args)
     {
         (void)EMBED_CALL(cli_skeleton_graph.handled, CliSkeletonEditorCfg,
                          .at = (index - GUI_SKELETONVIEW_PLOT_HANDLES) / 2u,
-                         .handle = (index - GUI_SKELETONVIEW_PLOT_HANDLES) % 2u, .x = place.frame, .y = place.value);
+                         .handle = (index - GUI_SKELETONVIEW_PLOT_HANDLES) % 2u, .x = place.frame, .y = place.value,
+                         .separates = (work->mods & MOD_ALT) != 0u);
         return WORK_TAKEN;
     }
     if (index != GUI_SKELETONVIEW_PLOT)
@@ -119,14 +120,13 @@ void skeletonview_plot_box_draw(const SkeletonviewCtx *args)
     const int width = ((one_x < other_x) ? (other_x - one_x) : (one_x - other_x)) + 1;
     const int height = ((one_y < other_y) ? (other_y - one_y) : (one_y - other_y)) + 1;
     const Rect sides[4] = {{left, top, width, 1},
-                              {left, top + height - 1, width, 1},
-                              {left, top, 1, height},
-                              {left + width - 1, top, 1, height}};
+                           {left, top + height - 1, width, 1},
+                           {left, top, 1, height},
+                           {left + width - 1, top, 1, height}};
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
-        EMBED_CALL(
-            raster_rect_color.fill, RasterRectColorCfg, .raster = work->raster,
-            .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = sides[at], .other = laid->keys),
-            .color = work->palette->link);
+        EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = work->raster,
+                   .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = sides[at], .other = laid->keys),
+                   .color = work->palette->link);
     }
 }

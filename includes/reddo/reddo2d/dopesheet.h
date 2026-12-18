@@ -177,6 +177,11 @@ int reddo2d_dopesheet_valued(const Reddo2dDopesheetCfg *args);
 // cx2 and cy2. The time stays inside the step. The key takes a bezier of its own, and its other curves keep the shapes
 // that its time gave them. The next write puts the curve into its statement.
 //
+// `partner` is the key of the other handle of the same key, NULL where none is. For the handle 0 it is the key before,
+// and for the handle 1 the next key. The key of the handle loses Automatic. Where that key is not separate, the other
+// handle turns into one line with this handle, as Spine links them. It keeps its place in its step, and its key
+// takes a bezier of its own where its curve is a bezier.
+//
 // The answer is 1, or 0 for no such curve or a deform
 int reddo2d_dopesheet_handled(const Reddo2dDopesheetCfg *args);
 // The curve `curve` given to the key `entry` of a take, REDDO2D_CURVE_LINEAR, _STEPPED or _BEZIER. A bezier takes the
@@ -240,6 +245,7 @@ struct Reddo2dDopesheetCfg
     double seconds;
     unsigned int curve;
     unsigned int preset;
+    Reddo2dDopesheetEntry *partner;
 };
 
 typedef struct

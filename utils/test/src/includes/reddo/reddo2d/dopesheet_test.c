@@ -691,6 +691,71 @@ static void preset_checked(void)
               "a preset past Ease in refuses");
 }
 
+// The handle out of the middle key at 100. The slope 40 over a quarter second turns the handle into the key to 20
+static const char s_linked_out[] = "time 0\n"
+                                   "hero.rotate(deg 0) curve bezier 0.25 0 0.75 20\n"
+                                   "time 1\n"
+                                   "hero.rotate(deg 60) curve bezier 1.25 100 1.75 120\n"
+                                   "time 2\n"
+                                   "hero.rotate(deg 120)\n";
+
+// The handle into the middle key at 40. The slope 20 over a quarter second turns the handle out of the key to 80
+static const char s_linked_in[] = "time 0\n"
+                                  "hero.rotate(deg 0) curve bezier 0.25 0 0.75 40\n"
+                                  "time 1\n"
+                                  "hero.rotate(deg 60) curve bezier 1.25 80 1.75 120\n"
+                                  "time 2\n"
+                                  "hero.rotate(deg 120)\n";
+
+// The handle out of a separate middle key at 100. The handle into the key stays at 30
+static const char s_unlinked[] = "time 0\n"
+                                 "hero.rotate(deg 0) curve bezier 0.25 0 0.75 30\n"
+                                 "time 1\n"
+                                 "hero.rotate(deg 60) curve bezier 1.25 100 1.75 120 separate\n"
+                                 "time 2\n"
+                                 "hero.rotate(deg 120)\n";
+
+// The handle `handle` of the key `chosen` of the turn of three keys at `seconds` and `number`, with the key `partner`
+// as the key of the other handle. With `separate` the middle key is separate first. 1 where the body of the write is
+// `expected`
+static int handle_linked(unsigned int handle, unsigned int chosen, unsigned int partner, double seconds, double number,
+                         unsigned int separate, const char *expected)
+{
+    const unsigned int length = (unsigned int)(sizeof(s_shapes) - 1u);
+    Reddo2dDopesheetEntry entries[8];
+    Reddo2dDopesheetBody body;
+    unsigned int count = 0u;
+    int written =
+        text_read(s_shapes, length) &&
+        (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u,
+                    .text = s_shapes, .length = length, .body_out = &body, .entries_out = entries, .entries_room = 8u,
+                    .entries_count_out = &count, .owner = g_view_owner) == REDDO2D_READ) &&
+        (count == 3u);
+    entries[1].separate = separate;
+    written = written && EMBED_CALL(reddo2d_dopesheet.handled, Reddo2dDopesheetCfg, .entries = entries,
+                                    .entries_count = count, .entry = chosen, .value = 0u, .handle = handle,
+                                    .seconds = seconds, .number = number, .partner = &entries[partner]);
+    char put[1024];
+    unsigned int lines = 0u;
+    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    written = written &&
+              EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = s_shapes + body.from,
+                         .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED, .shift = 0.0,
+                         .out = &out, .lines_out = &lines, .owner = g_view_owner);
+    return written && body_is(put, out.at, expected);
+}
+
+// The two handles of a key stay in one line as Spine links them, unless the key is separate
+static void linked_checked(void)
+{
+    cli_check(handle_linked(0u, 1u, 0u, 1.25, 100.0, 0u, s_linked_out),
+              "a drag of the handle out of a key turns the handle into it into one line");
+    cli_check(handle_linked(1u, 0u, 1u, 0.75, 40.0, 0u, s_linked_in),
+              "a drag of the handle into a key turns the handle out of it into one line");
+    cli_check(handle_linked(0u, 1u, 0u, 1.25, 100.0, 1u, s_unlinked),
+              "a drag of a handle of a separate key leaves its other handle where it is");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -705,5 +770,6 @@ int program_main(int word_count, char **words)
     curve_checked();
     state_checked();
     preset_checked();
+    linked_checked();
     return cli_on_check();
 }

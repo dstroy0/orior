@@ -341,6 +341,7 @@ struct CliSkeletonEditorCfg
     unsigned int handle;
     unsigned int curve;
     unsigned int preset;
+    int separates;
 };
 
 typedef struct
@@ -464,7 +465,8 @@ unsigned long long cli_skeleton_graph_keyed(const CliSkeletonEditorCfg *args);
 int cli_skeleton_graph_grabbed(const CliSkeletonEditorCfg *args);
 // A drag of the handle `handle` of the bezier of the key `at` of the Graph, begun at the frame `x` and the value `y`.
 // The handle 0 goes out of the key, and the handle 1 goes into the next key. A key outside the selection becomes the
-// selection. 1, or 0 where the key has no handles
+// selection. The other handle of the same key turns into one line with the handle, unless that key is separate.
+// With `separates`, as Alt gives it, that key becomes separate first. 1, or 0 where the key has no handles
 int cli_skeleton_graph_handled(const CliSkeletonEditorCfg *args);
 // A box of the plot begun at the frame `x` and the value `y`. Without `adds` the selection starts empty
 void cli_skeleton_graph_boxed(const CliSkeletonEditorCfg *args);

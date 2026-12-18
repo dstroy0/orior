@@ -420,6 +420,10 @@ A key on a bezier shows its two handles: the handle out of the key and the handl
 handle selects its key, and a drag moves the handle with the pointer, inside the step. The key takes a bezier of its
 own, and its other curves keep the shape that their `time` gave them. The `time` keeps its curve.
 
+The two handles of a key stay in one line, as Spine links them. A drag of one handle turns the other handle of the same
+key with it, and the other handle keeps its place in its step. A key that is `separate` leaves its other handle where
+it is. Alt at the press on a handle makes its key `separate` first.
+
 The curve buttons Linear, Stepped and Bezier stand in a strip at the foot of the Graph. A press on one gives each
 selected key that curve of its own, as one step of undo. Bezier gives the handles of a line, a third and two thirds
 into the step, and Bezier on a bezier resets them so. A key with no curve of its own takes none for the curve of its

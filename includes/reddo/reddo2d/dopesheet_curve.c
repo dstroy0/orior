@@ -94,8 +94,14 @@ int reddo2d_dopesheet_handled(const Reddo2dDopesheetCfg *args)
         return 0;
     }
     dopesheet_curve_made(entry);
-    // a handle that the hand moves is no longer automatic
-    entry->automatic = 0u;
+    // The handle belongs to the key of the entry, or to the next key for the handle into it. A handle that the hand
+    // moves ends Automatic on its key
+    Reddo2dDopesheetEntry *const partner = args->partner;
+    Reddo2dDopesheetEntry *const pivot = (args->handle == 0u) ? entry : partner;
+    if (pivot != NULL)
+    {
+        pivot->automatic = 0u;
+    }
     // a handle stays inside its step, and a part of a step lies far inside the range of a float
     const double part = (args->seconds - entry->time) / entry->span;
     const float across = (float)((part < 0.0) ? 0.0 : ((part > 1.0) ? 1.0 : part));
@@ -104,8 +110,25 @@ int reddo2d_dopesheet_handled(const Reddo2dDopesheetCfg *args)
     // a number of a curve lies far inside the range of a float
     const float number = (float)args->number;
     float *const handles = entry->handles[args->value];
+    const float offset = number - ((args->handle == 0u) ? value : end);
     handles[2u * args->handle] = across;
-    handles[(2u * args->handle) + 1u] = number - ((args->handle == 0u) ? value : end);
+    handles[(2u * args->handle) + 1u] = offset;
+    // A key that is not separate keeps its two handles in one line, and the other handle turns with the slope of this
+    // one. The other handle keeps its place in its step. A handle at the time of its key has no slope, and turns none
+    const float reach = (args->handle == 0u) ? (across * (float)entry->span) : ((across - 1.0f) * (float)entry->span);
+    const int linked = (pivot != NULL) && (partner != NULL) && (pivot->separate == 0u) && (reach != 0.0f) &&
+                       (args->value < partner->curves) && dopesheet_curve_bezier(partner);
+    if (!linked)
+    {
+        return 1;
+    }
+    dopesheet_curve_made(partner);
+    const float slope = offset / reach;
+    float *const turned = partner->handles[args->value];
+    const float span = (float)partner->span;
+    // the handle into the key goes back from it, and the handle out of the next key goes on from it
+    turned[1] = (args->handle == 0u) ? turned[1] : (slope * turned[0] * span);
+    turned[3] = (args->handle == 0u) ? (slope * (turned[2] - 1.0f) * span) : turned[3];
     return 1;
 }
 

@@ -634,6 +634,13 @@ static void handle_drag_checked(Work *work, const WindowFrame *frame, Glyphs *gl
     (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
     cli_check(view_holds(key, "time 0 curve bezier 0.25 0 0.75 1\nroot.rotate(deg 0)\ntime 1\n"),
               "one undo takes back the drag of the handle");
+    cli_check((key_pressed(work, frame, glyphs, handles, out_x, out_y, MOD_ALT, 1u) == (int)WORK_TAKEN) &&
+                  (moved_to(work, frame, glyphs, out_x, out_y - 20, 0u) == WORK_EDITED) &&
+                  view_holds(key, " 0.75 180 separate\ntime 1\n"),
+              "Alt at the press on a handle makes its key separate, as in Spine");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    view_input(key, &undo);
+    (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
     cli_check(undone(work, frame, glyphs, key), "a second undo takes back the bezier of the time");
     (void)EMBED_CALL(cli_skeleton_graph.keyed, CliSkeletonEditorCfg, .at = first + 1u);
     (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);

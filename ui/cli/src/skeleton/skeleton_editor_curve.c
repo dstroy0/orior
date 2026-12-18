@@ -10,7 +10,8 @@
 // the pointer. One undo takes back the whole drag.
 //
 // A drag of a handle of a bezier holds its one curve. The handle follows the pointer inside its step, and the key takes
-// a bezier of its own (dopesheet_curve.c). A key outside the selection becomes the selection at the press.
+// a bezier of its own (dopesheet_curve.c). A key outside the selection becomes the selection at the press. The other
+// handle of the same key turns with it, unless the key is separate, and Alt at the press makes the key separate.
 //
 // A curve button gives each selected key its curve, as one step of undo.
 //
@@ -37,7 +38,8 @@ typedef struct
 //
 // A drag of a handle holds one curve. `handle` is 0 for the handle out of its key and 1 for the handle into the next
 // key, and REDDO2D_NONE for a drag of keys. `kept` is the key of the handle as the take holds it at the press, and
-// `origin` is the frame and the value of the handle there.
+// `origin` is the frame and the value of the handle there. `partner` is the place in the take of the key with the
+// other handle of the same key, REDDO2D_NONE for none. `partner_kept` is that key at the press.
 //
 // The cursor ends the record. First comes whether the view gave one. Then comes the place in the take of the key that
 // it was on, REDDO2D_NONE for none. Then come its line from 0, or its lines past the body where `after` is 1, and its
@@ -55,6 +57,8 @@ typedef struct
     unsigned int handle;
     Reddo2dDopesheetEntry kept;
     float origin[2];
+    unsigned int partner;
+    Reddo2dDopesheetEntry partner_kept;
     int placed;
     unsigned int cursor_entry;
     unsigned long long cursor_line;
@@ -200,6 +204,20 @@ int cli_skeleton_graph_handled(const CliSkeletonEditorCfg *args)
     drag->curves[0] = (CurveHeld){entry, value, take->entries[entry].from, take->entries[entry].bytes, {0.0f}};
     drag->count = 1u;
     drag->kept = take->entries[entry];
+    // the other handle of the key is in the key before for the handle 0, and in the next key for the handle 1
+    const CliSkeletonGraphRow *const curve = &editor->graph[row];
+    const unsigned int place = args->at - curve->first_key;
+    const int beside = (args->handle == 0u) ? (place > 0u) : (place + 1u < curve->keys);
+    const unsigned int other = (args->handle == 0u) ? (args->at - 1u) : (args->at + 1u);
+    drag->partner = beside ? curve_entry_found(take, editor->graph_keys[other].line) : REDDO2D_NONE;
+    drag->partner_kept = (drag->partner != REDDO2D_NONE) ? take->entries[drag->partner] : drag->kept;
+    // Alt at the press separates the two handles of the key of the handle, as in Spine
+    Reddo2dDopesheetEntry *const pivot =
+        (args->handle == 0u) ? &drag->kept : ((drag->partner != REDDO2D_NONE) ? &drag->partner_kept : NULL);
+    if ((args->separates != 0) && (pivot != NULL))
+    {
+        pivot->separate = 1u;
+    }
     drag->origin[0] = key.handles[2u * args->handle];
     drag->origin[1] = key.handles[(2u * args->handle) + 1u];
     curve_drag_begun(take, args);
@@ -301,16 +319,22 @@ static int curve_values_put(SkeletonKeysTake *take, float rise)
 }
 
 // The take with the handle of the drag at its place of the press, `shift` seconds and `rise` on. The key of the handle
-// goes back to its record of the press first. 1, or 0 where the key refuses the handle
+// and the key of its other handle go back to their records of the press first. 1, or 0 where the key refuses the
+// handle
 static int curve_handle_put(SkeletonKeysTake *take, double shift, float rise)
 {
     const CurveDrag *const drag = &s_curve_drag;
     const unsigned int entry = drag->curves[0].entry;
     take->entries[entry] = drag->kept;
+    Reddo2dDopesheetEntry *const partner = (drag->partner != REDDO2D_NONE) ? &take->entries[drag->partner] : NULL;
+    if (partner != NULL)
+    {
+        *partner = drag->partner_kept;
+    }
     return EMBED_CALL(reddo2d_dopesheet.handled, Reddo2dDopesheetCfg, .entries = take->entries,
                       .entries_count = take->count, .entry = entry, .value = drag->curves[0].value,
                       .handle = drag->handle, .seconds = ((double)drag->origin[0] / take->fps) + shift,
-                      .number = (double)(drag->origin[1] + rise));
+                      .number = (double)(drag->origin[1] + rise), .partner = partner);
 }
 
 int cli_skeleton_graph_moved(const CliSkeletonEditorCfg *args)
