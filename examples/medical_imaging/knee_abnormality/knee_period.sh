@@ -46,7 +46,7 @@ done
 # the exact integer's width, fitted to the engine's widest question as the driver builds fit it
 EXACT_ROOT="$ENGINE/../../../includes/exact_types/integers"
 RESIDUAL_LIMBS="$(sed -n 's/^#define ENGINE_RESIDUAL_LIMBS \([0-9]*\)u.*/\1/p' "$ENGINE"/engine_config_*.h)"
-RECORD_LIMBS="$(sed -n 's/^#define ENGINE_RECORD_LIMBS_MAX \([0-9]*\)u.*/\1/p' "$ENGINE"/engine_config_*.h)"
+RECORD_LIMBS="$(sed -n 's/^#define ENGINE_RECORD_LIMBS_MAX \([0-9]*\)u.*/\1/p' "$ENGINE"/../../../includes/record/record.h)"
 [ -n "$RESIDUAL_LIMBS" ] && [ -n "$RECORD_LIMBS" ] || { echo "  build failed: engine_config_*.h widths"; exit 1; }
 QUESTION_LIMBS=$((RESIDUAL_LIMBS + 1))
 [ "$RECORD_LIMBS" -gt "$QUESTION_LIMBS" ] && QUESTION_LIMBS="$RECORD_LIMBS"

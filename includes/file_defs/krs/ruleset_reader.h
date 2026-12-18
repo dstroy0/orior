@@ -3,6 +3,8 @@
 #ifndef RULESET_READER_H
 #define RULESET_READER_H
 
+#include "../../platform/platform.h"
+
 // What the base of the code generator (target_*.cu) and the code generator of each ruleset (code_generator.cu) share.
 // It holds a ruleset as read, the schema that a language reads it against, and the writer that a language writes its
 // forms with

@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #include "double_fields.h"
 
+#include <stddef.h>
+
 // double_fields as one record program, the four functions of double_fields.c on every lane at once. Member 0 is a
 // double's bits, the low word then the high word. Member 1 is a merge's request, the sign, the exponent and the
 // mantissa's low and high words. The outputs are double_fields_sign, double_fields_exp and double_fields_mant of

@@ -6,12 +6,14 @@
 #define ENGINE_INTERNAL_H
 
 #include "../../../includes/entry/entry_crystal.h"
+#include "engine.h"
 
 #include "analysis/cycle/cycle.h"
 #include "analysis/entropy_history/entropy_history.h"
 #include "analysis/key_schedule/key_schedule.h"
 #include "analysis/keymath/keymath.h"
 #include "analysis/residual/residual.h"
+#include "analysis/tower/tower.h"
 #include "analysis/unit_sweep/unit_sweep.h"
 #include "codegen_device.h"
 #include "nbody/grow/grow.h"
