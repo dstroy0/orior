@@ -21,18 +21,20 @@ struct ExactTransferCtx
 
 ExactTransferCtx *exact_transfer_open(void)
 {
-    ExactTransferCtx *transfer =
-        (ExactTransferCtx *)platform_cell_cleared(1ULL, sizeof(ExactTransferCtx), EXACT_TRANSFER_PLACE, 0);
+    // the command that opens the transfer closes it before it returns: cells of the temporary tier
+    ExactTransferCtx *transfer = (ExactTransferCtx *)platform_cell_cleared(
+        1ULL, sizeof(ExactTransferCtx), EXACT_TRANSFER_PLACE, PLATFORM_TIER_TEMPORARY);
     if (transfer == 0)
     {
         return 0;
     }
     transfer->time = (ExactTransferSums *)platform_cell_cleared(EXACT_TRANSFER_LEVELS, sizeof(ExactTransferSums),
-                                                                EXACT_TRANSFER_PLACE, 0);
-    transfer->neighbor = (ExactTransferSums *)platform_cell_cleared(EXACT_TRANSFER_NEIGHBOR_LEVELS,
-                                                                    sizeof(ExactTransferSums), EXACT_TRANSFER_PLACE, 0);
-    transfer->columns =
-        (long long *)platform_cell_taken(EXACT_TRANSFER_COLUMNS_MAX * sizeof(long long), EXACT_TRANSFER_PLACE, 0);
+                                                                EXACT_TRANSFER_PLACE, PLATFORM_TIER_TEMPORARY);
+    transfer->neighbor =
+        (ExactTransferSums *)platform_cell_cleared(EXACT_TRANSFER_NEIGHBOR_LEVELS, sizeof(ExactTransferSums),
+                                                   EXACT_TRANSFER_PLACE, PLATFORM_TIER_TEMPORARY);
+    transfer->columns = (long long *)platform_cell_taken(EXACT_TRANSFER_COLUMNS_MAX * sizeof(long long),
+                                                         EXACT_TRANSFER_PLACE, PLATFORM_TIER_TEMPORARY);
     if ((transfer->time == 0) || (transfer->neighbor == 0) || (transfer->columns == 0))
     {
         exact_transfer_close(transfer);

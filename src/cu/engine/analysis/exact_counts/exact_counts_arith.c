@@ -59,16 +59,18 @@ ExactArithCtx *exact_arith_open(unsigned long long values_max)
     {
         return 0;
     }
-    ExactArithCtx *arith = (ExactArithCtx *)platform_cell_cleared(1ULL, sizeof(ExactArithCtx), EXACT_ARITH_PLACE, 0);
+    // the command that opens the coder closes it before it returns: cells of the temporary tier
+    ExactArithCtx *arith = (ExactArithCtx *)platform_cell_cleared(1ULL, sizeof(ExactArithCtx), EXACT_ARITH_PLACE,
+                                                                  PLATFORM_TIER_TEMPORARY);
     if (arith == 0)
     {
         return 0;
     }
     arith->values_max = values_max;
-    arith->left =
-        (unsigned long long *)platform_cell_taken(values_max * sizeof(unsigned long long), EXACT_ARITH_PLACE, 0);
+    arith->left = (unsigned long long *)platform_cell_taken(values_max * sizeof(unsigned long long),
+                                                            EXACT_ARITH_PLACE, PLATFORM_TIER_TEMPORARY);
     arith->tree = (unsigned long long *)platform_cell_taken((values_max + 1ULL) * sizeof(unsigned long long),
-                                                            EXACT_ARITH_PLACE, 0);
+                                                            EXACT_ARITH_PLACE, PLATFORM_TIER_TEMPORARY);
     if ((arith->left == 0) || (arith->tree == 0))
     {
         exact_arith_close(arith);
