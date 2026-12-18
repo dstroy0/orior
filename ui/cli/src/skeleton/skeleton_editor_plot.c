@@ -1,0 +1,175 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// skeleton_editor_plot.c: the calls of the Graph of the skeleton editor, and the box of its plot. The box holds the
+// frame at its left, the value at its foot, the frames across it and the values up it. Frame fits the box to the
+// curves, Auto fits it at each read, and the wheel zooms it round a place
+#include "skeleton_editor_internal.h"
+
+// the share of the plot that a fit leaves at each side of what it fits
+#define PLOT_MARGIN 0.1f
+// The zoom of one turn of the wheel, and the most turns that one call takes. Then the least and the most room of the
+// plot along an axis
+#define PLOT_ZOOM 1.1f
+#define PLOT_TURNS 64
+#define PLOT_LEAST 0.001f
+#define PLOT_MOST 1000000.0f
+
+// The least and the most frame and value that a fit holds, and whether it holds any
+typedef struct
+{
+    float least[2];
+    float most[2];
+    int any;
+} PlotReach;
+
+// `reach` grown to hold the frame `frame` and the value `value`
+static void plot_reached(PlotReach *reach, float frame, float value)
+{
+    const float places[2] = {frame, value};
+    for (unsigned int axis = 0u; axis < 2u; axis += 1u)
+    {
+        reach->least[axis] = (places[axis] < reach->least[axis]) ? places[axis] : reach->least[axis];
+        reach->most[axis] = (places[axis] > reach->most[axis]) ? places[axis] : reach->most[axis];
+    }
+    reach->any = 1;
+}
+
+// `reach` grown to hold each key of the curves whose dot is on, with its handles. Where `selected` is 1, it holds each
+// selected key alone
+static void plot_keys_reached(PlotReach *reach, int selected)
+{
+    const SkeletonEditor *const editor = &g_skeleton_editor;
+    for (unsigned int at = 0u; at < editor->graph_rows; at += 1u)
+    {
+        const CliSkeletonGraphRow *const row = &editor->graph[at];
+        const unsigned int keys = ((row->kind == REDDO2D_DOPESHEET_TIMELINE) && (row->shown != 0u)) ? row->keys : 0u;
+        for (unsigned int part = 0u; part < keys; part += 1u)
+        {
+            const CliSkeletonGraphKey *const key = &editor->graph_keys[row->first_key + part];
+            if (selected && (key->selected == 0u))
+            {
+                continue;
+            }
+            plot_reached(reach, key->frame, key->value);
+            if (key->handled != 0u)
+            {
+                plot_reached(reach, key->handles[0], key->handles[1]);
+                plot_reached(reach, key->handles[2], key->handles[3]);
+            }
+        }
+    }
+}
+
+void skeleton_editor_graph_fitted(int selected)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    PlotReach reach = {{PLOT_MOST, PLOT_MOST}, {-PLOT_MOST, -PLOT_MOST}, 0};
+    if (selected)
+    {
+        plot_keys_reached(&reach, 1);
+    }
+    if (!reach.any)
+    {
+        plot_keys_reached(&reach, 0);
+    }
+    // with no key, the plot shows each frame of the animation and the values from -1 to 1
+    const float frames = (editor->span.frames != 0u) ? (float)editor->span.frames : 1.0f;
+    if (!reach.any)
+    {
+        plot_reached(&reach, 0.0f, -1.0f);
+        plot_reached(&reach, frames, 1.0f);
+    }
+    for (unsigned int axis = 0u; axis < 2u; axis += 1u)
+    {
+        const float apart = reach.most[axis] - reach.least[axis];
+        const float room = (apart > 1.0f) ? apart : 1.0f;
+        const float middle = (reach.most[axis] + reach.least[axis]) * 0.5f;
+        editor->plot[axis + 2u] = room * (1.0f + (2.0f * PLOT_MARGIN));
+        editor->plot[axis] = middle - (editor->plot[axis + 2u] * 0.5f);
+    }
+}
+
+void cli_skeleton_graph_tabbed(const CliSkeletonEditorCfg *args)
+{
+    g_skeleton_editor.tab =
+        (args->at == CLI_SKELETON_EDITOR_GRAPH) ? CLI_SKELETON_EDITOR_GRAPH : CLI_SKELETON_EDITOR_DOPESHEET;
+    skeleton_editor_graph_read();
+}
+
+void cli_skeleton_graph_dotted(const CliSkeletonEditorCfg *args)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    if (args->at >= editor->graph_rows)
+    {
+        return;
+    }
+    const CliSkeletonGraphRow *const row = &editor->graph[args->at];
+    // the dot of the overview reaches each row, the dot of a record its curves, and the dot of a curve itself
+    const unsigned int last = (row->kind == REDDO2D_DOPESHEET_OVERVIEW) ? editor->graph_rows : (args->at + 1u);
+    unsigned int end = last;
+    while ((row->kind == REDDO2D_DOPESHEET_RECORD) && (end < editor->graph_rows) &&
+           (editor->graph[end].kind == REDDO2D_DOPESHEET_TIMELINE))
+    {
+        end += 1u;
+    }
+    const int set = row->shown == 0u;
+    for (unsigned int at = args->at; at < end; at += 1u)
+    {
+        if (editor->graph[at].kind == REDDO2D_DOPESHEET_TIMELINE)
+        {
+            skeleton_editor_graph_dot_put(&editor->graph[at], set);
+        }
+    }
+    skeleton_editor_graph_dots_read();
+    if (editor->graph_auto)
+    {
+        skeleton_editor_graph_fitted(0);
+    }
+}
+
+void cli_skeleton_graph_framed(const CliSkeletonEditorCfg *args)
+{
+    (void)args;
+    skeleton_editor_graph_fitted(1);
+}
+
+void cli_skeleton_graph_automatic(const CliSkeletonEditorCfg *args)
+{
+    (void)args;
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    editor->graph_auto = !editor->graph_auto;
+    if (editor->graph_auto)
+    {
+        skeleton_editor_graph_fitted(0);
+    }
+}
+
+void cli_skeleton_graph_zoomed(const CliSkeletonEditorCfg *args)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    const int turns = (args->rows < -PLOT_TURNS) ? -PLOT_TURNS : ((args->rows > PLOT_TURNS) ? PLOT_TURNS : args->rows);
+    const int count = (turns < 0) ? -turns : turns;
+    float factor = 1.0f;
+    for (int turn = 0; turn < count; turn += 1)
+    {
+        factor *= PLOT_ZOOM;
+    }
+    factor = (turns < 0) ? (1.0f / factor) : factor;
+    const float places[2] = {args->x, args->y};
+    for (unsigned int axis = 0u; axis < 2u; axis += 1u)
+    {
+        const float had = editor->plot[axis + 2u];
+        const float asked = had * factor;
+        const float room = (asked < PLOT_LEAST) ? PLOT_LEAST : ((asked > PLOT_MOST) ? PLOT_MOST : asked);
+        const float share = (had > 0.0f) ? (room / had) : 1.0f;
+        editor->plot[axis] = places[axis] - ((places[axis] - editor->plot[axis]) * share);
+        editor->plot[axis + 2u] = room;
+    }
+}
+
+void cli_skeleton_graph_scrolled(const CliSkeletonEditorCfg *args)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    const unsigned int last = (editor->graph_rows != 0u) ? (editor->graph_rows - 1u) : 0u;
+    editor->graph_first = (args->at < last) ? args->at : last;
+}

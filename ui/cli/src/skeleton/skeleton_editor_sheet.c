@@ -3,7 +3,7 @@
 // skeleton_editor_sheet.c: the Dopesheet of the skeleton editor. It reads the text of the view on show at each new
 // sheet, at each pick of an animation and mode, and at each expand. The rows and keys go first into temporary cells at
 // the bounds of the editor. Then each goes into the tables of the editor with the names that it shows, and the cells go
-// back.
+// back. The same read of the text makes the rows of the Graph (skeleton_editor_graph.c).
 //
 // The expanded records stay as their whole names. A record thus keeps its state where the text moves it. Each read
 // also keeps a mark of each key of a bone, for the key buttons
@@ -131,6 +131,7 @@ static void sheet_marks_put(const Reddo2dSkeleton *skeleton, unsigned int animat
 static void sheet_rows_made(const Reddo2dSkeleton *skeleton, void *context)
 {
     (void)context;
+    skeleton_editor_graph_made(skeleton);
     const unsigned int animation = skeleton_editor_animation_found(skeleton);
     if (animation == REDDO2D_NONE)
     {
@@ -178,6 +179,9 @@ void skeleton_editor_sheet_read(void)
     editor->sheet_rows = 0u;
     editor->key_count = 0u;
     editor->mark_count = 0u;
+    editor->graph_rows = 0u;
+    editor->graph_key_count = 0u;
+    editor->graph_point_count = 0u;
     if (editor->span.frames != 0u)
     {
         (void)EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = editor->key, .each = sheet_text_read,

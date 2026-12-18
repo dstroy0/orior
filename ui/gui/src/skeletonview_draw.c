@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeletonview_draw.c: the draw of the skeleton editor. The viewport comes first, then the mode switch over it, then
-// the toolbar, the Dopesheet and the tree. The draw reads the cursor of the text once, and lights the bone and the row
-// of its statement
+// the toolbar, the Dopesheet or the Graph, and the tree. The draw reads the cursor of the text once, and lights the
+// bone and the row of its statement
 #include "skeletonview_internal.h"
 
 #include "../../../includes/arith/arith.h"
@@ -197,6 +197,20 @@ EMBED_INLINE void skeletonview_sheet_draw(const SkeletonviewCtx *args)
         EMBED_CALL(skeletonview_control_draw, SkeletonviewCtx, .work = work, .rect = laid->controls[at],
                    .text = gui_skeletonview_icons[at], .lit = (unsigned long long)(lit[at] != 0));
     }
+    for (unsigned int at = 0u; at < GUI_SKELETONVIEW_TABS; at += 1u)
+    {
+        // a tab on show is 1 or 0
+        EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->tabs[at],
+                   .text = gui_skeletonview_tabs[at], .lit = (unsigned long long)(at == shown->tab));
+    }
+    const int plotted = shown->tab == CLI_SKELETON_EDITOR_GRAPH;
+    for (unsigned int at = 0u; plotted && (at < GUI_SKELETONVIEW_PLOT_WORDS); at += 1u)
+    {
+        // Auto is on or off, and so 1 or 0. Frame is a press, and never lit
+        EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->plotting[at],
+                   .text = gui_skeletonview_plot_words[at],
+                   .lit = (unsigned long long)((at == 1u) && shown->graph_auto));
+    }
     if (shown->span->frames == 0u)
     {
         return;
@@ -275,6 +289,16 @@ void skeletonview_drawn(const GuiWorkCfg *args)
     EMBED_CALL(skeletonview_modes_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_bar_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_sheet_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
-    EMBED_CALL(skeletonview_sheet_rows_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid, .lit = lit);
+    const int graph = (shown.tab == CLI_SKELETON_EDITOR_GRAPH) &&
+                      !EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = laid.ruler);
+    if (graph)
+    {
+        EMBED_CALL(skeletonview_graph_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid, .lit = lit);
+    }
+    else
+    {
+        EMBED_CALL(skeletonview_sheet_rows_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid,
+                   .lit = lit);
+    }
     EMBED_CALL(skeletonview_tree_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid, .lit = lit);
 }

@@ -1,10 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// skeleton_editor_internal.h: the state of the skeleton editor, which its seven files share. The reads of the store
+// skeleton_editor_internal.h: the state of the skeleton editor, which its nine files share. The reads of the store
 // are in skeleton_editor.c, the drag is in skeleton_editor_drag.c, and the read of the text and the tree are in
 // skeleton_editor_tree.c. The mode and the play are in skeleton_editor_play.c, and the Dopesheet is in
 // skeleton_editor_sheet.c. The edits of its keys are in skeleton_editor_keys.c. The pose of animate mode, its changes
-// and its key buttons are in skeleton_editor_pose.c
+// and its key buttons are in skeleton_editor_pose.c. The rows of the Graph are in skeleton_editor_graph.c, and the
+// box of its plot and its calls are in skeleton_editor_plot.c
 #ifndef CLI_SKELETON_EDITOR_INTERNAL_H
 #define CLI_SKELETON_EDITOR_INTERNAL_H
 #include "skeleton_editor.h"
@@ -34,9 +35,17 @@
 // Then comes whether Auto Key is on. Then come the marks of the keys of the bones and their count, sorted. A mark is
 // the bone, its frame and its tool in one number (skeleton_editor_sheet.c).
 //
-// Last come the pose bake of the changes and the frame that it drew. Then comes whether that frame shows in place of
+// Then come the pose bake of the changes and the frame that it drew. Then comes whether that frame shows in place of
 // the frame of the store. The pose bake reads the text and the art once, and holds them until the changes go or the
-// text changes (skeleton_editor_pose.c)
+// text changes (skeleton_editor_pose.c).
+//
+// The Graph ends the record. The view on show at the foot comes first. Then come the rows of the Graph, its keys and
+// its points, each with its count, and the first row on show.
+//
+// Then comes the line of the cursor at the last read of the rows, from 1. The whole name of the record that the rows
+// show follows. That name is empty, with `graph_each` 1, where the rows show each bone. Then come the curves whose dot
+// is on, each as the whole name of its record and its mark, and their count. A mark is the timeline and the place of
+// the curve in one number. Last come the box of the plot and whether Auto is on (skeleton_editor_graph.c)
 typedef struct
 {
     char key[CLI_NAME_MAX_LEN];
@@ -80,6 +89,22 @@ typedef struct
     Reddo2dSheet pose_sheet;
     CliSheetFrame posed_frame;
     int posed;
+    unsigned int tab;
+    CliSkeletonGraphRow graph[CLI_SKELETON_GRAPH_ROWS];
+    unsigned int graph_rows;
+    CliSkeletonGraphKey graph_keys[CLI_SKELETON_GRAPH_KEYS];
+    unsigned int graph_key_count;
+    CliSkeletonGraphPoint graph_points[CLI_SKELETON_GRAPH_POINTS];
+    unsigned int graph_point_count;
+    unsigned int graph_first;
+    unsigned long long graph_line;
+    char graph_record[REDDO2D_CHAIN_BYTES];
+    int graph_each;
+    char shown_records[CLI_SKELETON_GRAPH_SHOWN][REDDO2D_CHAIN_BYTES];
+    unsigned int shown_curves[CLI_SKELETON_GRAPH_SHOWN];
+    unsigned int shown_count;
+    float plot[4];
+    int graph_auto;
 } SkeletonEditor;
 
 // the page of a frame that names the frame of the pose bake, past every page of a sheet
@@ -148,5 +173,25 @@ void skeleton_editor_key_states(unsigned int *states);
 // bones on show come from the pose. 1 where the text changed (skeleton_editor_pose.c)
 int skeleton_editor_dragged_keyed(unsigned int bone, const Reddo2dPoseValues *values, unsigned int changed,
                                   unsigned int drag);
+// The rows of the Graph of the active animation of `skeleton` made, where the Graph is on show
+// (skeleton_editor_graph.c)
+void skeleton_editor_graph_made(const Reddo2dSkeleton *skeleton);
+// The rows of the Graph read again where the Graph is on show and the cursor moved to another line since their last
+// read. 1 where this call read them again (skeleton_editor_graph.c)
+int skeleton_editor_graph_followed(void);
+// each key of the Graph selected where the selection holds its line (skeleton_editor_graph.c)
+void skeleton_editor_graph_selected(void);
+// The rows of the Graph read again from the text of the view on show. None where the Graph is not on show or no
+// animation is active (skeleton_editor_graph.c)
+void skeleton_editor_graph_read(void);
+// The dot of the curve row `row` set where `set` is 1, and else cleared. A set past the room of the dots leaves it
+// clear (skeleton_editor_graph.c)
+void skeleton_editor_graph_dot_put(const CliSkeletonGraphRow *row, int set);
+// The dot of each row of the Graph from the set dots. A record shows its dot where any of its curves does, and the
+// overview where any curve does (skeleton_editor_graph.c)
+void skeleton_editor_graph_dots_read(void);
+// The plot fitted to the keys and the handles of the curves whose dot is on. Where `selected` is 1, it fits the
+// selected keys alone. Where those curves hold no selected key, it fits each key (skeleton_editor_plot.c)
+void skeleton_editor_graph_fitted(int selected);
 
 #endif

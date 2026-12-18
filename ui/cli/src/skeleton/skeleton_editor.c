@@ -102,6 +102,14 @@ void cli_skeleton_editor_shown(const CliSkeletonEditorCfg *args)
     editor->anchor = REDDO2D_NONE;
     editor->boxing = 0;
     editor->mark_count = 0u;
+    editor->graph_rows = 0u;
+    editor->graph_key_count = 0u;
+    editor->graph_point_count = 0u;
+    editor->graph_first = 0u;
+    editor->graph_record[0] = '\0';
+    editor->graph_each = 0;
+    editor->shown_count = 0u;
+    editor->plot[2] = 0.0f;
     skeleton_editor_changes_cleared();
     // the count of every put is never this, and so the next step reads the head
     editor->count = ~0ULL;
@@ -158,7 +166,8 @@ int cli_skeleton_editor_step(const CliSkeletonEditorCfg *args)
     const int read = skeleton_sheet_read();
     const int advanced = skeleton_editor_advanced(args->now_ms);
     const int followed = skeleton_editor_sheet_followed();
-    return read | advanced | followed;
+    const int graphed = skeleton_editor_graph_followed();
+    return read | advanced | followed | graphed;
 }
 
 void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args)
@@ -166,29 +175,40 @@ void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args)
     const SkeletonEditor *const editor = &g_skeleton_editor;
     unsigned int states[REDDO2D_TOOLS];
     skeleton_editor_key_states(states);
-    *args->shown_out = (CliSkeletonEditorShown){.key = editor->key,
-                                                .head = &editor->head,
-                                                .frame = editor->posed ? &editor->posed_frame : &editor->frame,
-                                                .bones = editor->bones,
-                                                .tool = editor->tool,
-                                                .axes = editor->axes,
-                                                .tree = editor->tree,
-                                                .rows = editor->rows,
-                                                .mode = editor->mode,
-                                                .span = &editor->span,
-                                                .at = editor->at,
-                                                .playing = editor->playing,
-                                                .loop = editor->loop,
-                                                .sheet = editor->sheet,
-                                                .sheet_rows = editor->sheet_rows,
-                                                .keys = editor->keys,
-                                                .key_count = editor->key_count,
-                                                .frames = editor->span.frames,
-                                                .sheet_first = editor->sheet_first,
-                                                .boxing = editor->boxing,
-                                                .box = {editor->box[0], editor->box[1], editor->box[2], editor->box[3]},
-                                                .key_states = {states[0], states[1], states[2], states[3]},
-                                                .auto_key = editor->auto_key};
+    *args->shown_out =
+        (CliSkeletonEditorShown){.key = editor->key,
+                                 .head = &editor->head,
+                                 .frame = editor->posed ? &editor->posed_frame : &editor->frame,
+                                 .bones = editor->bones,
+                                 .tool = editor->tool,
+                                 .axes = editor->axes,
+                                 .tree = editor->tree,
+                                 .rows = editor->rows,
+                                 .mode = editor->mode,
+                                 .span = &editor->span,
+                                 .at = editor->at,
+                                 .playing = editor->playing,
+                                 .loop = editor->loop,
+                                 .sheet = editor->sheet,
+                                 .sheet_rows = editor->sheet_rows,
+                                 .keys = editor->keys,
+                                 .key_count = editor->key_count,
+                                 .frames = editor->span.frames,
+                                 .sheet_first = editor->sheet_first,
+                                 .boxing = editor->boxing,
+                                 .box = {editor->box[0], editor->box[1], editor->box[2], editor->box[3]},
+                                 .key_states = {states[0], states[1], states[2], states[3]},
+                                 .auto_key = editor->auto_key,
+                                 .tab = editor->tab,
+                                 .graph = editor->graph,
+                                 .graph_rows = editor->graph_rows,
+                                 .graph_keys = editor->graph_keys,
+                                 .graph_key_count = editor->graph_key_count,
+                                 .graph_points = editor->graph_points,
+                                 .graph_point_count = editor->graph_point_count,
+                                 .graph_first = editor->graph_first,
+                                 .plot = {editor->plot[0], editor->plot[1], editor->plot[2], editor->plot[3]},
+                                 .graph_auto = editor->graph_auto};
 }
 
 void cli_skeleton_editor_picked(const CliSkeletonEditorCfg *args)

@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// skeletonview_internal.h: the layout of the skeleton editor and the helpers that its three files share. The layout and
+// skeletonview_internal.h: the layout of the skeleton editor and the helpers that its four files share. The layout and
 // the input are in skeletonview.c, and the draw is in skeletonview_draw.c. The rows and the keys of the Dopesheet are
-// in skeletonview_sheet.c
+// in skeletonview_sheet.c, and the Graph is in skeletonview_graph.c
 #ifndef GUI_WINDOW_SKELETONVIEW_INTERNAL_H
 #define GUI_WINDOW_SKELETONVIEW_INTERNAL_H
 #include "skeletonview.h"
@@ -13,15 +13,22 @@ _Static_assert(GUI_SKELETONVIEW_CONTROLS == CLI_SKELETON_EDITOR_CONTROLS,
                "the view shows each control of the playback of the editor");
 _Static_assert((GUI_SKELETONVIEW_ROWS + CLI_SKELETON_EDITOR_TREE_ROWS < GUI_SKELETONVIEW_SHEET) &&
                    (GUI_SKELETONVIEW_NAMES + CLI_SKELETON_EDITOR_SHEET_ROWS <= GUI_SKELETONVIEW_MARKS) &&
-                   (GUI_SKELETONVIEW_MARKS + CLI_SKELETON_EDITOR_SHEET_ROWS <= GUI_SKELETONVIEW_KEYS),
-               "the rows of the tree, the names and the marks of the Dopesheet stand apart");
+                   (GUI_SKELETONVIEW_MARKS + CLI_SKELETON_EDITOR_SHEET_ROWS <= GUI_SKELETONVIEW_KEYS) &&
+                   (GUI_SKELETONVIEW_KEYS + CLI_SKELETON_EDITOR_SHEET_KEYS <= GUI_SKELETONVIEW_DOTS) &&
+                   (GUI_SKELETONVIEW_DOTS + CLI_SKELETON_GRAPH_ROWS <= GUI_SKELETONVIEW_CURVES) &&
+                   (GUI_SKELETONVIEW_CURVES + CLI_SKELETON_GRAPH_ROWS <= GUI_SKELETONVIEW_PLOT),
+               "the rows of the tree, the parts of the Dopesheet and the parts of the Graph stand apart");
+_Static_assert((GUI_SKELETONVIEW_TABS == 2u) && (CLI_SKELETON_EDITOR_GRAPH == 1u),
+               "the tabs of the view are the views of the foot of the editor, in their order");
 
 // The words of the toolbar, the words of the mode switch, and the names of the icons of the controls of the playback.
-// Last comes the word of Auto Key
+// Then comes the word of Auto Key. Last come the words of the tabs, and the words of the Graph
 extern const char *const gui_skeletonview_words[GUI_SKELETONVIEW_WORDS];
 extern const char *const gui_skeletonview_modes[GUI_SKELETONVIEW_MODES];
 extern const char *const gui_skeletonview_icons[GUI_SKELETONVIEW_CONTROLS];
 extern const char gui_skeletonview_auto[];
+extern const char *const gui_skeletonview_tabs[GUI_SKELETONVIEW_TABS];
+extern const char *const gui_skeletonview_plot_words[GUI_SKELETONVIEW_PLOT_WORDS];
 
 // The view laid out: the toolbar at the foot, each of its words, and the viewport over it. Then the box of the frame
 // in the viewport and the pixels of one unit of the pose. The box is empty where nothing shows a frame. Then come the
@@ -34,7 +41,10 @@ extern const char gui_skeletonview_auto[];
 // column of the names of its rows. Then come the room of their keys under the ruler, and the pixels of one frame of
 // the ruler.
 //
-// The key button of each tool and Auto Key end the record. Each is empty in setup mode
+// The key button of each tool and Auto Key end the record. Each is empty in setup mode.
+//
+// The tabs of the foot follow, then Frame and Auto of the Graph. Frame and Auto are empty where the Graph is not on
+// show. The Graph takes the ruler, the names and the room of the keys of the Dopesheet
 typedef struct
 {
     GuiRect bar;
@@ -55,6 +65,8 @@ typedef struct
     float step;
     GuiRect keying[GUI_SKELETONVIEW_TOOLS];
     GuiRect automatic;
+    GuiRect tabs[GUI_SKELETONVIEW_TABS];
+    GuiRect plotting[GUI_SKELETONVIEW_PLOT_WORDS];
 } SkeletonviewLaid;
 
 typedef struct
@@ -145,5 +157,17 @@ unsigned int skeletonview_sheet_swept(const SkeletonviewCtx *args);
 // The ruler, the names and the keys of the Dopesheet drawn. The rows whose statement holds the line `lit` of the cursor
 // stand on the hover's ground (skeletonview_sheet.c)
 void skeletonview_sheet_rows_draw(const SkeletonviewCtx *args);
+// The number of what a press at the place of `work` finds in the Graph, into its `index_out`. 1, or 0 where the place
+// is outside the names, the plot and its ruler (skeletonview_graph.c)
+int skeletonview_graph_hit(const SkeletonviewCtx *args);
+// The press on the part of the Graph at the index of `work` used. The answer is that of the work host, and
+// GUI_WORK_PASSED where the index is outside the Graph (skeletonview_graph.c)
+unsigned int skeletonview_graph_press(const SkeletonviewCtx *args);
+// The wheel over the plot zooms it, and the wheel over the names scrolls them. 1, or 0 where the place is outside
+// them (skeletonview_graph.c)
+int skeletonview_graph_wheel(const SkeletonviewCtx *args);
+// The ruler, the names and the plot of the Graph drawn. The rows whose line is the line `lit` of the cursor stand on
+// the hover's ground (skeletonview_graph.c)
+void skeletonview_graph_draw(const SkeletonviewCtx *args);
 
 #endif

@@ -25,7 +25,12 @@
 //
 // A drag of a bone in animate mode gives the bone a change that no key holds. A change of the frame on show loses it.
 // A key button keys its tool on the lit bone, K keys each change, and Auto Key keys each change as the drag makes it.
-// Each key goes into the body of the active animation at the frame on show (skeleton_editor_pose.c)
+// Each key goes into the body of the active animation at the frame on show (skeleton_editor_pose.c).
+//
+// The Dopesheet and the Graph are two tabs at the foot of animate mode, and one of them is on show. The Graph shows a
+// curve for each value of each timeline of the record whose statement or key holds the cursor. With no such record, it
+// shows the curves of each bone. A dot shows or hides curves, and the two tabs share one selection of keys. Frame and
+// Auto fit the plot, and the wheel zooms it (skeleton_editor_graph.c, skeleton_editor_plot.c)
 #ifndef CLI_SKELETON_EDITOR_H
 #define CLI_SKELETON_EDITOR_H
 #include "../../../../includes/reddo/reddo2d/dopesheet.h"
@@ -97,6 +102,60 @@ typedef struct
     unsigned int selected;
 } CliSkeletonSheetKey;
 
+// The views at the foot of animate mode, as Spine names them. One of them is on show at a time
+#define CLI_SKELETON_EDITOR_DOPESHEET 0u
+#define CLI_SKELETON_EDITOR_GRAPH 1u
+
+// The rows, the keys and the points of the Graph at most. Then the curves whose dots stay set at most, and the most
+// records whose dots each set where the Graph shows each bone
+#define CLI_SKELETON_GRAPH_ROWS 256u
+#define CLI_SKELETON_GRAPH_KEYS 4096u
+#define CLI_SKELETON_GRAPH_POINTS 32768u
+#define CLI_SKELETON_GRAPH_SHOWN 64u
+#define CLI_SKELETON_GRAPH_FEW 4u
+
+// A row of the Graph: its kind, one of REDDO2D_DOPESHEET_*, where a row of a timeline is one curve. Then 1 where its
+// dot is on, else 0. Then the line of the statement of its record, or of the first key of its curve, from 1.
+//
+// A curve then holds its timeline, its place among the curves of its key, and the count of those curves. The place of
+// its first point and the count of its points follow. Then come the place of its first key and the count of its keys.
+// Last come the name that it shows, and the whole name of its record, empty for the overview
+typedef struct
+{
+    unsigned int kind;
+    unsigned int shown;
+    unsigned int line;
+    unsigned int timeline;
+    unsigned int value;
+    unsigned int curves;
+    unsigned int first_point;
+    unsigned int points;
+    unsigned int first_key;
+    unsigned int keys;
+    char name[REDDO2D_CHAIN_BYTES];
+    char record[REDDO2D_CHAIN_BYTES];
+} CliSkeletonGraphRow;
+
+// a point of a curve of the Graph: its frame and its value
+typedef struct
+{
+    float frame;
+    float value;
+} CliSkeletonGraphPoint;
+
+// A key of a curve of the Graph: its frame, its value, and the line of its statement from 1. Then 1 where the selection
+// holds it, and 1 where it has the handles of a bezier. Last come the frame and the value of the handle out of the
+// key, then those of the handle into the next key
+typedef struct
+{
+    float frame;
+    float value;
+    unsigned int line;
+    unsigned int selected;
+    unsigned int handled;
+    float handles[4];
+} CliSkeletonGraphKey;
+
 // A row of the tree: its kind, one of REDDO2D_TREE_*, its depth from 0, and the line of its statement from 1. A group
 // with no records has the line 0. Last comes the name that the row shows
 typedef struct
@@ -121,7 +180,14 @@ typedef struct
 // row 0.
 //
 // The keys end the record: the state of the key button of each tool, CLI_SKELETON_EDITOR_KEY_*, for the bone whose
-// statement holds the cursor. Last comes whether Auto Key is on
+// statement holds the cursor. Then comes whether Auto Key is on.
+//
+// The Graph ends the record. The view on show at the foot comes first, CLI_SKELETON_EDITOR_DOPESHEET or
+// CLI_SKELETON_EDITOR_GRAPH. Then come the rows of the Graph, its keys and its points, each with its count. The first
+// row on show follows.
+//
+// The box of the plot comes next. It holds the frame at its left and the value at its foot, then the frames across it
+// and the values up it. Last comes whether Auto fits the plot to the curves at each read
 typedef struct
 {
     const char *key;
@@ -147,6 +213,16 @@ typedef struct
     float box[4];
     unsigned int key_states[REDDO2D_TOOLS];
     int auto_key;
+    unsigned int tab;
+    const CliSkeletonGraphRow *graph;
+    unsigned int graph_rows;
+    const CliSkeletonGraphKey *graph_keys;
+    unsigned int graph_key_count;
+    const CliSkeletonGraphPoint *graph_points;
+    unsigned int graph_point_count;
+    unsigned int graph_first;
+    float plot[4];
+    int graph_auto;
 } CliSkeletonEditorShown;
 
 // The tab under the view `key` opened as a skeleton. 1, or 0 where CLI_SKELETON_EDITOR_TABS tabs are open as one
@@ -249,6 +325,7 @@ struct CliSkeletonEditorCfg
     int free;
     int copies;
     int adds;
+    int rows;
 };
 
 typedef struct
@@ -337,6 +414,43 @@ EMBED_TABLE_STORAGE CliSkeletonKeyNs cli_skeleton_key EMBED_UNUSED = {
     .automatic = cli_skeleton_key_automatic,
     .set = cli_skeleton_key_set,
     .changes = cli_skeleton_key_changes,
+};
+
+// The view `at` put on show at the foot, CLI_SKELETON_EDITOR_DOPESHEET or CLI_SKELETON_EDITOR_GRAPH. The Graph reads
+// its rows from the text of the view
+void cli_skeleton_graph_tabbed(const CliSkeletonEditorCfg *args);
+// The dot of the row `at` of the Graph turned on where it is off, and off where it is on. The dot of a record turns
+// each of its curves, and the dot of the overview each curve of the Graph
+void cli_skeleton_graph_dotted(const CliSkeletonEditorCfg *args);
+// Frame of Spine: the plot fitted to the selected keys of the curves whose dot is on. Where those curves hold no
+// selected key, it fits them whole
+void cli_skeleton_graph_framed(const CliSkeletonEditorCfg *args);
+// Auto turned on where it is off, and off where it is on. Auto fits the plot to the curves at each read
+void cli_skeleton_graph_automatic(const CliSkeletonEditorCfg *args);
+// The plot zoomed by `rows` turns of the wheel round the frame `x` and the value `y`, both axes by the same amount. A
+// turn down zooms out
+void cli_skeleton_graph_zoomed(const CliSkeletonEditorCfg *args);
+// the first row of the Graph on show set to `at`, no further than its last row
+void cli_skeleton_graph_scrolled(const CliSkeletonEditorCfg *args);
+
+// the calls of the Graph of the skeleton editor
+typedef struct
+{
+    void (*tabbed)(const CliSkeletonEditorCfg *args);
+    void (*dotted)(const CliSkeletonEditorCfg *args);
+    void (*framed)(const CliSkeletonEditorCfg *args);
+    void (*automatic)(const CliSkeletonEditorCfg *args);
+    void (*zoomed)(const CliSkeletonEditorCfg *args);
+    void (*scrolled)(const CliSkeletonEditorCfg *args);
+} CliSkeletonGraphNs;
+EMBED_TABLE_LAYOUT(CliSkeletonGraphNs, tabbed, dotted, framed, automatic, zoomed, scrolled);
+EMBED_TABLE_STORAGE CliSkeletonGraphNs cli_skeleton_graph EMBED_UNUSED = {
+    .tabbed = cli_skeleton_graph_tabbed,
+    .dotted = cli_skeleton_graph_dotted,
+    .framed = cli_skeleton_graph_framed,
+    .automatic = cli_skeleton_graph_automatic,
+    .zoomed = cli_skeleton_graph_zoomed,
+    .scrolled = cli_skeleton_graph_scrolled,
 };
 
 #endif

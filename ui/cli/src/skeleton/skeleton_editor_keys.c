@@ -110,6 +110,7 @@ static void keys_selection_sorted(void)
         // a search gives 1 or 0
         editor->keys[at].selected = (unsigned int)skeleton_editor_key_selected(editor->keys[at].line);
     }
+    skeleton_editor_graph_selected();
 }
 
 // the row of the Dopesheet that holds the key `at`, REDDO2D_NONE where none holds it

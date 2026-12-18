@@ -20,7 +20,10 @@
 // Animate shows the animation of the square at its frames, and the controls of the playback move the frame on show or
 // play it. The Dopesheet shows the keys of the animation, and a press on a key selects it. A drag of a key moves or
 // copies it, and a double press or Delete deletes it. In animate mode a drag of a bone is a change that no key holds.
-// K, Auto Key and the key buttons key it. A text that the read refuses shows its refusal
+// K, Auto Key and the key buttons key it.
+//
+// The tab Graph shows the curves of the bone of the cursor in a plot, and keeps the selection of the Dopesheet. A text
+// that the read refuses shows its refusal
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/input_event.h"
 #include "../../../../../ui/cli/src/command_line/command_line.h"
@@ -399,6 +402,140 @@ static void sheet_checked(GuiRaster *raster, GuiWork *work, const GuiFrame *fram
     (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
 }
 
+// whether `one` and `other` are less than a hundredth apart
+static int near(float one, float other)
+{
+    return ((one - other) < 0.01f) && ((other - one) < 0.01f);
+}
+
+// The plot of the Graph: at the right of the names, under the ruler, at the height of the Dopesheet's keys
+static GuiRect plot_placed(const GuiFrame *frame)
+{
+    const GuiRect rect = frame->editor;
+    const int top = rect.y + rect.height - GUI_SKELETONVIEW_SHEET_HEIGHT + GUI_SKELETONVIEW_BAR + GUI_SKELETONVIEW_ROW;
+    return (GuiRect){rect.x + GUI_SKELETONVIEW_NAMES_WIDTH, top,
+                     rect.width - GUI_SKELETONVIEW_TREE - GUI_SKELETONVIEW_NAMES_WIDTH,
+                     GUI_SKELETONVIEW_SHEET_HEIGHT - GUI_SKELETONVIEW_BAR - GUI_SKELETONVIEW_ROW};
+}
+
+// the place in `plot` of the frame `place[0]` and the value `place[1]`, through the box of the plot that the editor
+// shows
+static void plot_point(const GuiRect plot, const float *place, int *x, int *y)
+{
+    const CliSkeletonEditorShown shown = shown_read();
+    const float *const box = shown.plot;
+    // a place in the plot is a few thousand pixels, far inside a float and an int
+    *x = plot.x + (int)((((place[0] - box[0]) / box[2]) * (float)plot.width) + 0.5f);
+    *y = plot.y + plot.height - (int)((((place[1] - box[1]) / box[3]) * (float)plot.height) + 0.5f);
+}
+
+// whether a pixel within 2 rows of `y` in the column `x` is `color`
+static int column_holds(const GuiRaster *raster, int x, int y, GuiColor color)
+{
+    int holds = 0;
+    for (int row = y - 2; row <= y + 2; row += 1)
+    {
+        holds |= pixel_at(raster, x, row) == color;
+    }
+    return holds;
+}
+
+// The Graph of the bone root, whose statement holds the cursor: the overview, the bone, and the curve of rotate, with
+// its dot set. The curve is a line in the link color from 0 at frame 0 to 180 at frame 2. The key that the Dopesheet
+// selected stands selected in the Graph too. A dot hides and shows its curves, Frame fits the selected key, Auto fits
+// each curve, and the wheel zooms round the pointer. A press on the ruler shows its frame
+static void graph_checked(GuiRaster *raster, GuiWork *work, const GuiFrame *frame, GuiGlyphs *glyphs,
+                          const GuiPalette *palette, const char *key)
+{
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_TAB + CLI_SKELETON_EDITOR_GRAPH) == (int)GUI_WORK_TAKEN) &&
+                  (shown_read().tab == CLI_SKELETON_EDITOR_GRAPH),
+              "a press on the tab Graph shows the Graph");
+    CliSkeletonEditorShown shown = shown_read();
+    const CliSkeletonGraphRow *const curve = &shown.graph[2];
+    cli_check((shown.graph_rows == 3u) && (shown.graph[0].kind == REDDO2D_DOPESHEET_OVERVIEW) &&
+                  (shown.graph[1].kind == REDDO2D_DOPESHEET_RECORD) && (curve->kind == REDDO2D_DOPESHEET_TIMELINE) &&
+                  cellul.eq(&(CatenaFinitaCfg){.src = curve->name, .other = "rotate", .cap = 8ULL}) &&
+                  (curve->shown == 1u) && (shown.graph[1].shown == 1u) && (curve->keys == 2u),
+              "the Graph holds the overview, the bone of the cursor and its curve of rotate, each dot set");
+    const CliSkeletonGraphKey *const first = &shown.graph_keys[curve->first_key];
+    cli_check(near(first[0].frame, 0.0f) && near(first[0].value, 0.0f) && near(first[1].frame, 2.0f) &&
+                  near(first[1].value, 180.0f) && (first[0].selected == 0u) && (first[1].selected == 1u),
+              "the keys of rotate stand at their frames and values, and the key of the Dopesheet stays selected");
+    cli_check(near(shown.plot[0], -0.2f) && near(shown.plot[1], -18.0f) && near(shown.plot[2], 2.4f) &&
+                  near(shown.plot[3], 216.0f),
+              "a new record fits the plot to its curves with a tenth to spare at each side");
+    const GuiRect plot = plot_placed(frame);
+    const float middle[2] = {1.0f, 90.0f};
+    const float last[2] = {2.0f, 180.0f};
+    const float start[2] = {0.0f, 0.0f};
+    int middle_x = 0;
+    int middle_y = 0;
+    int last_x = 0;
+    int last_y = 0;
+    int start_x = 0;
+    int start_y = 0;
+    plot_point(plot, middle, &middle_x, &middle_y);
+    plot_point(plot, last, &last_x, &last_y);
+    plot_point(plot, start, &start_x, &start_y);
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check(column_holds(raster, middle_x, middle_y, palette->link) &&
+                  (pixel_at(raster, last_x, last_y) == palette->signal) &&
+                  (pixel_at(raster, start_x + 2, start_y + 2) == palette->text) &&
+                  (pixel_at(raster, start_x, plot.y + 2) == palette->signal),
+              "the curve is a line in the link color, the selected key is in the signal color, and the frame on show "
+              "is a line");
+    cli_check((EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = middle_x,
+                          .y = middle_y) == GUI_SKELETONVIEW_PLOT) &&
+                  (EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs,
+                              .x = frame->editor.x + 2,
+                              .y = plot.y + (2 * GUI_SKELETONVIEW_ROW) + 2) == GUI_SKELETONVIEW_DOTS + 2u) &&
+                  (EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs,
+                              .x = frame->editor.x + 60,
+                              .y = plot.y + (2 * GUI_SKELETONVIEW_ROW) + 2) == GUI_SKELETONVIEW_CURVES + 2u),
+              "the plot, the dot of a row and the name of a row each hit");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_DOTS + 2u);
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check((shown_read().graph[2].shown == 0u) && (shown_read().graph[1].shown == 0u) &&
+                  !column_holds(raster, middle_x, middle_y, palette->link),
+              "a press on the dot of the curve hides it");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_DOTS + 1u);
+    cli_check(shown_read().graph[2].shown == 1u, "a press on the dot of the bone shows its curves");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_PLOTTING);
+    shown = shown_read();
+    cli_check(near(shown.plot[0], 1.4f) && near(shown.plot[1], 179.4f) && near(shown.plot[2], 1.2f),
+              "Frame fits the plot to the selected key");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_PLOTTING + 1u);
+    shown = shown_read();
+    cli_check((shown.graph_auto != 0) && near(shown.plot[0], -0.2f) && near(shown.plot[2], 2.4f),
+              "Auto fits the plot to each curve on show");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_PLOTTING + 1u);
+    cli_check(EMBED_CALL(gui_work.wheel, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = middle_x,
+                         .y = middle_y, .rows = 1),
+              "the wheel over the plot takes the turn");
+    shown = shown_read();
+    // the frame under the pointer stays where it was, and the frames across grow or shrink by a tenth
+    const float frame_under = shown.plot[0] + ((float)(middle_x - plot.x) / (float)plot.width) * shown.plot[2];
+    const float before = -0.2f + ((float)(middle_x - plot.x) / (float)plot.width) * 2.4f;
+    cli_check((shown.graph_auto == 0) && near(frame_under, before) &&
+                  (near(shown.plot[2], 2.4f * 1.1f) || near(shown.plot[2], 2.4f / 1.1f)),
+              "the wheel zooms the plot round the pointer");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_PLOTTING + 1u);
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_PLOTTING + 1u);
+    (void)EMBED_CALL(gui_work.press, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = GUI_SKELETONVIEW_PLOT_RULER, .x = middle_x, .y = plot.y - 2);
+    cli_check(shown_read().at == 1u, "a press on the ruler of the plot shows its frame");
+    (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
+    CliPosition cursor = {0ULL, 0ULL};
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_CURVES + 1u) == (int)GUI_WORK_CURSOR) &&
+                  EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = key, .cursor = &cursor) &&
+                  (cursor.line == 5ULL),
+              "a press on the name of the bone puts the cursor on its statement");
+    cli_check(
+        (pressed(work, frame, glyphs, GUI_SKELETONVIEW_TAB + CLI_SKELETON_EDITOR_DOPESHEET) == (int)GUI_WORK_TAKEN) &&
+            (shown_read().tab == CLI_SKELETON_EDITOR_DOPESHEET),
+        "a press on the tab Dopesheet shows the Dopesheet again");
+}
+
 // whether the key `at` of the row of the bone root stands selected
 static int key_selected(unsigned int at)
 {
@@ -645,6 +782,7 @@ static void animate_checked(GuiRaster *raster, GuiWork *work, const GuiFrame *fr
     cli_check(shown_read().at == 0u, "a press on the first control shows the first frame");
     play_checked(raster, work, frame, glyphs, palette, key);
     sheet_checked(raster, work, frame, glyphs, palette, key);
+    graph_checked(raster, work, frame, glyphs, palette, key);
     edits_checked(raster, work, frame, glyphs, palette, key);
     keys_checked(raster, work, frame, glyphs, palette, key, box);
     (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_MODE);
