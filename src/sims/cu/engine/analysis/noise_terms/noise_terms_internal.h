@@ -6,7 +6,7 @@
 
 #include "sim_camera.h"
 
-#include "../../../../../cu/engine/analysis/noise_detector/noise_detector.h"
+#include "../../../../../../includes/noise_detector/noise_detector.h"
 
 #define TERMS_KEY 0x5445524D53ULL
 

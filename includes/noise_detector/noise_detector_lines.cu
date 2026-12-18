@@ -1,0 +1,365 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// noise_detector_lines.cu: line and plane noise sampled
+#include "../platform/platform.h"
+#include "../platform/platform_device.h"
+#include "memoria_operor/memoria_operor.h"
+#include "noise_detector_internal.h"
+
+void noise_wide_add(NoiseWide *sum, unsigned long long low, unsigned long long high)
+{
+    const unsigned long long before = sum->low;
+    sum->low += low;
+    sum->high += high + ((sum->low < before) ? 1ULL : 0ULL);
+}
+
+// magnitude squared as (upper 2^32 + lower)^2 = upper^2 2^64 + upper lower 2^33 + lower^2, each part below 2^64
+void noise_wide_add_square(NoiseWide *sum, unsigned long long magnitude)
+{
+    const unsigned long long upper = magnitude >> 32u;
+    const unsigned long long lower = magnitude & 0xFFFFFFFFULL;
+    const unsigned long long cross = upper * lower;
+    noise_wide_add(sum, lower * lower, upper * upper);
+    noise_wide_add(sum, cross << 33u, cross >> 31u);
+}
+
+// One thread a line of one frame pair: its frame, its z plane, and its row (along x) or column (along y). The thread
+// sums the line's frame differences, their squares, and its values, which place it in a level bin. It counts the
+// line's static members, and sums their frame differences, the squares of those, and their values apart.
+PLATFORM_DEVICE_KERNEL(noise_lines_kernel, const unsigned short *lanes, const unsigned char *mask,
+                       unsigned long long frame_pairs, unsigned long long depth, unsigned long long height,
+                       unsigned long long width, unsigned int along_x, long long *line_sums,
+                       unsigned long long *line_squares, unsigned long long *line_levels, long long *static_sums,
+                       unsigned long long *static_squares, unsigned long long *static_members,
+                       unsigned long long *static_levels)
+#if defined(__CUDACC__)
+{
+    const unsigned long long across = (along_x != 0u) ? height : width;
+    const unsigned long long length = (along_x != 0u) ? width : height;
+    const unsigned long long step = (along_x != 0u) ? 1ULL : width;
+    const unsigned long long voxels = depth * height * width;
+    const unsigned long long lines = frame_pairs * depth * across;
+    const unsigned long long jump = (unsigned long long)gridDim.x * blockDim.x;
+    for (unsigned long long line = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x; line < lines;
+         line += jump)
+    {
+        const unsigned long long frame = line / (depth * across);
+        const unsigned long long plane = (line / across) % depth;
+        const unsigned long long place = line % across;
+        const unsigned long long first = (plane * height * width) + ((along_x != 0u) ? (place * width) : place);
+        long long summed = 0LL;
+        unsigned long long squared = 0ULL;
+        unsigned long long level = 0ULL;
+        long long static_summed = 0LL;
+        unsigned long long static_squared = 0ULL;
+        unsigned long long static_counted = 0ULL;
+        unsigned long long static_level = 0ULL;
+        for (unsigned long long at = 0ULL; at < length; at += 1ULL)
+        {
+            const unsigned long long voxel = first + (at * step);
+            const unsigned int before = lanes[(frame * voxels) + voxel];
+            const unsigned int after = lanes[((frame + 1ULL) * voxels) + voxel];
+            const long long moved = (long long)after - (long long)before;
+            // a square is never negative. It re-signs to unsigned long long exactly
+            const unsigned long long square = (unsigned long long)(moved * moved);
+            summed += moved;
+            squared += square;
+            level += (unsigned long long)before + after;
+            if (mask[voxel] != 0u)
+            {
+                static_summed += moved;
+                static_squared += square;
+                static_counted += 1ULL;
+                static_level += (unsigned long long)before + after;
+            }
+        }
+        line_sums[line] = summed;
+        line_squares[line] = squared;
+        line_levels[line] = level;
+        static_sums[line] = static_summed;
+        static_squares[line] = static_squared;
+        static_members[line] = static_counted;
+        static_levels[line] = static_level;
+    }
+}
+#endif
+
+static void noise_line_add(NoiseLineCell *cells, unsigned int type, unsigned long long length, long long summed,
+                           unsigned long long squared, unsigned long long level)
+{
+    // the line's mean pair level, in bins of 8: the level sum contains 2 values a member
+    const unsigned long long level_bin = level / (length * 16ULL);
+    NoiseLineCell *const cell =
+        &cells[(type * NOISE_LEVEL_BINS) + ((level_bin < NOISE_LEVEL_BINS) ? level_bin : (NOISE_LEVEL_BINS - 1u))];
+    cell->lines += 1ULL;
+    cell->members += length;
+    cell->member_squares += squared;
+    // a line's sum is far from the max negative long long. Its negation is exact
+    noise_wide_add_square(&cell->line_squares, (unsigned long long)((summed < 0LL) ? -summed : summed));
+}
+
+// sum gains left times right, less square, exactly
+static int noise_exact_add_centerd(OriorExactInteger *sum, unsigned long long left, unsigned long long right,
+                                   const OriorExactInteger *square)
+{
+    OriorExactInteger term;
+    OriorExactInteger factor;
+    noise_exact_word(&term, left);
+    noise_exact_word(&factor, right);
+    return (orior_exact_multiply(&term, &factor, &term) == ORIOR_EXACT_OK) &&
+           (orior_exact_subtract(&term, square, &term) == ORIOR_EXACT_OK) &&
+           (orior_exact_add(sum, &term, sum) == ORIOR_EXACT_OK);
+}
+
+static int noise_planes_pool(const NoisePlane *planes, unsigned long long count, unsigned long long height,
+                             unsigned long long width, NoisePlanePool *pool)
+{
+    pool->planes = count;
+    pool->height = height;
+    pool->width = width;
+    orior_exact_zero(&pool->spread);
+    orior_exact_zero(&pool->rows);
+    orior_exact_zero(&pool->columns);
+    orior_exact_zero(&pool->plane_squares);
+    int ok = 1;
+    for (unsigned long long plane = 0ULL; ok && (plane < count); plane += 1ULL)
+    {
+        const NoisePlane *const one = &planes[plane];
+        OriorExactInteger square;
+        // a plane's sum is far from the max negative long long. Its negation is exact
+        noise_exact_word(&square, (unsigned long long)((one->summed < 0LL) ? -one->summed : one->summed));
+        ok = (orior_exact_multiply(&square, &square, &square) == ORIOR_EXACT_OK) &&
+             noise_exact_add_centerd(&pool->spread, height * width, one->squared, &square) &&
+             noise_exact_add_centerd(&pool->rows, height, one->row_squares, &square) &&
+             noise_exact_add_centerd(&pool->columns, width, one->column_squares, &square) &&
+             (orior_exact_add(&pool->plane_squares, &square, &pool->plane_squares) == ORIOR_EXACT_OK);
+    }
+    return ok;
+}
+
+static int noise_planes_rows(PlatformText *table, const char *name, const NoisePlane *planes, unsigned long long count,
+                             unsigned long long depth, unsigned long long members)
+{
+    int ok = 1;
+    for (unsigned long long plane = 0ULL; ok && (plane < count); plane += 1ULL)
+    {
+        const NoisePlane *const one = &planes[plane];
+        unsigned long long formed_mark_1;
+        ok =
+            (formed_mark_1 = noise_table_mark(table), mmgr_line_put(noise_table_line(table), name),
+             mmgr_line_put(noise_table_line(table), "\t"),
+             mmgr_line_decimal(noise_table_line(table), plane / depth, 1u),
+             mmgr_line_put(noise_table_line(table), "\t"),
+             mmgr_line_decimal(noise_table_line(table), plane % depth, 1u),
+             mmgr_line_put(noise_table_line(table), "\t"), mmgr_line_decimal(noise_table_line(table), members, 1u),
+             mmgr_line_put(noise_table_line(table), "\t"), mmgr_line_decimal(noise_table_line(table), one->level, 1u),
+             mmgr_line_put(noise_table_line(table), "\t"),
+             mmgr_line_decimal_signed(noise_table_line(table), one->summed),
+             mmgr_line_put(noise_table_line(table), "\t"), mmgr_line_decimal(noise_table_line(table), one->squared, 1u),
+             mmgr_line_put(noise_table_line(table), "\t"),
+             mmgr_line_decimal(noise_table_line(table), one->row_squares, 1u),
+             mmgr_line_put(noise_table_line(table), "\t"),
+             mmgr_line_decimal(noise_table_line(table), one->column_squares, 1u),
+             mmgr_line_put(noise_table_line(table), "\t"),
+             mmgr_line_decimal(noise_table_line(table), one->static_members, 1u),
+             mmgr_line_put(noise_table_line(table), "\t"),
+             mmgr_line_decimal_signed(noise_table_line(table), one->static_summed),
+             mmgr_line_put(noise_table_line(table), "\t"),
+             mmgr_line_decimal(noise_table_line(table), one->static_squared, 1u),
+             mmgr_line_put(noise_table_line(table), "\t"),
+             mmgr_line_decimal(noise_table_line(table), one->static_level, 1u),
+             mmgr_line_put(noise_table_line(table), "\n"), noise_table_written_since(table, formed_mark_1)) > 0;
+    }
+    return ok;
+}
+
+// a static line's squared sum and its n^2 - n, pooled
+static void noise_static_line_add(NoiseWide *line_squares, unsigned long long *pairs, long long summed,
+                                  unsigned long long members)
+{
+    // a line's sum is far from the max negative long long. Its negation is exact
+    noise_wide_add_square(line_squares, (unsigned long long)((summed < 0LL) ? -summed : summed));
+    // n^2 - n is 0 for no member, where the unsigned n - 1 wraps and the product is still 0
+    *pairs += members * (members - 1ULL);
+}
+
+// The sample's lines binned into cells, and every plane's sums written to the plane table under the sample's name and
+// pooled for the two-way layout. The static voxels' lines pooled apart.
+long noise_lines_sample(const unsigned short *volume, const unsigned long long extent[4],
+                        NoiseLineCell cells[NOISE_LINE_CELLS], NoisePlanePool *pool, NoiseStaticPool *still,
+                        PlatformText *plane_table, const char *name, EngineError *error)
+{
+    const unsigned long long frames = extent[0];
+    const unsigned long long depth = extent[1];
+    const unsigned long long height = extent[2];
+    const unsigned long long width = extent[3];
+    const unsigned long long voxels = depth * height * width;
+    const unsigned long long plane_voxels = height * width;
+    const unsigned long long longer = (height > width) ? height : width;
+    // Every member square sum fits a word, and a plane's sum and level sum fit theirs. A plane's squared row sums total
+    // at max its voxels times its width times 65535 squared. Its columns' total at max its voxels times its height
+    // times that, and the longer side bounds both. Every pooled n^2 - n totals at max the sample's voxel-frames times a
+    // plane's voxels. A plane of at max 65535 squared voxels holds that in a word
+    const int bounded = (frames >= 2ULL) && (voxels != 0ULL) && (frames <= (~0ULL / voxels)) &&
+                        ((frames * voxels) <= (~0ULL / (65535ULL * 65535ULL))) &&
+                        (plane_voxels <= (0x7FFFFFFFFFFFFFFFULL / 131070ULL)) &&
+                        (longer <= ((~0ULL / (65535ULL * 65535ULL)) / plane_voxels)) &&
+                        (plane_voxels <= (65535ULL * 65535ULL));
+    if (!NOISE_DETECTOR_CHECK(bounded, extent, error, ENGINE_ERROR_REQUEST))
+    {
+        return NOISE_DETECTOR_ERROR;
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = cells, .bytes = (size_t)NOISE_LINE_CELLS * sizeof(NoiseLineCell),
+               .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = still, .bytes = sizeof(*still), .val = 0);
+    const unsigned long long frame_pairs = frames - 1ULL;
+    const unsigned long long row_lines = frame_pairs * depth * height;
+    const unsigned long long column_lines = frame_pairs * depth * width;
+    const unsigned long long max_lines = (row_lines > column_lines) ? row_lines : column_lines;
+    const unsigned long long lane_bytes = frames * voxels * sizeof(unsigned short);
+    const size_t line_bytes = (size_t)max_lines * sizeof(unsigned long long);
+    long long *const sums =
+        (long long *)platform_cell_taken(line_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned long long *const squares =
+        (unsigned long long *)platform_cell_taken(line_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned long long *const levels =
+        (unsigned long long *)platform_cell_taken(line_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    long long *const static_sums =
+        (long long *)platform_cell_taken(line_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned long long *const static_squares =
+        (unsigned long long *)platform_cell_taken(line_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned long long *const static_members =
+        (unsigned long long *)platform_cell_taken(line_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned long long *const static_levels =
+        (unsigned long long *)platform_cell_taken(line_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const mask =
+        (unsigned char *)platform_cell_taken((size_t)voxels, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    const unsigned long long plane_count = frame_pairs * depth;
+    NoisePlane *const planes = (NoisePlane *)platform_cell_taken(
+        (size_t)plane_count * sizeof(NoisePlane), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int ok = NOISE_DETECTOR_CHECK((sums != NULL) && (squares != NULL) && (levels != NULL) && (static_sums != NULL) &&
+                                      (static_squares != NULL) && (static_members != NULL) && (static_levels != NULL) &&
+                                      (mask != NULL) && (planes != NULL),
+                                  &sums, error, ENGINE_ERROR_RESOURCE) &&
+             NOISE_DETECTOR_CHECK(noise_static_mask(volume, frames, voxels, 1u, mask, &still->ceiling) != 0, mask,
+                                  error, ENGINE_ERROR_RESOURCE);
+    // The lanes and the mask cross in, and the sums of the lines are temporary cells of the pool of the device. The
+    // kernel writes each sum of each line. The call gives the cells back last first before it returns
+    TesseraJobCells job_cells;
+    tessera_job_cells_begun(&job_cells, NOISE_DETECTOR_PLACE);
+    void *cell[9] = {NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
+    ok = ok && NOISE_DETECTOR_CHECK(tessera_job_cells_in(&job_cells, volume, lane_bytes, &cell[0]) &&
+                                        tessera_job_cells_in(&job_cells, mask, voxels, &cell[1]),
+                                    volume, error, ENGINE_ERROR_RESOURCE);
+    for (unsigned int which = 2u; ok && (which < 9u); which += 1u)
+    {
+        ok = NOISE_DETECTOR_CHECK(tessera_job_cells_room(&job_cells, line_bytes, &cell[which]), &job_cells, error,
+                                  ENGINE_ERROR_RESOURCE);
+    }
+    // Explicit casts read each cell as the words that it holds
+    const unsigned short *const device_lanes = (const unsigned short *)cell[0];
+    const unsigned char *const device_mask = (const unsigned char *)cell[1];
+    long long *const device_sums = (long long *)cell[2];
+    unsigned long long *const device_squares = (unsigned long long *)cell[3];
+    unsigned long long *const device_levels = (unsigned long long *)cell[4];
+    long long *const device_static_sums = (long long *)cell[5];
+    unsigned long long *const device_static_squares = (unsigned long long *)cell[6];
+    unsigned long long *const device_static_members = (unsigned long long *)cell[7];
+    unsigned long long *const device_static_levels = (unsigned long long *)cell[8];
+    for (unsigned int type = NOISE_LINE_ROWS; ok && (type <= NOISE_LINE_COLUMNS); type += 1u)
+    {
+        const unsigned int along_x = (type == NOISE_LINE_ROWS) ? 1u : 0u;
+        const unsigned long long lines = (along_x != 0u) ? row_lines : column_lines;
+        const unsigned long long length = (along_x != 0u) ? width : height;
+        const unsigned long long needed = (lines + NOISE_DETECTOR_THREADS - 1ULL) / NOISE_DETECTOR_THREADS;
+        const unsigned int blocks = (unsigned int)((needed < 65536ULL) ? needed : 65536ULL);
+        PLATFORM_DEVICE_LAUNCH(noise_lines_kernel, blocks, NOISE_DETECTOR_THREADS, 0u, device_lanes, device_mask,
+                               frame_pairs, depth, height, width, along_x, device_sums, device_squares, device_levels,
+                               device_static_sums, device_static_squares, device_static_members, device_static_levels);
+        const unsigned long long taken = lines * sizeof(unsigned long long);
+        ok = NOISE_DETECTOR_STATUS_CHECK(!platform_device_waited(), device_sums, error) &&
+             NOISE_DETECTOR_CHECK(tessera_job_crossed_out(sums, device_sums, taken) &&
+                                      tessera_job_crossed_out(squares, device_squares, taken) &&
+                                      tessera_job_crossed_out(levels, device_levels, taken) &&
+                                      tessera_job_crossed_out(static_sums, device_static_sums, taken) &&
+                                      tessera_job_crossed_out(static_squares, device_static_squares, taken) &&
+                                      tessera_job_crossed_out(static_members, device_static_members, taken) &&
+                                      tessera_job_crossed_out(static_levels, device_static_levels, taken),
+                                  sums, error, ENGINE_ERROR_RESOURCE);
+        NoiseWide *const static_lines = (along_x != 0u) ? &still->row_squares : &still->column_squares;
+        unsigned long long *const static_pairs = (along_x != 0u) ? &still->row_pairs : &still->column_pairs;
+        for (unsigned long long line = 0ULL; ok && (line < lines); line += 1ULL)
+        {
+            noise_line_add(cells, type, length, sums[line], squares[line], levels[line]);
+            noise_static_line_add(static_lines, static_pairs, static_sums[line], static_members[line]);
+        }
+        // the rows of one frame pair and one z plane sit together, height of them, and together they are the plane
+        for (unsigned long long plane = 0ULL; ok && (along_x != 0u) && (plane < plane_count); plane += 1ULL)
+        {
+            long long summed = 0LL;
+            unsigned long long squared = 0ULL;
+            unsigned long long level = 0ULL;
+            unsigned long long row_squares = 0ULL;
+            long long static_summed = 0LL;
+            unsigned long long static_squared = 0ULL;
+            unsigned long long static_counted = 0ULL;
+            unsigned long long static_level = 0ULL;
+            for (unsigned long long row = plane * height; row < ((plane + 1ULL) * height); row += 1ULL)
+            {
+                summed += sums[row];
+                squared += squares[row];
+                level += levels[row];
+                // a row's sum is far from the max negative long long. Its negation is exact
+                const unsigned long long magnitude = (unsigned long long)((sums[row] < 0LL) ? -sums[row] : sums[row]);
+                row_squares += magnitude * magnitude;
+                static_summed += static_sums[row];
+                static_squared += static_squares[row];
+                static_counted += static_members[row];
+                static_level += static_levels[row];
+            }
+            noise_line_add(cells, NOISE_LINE_PLANES, plane_voxels, summed, squared, level);
+            noise_static_line_add(&still->plane_squares, &still->plane_pairs, static_summed, static_counted);
+            still->members += static_counted;
+            still->squares += static_squared;
+            planes[plane].summed = summed;
+            planes[plane].squared = squared;
+            planes[plane].row_squares = row_squares;
+            planes[plane].level = level;
+            planes[plane].static_members = static_counted;
+            planes[plane].static_summed = static_summed;
+            planes[plane].static_squared = static_squared;
+            planes[plane].static_level = static_level;
+        }
+        // a plane's columns sit together in the same order, width of them
+        for (unsigned long long plane = 0ULL; ok && (along_x == 0u) && (plane < plane_count); plane += 1ULL)
+        {
+            unsigned long long column_squares = 0ULL;
+            for (unsigned long long column = plane * width; column < ((plane + 1ULL) * width); column += 1ULL)
+            {
+                // a column's sum is far from the max negative long long. Its negation is exact
+                const unsigned long long magnitude =
+                    (unsigned long long)((sums[column] < 0LL) ? -sums[column] : sums[column]);
+                column_squares += magnitude * magnitude;
+            }
+            planes[plane].column_squares = column_squares;
+        }
+    }
+    // a sim reading one volume passes no plane table
+    ok = ok &&
+         NOISE_DETECTOR_CHECK(noise_planes_pool(planes, plane_count, height, width, pool) != 0, pool, error,
+                              ENGINE_ERROR_RESOURCE) &&
+         ((plane_table == NULL) ||
+          NOISE_DETECTOR_IO(noise_planes_rows(plane_table, name, planes, plane_count, depth, plane_voxels) != 0,
+                            plane_table, error));
+    tessera_job_cells_given(&job_cells);
+    platform_cell_released(sums, platform_place_g_program_owner);
+    platform_cell_released(squares, platform_place_g_program_owner);
+    platform_cell_released(levels, platform_place_g_program_owner);
+    platform_cell_released(static_sums, platform_place_g_program_owner);
+    platform_cell_released(static_squares, platform_place_g_program_owner);
+    platform_cell_released(static_members, platform_place_g_program_owner);
+    platform_cell_released(static_levels, platform_place_g_program_owner);
+    platform_cell_released(mask, platform_place_g_program_owner);
+    platform_cell_released(planes, platform_place_g_program_owner);
+    return (ok != 0) ? 0L : NOISE_DETECTOR_ERROR;
+}

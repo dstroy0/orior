@@ -826,7 +826,7 @@ utils/test/src/cu/engine/analysis/cycle/record_test.sh	2
 utils/test/src/cu/engine/analysis/cycle/record_tower_test_internal.h	11
 utils/test/src/cu/engine/analysis/cycle/record_tower_test_oracle.cu	8
 utils/test/src/cu/engine/analysis/cycle/record_tower_test_ruleset.cu	5
-utils/test/src/cu/engine/analysis/noise_detector/noise_detector_paths_test.cu	2
+utils/test/includes/noise_detector/noise_detector_paths_test.cu	2
 utils/test/src/cu/engine/analysis/period/period_probe.cu	5
 utils/test/src/cu/engine/analysis/period/period_record_test.cu	9
 utils/test/src/cu/engine/analysis/period/period_test_main.cu	3

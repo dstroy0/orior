@@ -3662,3 +3662,24 @@ tools\_\allowbreak{}table.c, the service of the CLI and of Linux, and the test o
 }
 
 The failure of the 21 is \texttt{score\_\allowbreak{}sample.\allowbreak{}cu}, on \texttt{engine\_\allowbreak{}object\_\allowbreak{}reserve}, which is still open from before.
+
+\section{\texorpdfstring{The noise detector moves down to includes/ (R6)}{The noise detector moves down to includes/ (R6)}}
+
+The noise catalog reads its measures through \texttt{noise\_\allowbreak{}detector}: the flicker, the lines, the neighbors, the clips, the crosstalk, the charge, the structure and the halves. The detector sat in src/cu/engine/analysis, and arto cannot reach into the engine. The detector now lives in includes/noise\_\allowbreak{}detector. Its paths test and its 12 unit wrappers mirror it under utils/test/includes.
+
+The detector took three names from the engine's config. The error frame and the bound of a path now come from includes/. The axes of a volume are NOISE\_\allowbreak{}DETECTOR\_\allowbreak{}AXES, 3, its own count of depth, height and width. The clock of each summary line is platform\_\allowbreak{}epoch\_\allowbreak{}microseconds, which the engine's clock only wrapped.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.7088\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2912\linewidth-2\tabcolsep\relax}}
+\toprule
+check & result \\
+\midrule
+\endhead
+the host pass of clang-23 over the 92 modules of the engine build, the detector now among them from includes/ & 92 of 92 pass \\
+the host pass of the 12 device files of the detector, its 12 wrappers, its paths test, four files of the noise sims and the driver of cell\_\allowbreak{}tracking & 30 of 30 pass \\
+\texttt{noise\_\allowbreak{}detector\_\allowbreak{}static.\allowbreak{}c}, compiled alone with every warning & compiles, no warning \\
+\texttt{bash -\allowbreak{}n} over the seven edited build and test scripts & all parse \\
+\bottomrule
+\end{longtable}
+}

@@ -2403,3 +2403,16 @@ The config had also given tessera the count of the set bits of a word. That coun
 | tools_table.c, the service of the CLI and of Linux, and the test of the service | all compile |
 
 The failure of the 21 is `score_sample.cu`, on `engine_object_reserve`, which is still open from before.
+
+## The noise detector moves down to includes/ (R6)
+
+The noise catalog reads its measures through `noise_detector`: the flicker, the lines, the neighbors, the clips, the crosstalk, the charge, the structure and the halves. The detector sat in src/cu/engine/analysis, and arto cannot reach into the engine. The detector now lives in includes/noise_detector. Its paths test and its 12 unit wrappers mirror it under utils/test/includes.
+
+The detector took three names from the engine's config. The error frame and the bound of a path now come from includes/. The axes of a volume are NOISE_DETECTOR_AXES, 3, its own count of depth, height and width. The clock of each summary line is platform_epoch_microseconds, which the engine's clock only wrapped.
+
+| check | result |
+|---|---|
+| the host pass of clang-23 over the 92 modules of the engine build, the detector now among them from includes/ | 92 of 92 pass |
+| the host pass of the 12 device files of the detector, its 12 wrappers, its paths test, four files of the noise sims and the driver of cell_tracking | 30 of 30 pass |
+| `noise_detector_static.c`, compiled alone with every warning | compiles, no warning |
+| `bash -n` over the seven edited build and test scripts | all parse |

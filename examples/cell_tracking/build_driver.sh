@@ -65,7 +65,7 @@ FUNCTIONALS=(cell_tracking/src/run_cfg ../includes/formats/cfg_json cell_trackin
              ../includes/formats/stack ../includes/file_defs/krep
              ../includes/codecs/kcr cu/engine/analysis/tower
              ../includes/entropy_history
-             cu/engine/analysis/noise_detector cu/engine/runtime/schedule
+             ../includes/noise_detector cu/engine/runtime/schedule
              cu/engine/analysis/keymath
              cu/engine/analysis/key_schedule cu/engine/analysis/cycle
              cu/engine/rmc ../includes/parsers ../includes/file_defs/krs/ruleset_flat ../includes/file_defs/klq
@@ -117,7 +117,7 @@ done
 PORTABLE_SOURCES=()
 for portable in cu/engine/nbody/body_overlap cu/engine/analysis/shift_agreement ../includes/formats/cfg_json \
                 cu/engine/nbody/max_tree cu/engine/analysis/cycle cu/engine/nbody/heaviest_matching cu/engine/nbody/marginal \
-                cu/engine/analysis/noise_detector ../includes/codecs/tower \
+                ../includes/noise_detector ../includes/codecs/tower \
                 ../includes/codecs/kcr ../includes/file_defs/krep ../includes/formats/stack \
                 ../includes/exact_types/integerfloats/double_fields ../includes/exact_types/integerfloats/decimal_double \
                 "${INGEST[@]}"; do

@@ -65,7 +65,7 @@ MODULES=(engine/formats/stack ../includes/formats/stack ../includes/file_defs/kr
          engine/analysis/compression ../includes/codecs/kcr engine/analysis/tower
          cu/engine/analysis/tower
          engine/analysis/entropy_history ../includes/entropy_history engine/analysis/noise_detector
-         cu/engine/analysis/noise_detector engine/runtime/schedule cu/engine/runtime/schedule
+         ../includes/noise_detector engine/runtime/schedule cu/engine/runtime/schedule
          engine/compiler/keymath cu/engine/analysis/keymath engine/compiler/key_schedule
          cu/engine/analysis/key_schedule engine/compiler/cycle cu/engine/analysis/cycle
          engine/compiler/codegen cu/engine/rmc ../includes/parsers ../includes/file_defs/krs/ruleset_flat ../includes/file_defs/klq engine/runtime/radix_keys
@@ -136,7 +136,7 @@ COMPILED=$SHARED_OBJECTS_COMPILED
 # platform. A folder with no C file leaves the pattern unexpanded, and it names no file to build.
 C_SOURCES=()
 for portable in cu/engine/nbody/body_overlap cu/engine/nbody/heaviest_matching cu/engine/analysis/shift_agreement \
-                cu/engine/nbody/max_tree cu/engine/analysis/cycle cu/engine/nbody/marginal cu/engine/analysis/noise_detector \
+                cu/engine/nbody/max_tree cu/engine/analysis/cycle cu/engine/nbody/marginal ../includes/noise_detector \
                 ../includes/codecs/tower \
                 ../includes/codecs/kcr ../includes/file_defs/krep ../includes/formats/stack \
                 ../includes/exact_types/integerfloats/double_fields ../includes/exact_types/integerfloats/decimal_double \
