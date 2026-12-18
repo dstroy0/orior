@@ -84,7 +84,8 @@ static int check_expect(const char *index_text, const char *path)
         return 2;
     }
     const unsigned long long bytes = s_files[index].bytes;
-    unsigned char *const out = (unsigned char *)platform_cell_taken((size_t)bytes, platform_place_g_program_owner, 0);
+    unsigned char *const out =
+        (unsigned char *)platform_cell_taken((size_t)bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     for (unsigned long long at = 0ULL; (out != NULL) && (at < bytes); at += 1ULL)
     {
         out[at] = check_byte(index, at);

@@ -179,17 +179,18 @@ int program_main(int argc, char **argv)
     (void)argc;
     (void)argv;
     const unsigned int place = platform_place_g_program_owner;
-    unsigned short *const lanes =
-        (unsigned short *)platform_cell_taken(JOB_TEST_LANES_MAX * sizeof(unsigned short), place, 1);
-    unsigned char *const nodes =
-        (unsigned char *)platform_cell_taken(JOB_TEST_NODES_MAX * OBSIGNATIO_SIGNUM_BYTES, place, 1);
-    unsigned char *const nodes_job =
-        (unsigned char *)platform_cell_taken(JOB_TEST_NODES_MAX * OBSIGNATIO_SIGNUM_BYTES, place, 1);
-    unsigned int *const limbs = (unsigned int *)platform_cell_taken(JOB_TEST_LIMBS * sizeof(unsigned int), place, 1);
-    unsigned char *const signa =
-        (unsigned char *)platform_cell_taken(JOB_TEST_MESSAGES * OBSIGNATIO_SIGNUM_BYTES, place, 1);
-    unsigned char *const signa_job =
-        (unsigned char *)platform_cell_taken(JOB_TEST_MESSAGES * OBSIGNATIO_SIGNUM_BYTES, place, 1);
+    unsigned short *const lanes = (unsigned short *)platform_cell_taken(JOB_TEST_LANES_MAX * sizeof(unsigned short),
+                                                                        place, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const nodes = (unsigned char *)platform_cell_taken(JOB_TEST_NODES_MAX * OBSIGNATIO_SIGNUM_BYTES,
+                                                                      place, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const nodes_job = (unsigned char *)platform_cell_taken(
+        JOB_TEST_NODES_MAX * OBSIGNATIO_SIGNUM_BYTES, place, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const limbs =
+        (unsigned int *)platform_cell_taken(JOB_TEST_LIMBS * sizeof(unsigned int), place, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const signa = (unsigned char *)platform_cell_taken(JOB_TEST_MESSAGES * OBSIGNATIO_SIGNUM_BYTES,
+                                                                      place, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const signa_job = (unsigned char *)platform_cell_taken(
+        JOB_TEST_MESSAGES * OBSIGNATIO_SIGNUM_BYTES, place, PLATFORM_TIER_TEMPORARY);
     if ((lanes == NULL) || (nodes == NULL) || (nodes_job == NULL) || (limbs == NULL) || (signa == NULL) ||
         (signa_job == NULL))
     {

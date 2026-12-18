@@ -212,10 +212,10 @@ int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    embed_u32 *const winner =
-        (embed_u32 *)platform_cell_taken(sizeof(embed_u32) * WANTED_HEADERS, platform_place_g_program_owner, 0);
-    embed_u32 *const seed =
-        (embed_u32 *)platform_cell_taken(sizeof(embed_u32) * WANTED_HEADERS, platform_place_g_program_owner, 0);
+    embed_u32 *const winner = (embed_u32 *)platform_cell_taken(
+        sizeof(embed_u32) * WANTED_HEADERS, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    embed_u32 *const seed = (embed_u32 *)platform_cell_taken(sizeof(embed_u32) * WANTED_HEADERS,
+                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((winner == NULL) || (seed == NULL))
     {
         platform_cell_released(winner, platform_place_g_program_owner);
@@ -327,8 +327,8 @@ int program_main(int argc, char **argv)
         return 0;
     }
 
-    embed_u32 *const scratch =
-        (embed_u32 *)platform_cell_taken(sizeof(embed_u32) * sample_count, platform_place_g_program_owner, 0);
+    embed_u32 *const scratch = (embed_u32 *)platform_cell_taken(
+        sizeof(embed_u32) * sample_count, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (scratch == NULL)
     {
         platform_cell_released(winner, platform_place_g_program_owner);

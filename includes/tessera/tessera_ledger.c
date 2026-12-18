@@ -22,8 +22,10 @@ static int tessera_grow(void **items, unsigned long long *capacity, unsigned lon
     {
         grown_capacity *= 2ULL;
     }
+    // The array grows across the calls of the daemon and lasts until the ledger ends. The temporary tier would leave a
+    // hole at each growth: the persistent tier
     void *const grown = platform_cell_grown(*items, (size_t)*capacity * size, (size_t)grown_capacity * size,
-                                            platform_place_g_program_owner, 0);
+                                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (grown == NULL)
     {
         return 0;

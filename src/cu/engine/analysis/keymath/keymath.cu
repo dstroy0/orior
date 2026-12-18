@@ -66,7 +66,7 @@ static unsigned long long encode_bit_length(const OriorExactInteger *weight)
 // a row of `taps` weights, each zero. 1, or 0 where the pool cannot meet it
 static int encode_row_made(PlatformArray *row, unsigned long long taps)
 {
-    platform_array_begun(row, sizeof(OriorExactInteger), KEYMATH_PLACE, 1);
+    platform_array_begun(row, sizeof(OriorExactInteger), KEYMATH_PLACE, PLATFORM_TIER_TEMPORARY);
     return platform_array_counted(row, taps);
 }
 
@@ -90,7 +90,7 @@ static int encode_term_copied(EncodeTerm *into, const EncodeTerm *from)
     int ok = 1;
     for (unsigned int axis = 0u; axis < ENGINE_AXES; axis += 1u)
     {
-        platform_array_begun(&into->rows[axis], sizeof(OriorExactInteger), KEYMATH_PLACE, 1);
+        platform_array_begun(&into->rows[axis], sizeof(OriorExactInteger), KEYMATH_PLACE, PLATFORM_TIER_TEMPORARY);
         ok = ok && encode_row_copied(&into->rows[axis], &from->rows[axis]);
     }
     return ok;
@@ -121,7 +121,7 @@ static void encode_terms_ended(PlatformArray *terms)
 // the terms of `from` copied into `into`, with a cell of its own. 1, or 0 where the pool cannot meet them
 static int encode_terms_copied(PlatformArray *into, const PlatformArray *from)
 {
-    platform_array_begun(into, sizeof(EncodeTerm), KEYMATH_PLACE, 1);
+    platform_array_begun(into, sizeof(EncodeTerm), KEYMATH_PLACE, PLATFORM_TIER_TEMPORARY);
     int ok = 1;
     for (unsigned long long at = 0ULL; ok && (at < from->count); at += 1ULL)
     {
@@ -272,9 +272,12 @@ static int encode_key_placed(const PlatformArray *running, EngineKey *key, Engin
             limb_count += widest * term->rows[axis].count;
         }
     }
-    // the key is a resource that the caller gives back with keymath_key_release
-    key->term = (EngineKeyTerm *)platform_cell_taken((running->count + 1ULL) * sizeof(EngineKeyTerm), KEYMATH_PLACE, 0);
-    key->limbs = (unsigned int *)platform_cell_taken((limb_count + 1ULL) * sizeof(unsigned int), KEYMATH_PLACE, 0);
+    // The key is a resource that the caller gives back with keymath_key_release. It lasts past this call, and no call
+    // below the caller holds that life: the persistent tier
+    key->term = (EngineKeyTerm *)platform_cell_taken((running->count + 1ULL) * sizeof(EngineKeyTerm), KEYMATH_PLACE,
+                                                     PLATFORM_TIER_PERSISTENT);
+    key->limbs = (unsigned int *)platform_cell_taken((limb_count + 1ULL) * sizeof(unsigned int), KEYMATH_PLACE,
+                                                     PLATFORM_TIER_PERSISTENT);
     if (!KEYMATH_CHECK((key->term != NULL) && (key->limbs != NULL), key, error, ENGINE_ERROR_RESOURCE))
     {
         return 0;
@@ -342,7 +345,7 @@ extern "C" long keymath_encode(const KeymathEncodeRequest *request)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = request->key, .bytes = sizeof(*request->key), .val = 0u);
     // the one term of the start: each axis a row of the one weight 1
     PlatformArray running;
-    platform_array_begun(&running, sizeof(EncodeTerm), KEYMATH_PLACE, 1);
+    platform_array_begun(&running, sizeof(EncodeTerm), KEYMATH_PLACE, PLATFORM_TIER_TEMPORARY);
     EncodeTerm start;
     start.negative = 0u;
     start.shift = 0ULL;
@@ -359,7 +362,7 @@ extern "C" long keymath_encode(const KeymathEncodeRequest *request)
     }
     ok = ok && platform_array_appended(&running, &start);
     PlatformArray saved;
-    platform_array_begun(&saved, sizeof(EncodeTerm), KEYMATH_PLACE, 1);
+    platform_array_begun(&saved, sizeof(EncodeTerm), KEYMATH_PLACE, PLATFORM_TIER_TEMPORARY);
     int has_saved = 0;
     // whether the centers of the running terms and of the retained terms sit half a voxel before the voxel on each
     // axis. The window of an order o starts floor((o + 1) / 2) before it, and the center moves half a voxel with each
@@ -403,7 +406,7 @@ extern "C" long keymath_encode(const KeymathEncodeRequest *request)
         {
             // terms subtracted half a voxel apart are no residual of one voxel
             PlatformArray next;
-            platform_array_begun(&next, sizeof(EncodeTerm), KEYMATH_PLACE, 1);
+            platform_array_begun(&next, sizeof(EncodeTerm), KEYMATH_PLACE, PLATFORM_TIER_TEMPORARY);
             ok = KEYMATH_CHECK(EMBED_CALL(memor.cmp, MemoriaCfg, .src = saved_half, .other = running_half,
                                           .bytes = sizeof(saved_half)) == 0,
                                doing, error, ENGINE_ERROR_REQUEST) &&
@@ -477,12 +480,15 @@ extern "C" long keymath_record_encode(const KeymathRecordRequest *request)
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = request->key, .bytes = sizeof(*request->key), .val = 0u);
     const unsigned long long count = request->count;
-    // the work of the encoding is ephemeral, and the key is a resource that the caller gives back
-    EngineRecordTerm *const terms =
-        (EngineRecordTerm *)platform_cell_taken(count * sizeof(EngineRecordTerm), KEYMATH_PLACE, 0);
-    unsigned char *const never_negative = (unsigned char *)platform_cell_taken(count, KEYMATH_PLACE, 1);
-    KeymathCoreAffine *const forms =
-        (KeymathCoreAffine *)platform_cell_taken(count * sizeof(KeymathCoreAffine), KEYMATH_PLACE, 1);
+    // The work of the encoding is ephemeral. The key is a resource that the caller gives back with
+    // keymath_record_release. It lasts past this call, and no call below the caller holds that life: the
+    // persistent tier
+    EngineRecordTerm *const terms = (EngineRecordTerm *)platform_cell_taken(count * sizeof(EngineRecordTerm),
+                                                                            KEYMATH_PLACE, PLATFORM_TIER_PERSISTENT);
+    unsigned char *const never_negative =
+        (unsigned char *)platform_cell_taken(count, KEYMATH_PLACE, PLATFORM_TIER_TEMPORARY);
+    KeymathCoreAffine *const forms = (KeymathCoreAffine *)platform_cell_taken(count * sizeof(KeymathCoreAffine),
+                                                                              KEYMATH_PLACE, PLATFORM_TIER_TEMPORARY);
     if (!KEYMATH_CHECK((terms != NULL) && (never_negative != NULL) && (forms != NULL), request, error,
                        ENGINE_ERROR_RESOURCE))
     {
@@ -509,22 +515,23 @@ extern "C" long keymath_record_encode(const KeymathRecordRequest *request)
     encoding.never_negative = never_negative;
     encoding.forms = forms;
     encoding.bound = bound;
-    // the arena of the encoding, which doubles where the encoding ends full
-    PlatformArray arena;
-    platform_array_begun(&arena, sizeof(KeymathCoreTerm), KEYMATH_PLACE, 1);
+    // The arena of the encoding. Each round of the encoding starts again from no term. A full arena goes back before
+    // the round takes one cell of twice the capacity. No cell grows in place on the temporary tier
     unsigned long long capacity = count * KEYMATH_ARENA_PER_STEP;
     int ok = 0;
     int room = 1;
     do
     {
+        PlatformArray arena;
+        platform_array_begun(&arena, sizeof(KeymathCoreTerm), KEYMATH_PLACE, PLATFORM_TIER_TEMPORARY);
         room = platform_array_counted(&arena, capacity);
         encoding.arena.terms = (KeymathCoreTerm *)arena.cell;
         encoding.arena.capacity = capacity;
         ok = room && keymath_core_record_encode(&encoding);
+        platform_array_ended(&arena);
         request->key->arena_capacity = capacity;
         capacity *= 2ULL;
     } while (room && (ok == 0) && (encoding.end == KEYMATH_CORE_FULL));
-    platform_array_ended(&arena);
     platform_cell_released(forms, KEYMATH_PLACE);
     platform_cell_released(never_negative, KEYMATH_PLACE);
     if (ok == 0)
@@ -546,7 +553,7 @@ extern "C" long keymath_record_encode(const KeymathRecordRequest *request)
     EngineRecordKey *const key = request->key;
     key->term = terms;
     key->output = (unsigned int *)platform_cell_taken((unsigned long long)request->output_count * sizeof(unsigned int),
-                                                      KEYMATH_PLACE, 0);
+                                                      KEYMATH_PLACE, PLATFORM_TIER_PERSISTENT);
     if (!KEYMATH_CHECK(key->output != NULL, key, error, ENGINE_ERROR_RESOURCE))
     {
         keymath_record_release(key);
@@ -568,9 +575,10 @@ extern "C" long keymath_record_encode(const KeymathRecordRequest *request)
             words += (1ULL << request->tables[table].index_bits) * ((request->tables[table].out_bits + 31u) / 32u);
         }
         key->table = (EngineRecordTable *)platform_cell_taken(
-            (unsigned long long)request->table_count * sizeof(EngineRecordTable), KEYMATH_PLACE, 0);
-        key->table_values =
-            (unsigned int *)platform_cell_taken((words + 1ULL) * sizeof(unsigned int), KEYMATH_PLACE, 0);
+            (unsigned long long)request->table_count * sizeof(EngineRecordTable), KEYMATH_PLACE,
+            PLATFORM_TIER_PERSISTENT);
+        key->table_values = (unsigned int *)platform_cell_taken((words + 1ULL) * sizeof(unsigned int), KEYMATH_PLACE,
+                                                                PLATFORM_TIER_PERSISTENT);
         if (!KEYMATH_CHECK((key->table != NULL) && (key->table_values != NULL), key, error, ENGINE_ERROR_RESOURCE))
         {
             keymath_record_release(key);

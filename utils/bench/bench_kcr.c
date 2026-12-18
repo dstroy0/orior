@@ -121,14 +121,16 @@ static int bench_number(const char *text, unsigned long long *out)
     return 1;
 }
 
+// The cell lasts past this call until bench_release. No call below the caller holds that life: the persistent tier
 static void *bench_cell(unsigned long long bytes)
 {
-    return platform_cell_taken((bytes == 0ULL) ? 1ULL : bytes, BENCH_PLACE, 0);
+    return platform_cell_taken((bytes == 0ULL) ? 1ULL : bytes, BENCH_PLACE, PLATFORM_TIER_PERSISTENT);
 }
 
+// The cell lasts past this call until bench_release. No call below the caller holds that life: the persistent tier
 static void *bench_cell_cleared(unsigned long long bytes)
 {
-    return platform_cell_cleared((bytes == 0ULL) ? 1ULL : bytes, 1ULL, BENCH_PLACE, 0);
+    return platform_cell_cleared((bytes == 0ULL) ? 1ULL : bytes, 1ULL, BENCH_PLACE, PLATFORM_TIER_PERSISTENT);
 }
 
 static void bench_release(void *cell)

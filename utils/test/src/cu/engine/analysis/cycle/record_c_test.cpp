@@ -255,14 +255,14 @@ static void c_lane_from_items(CResults *results, const CProgram *program, CodeGe
                               const TargetInfo *target, const PlatformText *lane)
 {
     PlatformArray items;
-    platform_array_begun(&items, sizeof(MachineInstr), platform_place_g_program_owner, 0);
+    platform_array_begun(&items, sizeof(MachineInstr), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int item_places = 0u;
     AsmPrinterRuleset text_rules;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &text_rules, .bytes = sizeof(text_rules), .val = 0);
     char error_text[RECORD_C_WHAT_BYTES];
     VerbaLinea error = mmgr_line_over(error_text, sizeof(error_text));
     PlatformText from_items;
-    platform_text_begun(&from_items, RECORD_C_PROGRAM_BYTES, platform_place_g_program_owner, 0);
+    platform_text_begun(&from_items, RECORD_C_PROGRAM_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const int decided = generator.decided(program->layout, &item_places, &items);
     const int built = decided && asm_printer_ruleset_build(generator.ruleset(0), target, s_c_shim, &text_rules, &error);
     const int ran =
@@ -307,7 +307,7 @@ static int c_lane_run(const CResults *results, const PlatformText *lane, unsigne
     (void)c_path(results->work, "memory.txt", memory_path, sizeof(memory_path));
     (void)platform_file_removed(records_path);
     PlatformText program;
-    platform_text_begun(&program, RECORD_C_PROGRAM_BYTES, platform_place_g_program_owner, 0);
+    platform_text_begun(&program, RECORD_C_PROGRAM_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     (void)mmgr_line_put_n(&program.line, lane->cell, (size_t)platform_text_size(lane));
     c_bench(places, &program);
     const int written =
@@ -341,10 +341,12 @@ static void c_run(void *context, const HostProgram *host_program, int reuse, uns
     program.layout = layout;
     program.record_words = (unsigned long long)HOST_TEST_LANES * layout->out_limbs;
     const unsigned long long room = (program.record_words != 0ULL) ? program.record_words : 1ULL;
-    program.host_records =
-        (unsigned int *)platform_cell_cleared(room, sizeof(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const records =
-        (unsigned int *)platform_cell_cleared(room, sizeof(unsigned int), platform_place_g_program_owner, 0);
+    program.host_records = (unsigned int *)platform_cell_cleared(room, sizeof(unsigned int),
+                                                                 platform_place_g_program_owner,
+                                                                 PLATFORM_TIER_TEMPORARY);
+    unsigned int *const records = (unsigned int *)platform_cell_cleared(room, sizeof(unsigned int),
+                                                                        platform_place_g_program_owner,
+                                                                        PLATFORM_TIER_TEMPORARY);
     if ((program.host_records == NULL) || (records == NULL))
     {
         c_check(results, 0, program.name, " has room for its records");
@@ -375,7 +377,7 @@ static void c_run(void *context, const HostProgram *host_program, int reuse, uns
     const TargetInfo target = {0ULL, 0, 0, 0, 0, ""};
     unsigned int live = 0u;
     PlatformText lane;
-    platform_text_begun(&lane, RECORD_C_PROGRAM_BYTES, platform_place_g_program_owner, 0);
+    platform_text_begun(&lane, RECORD_C_PROGRAM_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const int wrote = (generator != NULL) && (generator->ruleset(1) != NULL) &&
                       generator->program(layout, &target, s_c_shim, &lane, &program.places, &live);
     if (!wrote)

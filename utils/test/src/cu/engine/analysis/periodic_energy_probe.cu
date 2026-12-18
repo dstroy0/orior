@@ -251,15 +251,16 @@ static void probe_run(SimResults *results, const ProbeRecord *record, const long
     const unsigned long long top =
         (length >= 1ULL) ? ((record->reach < (length - 1ULL)) ? record->reach : (length - 1ULL)) : 0ULL;
     const unsigned long long phase_count = (top >= 2ULL) ? energy_phase_base(top + 1ULL) : 1ULL;
-    long long *const sums =
-        (long long *)platform_cell_cleared((size_t)phase_count, sizeof(long long), platform_place_g_program_owner, 0);
+    long long *const sums = (long long *)platform_cell_cleared((size_t)phase_count, sizeof(long long),
+                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     long long *const shuffled = (long long *)platform_cell_cleared((size_t)(length + 1ULL), sizeof(long long),
-                                                                   platform_place_g_program_owner, 0);
+                                                                   platform_place_g_program_owner,
+                                                                   PLATFORM_TIER_TEMPORARY);
     const unsigned long long phases = (record->period != 0ULL) ? record->period : 1ULL;
-    long long *const welford_numerator =
-        (long long *)platform_cell_cleared((size_t)phases, sizeof(long long), platform_place_g_program_owner, 0);
+    long long *const welford_numerator = (long long *)platform_cell_cleared(
+        (size_t)phases, sizeof(long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const welford_denominator = (unsigned long long *)platform_cell_cleared(
-        (size_t)phases, sizeof(unsigned long long), platform_place_g_program_owner, 0);
+        (size_t)phases, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((sums == NULL) || (shuffled == NULL) || (welford_numerator == NULL) || (welford_denominator == NULL))
     {
         {
@@ -476,11 +477,11 @@ int program_main(int count, char **arguments)
         }
         long long *const values =
             (header > 0) ? (long long *)platform_cell_cleared((size_t)(record.length + 1ULL), sizeof(long long),
-                                                              platform_place_g_program_owner, 0)
+                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
                          : NULL;
         long long *const target =
             (header > 0) ? (long long *)platform_cell_cleared((size_t)(record.length + 1ULL), sizeof(long long),
-                                                              platform_place_g_program_owner, 0)
+                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
                          : NULL;
         const int body =
             (values != NULL) && (target != NULL) &&

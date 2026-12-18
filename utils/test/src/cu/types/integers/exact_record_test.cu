@@ -48,7 +48,7 @@ typedef struct
 
 static unsigned long long s_record_state = 0x0E8AC7F00DD0C5EEULL;
 
-// The count pass. While it is set, the loads and the runs on the device take no cell. They add what the device would
+// The count pass. While it is on, the loads and the runs on the device take no cell. They add what the device would
 // take to the most bytes, and the device's route gives the records of the host
 static int s_record_counting = 0;
 static unsigned long long s_record_counted = 0ULL;
@@ -223,10 +223,12 @@ static int record_run(RecordResults *results, ExactRecordProgram *program, const
     }
     const unsigned int out_limbs = loaded.layout.out_limbs;
     const size_t words = (size_t)RECORD_TEST_LANES * out_limbs;
-    unsigned int *const host =
-        (unsigned int *)platform_cell_cleared(words, sizeof(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const device =
-        (unsigned int *)platform_cell_cleared(words, sizeof(unsigned int), platform_place_g_program_owner, 0);
+    unsigned int *const host = (unsigned int *)platform_cell_cleared(words, sizeof(unsigned int),
+                                                                     platform_place_g_program_owner,
+                                                                     PLATFORM_TIER_TEMPORARY);
+    unsigned int *const device = (unsigned int *)platform_cell_cleared(words, sizeof(unsigned int),
+                                                                       platform_place_g_program_owner,
+                                                                       PLATFORM_TIER_TEMPORARY);
     unsigned int *device_atoms = NULL;
     unsigned int *device_out = NULL;
     int ok = (host != NULL) && (device != NULL);
@@ -572,7 +574,8 @@ int program_main(int count, char **arguments)
     results.checks = 0ULL;
     results.failures = 0ULL;
     results.line.capacity = RECORD_TEST_LINE;
-    results.line.out = (char *)platform_cell_taken((size_t)RECORD_TEST_LINE, platform_place_g_program_owner, 0);
+    results.line.out =
+        (char *)platform_cell_taken((size_t)RECORD_TEST_LINE, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     results.line.at = 0ULL;
     if (results.line.out == NULL)
     {

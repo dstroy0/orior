@@ -17,10 +17,10 @@ void boundary_counted(BoundaryResults *results, unsigned int inverse)
     unsigned int runs = 0u;
     unsigned int balanced = 0u;
     int ran_all = 1;
-    BoundaryProgram *const program =
-        (BoundaryProgram *)platform_cell_cleared(1u, sizeof(BoundaryProgram), platform_place_g_program_owner, 0);
-    BoundaryTower *const tower =
-        (BoundaryTower *)platform_cell_cleared(1u, sizeof(BoundaryTower), platform_place_g_program_owner, 0);
+    BoundaryProgram *const program = (BoundaryProgram *)platform_cell_cleared(
+        1u, sizeof(BoundaryProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    BoundaryTower *const tower = (BoundaryTower *)platform_cell_cleared(
+        1u, sizeof(BoundaryTower), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     // a single pass, left early where a buffer or the load fails
     do
     {
@@ -65,14 +65,17 @@ void boundary_counted(BoundaryResults *results, unsigned int inverse)
             {
                 // representatives from [0, 2^(w+3)) or from [-2^(w+2), 2^(w+2))
                 const long long window = (shifted == 0u) ? 0LL : -(1LL << (digit - 1u));
-                unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
-                    (size_t)lanes * samples, sizeof(unsigned int), platform_place_g_program_owner, 0);
-                unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-                    (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
-                unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-                    (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
-                unsigned int *const tallied = (unsigned int *)platform_cell_cleared(buckets, sizeof(unsigned int),
-                                                                                    platform_place_g_program_owner, 0);
+                unsigned int *const atoms =
+                    (unsigned int *)platform_cell_cleared((size_t)lanes * samples, sizeof(unsigned int),
+                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+                unsigned int *const host_out =
+                    (unsigned int *)platform_cell_cleared((size_t)lanes * out_limbs, sizeof(unsigned int),
+                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+                unsigned int *const device_out =
+                    (unsigned int *)platform_cell_cleared((size_t)lanes * out_limbs, sizeof(unsigned int),
+                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+                unsigned int *const tallied = (unsigned int *)platform_cell_cleared(
+                    buckets, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
                 const int buffers = (atoms != NULL) && (host_out != NULL) && (device_out != NULL) && (tallied != NULL);
                 for (unsigned int lane = 0u; (buffers != 0) && (lane < lanes); lane += 1u)
                 {

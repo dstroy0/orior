@@ -30,7 +30,9 @@ PERIOD="$TOP/cu/engine/analysis/period"
 PERIOD_CU="$TOP/cu/engine/analysis/period"
 TOWER="$TOP/cu/engine/analysis/tower"
 TOWER_CU="$TOP/cu/engine/analysis/tower"
+TOWER_HOST="$TOP/../includes/codecs/tower"
 COMPRESSION="$TOP/../includes/codecs/kcr"
+DEFLATE="$TOP/../includes/codecs/deflate"
 CYCLE="$TOP/cu/engine/analysis/cycle"
 CYCLE_CU="$TOP/cu/engine/analysis/cycle"
 CODEGEN="$TOP/cu/engine/rmc"
@@ -95,10 +97,11 @@ fi
 # The tower's plan of its floors is C (tower_host.c), and so are the crystal's code and its coder. The host compiles
 # them beside the sims that lift or price a lattice
 case "$SIM" in
-    root_universal|noise_root|floor_match|floor_track) HOST_SOURCES+=("$TOWER_CU/tower_host.c") ;;
+    root_universal|noise_root|floor_match|floor_track) HOST_SOURCES+=("$TOWER_HOST/tower_host.c") ;;
 esac
 case "$SIM" in
-    root_universal|noise_root) HOST_SOURCES+=("$COMPRESSION/compression_context.c" "$COMPRESSION"/kcr_*.c) ;;
+    root_universal|noise_root)
+        HOST_SOURCES+=("$COMPRESSION/compression_context.c" "$COMPRESSION"/kcr_*.c "$DEFLATE/deflate_tokens.c") ;;
 esac
 # the noise detector's static voxels are C, which the host compiles beside the sim
 case "$SIM" in

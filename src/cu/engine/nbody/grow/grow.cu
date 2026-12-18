@@ -20,17 +20,20 @@ extern "C" long grow_leaves(const EngineBody *bodies, unsigned int count, Engine
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = leaves, .bytes = sizeof(*leaves), .val = 0);
     const size_t capacity = (size_t)count + 1u;
-    leaves->peaks =
-        (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    leaves->sizes =
-        (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int), platform_place_g_program_owner, 0);
+    // The leaves last past this call until the caller releases them, and no call below the caller holds that life: the
+    // persistent tier
+    leaves->peaks = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int), platform_place_g_program_owner,
+                                                        PLATFORM_TIER_PERSISTENT);
+    leaves->sizes = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int), platform_place_g_program_owner,
+                                                        PLATFORM_TIER_PERSISTENT);
     leaves->sums = (unsigned long long *)platform_cell_taken(capacity * 3u * sizeof(unsigned long long),
-                                                             platform_place_g_program_owner, 0);
-    leaves->moments = (unsigned long long *)platform_cell_taken(capacity * 6u * sizeof(unsigned long long),
-                                                                platform_place_g_program_owner, 0);
-    leaves->touches =
-        (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    leaves->joined = (unsigned int *)platform_cell_taken(2u * sizeof(unsigned int), platform_place_g_program_owner, 0);
+                                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    leaves->moments = (unsigned long long *)platform_cell_taken(
+        capacity * 6u * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    leaves->touches = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int),
+                                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    leaves->joined = (unsigned int *)platform_cell_taken(2u * sizeof(unsigned int), platform_place_g_program_owner,
+                                                         PLATFORM_TIER_PERSISTENT);
     if (!GROW_CHECK((leaves->peaks != NULL) && (leaves->sizes != NULL) && (leaves->sums != NULL) &&
                         (leaves->moments != NULL) && (leaves->touches != NULL) && (leaves->joined != NULL),
                     leaves, error, ENGINE_ERROR_RESOURCE))

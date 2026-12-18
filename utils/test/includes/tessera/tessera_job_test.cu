@@ -82,7 +82,10 @@ static unsigned char *job_file_read(const char *path, unsigned long long *length
     const long size = (platform_file_seek(file, 0L, PLATFORM_FILE_FROM_END) == 0) ? platform_file_tell(file) : -1L;
     if ((size > 0L) && (platform_file_seek(file, 0L, PLATFORM_FILE_FROM_START) == 0))
     {
-        bytes = (unsigned char *)platform_cell_taken((size_t)size, platform_place_g_program_owner, 0);
+        // The bytes last past this call until the caller gives them back. No call below the caller holds that life:
+        // the persistent tier
+        bytes = (unsigned char *)platform_cell_taken((size_t)size, platform_place_g_program_owner,
+                                                     PLATFORM_TIER_PERSISTENT);
         if ((bytes != NULL) && (platform_file_read_items(bytes, 1u, (size_t)size, file) == (size_t)size))
         {
             *length = (unsigned long long)size;

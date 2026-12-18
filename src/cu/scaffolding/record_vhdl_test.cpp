@@ -149,7 +149,9 @@ static int vhdl_construction(const char *path, VhdlPlace *place)
         return 0;
     }
     const unsigned long long name_bytes = 8ULL * table.name_words;
-    place->names = (char *)platform_cell_cleared(name_bytes + 1ULL, 1ULL, platform_place_g_program_owner, 0);
+    // the run keeps the names of the costs to its end, and no call holds that life: the persistent tier
+    place->names = (char *)platform_cell_cleared(name_bytes + 1ULL, 1ULL, platform_place_g_program_owner,
+                                                 PLATFORM_TIER_PERSISTENT);
     if (place->names == NULL)
     {
         krep_forms_release(&table);
@@ -159,7 +161,9 @@ static int vhdl_construction(const char *path, VhdlPlace *place)
     {
         place->names[at] = (char)((table.words[table.forms + (at / 8ULL)] >> (8ULL * (at % 8ULL))) & 0xFFULL);
     }
-    platform_array_begun(&place->costs, sizeof(ScheduleCost), platform_place_g_program_owner, 0);
+    // the run keeps the costs with their names to its end: the persistent tier
+    platform_array_begun(&place->costs, sizeof(ScheduleCost), platform_place_g_program_owner,
+                         PLATFORM_TIER_PERSISTENT);
     // the set's costs in one take at their full size
     int ok = platform_array_counted(&place->costs, table.forms) && platform_array_counted(&place->costs, 0ULL);
     unsigned long long start = 0ULL;
@@ -513,10 +517,12 @@ static void vhdl_run(void *context, const HostProgram *host_program, int reuse, 
     program->steps = layout->steps;
     program->out_limbs = layout->out_limbs;
     program->record_words = (unsigned long long)VHDL_TEST_LANES * layout->out_limbs;
-    // the host's records are a resource of the run: the test reads them in its last stage
+    // The host's records are a resource of the run: the test reads them in its last stage. No call holds that life:
+    // the persistent tier
     program->host_records =
         (unsigned int *)platform_cell_cleared((program->record_words != 0ULL) ? program->record_words : 1ULL,
-                                              sizeof(unsigned int), platform_place_g_program_owner, 0);
+                                              sizeof(unsigned int), platform_place_g_program_owner,
+                                              PLATFORM_TIER_PERSISTENT);
     if (program->host_records == NULL)
     {
         vhdl_named_check(results, 0, program->name, " has room for the host's records");

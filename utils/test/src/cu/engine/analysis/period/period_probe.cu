@@ -265,12 +265,12 @@ static int probe_run(const ProbeRecord *record, const unsigned short *lanes, uns
     const unsigned long long entries = period_agreement_entries(bounded_rank, record->extent);
     const unsigned long long band_entries = record->draws * bounded_rank;
     unsigned long long *const agreement = (unsigned long long *)platform_cell_cleared(
-        (size_t)(entries + 1ULL), sizeof(unsigned long long), platform_place_g_program_owner, 0);
+        (size_t)(entries + 1ULL), sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     // a band past the max this probe supports is passed as none, which only a request in error requests
     PeriodMargin *const band =
         (band_entries <= PROBE_BAND_MAX)
             ? (PeriodMargin *)platform_cell_cleared((size_t)(band_entries + 1ULL), sizeof(PeriodMargin),
-                                                    platform_place_g_program_owner, 0)
+                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
             : NULL;
     PeriodMargin heights[ENGINE_ARRAY_RANK];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = heights, .bytes = sizeof(heights), .val = 0);
@@ -427,7 +427,8 @@ int program_main(int count, char **arguments)
             break;
         }
         unsigned short *const lanes = (unsigned short *)platform_cell_taken(
-            (size_t)(record.lane_count + 1ULL) * sizeof(unsigned short), platform_place_g_program_owner, 0);
+            (size_t)(record.lane_count + 1ULL) * sizeof(unsigned short), platform_place_g_program_owner,
+            PLATFORM_TIER_TEMPORARY);
         if ((read < 0) || (lanes == NULL) ||
             !probe_take(file, lanes, (size_t)record.lane_count * sizeof(unsigned short)))
         {

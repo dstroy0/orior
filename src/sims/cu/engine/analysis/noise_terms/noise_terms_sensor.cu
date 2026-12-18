@@ -16,20 +16,22 @@ static int terms_static_columns(const unsigned short *lanes, unsigned long long 
     const unsigned long long voxels = TERMS_DEPTH * TERMS_HEIGHT * TERMS_WIDTH;
     unsigned long long *const totals = (unsigned long long *)platform_cell_cleared(
         (unsigned long long)((size_t)voxels), (unsigned long long)(sizeof(unsigned long long)),
-        (unsigned int)platform_place_g_program_owner, 0);
+        (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const squares = (unsigned long long *)platform_cell_cleared(
         (unsigned long long)((size_t)voxels), (unsigned long long)(sizeof(unsigned long long)),
-        (unsigned int)platform_place_g_program_owner, 0);
+        (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned short *const least = (unsigned short *)platform_cell_taken(
-        (unsigned long long)((size_t)voxels * sizeof(unsigned short)), (unsigned int)platform_place_g_program_owner, 0);
+        (unsigned long long)((size_t)voxels * sizeof(unsigned short)), (unsigned int)platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     unsigned short *const max = (unsigned short *)platform_cell_cleared(
         (unsigned long long)((size_t)voxels), (unsigned long long)(sizeof(unsigned short)),
-        (unsigned int)platform_place_g_program_owner, 0);
-    unsigned char *const mask = (unsigned char *)platform_cell_taken((unsigned long long)((size_t)voxels),
-                                                                     (unsigned int)platform_place_g_program_owner, 0);
+        (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const mask =
+        (unsigned char *)platform_cell_taken((unsigned long long)((size_t)voxels),
+                                             (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const counted = (unsigned long long *)platform_cell_cleared(
         (unsigned long long)((size_t)TERMS_LANE_VALUES), (unsigned long long)(sizeof(unsigned long long)),
-        (unsigned int)platform_place_g_program_owner, 0);
+        (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const int ok = (totals != NULL) && (squares != NULL) && (least != NULL) && (max != NULL) && (mask != NULL) &&
                    (counted != NULL);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = columns, .bytes = (size_t)TERMS_WIDTH * sizeof(unsigned long long),

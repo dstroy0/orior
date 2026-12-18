@@ -102,8 +102,9 @@ int run_signum(const RunRequest *request, char **arguments, int count, EngineSig
         bytes +=
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = arguments[at], .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1ULL;
     }
-    unsigned char *const text = (unsigned char *)platform_cell_taken((unsigned long long)((size_t)bytes),
-                                                                     (unsigned int)platform_place_g_engine_owner, 0);
+    unsigned char *const text =
+        (unsigned char *)platform_cell_taken((unsigned long long)((size_t)bytes),
+                                             (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     if (text == NULL)
     {
         return 0;

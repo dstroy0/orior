@@ -712,9 +712,12 @@ int program_main(int argc, char **argv)
     const size_t needle_count = sizeof NEEDLE_LENGTHS / sizeof NEEDLE_LENGTHS[0];
     const size_t absent_bytes = NEEDLE_LENGTHS[needle_count - 1u] * NEEDLES_PER_ROW;
 
-    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(CORPUS_BYTES, platform_place_g_program_owner, 0);
-    embed_u8 *const absent = (embed_u8 *)platform_cell_taken(absent_bytes, platform_place_g_program_owner, 0);
-    Row *const rows = (Row *)platform_cell_taken(ROW_COUNT * sizeof(Row), platform_place_g_program_owner, 0);
+    embed_u8 *const corpus =
+        (embed_u8 *)platform_cell_taken(CORPUS_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    embed_u8 *const absent =
+        (embed_u8 *)platform_cell_taken(absent_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    Row *const rows =
+        (Row *)platform_cell_taken(ROW_COUNT * sizeof(Row), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
 
     if ((corpus == NULL) || (absent == NULL) || (rows == NULL))
     {

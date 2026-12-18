@@ -237,7 +237,7 @@ static void open_check(Target *target)
     const Ruleset *const rules = (target != NULL) ? target->ruleset(1) : NULL;
     const RulesetNamedScratch scratch = {open_scratch, NULL};
     PlatformText text;
-    platform_text_begun(&text, RULESET_FILE_MAX, platform_place_g_program_owner, 0);
+    platform_text_begun(&text, RULESET_FILE_MAX, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const char *const registers[3] = {"R1", "R0", "R7"};
     const char *const note[6] = {"0", "0", "0", "0", "0", "0"};
     const int open_written =
@@ -266,8 +266,8 @@ static void map_check(const char *label, const LanguageSet *from, const Language
 {
     s_checks += 1u;
     const unsigned int room = (3u * from->relations.entry_count) + 1u;
-    RulesetCoreRelation *const maps = (RulesetCoreRelation *)platform_cell_cleared(room, sizeof(RulesetCoreRelation),
-                                                                                   platform_place_g_program_owner, 0);
+    RulesetCoreRelation *const maps = (RulesetCoreRelation *)platform_cell_cleared(
+        room, sizeof(RulesetCoreRelation), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const unsigned int count = (maps != NULL) ? ruleset_core_map(&from->relations, &to->relations, maps, room) : 0u;
     s_failed += (maps == NULL) ? 1u : 0u;
     unsigned int open = 0u;
@@ -336,7 +336,7 @@ int program_main(int argc, char **argv)
         // the paths given are far fewer than 2^32
         const unsigned int given_count = (unsigned int)(argc - 1);
         char (*const paths)[PLATFORM_PATH_BYTES] = (char (*)[PLATFORM_PATH_BYTES])platform_cell_cleared(
-            given_count, PLATFORM_PATH_BYTES, platform_place_g_program_owner, 0);
+            given_count, PLATFORM_PATH_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         for (unsigned int at = 0u; (paths != NULL) && (at < given_count); at += 1u)
         {
             (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .src = argv[at + 1], .cap = PLATFORM_PATH_BYTES,

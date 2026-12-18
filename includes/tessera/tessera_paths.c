@@ -41,7 +41,7 @@ int tessera_text_staged(VerbaLinea *line, const char *text)
     const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     char *const staged =
         (char *)platform_cell_cleared((unsigned long long)((length / 8u) + 1u), (unsigned long long)(8u),
-                                      (unsigned int)platform_place_g_engine_owner, 0);
+                                      (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     if (staged == NULL)
     {
         line->at = line->capacity;

@@ -113,16 +113,19 @@ int program_main(int count, char **arguments)
               "the encoding widens the pair a bit every second floor: floor k is 24 + ceil(k / 2) bits");
 
     const unsigned int out_limbs = layout.out_limbs;
-    unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
-        (size_t)GAUSSIAN_TEST_LANES * 2u, sizeof(unsigned int), platform_place_g_program_owner, 0);
-    long long *const real = (long long *)platform_cell_taken((size_t)GAUSSIAN_TEST_LANES * sizeof(long long),
-                                                             platform_place_g_program_owner, 0);
-    long long *const imaginary = (long long *)platform_cell_taken((size_t)GAUSSIAN_TEST_LANES * sizeof(long long),
-                                                                  platform_place_g_program_owner, 0);
-    unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (size_t)GAUSSIAN_TEST_LANES * out_limbs + 1u, sizeof(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (size_t)GAUSSIAN_TEST_LANES * out_limbs + 1u, sizeof(unsigned int), platform_place_g_program_owner, 0);
+    unsigned int *const atoms =
+        (unsigned int *)platform_cell_cleared((size_t)GAUSSIAN_TEST_LANES * 2u, sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    long long *const real = (long long *)platform_cell_taken(
+        (size_t)GAUSSIAN_TEST_LANES * sizeof(long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    long long *const imaginary = (long long *)platform_cell_taken(
+        (size_t)GAUSSIAN_TEST_LANES * sizeof(long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const host_out =
+        (unsigned int *)platform_cell_cleared((size_t)GAUSSIAN_TEST_LANES * out_limbs + 1u, sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const device_out =
+        (unsigned int *)platform_cell_cleared((size_t)GAUSSIAN_TEST_LANES * out_limbs + 1u, sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && (atoms != NULL) && (real != NULL) && (imaginary != NULL) && (host_out != NULL) && (device_out != NULL);
     for (unsigned int lane = 0u; (ok != 0) && (lane < GAUSSIAN_TEST_LANES); lane += 1u)
     {
@@ -225,12 +228,15 @@ int program_main(int count, char **arguments)
 
     // eight inverse floors take floor 8's 16 z back through z (1 + i)^(8 - k) to z, on every lane
     const unsigned int inverse_limbs = (ok != 0) ? inverse[GAUSSIAN_TEST_FLOORS].layout.out_limbs : 0u;
-    unsigned int *const eight = (unsigned int *)platform_cell_cleared(
-        (size_t)GAUSSIAN_TEST_LANES * 2u, sizeof(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const inverse_host = (unsigned int *)platform_cell_cleared(
-        (size_t)GAUSSIAN_TEST_LANES * inverse_limbs + 1u, sizeof(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const inverse_device = (unsigned int *)platform_cell_cleared(
-        (size_t)GAUSSIAN_TEST_LANES * inverse_limbs + 1u, sizeof(unsigned int), platform_place_g_program_owner, 0);
+    unsigned int *const eight =
+        (unsigned int *)platform_cell_cleared((size_t)GAUSSIAN_TEST_LANES * 2u, sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const inverse_host =
+        (unsigned int *)platform_cell_cleared((size_t)GAUSSIAN_TEST_LANES * inverse_limbs + 1u, sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const inverse_device =
+        (unsigned int *)platform_cell_cleared((size_t)GAUSSIAN_TEST_LANES * inverse_limbs + 1u, sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int returned = (host_ran != 0) && (eight != NULL) && (inverse_host != NULL) && (inverse_device != NULL);
     const DeviceRecordStep *const eighth_real = &layout.step_table[2u * GAUSSIAN_TEST_FLOORS];
     const DeviceRecordStep *const eighth_imaginary = &layout.step_table[(2u * GAUSSIAN_TEST_FLOORS) + 1u];

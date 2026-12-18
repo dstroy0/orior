@@ -71,14 +71,16 @@ int program_main(int argc, char **argv)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &program, .bytes = sizeof(program), .val = 0);
     for (unsigned int at = 0u; at < ROOT_EDGES_MAX; at += 1u)
     {
-        program.table[at] = (unsigned int *)platform_cell_taken((size_t)ROOT_TABLE_CAPACITY * sizeof(unsigned int),
-                                                                platform_place_g_program_owner, 0);
+        program.table[at] =
+            (unsigned int *)platform_cell_taken((size_t)ROOT_TABLE_CAPACITY * sizeof(unsigned int),
+                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         ok = ok && (program.table[at] != NULL);
     }
     int *crystal[4];
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
-        crystal[at] = (int *)platform_cell_taken((size_t)lanes_max * sizeof(int), platform_place_g_program_owner, 0);
+        crystal[at] = (int *)platform_cell_taken((size_t)lanes_max * sizeof(int), platform_place_g_program_owner,
+                                                 PLATFORM_TIER_TEMPORARY);
         ok = ok && (crystal[at] != NULL);
     }
     sim_check(&results, ok, "the sim's tables and crystals were allocated");

@@ -314,19 +314,19 @@ int program_main(int count, char **arguments)
 
     unsigned short *lanes =
         (unsigned short *)platform_cell_taken((unsigned long long)((size_t)lanes_count * sizeof(unsigned short)),
-                                              (unsigned int)platform_place_g_program_owner, 0);
+                                              (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned short *again =
         (unsigned short *)platform_cell_taken((unsigned long long)((size_t)lanes_count * sizeof(unsigned short)),
-                                              (unsigned int)platform_place_g_program_owner, 0);
+                                              (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *signal =
         (unsigned int *)platform_cell_taken((unsigned long long)((size_t)lanes_count * sizeof(unsigned int)),
-                                            (unsigned int)platform_place_g_program_owner, 0);
+                                            (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *truth = (unsigned long long *)platform_cell_taken(
         (unsigned long long)((size_t)truth_words * sizeof(unsigned long long)),
-        (unsigned int)platform_place_g_program_owner, 0);
+        (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *reference = (unsigned long long *)platform_cell_taken(
         (unsigned long long)((size_t)truth_words * sizeof(unsigned long long)),
-        (unsigned int)platform_place_g_program_owner, 0);
+        (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned short *device_lanes = NULL;
     unsigned int *device_signal = NULL;
     int ok = (lanes != NULL) && (again != NULL) && (signal != NULL) && (truth != NULL) && (reference != NULL);

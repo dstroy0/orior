@@ -19,14 +19,15 @@ static void bitwise_prove(BitwiseResults *results, const BitwiseProgram *program
     }
     const unsigned int in_limbs = program->in_limbs[0];
     const unsigned int out_limbs = loaded.layout.out_limbs;
-    unsigned int *const atoms = (unsigned int *)platform_cell_cleared((size_t)lanes * in_limbs, sizeof(unsigned int),
-                                                                      platform_place_g_program_owner, 0);
+    unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
+        (size_t)lanes * in_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
-    BitwiseOracle *const oracle =
-        (BitwiseOracle *)platform_cell_taken(sizeof(BitwiseOracle), platform_place_g_program_owner, 0);
+        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    BitwiseOracle *const oracle = (BitwiseOracle *)platform_cell_taken(sizeof(BitwiseOracle),
+                                                                       platform_place_g_program_owner,
+                                                                       PLATFORM_TIER_TEMPORARY);
     if ((atoms == NULL) || (host_out == NULL) || (device_out == NULL) || (oracle == NULL))
     {
         bitwise_check(results, 0, "the lanes are allocated");
@@ -222,10 +223,10 @@ void bitwise_known(BitwiseResults *results)
         atoms[lane] = ((unsigned int)cases[lane][0] & 0xFFFFu) | (((unsigned int)cases[lane][1] & 0xFFFFu) << 16u);
     }
     const unsigned int out_limbs = loaded.layout.out_limbs;
-    unsigned int *const host_out = (unsigned int *)platform_cell_cleared((size_t)4u * out_limbs, sizeof(unsigned int),
-                                                                         platform_place_g_program_owner, 0);
-    unsigned int *const device_out = (unsigned int *)platform_cell_cleared((size_t)4u * out_limbs, sizeof(unsigned int),
-                                                                           platform_place_g_program_owner, 0);
+    unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
+        (size_t)4u * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
+        (size_t)4u * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int passed = (host_out != NULL) && (device_out != NULL);
     int host_ran = 0;
     int device_ran = 0;

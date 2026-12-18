@@ -84,7 +84,8 @@ int cycle_program_compile(const char *source, const char *name, int major, int m
     if ((compiled != PLATFORM_DEVICE_COMPILER_DONE) && (report != 0) &&
         (compiler->log_size(program, &log_size) == PLATFORM_DEVICE_COMPILER_DONE) && (log_size > 1u))
     {
-        char *const log = (char *)platform_cell_taken(log_size, platform_place_g_program_owner, 1);
+        char *const log =
+            (char *)platform_cell_taken(log_size, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         if ((log != NULL) && (compiler->log(program, log) == PLATFORM_DEVICE_COMPILER_DONE))
         {
             EngineNote engine_note;
@@ -148,7 +149,8 @@ int cycle_program_link(const CycleTarget *lane_target, const void *object, unsig
     if (!linked && (report != 0) && (linker->log_size(handle, &log_size) == PLATFORM_DEVICE_LINKER_DONE) &&
         (log_size > 1u))
     {
-        char *const log = (char *)platform_cell_taken(log_size, platform_place_g_program_owner, 1);
+        char *const log =
+            (char *)platform_cell_taken(log_size, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         if ((log != NULL) && (linker->log(handle, log) == PLATFORM_DEVICE_LINKER_DONE))
         {
             cycle_log_noted("  cycle: nvJitLink errored on a record program:\n", log);
@@ -317,7 +319,8 @@ const char *cycle_ptx_header(int major, int minor, int report)
         if ((compiler->compile(program, 1, options) == PLATFORM_DEVICE_COMPILER_DONE) &&
             (compiler->ptx_size(program, &size) == PLATFORM_DEVICE_COMPILER_DONE) && (size > 1u))
         {
-            char *const ptx = (char *)platform_cell_taken(size, platform_place_g_program_owner, 1);
+            char *const ptx =
+                (char *)platform_cell_taken(size, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
             if ((ptx != NULL) && (compiler->ptx(program, ptx) == PLATFORM_DEVICE_COMPILER_DONE))
             {
                 ptx[size - 1u] = '\0';

@@ -483,7 +483,8 @@ extern "C" int renyi_cuda_count(const RenyiCudaJob *job, int source, embed_u64 d
     // Read back into scratch and add, because the contract says these counters accumulate. The scratch is a cell of
     // the temporary tier of the host pool, which the call gives back before it returns
     unsigned long long *const scratch = (unsigned long long *)platform_cell_taken(
-        (size_t)WORD_WINDOWS * WORD_BINS * sizeof(unsigned long long), platform_place_g_program_owner, 1);
+        (size_t)WORD_WINDOWS * WORD_BINS * sizeof(unsigned long long), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     if (scratch == nullptr)
     {
         platform_device_given(device_wide, platform_place_g_program_owner);

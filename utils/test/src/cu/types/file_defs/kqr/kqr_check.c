@@ -73,8 +73,10 @@ static int room_fits(unsigned int room, size_t bytes)
     {
         return 1;
     }
-    char *const larger =
-        (char *)platform_cell_grown(s_room[room], s_room_bytes[room], bytes, platform_place_g_program_owner, 0);
+    // The room lasts for the run, and the renderer writes its bytes in place, which a movable cell does not give: the
+    // persistent tier
+    char *const larger = (char *)platform_cell_grown(s_room[room], s_room_bytes[room], bytes,
+                                                     platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (larger == NULL)
     {
         return 0;

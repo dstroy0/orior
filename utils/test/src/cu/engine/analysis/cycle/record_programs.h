@@ -130,10 +130,12 @@ static void host_free(HostLoaded *loaded)
     keymath_record_release(&loaded->key);
 }
 
+// The atoms last past this call until the caller gives them back. No call below the caller holds that life: the
+// persistent tier
 static unsigned int *host_atoms(unsigned int limbs, unsigned int bodies)
 {
-    unsigned int *const atoms = (unsigned int *)platform_cell_taken((size_t)limbs * bodies * sizeof(unsigned int),
-                                                                    platform_place_g_program_owner, 0);
+    unsigned int *const atoms = (unsigned int *)platform_cell_taken(
+        (size_t)limbs * bodies * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     for (unsigned long long at = 0ULL; (atoms != NULL) && (at < ((unsigned long long)limbs * bodies)); at += 1ULL)
     {
         atoms[at] = host_random();

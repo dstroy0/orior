@@ -95,7 +95,9 @@ int daemon_history_load(void)
     // a length checked non-negative above is the file's byte count
     const unsigned long long total = ok ? (unsigned long long)length : 0ULL;
     unsigned char *const bytes =
-        ok ? (unsigned char *)platform_cell_taken((size_t)total, platform_place_g_program_owner, 0) : NULL;
+        ok ? (unsigned char *)platform_cell_taken((size_t)total, platform_place_g_program_owner,
+                                                  PLATFORM_TIER_TEMPORARY)
+           : NULL;
     ok = ok && (bytes != NULL) && (platform_file_read_items(bytes, 1u, (size_t)total, file) == (size_t)total);
     platform_file_close(file);
     const unsigned long long sealed = total - OBSIGNATIO_SIGNUM_BYTES;

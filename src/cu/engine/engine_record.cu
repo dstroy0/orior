@@ -31,7 +31,7 @@ extern "C" unsigned int engine_sort_unique(unsigned long long *keys, unsigned in
         // the room of the sort, on the temporary tier, which goes back as the sort ends
         void *const sort_room =
             platform_cell_taken((unsigned long long)(count) * (unsigned long long)(sizeof(unsigned long long)),
-                                platform_place_g_program_owner, 1);
+                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = keys, .bytes = sizeof(unsigned long long), .scratch = sort_room,
                          .count = count, .order = engine_order_keys);
         platform_cell_released(sort_room, platform_place_g_program_owner);

@@ -59,9 +59,9 @@ typedef struct
 
 static unsigned long long s_sum_state = 0x5EED5A1E5C0FFEE1ULL;
 
-// The count pass. While it is set, the loads, the runs and the sums on the device take no cell. They add what the
-// device would take to the most bytes, and the device's route gives the records and the sums of the host.
-// s_sum_held is the bytes that the test holds on the device while a sum runs
+// The count pass. While it is on, the loads, the runs and the sums on the device take no cell. They add what the
+// device would take to the most bytes. The device's route gives the records and the sums of the host. The bytes that
+// the test holds on the device while a sum runs go in s_sum_held
 static int s_sum_counting = 0;
 static unsigned long long s_sum_counted = 0ULL;
 static unsigned long long s_sum_held = 0ULL;
@@ -272,13 +272,16 @@ static void sum_program(SumResults *results)
     }
     const unsigned int out_limbs = loaded.layout.out_limbs;
     const size_t words = (size_t)SUM_TEST_LANES * out_limbs;
-    unsigned int *const out =
-        (unsigned int *)platform_cell_taken(words * sizeof(unsigned int), platform_place_g_program_owner, 0);
+    unsigned int *const out = (unsigned int *)platform_cell_taken(words * sizeof(unsigned int),
+                                                                  platform_place_g_program_owner,
+                                                                  PLATFORM_TIER_TEMPORARY);
     const unsigned long long runs = SUM_TEST_LANES / SUM_TEST_RUN;
-    unsigned int *const device_sums = (unsigned int *)platform_cell_taken(
-        (size_t)runs * SUM_TEST_SUM_LIMBS * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const host_sums = (unsigned int *)platform_cell_taken(
-        (size_t)runs * SUM_TEST_SUM_LIMBS * sizeof(unsigned int), platform_place_g_program_owner, 0);
+    unsigned int *const device_sums =
+        (unsigned int *)platform_cell_taken((size_t)runs * SUM_TEST_SUM_LIMBS * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const host_sums =
+        (unsigned int *)platform_cell_taken((size_t)runs * SUM_TEST_SUM_LIMBS * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int shared[1] = {0u};
     unsigned int *device_shared = NULL;
     unsigned int *device_out = NULL;
@@ -288,7 +291,7 @@ static void sum_program(SumResults *results)
     int ok = (out != NULL) && (device_sums != NULL) && (host_sums != NULL);
     if (s_sum_counting != 0)
     {
-        // the record, the shared atom and the records of the run, held while the sums run, and the cells of the run.
+        // the record, the shared atom and the records of the run, kept while the sums run, and the cells of the run.
         // The host's records stand in for the device's
         s_sum_held = cycle_record_bytes(&loaded.layout) + platform_cell_bytes(sizeof(shared)) +
                      platform_cell_bytes(words * sizeof(unsigned int));
@@ -380,17 +383,20 @@ static void sum_program(SumResults *results)
 static void sum_records(SumResults *results)
 {
     const size_t words = (size_t)SUM_TEST_RECORDS * SUM_TEST_RECORD_LIMBS;
-    unsigned int *const records =
-        (unsigned int *)platform_cell_taken(words * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const device_sums = (unsigned int *)platform_cell_taken(
-        (size_t)SUM_TEST_RECORDS * SUM_TEST_SUM_LIMBS * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const host_sums = (unsigned int *)platform_cell_taken(
-        (size_t)SUM_TEST_RECORDS * SUM_TEST_SUM_LIMBS * sizeof(unsigned int), platform_place_g_program_owner, 0);
+    unsigned int *const records = (unsigned int *)platform_cell_taken(words * sizeof(unsigned int),
+                                                                      platform_place_g_program_owner,
+                                                                      PLATFORM_TIER_TEMPORARY);
+    unsigned int *const device_sums =
+        (unsigned int *)platform_cell_taken((size_t)SUM_TEST_RECORDS * SUM_TEST_SUM_LIMBS * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const host_sums =
+        (unsigned int *)platform_cell_taken((size_t)SUM_TEST_RECORDS * SUM_TEST_SUM_LIMBS * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *device_records = NULL;
     int ok = (records != NULL) && (device_sums != NULL) && (host_sums != NULL);
     if (s_sum_counting != 0)
     {
-        // the records, held while the sums run. The host's records stand in for the device's
+        // the records, kept while the sums run. The host's records stand in for the device's
         s_sum_held = platform_cell_bytes(words * sizeof(unsigned int));
         device_records = records;
     }
@@ -490,7 +496,8 @@ int program_main(int count, char **arguments)
     results.checks = 0ULL;
     results.failures = 0ULL;
     results.line.capacity = SUM_TEST_LINE;
-    results.line.out = (char *)platform_cell_taken((size_t)SUM_TEST_LINE, platform_place_g_program_owner, 0);
+    results.line.out =
+        (char *)platform_cell_taken((size_t)SUM_TEST_LINE, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     results.line.at = 0ULL;
     if (results.line.out == NULL)
     {

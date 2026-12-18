@@ -41,7 +41,8 @@ int adversarial_case_trichotomy(void)
         platform_line_out_ended();
     }
 
-    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 *const corpus =
+        (embed_u8 *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u8 needle[16];
     int failed = 0;
 
@@ -61,7 +62,8 @@ int adversarial_case_trichotomy(void)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = needle, .src = corpus + 128u, .bytes = sizeof(needle));
 
     const size_t alignments = (ADVERSARIAL_CORPUS - sizeof(needle)) + 1u;
-    embed_u8 *const survivors = (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, 0);
+    embed_u8 *const survivors =
+        (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (survivors == NULL)
     {
         {

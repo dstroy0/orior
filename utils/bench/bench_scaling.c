@@ -75,9 +75,10 @@ int program_main(int argc, char **argv)
     const size_t needle_count = sizeof NEEDLE_LENGTHS / sizeof NEEDLE_LENGTHS[0];
     const size_t longest = CORPUS_LENGTHS[length_count - 1u];
 
-    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(longest, platform_place_g_program_owner, 0);
+    embed_u8 *const corpus =
+        (embed_u8 *)platform_cell_taken(longest, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u8 *const absent = (embed_u8 *)platform_cell_taken(NEEDLE_LENGTHS[needle_count - 1u] * NEEDLES_PER_ROW,
-                                                             platform_place_g_program_owner, 0);
+                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int disagreed = 0;
 
     if ((corpus == NULL) || (absent == NULL))

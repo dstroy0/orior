@@ -155,9 +155,11 @@ static void o2_fill(embed_u8 *const corpus, const embed_u32 alphabet, embed_u64 
  */
 static int o2_case_found_past_cap(void)
 {
-    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(O2_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 *const corpus =
+        (embed_u8 *)platform_cell_taken(O2_CORPUS, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const size_t alignments = (O2_CORPUS - O2_NEEDLE) + 1u;
-    embed_u8 *const survivors = (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, 0);
+    embed_u8 *const survivors =
+        (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int failed = 0;
 
     if ((corpus == NULL) || (survivors == NULL))
@@ -280,9 +282,11 @@ static int o2_case_found_past_cap(void)
  */
 static int o2_case_flat_errors(void)
 {
-    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(O2_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 *const corpus =
+        (embed_u8 *)platform_cell_taken(O2_CORPUS, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const size_t alignments = (O2_CORPUS - O2_NEEDLE) + 1u;
-    embed_u8 *const survivors = (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, 0);
+    embed_u8 *const survivors =
+        (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int failed = 0;
 
     if ((corpus == NULL) || (survivors == NULL))
@@ -357,9 +361,11 @@ static int o2_case_flat_errors(void)
  */
 static int o2_case_anytime_superset(void)
 {
-    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(O2_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 *const corpus =
+        (embed_u8 *)platform_cell_taken(O2_CORPUS, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const size_t alignments = (O2_CORPUS - O2_NEEDLE) + 1u;
-    embed_u8 *const survivors = (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, 0);
+    embed_u8 *const survivors =
+        (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int failed = 0;
 
     if ((corpus == NULL) || (survivors == NULL))
@@ -456,9 +462,11 @@ static int o2_case_anytime_superset(void)
  */
 static int o2_case_cost_boundary(void)
 {
-    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(O2_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 *const corpus =
+        (embed_u8 *)platform_cell_taken(O2_CORPUS, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const size_t alignments = (O2_CORPUS - O2_NEEDLE) + 1u;
-    embed_u8 *const survivors = (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, 0);
+    embed_u8 *const survivors =
+        (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
 
     if ((corpus == NULL) || (survivors == NULL))
     {

@@ -221,9 +221,11 @@ static const char *device_why_text(DeviceWhy *why)
 }
 
 // a text begun for a lane
+// The text lasts past this call until the caller ends it. No call below the caller holds that life: the persistent
+// tier
 static void device_text_begun(PlatformText *text)
 {
-    platform_text_begun(text, DEVICE_TEST_TEXT_BYTES, platform_place_g_program_owner, 0);
+    platform_text_begun(text, DEVICE_TEST_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
 }
 
 // 1 where two texts hold the same bytes
@@ -245,11 +247,15 @@ struct DeviceLane
     PlatformText stepped;
 };
 
+// The arrays last past this call until device_lane_ended. No call below the caller holds that life: the persistent
+// tier
 static void device_lane_begun(DeviceLane *lane)
 {
     lane->scratch = NULL;
-    platform_array_begun(&lane->host_items, sizeof(MachineInstr), platform_place_g_program_owner, 0);
-    platform_array_begun(&lane->device_items, sizeof(MachineInstr), platform_place_g_program_owner, 0);
+    platform_array_begun(&lane->host_items, sizeof(MachineInstr), platform_place_g_program_owner,
+                         PLATFORM_TIER_PERSISTENT);
+    platform_array_begun(&lane->device_items, sizeof(MachineInstr), platform_place_g_program_owner,
+                         PLATFORM_TIER_PERSISTENT);
     device_text_begun(&lane->text);
     device_text_begun(&lane->written);
     device_text_begun(&lane->stepped);
@@ -344,7 +350,8 @@ static void device_rules(DeviceResults *results, const char *lane_name, const Ru
 {
     Ruleset device_read{};
     device_read.schema = rules->schema;
-    platform_array_begun(&device_read.folds, sizeof(RulesetFold), platform_place_g_program_owner, 0);
+    platform_array_begun(&device_read.folds, sizeof(RulesetFold), platform_place_g_program_owner,
+                         PLATFORM_TIER_TEMPORARY);
     ruleset_released(&device_read);
     DeviceWhy why;
     device_why_begun(&why);

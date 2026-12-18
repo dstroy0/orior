@@ -8,7 +8,7 @@
 static_assert(sizeof(size_t) == sizeof(unsigned long long), "tower_reserve_bytes gives a count of lanes to a size_t");
 
 // The cells taken once to contain `lanes`. Cells that already contain them stay as they are. Cells that contain less
-// refuse the call, and nothing is taken again
+// refuse the call, and the call takes nothing again
 static int tower_lanes_reserve(size_t lanes, EngineError *error)
 {
     TowerResident *const resident = &g_tower_resident;
@@ -88,7 +88,7 @@ int tower_edge_check(const TowerEdge *edges, unsigned int edge_count, unsigned i
         const unsigned long long entries = 1ULL << edge->index_bits;
         unsigned char *const seen = (unsigned char *)platform_cell_cleared(
             (unsigned long long)((size_t)entries), (unsigned long long)(sizeof(unsigned char)),
-            (unsigned int)platform_place_g_engine_owner, 0);
+            (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
         if (!TOWER_CHECK(seen != NULL, edge, error, ENGINE_ERROR_RESOURCE))
         {
             return 0;
@@ -141,7 +141,8 @@ static int tower_edge_run(const TowerEdge *edges, unsigned int edge_count, const
         if (inverse != 0)
         {
             inverted = (unsigned int *)platform_cell_taken((unsigned long long)((size_t)entries * sizeof(unsigned int)),
-                                                           (unsigned int)platform_place_g_engine_owner, 0);
+                                                           (unsigned int)platform_place_g_engine_owner,
+                                                           PLATFORM_TIER_TEMPORARY);
             if (!TOWER_CHECK(inverted != NULL, edge, error, ENGINE_ERROR_RESOURCE))
             {
                 return 0;

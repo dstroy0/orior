@@ -43,21 +43,21 @@ static long table_file_limbs(TableProgram *program)
 static void table_compose(TableResults *results)
 {
     unsigned int *const values_f = (unsigned int *)platform_cell_taken(
-        (size_t)TABLE_TEST_ALPHABET * sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (size_t)TABLE_TEST_ALPHABET * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const values_g = (unsigned int *)platform_cell_taken(
-        (size_t)TABLE_TEST_ALPHABET * sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (size_t)TABLE_TEST_ALPHABET * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const values_h = (unsigned int *)platform_cell_taken(
-        (size_t)TABLE_TEST_ALPHABET * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const atoms = (unsigned int *)platform_cell_taken((size_t)TABLE_TEST_LANES * sizeof(unsigned int),
-                                                                    platform_place_g_program_owner, 0);
-    unsigned int *const two = (unsigned int *)platform_cell_taken((size_t)TABLE_TEST_LANES * sizeof(unsigned int),
-                                                                  platform_place_g_program_owner, 0);
-    unsigned int *const one = (unsigned int *)platform_cell_taken((size_t)TABLE_TEST_LANES * sizeof(unsigned int),
-                                                                  platform_place_g_program_owner, 0);
-    unsigned int *const oracle = (unsigned int *)platform_cell_taken((size_t)TABLE_TEST_LANES * sizeof(unsigned int),
-                                                                     platform_place_g_program_owner, 0);
-    unsigned int *const reversed = (unsigned int *)platform_cell_taken((size_t)TABLE_TEST_LANES * sizeof(unsigned int),
-                                                                       platform_place_g_program_owner, 0);
+        (size_t)TABLE_TEST_ALPHABET * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const atoms = (unsigned int *)platform_cell_taken(
+        (size_t)TABLE_TEST_LANES * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const two = (unsigned int *)platform_cell_taken(
+        (size_t)TABLE_TEST_LANES * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const one = (unsigned int *)platform_cell_taken(
+        (size_t)TABLE_TEST_LANES * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const oracle = (unsigned int *)platform_cell_taken(
+        (size_t)TABLE_TEST_LANES * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const reversed = (unsigned int *)platform_cell_taken(
+        (size_t)TABLE_TEST_LANES * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = (values_f != NULL) && (values_g != NULL) && (values_h != NULL) && (atoms != NULL) && (two != NULL) &&
              (one != NULL) && (oracle != NULL) && (reversed != NULL);
 
@@ -181,12 +181,14 @@ static void table_reuse(TableResults *results)
     chain.outputs[0] = last;
     chain.output_count = 1u;
 
-    unsigned int *const atoms = (unsigned int *)platform_cell_taken((size_t)TABLE_TEST_LANES * sizeof(unsigned int),
-                                                                    platform_place_g_program_owner, 0);
-    unsigned int *const limbs = (unsigned int *)platform_cell_taken(
-        (size_t)TABLE_TEST_LANES * ORIOR_RECORD_OUT_WORDS * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const reused = (unsigned int *)platform_cell_taken(
-        (size_t)TABLE_TEST_LANES * ORIOR_RECORD_OUT_WORDS * sizeof(unsigned int), platform_place_g_program_owner, 0);
+    unsigned int *const atoms = (unsigned int *)platform_cell_taken(
+        (size_t)TABLE_TEST_LANES * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const limbs =
+        (unsigned int *)platform_cell_taken((size_t)TABLE_TEST_LANES * ORIOR_RECORD_OUT_WORDS * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const reused =
+        (unsigned int *)platform_cell_taken((size_t)TABLE_TEST_LANES * ORIOR_RECORD_OUT_WORDS * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = (atoms != NULL) && (limbs != NULL) && (reused != NULL);
     for (unsigned int lane = 0u; lane < TABLE_TEST_LANES; lane += 1u)
     {
@@ -224,8 +226,8 @@ static void table_reuse(TableResults *results)
 
 static void table_errors(TableResults *results)
 {
-    unsigned int *const values = (unsigned int *)platform_cell_cleared(TABLE_TEST_ALPHABET, sizeof(unsigned int),
-                                                                       platform_place_g_program_owner, 0);
+    unsigned int *const values = (unsigned int *)platform_cell_cleared(
+        TABLE_TEST_ALPHABET, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     // an index wider than the source register's bits
     TableProgram wide;
     table_program_init(&wide);
@@ -289,7 +291,8 @@ int program_main(int count, char **arguments)
     results.checks = 0ULL;
     results.failures = 0ULL;
     results.line.capacity = TABLE_TEST_LINE;
-    results.line.out = (char *)platform_cell_taken((size_t)TABLE_TEST_LINE, platform_place_g_program_owner, 0);
+    results.line.out =
+        (char *)platform_cell_taken((size_t)TABLE_TEST_LINE, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     results.line.at = 0ULL;
     if (results.line.out == NULL)
     {

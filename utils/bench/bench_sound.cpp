@@ -532,10 +532,13 @@ int program_main(int argc, char **argv)
     // The track of each digest byte, `length` samples each, one after another. Then the envelope of a track and the
     // parts of its transform. Each cell is on the temporary tier, and the program gives it back before it returns
     unsigned char *const tracks =
-        (unsigned char *)platform_cell_taken(32ULL * length, platform_place_g_program_owner, 1);
-    unsigned char *const shaped_room = (unsigned char *)platform_cell_taken(length, platform_place_g_program_owner, 1);
-    double *const real = (double *)platform_cell_taken(length * sizeof(double), platform_place_g_program_owner, 1);
-    double *const imaginary = (double *)platform_cell_taken(length * sizeof(double), platform_place_g_program_owner, 1);
+        (unsigned char *)platform_cell_taken(32ULL * length, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const shaped_room =
+        (unsigned char *)platform_cell_taken(length, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    double *const real = (double *)platform_cell_taken(length * sizeof(double), platform_place_g_program_owner,
+                                                       PLATFORM_TIER_TEMPORARY);
+    double *const imaginary = (double *)platform_cell_taken(length * sizeof(double), platform_place_g_program_owner,
+                                                            PLATFORM_TIER_TEMPORARY);
     if ((tracks == nullptr) || (shaped_room == nullptr) || (real == nullptr) || (imaginary == nullptr))
     {
         {

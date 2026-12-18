@@ -180,7 +180,8 @@ static int platform_tree_process_read(unsigned long long pid, PlatformTreeProces
     return 1;
 }
 
-// what one listing of /proc gathers: the processes read, the room for them, their count, and 0 once a growth failed
+// What one listing of /proc gathers: the processes read, the room for them, their count, and 0 once an entry passed
+// the room
 typedef struct
 {
     PlatformTreeProcess *processes;
@@ -189,29 +190,40 @@ typedef struct
     int whole;
 } PlatformTreeListing;
 
-// one entry of /proc: the process that it names read where its name is a process number
+// the counts and fills of /proc that a read tries before it fails, where new processes pass each count
+#define PLATFORM_TREE_TRIES 4u
+
+// the process number that an entry of /proc names, or 0 where its name is not a process number
+static unsigned long long platform_tree_number(const char *name)
+{
+    const char *end = NULL;
+    const unsigned long long pid = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = name, .end = &end, .base = 10);
+    return ((end != name) && (*end == '\0')) ? pid : 0ULL;
+}
+
+// one entry of /proc counted where its name is a process number
+static void platform_tree_counted(void *context, const char *name, int folder)
+{
+    (void)folder;
+    // Explicit cast takes the context that platform_tree_read gave as the count that it holds
+    unsigned long long *const counted = (unsigned long long *)context;
+    *counted += (platform_tree_number(name) != 0ULL) ? 1ULL : 0ULL;
+}
+
+// One entry of /proc: the process that it names read where its name is a process number. An entry past the room
+// makes the listing not whole
 static void platform_tree_entry(void *context, const char *name, int folder)
 {
     (void)folder;
     // Explicit cast takes the context that platform_tree_read gave as the listing that it holds
     PlatformTreeListing *const listing = (PlatformTreeListing *)context;
-    const char *end = NULL;
-    const unsigned long long pid = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = name, .end = &end, .base = 10);
+    const unsigned long long pid = platform_tree_number(name);
     PlatformTreeProcess read;
-    if (!listing->whole || (end == name) || (*end != '\0') || !platform_tree_process_read(pid, &read))
+    if (!listing->whole || (pid == 0ULL) || !platform_tree_process_read(pid, &read))
     {
         return;
     }
-    if (listing->count == listing->capacity)
-    {
-        listing->capacity = (listing->capacity == 0ULL) ? 256ULL : (listing->capacity * 2ULL);
-        // Explicit cast takes the grown cell as the records that it holds
-        PlatformTreeProcess *const grown = (PlatformTreeProcess *)platform_cell_grown(
-            listing->processes, listing->count * sizeof(PlatformTreeProcess),
-            listing->capacity * sizeof(PlatformTreeProcess), (unsigned int)platform_place_g_program_owner, 0);
-        listing->whole = grown != NULL;
-        listing->processes = listing->whole ? grown : listing->processes;
-    }
+    listing->whole = listing->count < listing->capacity;
     if (listing->whole)
     {
         listing->processes[listing->count] = read;
@@ -223,9 +235,30 @@ static void platform_tree_entry(void *context, const char *name, int folder)
 // until a pass adds none. The records and their count, or NULL where a read of /proc fails [RETURNS OWNERSHIP]
 static PlatformTreeProcess *platform_tree_read(kernel_pid root, unsigned long long *count)
 {
-    PlatformTreeListing listing = {NULL, 0ULL, 0ULL, 1};
+    PlatformTreeListing listing = {NULL, 0ULL, 0ULL, 0};
     *count = 0ULL;
-    const int listed = platform_folder_listed("/proc", platform_tree_entry, &listing);
+    int listed = 1;
+    // The read counts the processes, takes one cell at the count, and then fills it. A process can start between the
+    // count and the fill. Then the fill passes its room, and the read counts again
+    for (unsigned int tried = 0u; listed && !listing.whole && (tried < PLATFORM_TREE_TRIES); tried += 1u)
+    {
+        platform_cell_released(listing.processes, (unsigned int)platform_place_g_program_owner);
+        unsigned long long counted = 0ULL;
+        listed = platform_folder_listed("/proc", platform_tree_counted, &counted);
+        listing.capacity = counted;
+        listing.count = 0ULL;
+        listing.whole = 1;
+        // The records last past this call until platform_program_tree_stopped gives them back. No call below the
+        // caller holds that life: the persistent tier.
+        // Explicit cast takes the cell as the records that it holds
+        listing.processes =
+            listed ? (PlatformTreeProcess *)platform_cell_cleared(counted, sizeof(PlatformTreeProcess),
+                                                                  (unsigned int)platform_place_g_program_owner,
+                                                                  PLATFORM_TIER_PERSISTENT)
+                   : NULL;
+        listed = listed && (listing.processes != NULL) &&
+                 platform_folder_listed("/proc", platform_tree_entry, &listing);
+    }
     if (!listed || !listing.whole || (listing.processes == NULL))
     {
         platform_cell_released(listing.processes, (unsigned int)platform_place_g_program_owner);

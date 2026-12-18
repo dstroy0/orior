@@ -75,7 +75,8 @@ long body_overlap_host(const BodyOverlapRequest *args)
     }
     const size_t voxels = (size_t)args->voxels;
     unsigned long long *const pairs = (unsigned long long *)platform_cell_taken(
-        (unsigned long long)(voxels * sizeof(unsigned long long)), (unsigned int)platform_place_g_engine_owner, 0);
+        (unsigned long long)(voxels * sizeof(unsigned long long)), (unsigned int)platform_place_g_engine_owner,
+        PLATFORM_TIER_TEMPORARY);
     if (pairs == NULL)
     {
         return BODY_OVERLAP_ERROR;
@@ -108,7 +109,7 @@ long body_overlap_host(const BodyOverlapRequest *args)
         // the room of the sort, on the temporary tier, which goes back as the sort ends
         void *const sort_room =
             platform_cell_taken((unsigned long long)(total) * (unsigned long long)(sizeof(unsigned long long)),
-                                platform_place_g_program_owner, 1);
+                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = pairs, .bytes = sizeof(unsigned long long),
                          .scratch = sort_room, .count = total, .order = overlap_order);
         platform_cell_released(sort_room, platform_place_g_program_owner);

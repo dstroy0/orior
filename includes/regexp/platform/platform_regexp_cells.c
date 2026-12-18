@@ -8,7 +8,7 @@
 
 void *regexp_cell_taken(unsigned long long bytes)
 {
-    return platform_cell_taken(bytes, platform_place_g_program_owner, 1);
+    return platform_cell_taken(bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
 }
 
 void regexp_cell_released(void *cell)

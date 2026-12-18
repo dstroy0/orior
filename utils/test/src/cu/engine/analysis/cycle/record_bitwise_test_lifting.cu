@@ -11,10 +11,10 @@
 static void bitwise_stack(BitwiseResults *results)
 {
     const unsigned int count = BITWISE_TEST_STACK_WORDS + (BITWISE_TEST_FLOORS * BITWISE_TEST_FLOOR_STEPS);
-    EngineRecordStep *const steps =
-        (EngineRecordStep *)platform_cell_cleared(count, sizeof(EngineRecordStep), platform_place_g_program_owner, 0);
-    long long *const oracle =
-        (long long *)platform_cell_taken((size_t)count * sizeof(long long), platform_place_g_program_owner, 0);
+    EngineRecordStep *const steps = (EngineRecordStep *)platform_cell_cleared(
+        count, sizeof(EngineRecordStep), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    long long *const oracle = (long long *)platform_cell_taken((size_t)count * sizeof(long long),
+                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((steps == NULL) || (oracle == NULL))
     {
         bitwise_check(results, 0, "the stack is allocated");
@@ -76,12 +76,13 @@ static void bitwise_stack(BitwiseResults *results)
     }
     const unsigned int lanes = BITWISE_TEST_STACK_LANES;
     const unsigned int out_limbs = loaded.layout.out_limbs;
-    unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * BITWISE_TEST_STACK_WORDS, sizeof(unsigned int), platform_place_g_program_owner, 0);
+    unsigned int *const atoms =
+        (unsigned int *)platform_cell_cleared((size_t)lanes * BITWISE_TEST_STACK_WORDS, sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int host_ran = 0;
     int device_ran = 0;
     unsigned int lanes_equal = 0u;
@@ -209,8 +210,9 @@ static void bitwise_lifting(BitwiseResults *results)
     const unsigned int count = BITWISE_TEST_LIFT_SAMPLES;
     const unsigned int lows = (count + 1u) / 2u;
     const unsigned int highs = count / 2u;
-    BitwiseLift *const steps =
-        (BitwiseLift *)platform_cell_cleared(1u, sizeof(BitwiseLift), platform_place_g_program_owner, 0);
+    BitwiseLift *const steps = (BitwiseLift *)platform_cell_cleared(1u, sizeof(BitwiseLift),
+                                                                    platform_place_g_program_owner,
+                                                                    PLATFORM_TIER_TEMPORARY);
     if (steps == NULL)
     {
         bitwise_check(results, 0, "the lifting is allocated");
@@ -305,11 +307,11 @@ static void bitwise_lifting(BitwiseResults *results)
     const unsigned int record_limbs = in_limbs[0];
     const unsigned int out_limbs = loaded.layout.out_limbs;
     unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * record_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (size_t)lanes * record_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const int buffers = (atoms != NULL) && (host_out != NULL) && (device_out != NULL);
     for (unsigned int lane = 0u; (buffers != 0) && (lane < lanes); lane += 1u)
     {
@@ -418,7 +420,8 @@ int program_main(int count, char **arguments)
     results.checks = 0ULL;
     results.failures = 0ULL;
     results.line.capacity = BITWISE_TEST_LINE;
-    results.line.out = (char *)platform_cell_taken((size_t)BITWISE_TEST_LINE, platform_place_g_program_owner, 0);
+    results.line.out = (char *)platform_cell_taken((size_t)BITWISE_TEST_LINE, platform_place_g_program_owner,
+                                                   PLATFORM_TIER_TEMPORARY);
     results.line.at = 0ULL;
     if (results.line.out == NULL)
     {

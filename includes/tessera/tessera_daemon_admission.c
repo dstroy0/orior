@@ -109,9 +109,9 @@ static void daemon_admit(unsigned long long now)
     {
         return;
     }
-    TesseraEvent *const events = (TesseraEvent *)platform_cell_cleared((unsigned long long)((size_t)start_limit),
-                                                                       (unsigned long long)(sizeof(TesseraEvent)),
-                                                                       (unsigned int)platform_place_g_engine_owner, 0);
+    TesseraEvent *const events = (TesseraEvent *)platform_cell_cleared(
+        (unsigned long long)((size_t)start_limit), (unsigned long long)(sizeof(TesseraEvent)),
+        (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     if (events == NULL)
     {
         return;

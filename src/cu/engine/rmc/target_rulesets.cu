@@ -336,12 +336,16 @@ static const Ruleset *ruleset_load(Ruleset *rules, const RulesetSchema *schema, 
 // The base retains its language's ruleset from construction, unread, in a cell of the pool, and reads it at the first
 // call to ruleset(). A base whose cell the pool refused reads no ruleset
 Target::Target(const RulesetSchema *schema)
-    : rules((Ruleset *)platform_cell_cleared(1ULL, sizeof(Ruleset), platform_place_g_program_owner, 0))
+    // the ruleset lasts as long as its base, past every call until its destructor: the persistent tier
+    : rules((Ruleset *)platform_cell_cleared(1ULL, sizeof(Ruleset), platform_place_g_program_owner,
+                                             PLATFORM_TIER_PERSISTENT))
 {
     if (rules != NULL)
     {
         rules->schema = schema;
-        platform_array_begun(&rules->folds, sizeof(RulesetFold), platform_place_g_program_owner, 0);
+        // the folds live with the rules, until ruleset_released ends them: the persistent tier
+        platform_array_begun(&rules->folds, sizeof(RulesetFold), platform_place_g_program_owner,
+                             PLATFORM_TIER_PERSISTENT);
         ruleset_released(rules);
     }
 }
@@ -375,7 +379,9 @@ void *target_language_once(embed_atomic_word *word, unsigned long long bytes, vo
     {
         return retained;
     }
-    void *const cell = platform_cell_cleared(1ULL, bytes, platform_place_g_program_owner, 0);
+    // The process makes the language once and keeps it in the word to the end of the run. No call holds that life:
+    // the persistent tier
+    void *const cell = platform_cell_cleared(1ULL, bytes, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     void *const made = (cell != NULL) ? made_in(cell) : NULL;
     if (made == NULL)
     {
@@ -462,7 +468,7 @@ static void ruleset_opcode_text(const Ruleset *rules, VerbaLinea *text, unsigned
 {
     const Pseudo *const construct = &rules->constructs[name];
     PlatformArray taken;
-    platform_array_begun(&taken, sizeof(RulesetScratchTaken), platform_place_g_program_owner, 1);
+    platform_array_begun(&taken, sizeof(RulesetScratchTaken), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (construct->line_count == 0u)
     {
         const InstrTemplate *const form = &rules->forms[name];
@@ -514,7 +520,7 @@ static void ruleset_opcode_text(const Ruleset *rules, VerbaLinea *text, unsigned
         }
         const char **const arguments =
             (const char **)platform_cell_taken(((unsigned long long)line->argument_count + 1ULL) * sizeof(const char *),
-                                               platform_place_g_program_owner, 1);
+                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         if (arguments == NULL)
         {
             *broken = 1;
@@ -561,14 +567,15 @@ unsigned int *ruleset_scratch(const Ruleset *rules, const unsigned int *banks)
     const unsigned long long arguments = (unsigned long long)flat.argument_count + 1ULL;
     unsigned int *const scratch = (unsigned int *)platform_cell_cleared(
         (4ULL * forms) + 1ULL, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned char *const counted = (unsigned char *)platform_cell_cleared((unsigned long long)forms + 1ULL, 1ULL,
-                                                                          platform_place_g_program_owner, 1);
+    unsigned char *const counted = (unsigned char *)platform_cell_cleared(
+        (unsigned long long)forms + 1ULL, 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     RulesetCoreFrame *const frames = (RulesetCoreFrame *)platform_cell_cleared(
-        (unsigned long long)forms + 1ULL, sizeof(RulesetCoreFrame), platform_place_g_program_owner, 1);
-    unsigned int *const taken_bank =
-        (unsigned int *)platform_cell_cleared(arguments, sizeof(unsigned int), platform_place_g_program_owner, 1);
-    unsigned int *const taken_number =
-        (unsigned int *)platform_cell_cleared(arguments, sizeof(unsigned int), platform_place_g_program_owner, 1);
+        (unsigned long long)forms + 1ULL, sizeof(RulesetCoreFrame), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
+    unsigned int *const taken_bank = (unsigned int *)platform_cell_cleared(
+        arguments, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const taken_number = (unsigned int *)platform_cell_cleared(
+        arguments, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const int ready =
         (scratch != NULL) && (counted != NULL) && (frames != NULL) && (taken_bank != NULL) && (taken_number != NULL);
     if (ready != 0)

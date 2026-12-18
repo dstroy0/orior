@@ -16,6 +16,6 @@ mkdir -p "$OUT"
 
 cc "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c11 -O2 -Wall -Wextra \
     "${EXACT_TYPES_FLAGS[@]}" -I "$TOP" -o "$OUT/kcr" "$HERE/bench_kcr.c" "$TOP/includes/codecs/kcr"/kcr_*.c \
-    "$TOP/includes/codecs/tower/tower_host.c" \
+    "$TOP/includes/codecs/tower/tower_host.c" "$TOP/includes/codecs/deflate/deflate_tokens.c" \
     "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
 "$OUT/kcr" "$@"

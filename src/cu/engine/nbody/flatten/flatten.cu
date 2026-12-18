@@ -164,16 +164,19 @@ int flatten_read(const char *set, FlattenResident *resident, EngineError *error)
     resident->layout.total_bits = head[2];
     resident->layout.limbs = head[3];
     resident->samples = head[4];
+    // The resident's names, orders, offsets and magnitudes last past this call until its release. No call below the
+    // caller holds that life: the persistent tier
     resident->names = ok ? (char **)platform_cell_cleared((size_t)resident->samples + 1u, sizeof(char *),
-                                                          platform_place_g_program_owner, 0)
+                                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
                          : NULL;
     resident->orders =
         ok ? (FlattenOrders *)platform_cell_cleared((size_t)resident->samples + 1u, sizeof(FlattenOrders),
-                                                    platform_place_g_program_owner, 0)
+                                                    platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
            : NULL;
-    resident->offset_halves = ok ? (int *)platform_cell_cleared(((size_t)resident->samples + 1u) * ENGINE_AXES,
-                                                                sizeof(int), platform_place_g_program_owner, 0)
-                                 : NULL;
+    resident->offset_halves =
+        ok ? (int *)platform_cell_cleared(((size_t)resident->samples + 1u) * ENGINE_AXES, sizeof(int),
+                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
+           : NULL;
     ok = ok &&
          FLATTEN_CHECK((resident->names != NULL) && (resident->orders != NULL) && (resident->offset_halves != NULL),
                        &resident->names, error, ENGINE_ERROR_RESOURCE);
@@ -183,7 +186,9 @@ int flatten_read(const char *set, FlattenResident *resident, EngineError *error)
         ok = FLATTEN_IO(krep_limbs_read(file, &length, 1u) != 0, &length, error) &&
              FLATTEN_CHECK(length < 1024u, &length, error, ENGINE_ERROR_LOGIC);
         resident->names[sample] =
-            ok ? (char *)platform_cell_cleared((size_t)length + 1u, 1u, platform_place_g_program_owner, 0) : NULL;
+            ok ? (char *)platform_cell_cleared((size_t)length + 1u, 1u, platform_place_g_program_owner,
+                                               PLATFORM_TIER_PERSISTENT)
+               : NULL;
         FlattenOrders *const orders = &resident->orders[sample];
         ok = ok &&
              FLATTEN_CHECK(resident->names[sample] != NULL, &resident->names[sample], error, ENGINE_ERROR_RESOURCE) &&
@@ -207,7 +212,8 @@ int flatten_read(const char *set, FlattenResident *resident, EngineError *error)
                       &resident->layout, error, ENGINE_ERROR_LOGIC);
     const size_t words = ok ? (size_t)resident->bodies * resident->layout.limbs : 0u;
     resident->magnitudes =
-        ok ? (unsigned int *)platform_cell_taken((words + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0)
+        ok ? (unsigned int *)platform_cell_taken((words + 1u) * sizeof(unsigned int), platform_place_g_program_owner,
+                                                 PLATFORM_TIER_PERSISTENT)
            : NULL;
     ok = ok && FLATTEN_CHECK(resident->magnitudes != NULL, &resident->magnitudes, error, ENGINE_ERROR_RESOURCE) &&
          FLATTEN_IO(krep_limbs_read(file, resident->magnitudes, words) != 0, resident->magnitudes, error) &&
@@ -576,7 +582,8 @@ int flatten_set(const FlattenSetRequest *request)
     const int proved =
         ok && FLATTEN_CHECK((named > 0) && ((size_t)named < sizeof(iapx_path)), set, error, ENGINE_ERROR_REQUEST) &&
         FLATTEN_CHECK((lost_bits == 0ULL) && (proofs == frames_done), &proofs, error, ENGINE_ERROR_LOGIC);
-    const int written = proved && flatten_write_iapx(iapx_path, &layout, names, orders, count, &gathered, bodies, error);
+    const int written =
+        proved && flatten_write_iapx(iapx_path, &layout, names, orders, count, &gathered, bodies, error);
     if (written)
     {
         VerbaLinea *const output_line = platform_line_out();

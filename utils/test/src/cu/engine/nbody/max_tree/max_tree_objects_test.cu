@@ -173,7 +173,8 @@ static int objects_test_signum(const ObjectsTestCase *test_case, const ObjectsTe
     const unsigned long long label_bytes = (unsigned long long)voxels * sizeof(unsigned int);
     const unsigned long long word_bytes = (unsigned long long)((voxels + 63u) / 64u) * sizeof(unsigned long long);
     const unsigned long long bytes = body_bytes + label_bytes + word_bytes + sizeof(run->level_code);
-    unsigned char *const message = (unsigned char *)platform_cell_taken(bytes, platform_place_g_program_owner, 1);
+    unsigned char *const message =
+        (unsigned char *)platform_cell_taken(bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (message == NULL)
     {
         return 0;
@@ -215,8 +216,10 @@ int program_main(int argc, char **argv)
                                                                  0x3514b3eb4b933759ULL, 0x3514b3eb4b933759ULL};
     const unsigned int place = platform_place_g_program_owner;
     unsigned int *const residual = (unsigned int *)platform_cell_taken(
-        (unsigned long long)OBJECTS_TEST_VOXELS_MAX * ENGINE_RESIDUAL_LIMBS * sizeof(unsigned int), place, 1);
-    ObjectsTestRun *const run = (ObjectsTestRun *)platform_cell_taken(sizeof(ObjectsTestRun), place, 1);
+        (unsigned long long)OBJECTS_TEST_VOXELS_MAX * ENGINE_RESIDUAL_LIMBS * sizeof(unsigned int), place,
+        PLATFORM_TIER_TEMPORARY);
+    ObjectsTestRun *const run =
+        (ObjectsTestRun *)platform_cell_taken(sizeof(ObjectsTestRun), place, PLATFORM_TIER_TEMPORARY);
     if ((residual == NULL) || (run == NULL))
     {
         return 1;

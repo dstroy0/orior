@@ -68,8 +68,10 @@ static char *file_read(const char *path)
         platform_file_close(file);
         return NULL;
     }
-    // A long that ftell returns non-negative fits a size_t on every target of this tree.
-    char *const text = (char *)platform_cell_taken((size_t)size + 1u, platform_place_g_program_owner, 0);
+    // A long that ftell returns non-negative fits a size_t on every target of this tree. The text lasts past this call
+    // until the caller gives it back. No call below the caller holds that life: the persistent tier
+    char *const text =
+        (char *)platform_cell_taken((size_t)size + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (text == NULL)
     {
         platform_file_close(file);

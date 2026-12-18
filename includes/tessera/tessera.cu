@@ -155,12 +155,14 @@ int tessera_device_read(const TesseraDevice *device, TesseraLedger *copy)
     copy->job_capacity = host_ledger.job_count + 1ULL;
     copy->history_capacity = host_ledger.history_count + 1ULL;
     copy->heap_capacity = host_ledger.heap_count + 1ULL;
+    // The copy lasts past this call until tessera_ledger_close. No call below the caller holds that life: the
+    // persistent tier
     copy->jobs = (TesseraJob *)platform_cell_taken((size_t)copy->job_capacity * sizeof(TesseraJob),
-                                                   platform_place_g_program_owner, 0);
+                                                   platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     copy->history = (TesseraHistory *)platform_cell_taken((size_t)copy->history_capacity * sizeof(TesseraHistory),
-                                                          platform_place_g_program_owner, 0);
+                                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     copy->heap = (TesseraDeadline *)platform_cell_taken((size_t)copy->heap_capacity * sizeof(TesseraDeadline),
-                                                        platform_place_g_program_owner, 0);
+                                                        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     const int read =
         (copy->jobs != NULL) && (copy->history != NULL) && (copy->heap != NULL) &&
         tessera_job_crossed_out(copy->jobs, host_ledger.jobs, host_ledger.job_count * sizeof(TesseraJob)) &&

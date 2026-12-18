@@ -168,7 +168,7 @@ extern "C" long noise_structure_volume(const unsigned short *volume, const unsig
     const unsigned long long lane_bytes = frames * voxels * sizeof(unsigned short);
     const unsigned long long sum_bytes = (unsigned long long)NOISE_STRUCTURE_CELLS * sizeof(unsigned long long);
     unsigned long long *const sums =
-        (unsigned long long *)platform_cell_taken(sum_bytes, place, 0);
+        (unsigned long long *)platform_cell_taken(sum_bytes, place, PLATFORM_TIER_TEMPORARY);
     TesseraJobCells cells;
     tessera_job_cells_begun(&cells, place);
     unsigned short *device_lanes = NULL;
@@ -193,7 +193,7 @@ extern "C" long noise_structure_volume(const unsigned short *volume, const unsig
     }
     // the call stores the 28 exact integers of the measurement off the stack
     NoiseStructureMeasurement *const read = (NoiseStructureMeasurement *)platform_cell_taken(
-        (unsigned long long)(sizeof(NoiseStructureMeasurement)), place, 0);
+        (unsigned long long)(sizeof(NoiseStructureMeasurement)), place, PLATFORM_TIER_TEMPORARY);
     if (!NOISE_DETECTOR_CHECK(read != NULL, &read, error, ENGINE_ERROR_RESOURCE))
     {
         platform_cell_released(sums, place);

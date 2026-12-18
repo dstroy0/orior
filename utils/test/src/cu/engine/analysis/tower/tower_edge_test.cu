@@ -145,8 +145,8 @@ static long tower_test_trip(const TowerRig *rig, const TowerEdge *edges, unsigne
     {
         (void)platform_device_crossed_out(crystal, coefficients, (size_t)rig->lanes * sizeof(int));
     }
-    unsigned short *const rebuilt = (unsigned short *)platform_cell_taken((size_t)rig->lanes * sizeof(unsigned short),
-                                                                          platform_place_g_program_owner, 0);
+    unsigned short *const rebuilt = (unsigned short *)platform_cell_taken(
+        (size_t)rig->lanes * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const unsigned short *device_rebuilt = NULL;
     unsigned long long miss = 1ULL;
     TowerLowerRequest lower;
@@ -191,7 +191,7 @@ int program_main(int word_count, char **words)
     rig.extent[3] = 8ULL;
     rig.lanes = rig.extent[0] * rig.extent[1] * rig.extent[2] * rig.extent[3];
     rig.host = (unsigned short *)platform_cell_taken((size_t)rig.lanes * sizeof(unsigned short),
-                                                     platform_place_g_program_owner, 0);
+                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     tower_test_lanes(rig.host, rig.lanes, 0x0123456789ABCDEFULL);
     if (!platform_device_room_taken((size_t)rig.lanes * sizeof(unsigned short), platform_place_g_program_owner, 1,
                                     (void **)&rig.device_lanes))
@@ -239,8 +239,10 @@ int program_main(int word_count, char **words)
     check("single edge rebuilt matches lanes", rebuilt_ok != 0);
 
     // the edge must actually change the collapsed crystal, or it is doing nothing
-    int *const plain = (int *)platform_cell_taken((size_t)rig.lanes * sizeof(int), platform_place_g_program_owner, 0);
-    int *const edged = (int *)platform_cell_taken((size_t)rig.lanes * sizeof(int), platform_place_g_program_owner, 0);
+    int *const plain = (int *)platform_cell_taken((size_t)rig.lanes * sizeof(int), platform_place_g_program_owner,
+                                                  PLATFORM_TIER_TEMPORARY);
+    int *const edged = (int *)platform_cell_taken((size_t)rig.lanes * sizeof(int), platform_place_g_program_owner,
+                                                  PLATFORM_TIER_TEMPORARY);
     tower_test_trip(&rig, NULL, 0u, &mismatches, &rebuilt_ok, plain);
     tower_test_trip(&rig, &one, 1u, &mismatches, &rebuilt_ok, edged);
     int differ = 0;
@@ -325,16 +327,16 @@ int program_main(int word_count, char **words)
     check("clean edge after errors rebuilt matches lanes", rebuilt_ok != 0);
 
     // Bennett edges: a lossy function carried as a permutation of the widened pair (x, y) -> (x, y xor f(x))
-    unsigned int *const absolute = (unsigned int *)platform_cell_taken((size_t)BENNETT_SIZE * sizeof(unsigned int),
-                                                                       platform_place_g_program_owner, 0);
-    unsigned int *const compare = (unsigned int *)platform_cell_taken((size_t)BENNETT_SIZE * sizeof(unsigned int),
-                                                                      platform_place_g_program_owner, 0);
-    unsigned int *const bare = (unsigned int *)platform_cell_taken((size_t)BENNETT_SIZE * sizeof(unsigned int),
-                                                                   platform_place_g_program_owner, 0);
-    int *const plain_crystal =
-        (int *)platform_cell_taken((size_t)rig.lanes * sizeof(int), platform_place_g_program_owner, 0);
-    int *const edged_crystal =
-        (int *)platform_cell_taken((size_t)rig.lanes * sizeof(int), platform_place_g_program_owner, 0);
+    unsigned int *const absolute = (unsigned int *)platform_cell_taken(
+        (size_t)BENNETT_SIZE * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const compare = (unsigned int *)platform_cell_taken(
+        (size_t)BENNETT_SIZE * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const bare = (unsigned int *)platform_cell_taken(
+        (size_t)BENNETT_SIZE * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int *const plain_crystal = (int *)platform_cell_taken((size_t)rig.lanes * sizeof(int),
+                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int *const edged_crystal = (int *)platform_cell_taken((size_t)rig.lanes * sizeof(int),
+                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     tower_test_bennett(absolute, tower_test_absolute);
     tower_test_bennett(compare, tower_test_compare);
     unsigned int exact_trips = 0u;

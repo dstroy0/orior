@@ -227,17 +227,20 @@ int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    unsigned short *const lanes = (unsigned short *)platform_cell_taken(JOB_TEST_LANES_MAX * sizeof(unsigned short),
-                                                                        platform_place_g_program_owner, 1);
-    int *const values = (int *)platform_cell_taken(JOB_TEST_LANES_MAX * sizeof(int), platform_place_g_program_owner, 1);
-    int *const lifted = (int *)platform_cell_taken(JOB_TEST_LANES_MAX * sizeof(int), platform_place_g_program_owner, 1);
-    int *const job = (int *)platform_cell_taken(JOB_TEST_LANES_MAX * sizeof(int), platform_place_g_program_owner, 1);
-    unsigned int *const tables = (unsigned int *)platform_cell_taken(2u * JOB_TEST_EDGE_SIZE * sizeof(unsigned int),
-                                                                     platform_place_g_program_owner, 1);
-    unsigned short *const rebuilt = (unsigned short *)platform_cell_taken(JOB_TEST_LANES_MAX * sizeof(unsigned short),
-                                                                          platform_place_g_program_owner, 1);
+    unsigned short *const lanes = (unsigned short *)platform_cell_taken(
+        JOB_TEST_LANES_MAX * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int *const values = (int *)platform_cell_taken(JOB_TEST_LANES_MAX * sizeof(int), platform_place_g_program_owner,
+                                                   PLATFORM_TIER_TEMPORARY);
+    int *const lifted = (int *)platform_cell_taken(JOB_TEST_LANES_MAX * sizeof(int), platform_place_g_program_owner,
+                                                   PLATFORM_TIER_TEMPORARY);
+    int *const job = (int *)platform_cell_taken(JOB_TEST_LANES_MAX * sizeof(int), platform_place_g_program_owner,
+                                                PLATFORM_TIER_TEMPORARY);
+    unsigned int *const tables = (unsigned int *)platform_cell_taken(
+        2u * JOB_TEST_EDGE_SIZE * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned short *const rebuilt = (unsigned short *)platform_cell_taken(
+        JOB_TEST_LANES_MAX * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned short *const rebuilt_job = (unsigned short *)platform_cell_taken(
-        JOB_TEST_LANES_MAX * sizeof(unsigned short), platform_place_g_program_owner, 1);
+        JOB_TEST_LANES_MAX * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((lanes == NULL) || (values == NULL) || (lifted == NULL) || (job == NULL) || (tables == NULL) ||
         (rebuilt == NULL) || (rebuilt_job == NULL))
     {

@@ -182,7 +182,7 @@ void period_select(const unsigned long long *same, const PeriodLattice *lattice,
         // the room of the sort, on the temporary tier, which goes back as the sort ends
         void *const sort_room =
             platform_cell_taken((unsigned long long)((size_t)count) * (unsigned long long)(sizeof(PeriodMargin)),
-                                platform_place_g_program_owner, 1);
+                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = band, .bytes = sizeof(PeriodMargin), .scratch = sort_room,
                          .count = (size_t)count, .order = period_margin_compare);
         platform_cell_released(sort_room, platform_place_g_program_owner);

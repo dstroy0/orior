@@ -31,7 +31,8 @@ int noise_static_mask(const unsigned short *volume, unsigned long long frames, u
         NOISE_VALUES, sizeof(unsigned long long), place, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const squares =
         (quiet != 0u)
-            ? (unsigned long long *)platform_cell_cleared((size_t)voxels, sizeof(unsigned long long), place, 0)
+            ? (unsigned long long *)platform_cell_cleared((size_t)voxels, sizeof(unsigned long long), place,
+                                                          PLATFORM_TIER_TEMPORARY)
             : NULL;
     // a voxel's squares times the frames is at max the frames squared times 65535 squared, a word to 65536 frames.
     // A mean over no frames has no value.

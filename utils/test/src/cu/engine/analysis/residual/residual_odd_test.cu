@@ -115,8 +115,8 @@ typedef struct
     unsigned int *sweep_out;
 } OddTestDevice;
 
-// The count pass. While it is set, the crossings, the key runs and the unit sweeps take no cell of the device. They
-// add what the device would take to the most bytes. The pass reads no answer, so the runs and the sweeps give none
+// The count pass. While it is on, the crossings, the key runs and the unit sweeps take no cell of the device. They
+// add what the device would take to the most bytes. The pass reads no answer. The runs and the sweeps give none
 static int s_odd_counting = 0;
 static unsigned long long s_odd_counted = 0ULL;
 
@@ -366,7 +366,7 @@ static int odd_test_key(const unsigned int *extent, const OddTestOrders *orders,
     atom.width = extent[2];
     if (s_odd_counting != 0)
     {
-        // the key held while its run takes its own cells
+        // the key that stays while its run takes its own cells
         if (ok != 0)
         {
             odd_test_count(odd_test_held() + cycle_key_bytes(&layout) + cycle_run_bytes(&layout, &atom, 1ULL));
@@ -647,12 +647,12 @@ int program_main(int count, char **arguments)
     char line_buffer[SIM_LINE_CAPACITY];
     SimResults results;
     sim_open(&results, line_buffer);
-    OddTestHost *const host =
-        (OddTestHost *)platform_cell_taken(sizeof(OddTestHost), platform_place_g_program_owner, 0);
+    OddTestHost *const host = (OddTestHost *)platform_cell_taken(sizeof(OddTestHost), platform_place_g_program_owner,
+                                                                 PLATFORM_TIER_TEMPORARY);
     OddTestDevice device;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &device, .bytes = sizeof(device), .val = 0);
     // The count pass runs the orders and the period on the host first, and the job declares the most that the device
-    // holds at once. Its line has no buffer, so it writes nothing, and its checks stay apart from the run's
+    // holds at once. Its line has no buffer and writes nothing. Its checks stay apart from the run's
     SimResults counting = results;
     counting.line = mmgr_line_over(NULL, 0u);
     s_odd_counting = 1;

@@ -126,7 +126,8 @@ int program_main(int argc, char **argv)
     // the first word of the signum of the sums of the device, the answer of the device path
     static const unsigned long long SIGNUM = 0x70760423466edff5ULL;
     const unsigned int place = platform_place_g_program_owner;
-    MarginalTestCase *const one = (MarginalTestCase *)platform_cell_taken(sizeof(MarginalTestCase), place, 1);
+    MarginalTestCase *const one =
+        (MarginalTestCase *)platform_cell_taken(sizeof(MarginalTestCase), place, PLATFORM_TIER_TEMPORARY);
     if (one == NULL)
     {
         return 1;

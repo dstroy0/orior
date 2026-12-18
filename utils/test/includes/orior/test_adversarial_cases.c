@@ -114,7 +114,8 @@ static int adversarial_grade_against_reference(const embed_u8 *const corpus, con
  */
 int adversarial_case_differential_net(void)
 {
-    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 *const corpus =
+        (embed_u8 *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u8 needle[ADVERSARIAL_NEEDLE];
     int failed = 0;
 
@@ -350,7 +351,8 @@ int adversarial_case_boundaries(void)
  */
 int adversarial_case_absent_symbol(void)
 {
-    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 *const corpus =
+        (embed_u8 *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     static const embed_u8 needle[] = {'a', 'b', 'c', 0xFFu};
     int failed = 0;
 
@@ -451,7 +453,8 @@ int adversarial_case_absent_symbol(void)
  */
 int adversarial_case_all_survivors_false(void)
 {
-    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 *const corpus =
+        (embed_u8 *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u8 needle[32];
     int failed = 0;
 

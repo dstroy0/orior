@@ -68,10 +68,14 @@ int program_main(int argc, char **argv)
     static const size_t SHEETS[2][2] = {{48u, 40u}, {64u, 64u}};
     static const size_t VOLUMES[2][3] = {{12u, 10u, 8u}, {16u, 16u, 16u}};
     const unsigned int place = platform_place_g_program_owner;
-    unsigned char *const corpus = (unsigned char *)platform_cell_taken(RASTER_TEST_CORPUS, place, 1);
-    unsigned char *const device_cells = (unsigned char *)platform_cell_taken(RASTER_TEST_CELLS, place, 1);
-    unsigned char *const host_cells = (unsigned char *)platform_cell_taken(RASTER_TEST_CELLS, place, 1);
-    unsigned char *const signed_bytes = (unsigned char *)platform_cell_taken(RASTER_TEST_SIGNED, place, 1);
+    unsigned char *const corpus =
+        (unsigned char *)platform_cell_taken(RASTER_TEST_CORPUS, place, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const device_cells =
+        (unsigned char *)platform_cell_taken(RASTER_TEST_CELLS, place, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const host_cells =
+        (unsigned char *)platform_cell_taken(RASTER_TEST_CELLS, place, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const signed_bytes =
+        (unsigned char *)platform_cell_taken(RASTER_TEST_SIGNED, place, PLATFORM_TIER_TEMPORARY);
     if ((corpus == NULL) || (device_cells == NULL) || (host_cells == NULL) || (signed_bytes == NULL))
     {
         return 1;

@@ -290,10 +290,12 @@ int program_main(int argc, char **argv)
                                                           "three axes, the capacity below the pairs", "four axes",
                                                           "three axes, the small frame again"};
     const unsigned int place = platform_place_g_program_owner;
-    OverlapTestCase *const one = (OverlapTestCase *)platform_cell_taken(sizeof(OverlapTestCase), place, 1);
+    OverlapTestCase *const one =
+        (OverlapTestCase *)platform_cell_taken(sizeof(OverlapTestCase), place, PLATFORM_TIER_TEMPORARY);
     OverlapTestAnswer *const answers =
-        (OverlapTestAnswer *)platform_cell_taken(3u * sizeof(OverlapTestAnswer), place, 1);
-    unsigned char *const signed_bytes = (unsigned char *)platform_cell_taken(OVERLAP_TEST_ANSWER_BYTES, place, 1);
+        (OverlapTestAnswer *)platform_cell_taken(3u * sizeof(OverlapTestAnswer), place, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const signed_bytes =
+        (unsigned char *)platform_cell_taken(OVERLAP_TEST_ANSWER_BYTES, place, PLATFORM_TIER_TEMPORARY);
     if ((one == NULL) || (answers == NULL) || (signed_bytes == NULL))
     {
         return 1;

@@ -9,11 +9,12 @@
 void coherence_broken(CoherenceResults *results)
 {
     const unsigned int bits = 8u;
-    CoherenceProgram *const program =
-        (CoherenceProgram *)platform_cell_cleared(1u, sizeof(CoherenceProgram), platform_place_g_program_owner, 0);
+    CoherenceProgram *const program = (CoherenceProgram *)platform_cell_cleared(
+        1u, sizeof(CoherenceProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const unsigned int lanes = COHERENCE_TEST_LANES;
-    unsigned int *const atoms =
-        (unsigned int *)platform_cell_cleared(lanes, sizeof(unsigned int), platform_place_g_program_owner, 0);
+    unsigned int *const atoms = (unsigned int *)platform_cell_cleared(lanes, sizeof(unsigned int),
+                                                                      platform_place_g_program_owner,
+                                                                      PLATFORM_TIER_TEMPORARY);
     if ((program == NULL) || (atoms == NULL))
     {
         coherence_check(results, 0, "the broken lanes are allocated");
@@ -47,9 +48,9 @@ void coherence_broken(CoherenceResults *results)
     }
     const unsigned int out_limbs = loaded.layout.out_limbs;
     unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int host_ran = 0;
     int device_ran = 0;
     if ((host_out != NULL) && (device_out != NULL))
@@ -111,10 +112,11 @@ void coherence_odd_divisors(CoherenceResults *results)
 {
     static const unsigned int divisors[3] = {3u, 7u, 12345u};
     const unsigned int lanes = COHERENCE_TEST_LANES;
-    unsigned int *const atoms =
-        (unsigned int *)platform_cell_cleared(lanes, sizeof(unsigned int), platform_place_g_program_owner, 0);
-    CoherenceProgram *const program =
-        (CoherenceProgram *)platform_cell_cleared(1u, sizeof(CoherenceProgram), platform_place_g_program_owner, 0);
+    unsigned int *const atoms = (unsigned int *)platform_cell_cleared(lanes, sizeof(unsigned int),
+                                                                      platform_place_g_program_owner,
+                                                                      PLATFORM_TIER_TEMPORARY);
+    CoherenceProgram *const program = (CoherenceProgram *)platform_cell_cleared(
+        1u, sizeof(CoherenceProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((atoms == NULL) || (program == NULL))
     {
         coherence_check(results, 0, "the odd divisor lanes are allocated");
@@ -158,9 +160,9 @@ void coherence_odd_divisors(CoherenceResults *results)
         }
         const unsigned int out_limbs = loaded.layout.out_limbs;
         unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-            (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
+            (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-            (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
+            (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         int host_ran = 0;
         int device_ran = 0;
         if ((host_out != NULL) && (device_out != NULL))
@@ -228,10 +230,11 @@ void coherence_orthogonal(CoherenceResults *results)
 {
     const unsigned int lanes = COHERENCE_TEST_LANES;
     const long long join = 1LL << COHERENCE_TEST_JOIN_BITS;
-    unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * COHERENCE_TEST_INPUTS, sizeof(unsigned int), platform_place_g_program_owner, 0);
-    CoherenceProgram *const program =
-        (CoherenceProgram *)platform_cell_cleared(1u, sizeof(CoherenceProgram), platform_place_g_program_owner, 0);
+    unsigned int *const atoms =
+        (unsigned int *)platform_cell_cleared((size_t)lanes * COHERENCE_TEST_INPUTS, sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    CoherenceProgram *const program = (CoherenceProgram *)platform_cell_cleared(
+        1u, sizeof(CoherenceProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((atoms == NULL) || (program == NULL))
     {
         coherence_check(results, 0, "the orthogonal lanes are allocated");
@@ -310,9 +313,9 @@ void coherence_orthogonal(CoherenceResults *results)
         }
         const unsigned int out_limbs = loaded.layout.out_limbs;
         unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-            (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
+            (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-            (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
+            (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         int host_ran = 0;
         int device_ran = 0;
         if ((host_out != NULL) && (device_out != NULL))
@@ -388,9 +391,9 @@ void coherence_orthogonal(CoherenceResults *results)
         }
         const unsigned int out_limbs = loaded.layout.out_limbs;
         unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-            (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
+            (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-            (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
+            (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         int host_ran = 0;
         int device_ran = 0;
         if ((host_out != NULL) && (device_out != NULL))

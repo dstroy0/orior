@@ -72,7 +72,8 @@ static long root_cost(const int *values, const unsigned long long extent[4], uns
     unsigned int *scratch = NULL;
     unsigned int floors = 0u;
     int *const host_coefficients =
-        (int *)platform_cell_taken((size_t)lanes * sizeof(int), platform_place_g_program_owner, 0);
+        (int *)platform_cell_taken((size_t)lanes * sizeof(int), platform_place_g_program_owner,
+                                   PLATFORM_TIER_TEMPORARY);
     int ok = (host_coefficients != NULL) &&
              (platform_device_room_taken((size_t)lanes * sizeof(int), platform_place_g_program_owner, 1,
                                          (void **)&device_values)) &&
@@ -250,12 +251,17 @@ int program_main(int argc, char **argv)
         sim_check(&results, ok, "the tower's pool is reserved once, for the box");
     }
     unsigned short *const lanes =
-        (unsigned short *)platform_cell_taken((size_t)lane_bytes, platform_place_g_program_owner, 0);
+        (unsigned short *)platform_cell_taken((size_t)lane_bytes, platform_place_g_program_owner,
+                                              PLATFORM_TIER_TEMPORARY);
     int *const values = (int *)platform_cell_taken((unsigned long long)((size_t)voxels * sizeof(int)),
-                                                   (unsigned int)platform_place_g_program_owner, 0);
-    int *const residual = (int *)platform_cell_taken((size_t)voxels * sizeof(int), platform_place_g_program_owner, 0);
-    int *const pattern = (int *)platform_cell_taken((size_t)voxels * sizeof(int), platform_place_g_program_owner, 0);
-    int *const returned = (int *)platform_cell_taken((size_t)voxels * sizeof(int), platform_place_g_program_owner, 0);
+                                                   (unsigned int)platform_place_g_program_owner,
+                                                   PLATFORM_TIER_TEMPORARY);
+    int *const residual = (int *)platform_cell_taken((size_t)voxels * sizeof(int), platform_place_g_program_owner,
+                                                     PLATFORM_TIER_TEMPORARY);
+    int *const pattern = (int *)platform_cell_taken((size_t)voxels * sizeof(int), platform_place_g_program_owner,
+                                                    PLATFORM_TIER_TEMPORARY);
+    int *const returned = (int *)platform_cell_taken((size_t)voxels * sizeof(int), platform_place_g_program_owner,
+                                                     PLATFORM_TIER_TEMPORARY);
     unsigned short *device_lanes = NULL;
     ok = ok && (lanes != NULL) && (values != NULL) && (residual != NULL) && (pattern != NULL) && (returned != NULL) &&
          sim_status_check(

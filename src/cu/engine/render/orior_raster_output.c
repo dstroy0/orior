@@ -190,8 +190,9 @@ int orior_volume_render_host(embed_u8 *voxels, const OriorVolumeConfig *config, 
 
     const size_t cells = config->width * config->height * config->depth;
     // which cells an alignment reached; a cell nothing reaches writes ORIOR_RASTER_EMPTY
-    embed_u8 *const filled = (embed_u8 *)platform_cell_cleared((unsigned long long)(cells), (unsigned long long)(1u),
-                                                               (unsigned int)platform_place_g_engine_owner, 0);
+    embed_u8 *const filled =
+        (embed_u8 *)platform_cell_cleared((unsigned long long)(cells), (unsigned long long)(1u),
+                                          (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     if (filled == NULL)
     {
         return 0;

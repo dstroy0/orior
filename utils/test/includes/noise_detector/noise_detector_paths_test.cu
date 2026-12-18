@@ -198,10 +198,11 @@ int program_main(int argc, char **argv)
                                                         "the crosstalk", "the charge", "the structure", "the halves"};
     const unsigned int place = platform_place_g_program_owner;
     unsigned short *const volumes = (unsigned short *)platform_cell_taken(
-        NOISE_TEST_VOLUMES * NOISE_TEST_VALUES * sizeof(unsigned short), place, 1);
-    NoiseTestAnswer *const answers =
-        (NoiseTestAnswer *)platform_cell_taken(NOISE_TEST_PATHS * sizeof(NoiseTestAnswer), place, 1);
-    NoiseTestReadings *const readings = (NoiseTestReadings *)platform_cell_taken(sizeof(NoiseTestReadings), place, 1);
+        NOISE_TEST_VOLUMES * NOISE_TEST_VALUES * sizeof(unsigned short), place, PLATFORM_TIER_TEMPORARY);
+    NoiseTestAnswer *const answers = (NoiseTestAnswer *)platform_cell_taken(NOISE_TEST_PATHS * sizeof(NoiseTestAnswer),
+                                                                            place, PLATFORM_TIER_TEMPORARY);
+    NoiseTestReadings *const readings =
+        (NoiseTestReadings *)platform_cell_taken(sizeof(NoiseTestReadings), place, PLATFORM_TIER_TEMPORARY);
     if ((volumes == NULL) || (answers == NULL) || (readings == NULL))
     {
         return 1;

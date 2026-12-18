@@ -72,7 +72,8 @@ static int raster_cells_taken(TesseraJobCells *list, size_t cells, unsigned int 
 static int raster_cells_narrowed(const unsigned int *staging, size_t cells, unsigned int identity, embed_u8 *out)
 {
     unsigned int *const result =
-        (unsigned int *)platform_cell_taken((unsigned long long)(cells * sizeof(unsigned int)), RASTER_PLACE, 0);
+        (unsigned int *)platform_cell_taken((unsigned long long)(cells * sizeof(unsigned int)), RASTER_PLACE,
+                                            PLATFORM_TIER_TEMPORARY);
     const int ok =
         (result != NULL) && tessera_job_crossed_out(result, staging, (unsigned long long)cells * sizeof(unsigned int));
     for (size_t cell = 0u; (ok != 0) && (cell < cells); cell += 1u)

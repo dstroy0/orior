@@ -321,7 +321,8 @@ static int code_generator_decided(MachineFunction *lane, PlatformArray *items, c
 static unsigned int *code_generator_words(unsigned long long count, unsigned int value)
 {
     unsigned int *const words = (unsigned int *)platform_cell_taken(
-        ((count != 0ULL) ? count : 1ULL) * sizeof(unsigned int), platform_place_g_program_owner, 1);
+        ((count != 0ULL) ? count : 1ULL) * sizeof(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     for (unsigned long long at = 0ULL; (words != NULL) && (at < count); at += 1ULL)
     {
         words[at] = value;
@@ -344,7 +345,8 @@ static unsigned int code_generator_live_max(const IrProgram *program, const unsi
     const unsigned int steps = program->step_count;
     unsigned int *const read_last = code_generator_words(steps, 0u);
     long long *const change = (long long *)platform_cell_cleared((unsigned long long)steps + 1ULL, sizeof(long long),
-                                                                 platform_place_g_program_owner, 1);
+                                                                 platform_place_g_program_owner,
+                                                                 PLATFORM_TIER_TEMPORARY);
     if ((read_last == NULL) || (change == NULL))
     {
         platform_cell_released(change, platform_place_g_program_owner);
@@ -412,8 +414,11 @@ static unsigned int code_generator_live_max(const IrProgram *program, const unsi
 static const RulesetSchema *code_generator_schema(const char *file)
 {
     const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = file, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    // the process retains the schema with its generator to the end of the run, and no call holds that life: the
+    // persistent tier
     unsigned char *const cell = (unsigned char *)platform_cell_cleared(1ULL, sizeof(RulesetSchema) + length + 1u,
-                                                                       platform_place_g_program_owner, 0);
+                                                                       platform_place_g_program_owner,
+                                                                       PLATFORM_TIER_PERSISTENT);
     if (cell == NULL)
     {
         return NULL;
@@ -494,7 +499,10 @@ CodeGenerator *code_generator(const char *file)
         }
         if (made == NULL)
         {
-            void *const cell = platform_cell_cleared(1ULL, sizeof(CodeGenerator), platform_place_g_program_owner, 0);
+            // the process keeps each generator in its place to the end of the run, and no call holds that life: the
+            // persistent tier
+            void *const cell = platform_cell_cleared(1ULL, sizeof(CodeGenerator), platform_place_g_program_owner,
+                                                     PLATFORM_TIER_PERSISTENT);
             made = (cell != NULL) ? new (cell) CodeGenerator(file) : NULL;
             if (made == NULL)
             {
@@ -581,7 +589,8 @@ static int code_generator_scheduled_body(const CodeGenerator *generator, Machine
     // wrote
     const ScheduleCosts costs = generator->schedule_costs(*model);
     MachineOperand *const dispatch_error = (MachineOperand *)platform_cell_cleared(
-        (unsigned long long)steps + 1ULL, sizeof(MachineOperand), platform_place_g_program_owner, 1);
+        (unsigned long long)steps + 1ULL, sizeof(MachineOperand), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     unsigned int *const dispatch_state = code_generator_words((unsigned long long)steps + 1ULL, 0u);
     unsigned int *const loop_state = code_generator_words((unsigned long long)lane->loops + 1ULL, 0u);
     int ok = (dispatch_error != NULL) && (dispatch_state != NULL) && (loop_state != NULL);
@@ -805,7 +814,8 @@ static int code_generator_claims_written(const Ruleset *rules, const RegisterFil
     unsigned int *const scratch = ruleset_scratch(rules, scratch_banks);
     const unsigned long long claim_room = (16ULL * count) + 16ULL;
     CodegenClaim *const claims =
-        (CodegenClaim *)platform_cell_cleared(claim_room, sizeof(CodegenClaim), platform_place_g_program_owner, 1);
+        (CodegenClaim *)platform_cell_cleared(claim_room, sizeof(CodegenClaim), platform_place_g_program_owner,
+                                              PLATFORM_TIER_TEMPORARY);
     unsigned long long collided = CODEGEN_NO_ITEM;
     // the claims of a lane are far under 2^32
     const unsigned int claim_count =

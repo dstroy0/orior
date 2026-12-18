@@ -34,16 +34,16 @@ static void boundary_redundant(BoundaryResults *results)
     }
     moduli_valid = moduli_valid && (((unsigned long long)s_boundary_moduli[0] * s_boundary_moduli[1]) >=
                                     (1ULL << BOUNDARY_TEST_CODE_BITS));
-    BoundaryProgram *const encoder =
-        (BoundaryProgram *)platform_cell_cleared(1u, sizeof(BoundaryProgram), platform_place_g_program_owner, 0);
-    BoundaryProgram *const decoder =
-        (BoundaryProgram *)platform_cell_cleared(1u, sizeof(BoundaryProgram), platform_place_g_program_owner, 0);
-    BoundaryProgram *const inverse =
-        (BoundaryProgram *)platform_cell_cleared(1u, sizeof(BoundaryProgram), platform_place_g_program_owner, 0);
-    BoundaryTower *const tower =
-        (BoundaryTower *)platform_cell_cleared(1u, sizeof(BoundaryTower), platform_place_g_program_owner, 0);
-    BoundaryTower *const back =
-        (BoundaryTower *)platform_cell_cleared(1u, sizeof(BoundaryTower), platform_place_g_program_owner, 0);
+    BoundaryProgram *const encoder = (BoundaryProgram *)platform_cell_cleared(
+        1u, sizeof(BoundaryProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    BoundaryProgram *const decoder = (BoundaryProgram *)platform_cell_cleared(
+        1u, sizeof(BoundaryProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    BoundaryProgram *const inverse = (BoundaryProgram *)platform_cell_cleared(
+        1u, sizeof(BoundaryProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    BoundaryTower *const tower = (BoundaryTower *)platform_cell_cleared(
+        1u, sizeof(BoundaryTower), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    BoundaryTower *const back = (BoundaryTower *)platform_cell_cleared(
+        1u, sizeof(BoundaryTower), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((encoder == NULL) || (decoder == NULL) || (inverse == NULL) || (tower == NULL) || (back == NULL))
     {
         boundary_check(results, 0, "the redundant residue code is allocated");
@@ -159,33 +159,40 @@ static void boundary_redundant(BoundaryResults *results)
     }
     const unsigned int decoder_lanes = BOUNDARY_TEST_CODE_TYPES * coefficients;
     const unsigned int inverse_lanes = 2u * crystals;
-    unsigned int *const samples = (unsigned int *)platform_cell_cleared((size_t)crystals * n, sizeof(unsigned int),
-                                                                        platform_place_g_program_owner, 0);
-    long long *const crystal =
-        (long long *)platform_cell_cleared((size_t)coefficients, sizeof(long long), platform_place_g_program_owner, 0);
-    unsigned int *const encoder_host = (unsigned int *)platform_cell_cleared(
-        (size_t)crystals * encoder_loaded.layout.out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const encoder_device = (unsigned int *)platform_cell_cleared(
-        (size_t)crystals * encoder_loaded.layout.out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const words = (unsigned int *)platform_cell_cleared(
-        (size_t)decoder_lanes * BOUNDARY_TEST_CODE_MODULI, sizeof(unsigned int), platform_place_g_program_owner, 0);
+    unsigned int *const samples = (unsigned int *)platform_cell_cleared(
+        (size_t)crystals * n, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    long long *const crystal = (long long *)platform_cell_cleared(
+        (size_t)coefficients, sizeof(long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const encoder_host =
+        (unsigned int *)platform_cell_cleared((size_t)crystals * encoder_loaded.layout.out_limbs, sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const encoder_device =
+        (unsigned int *)platform_cell_cleared((size_t)crystals * encoder_loaded.layout.out_limbs, sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const words =
+        (unsigned int *)platform_cell_cleared((size_t)decoder_lanes * BOUNDARY_TEST_CODE_MODULI, sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     // which residues each decoder lane corrupted, one bit a modulus
-    unsigned char *const hit =
-        (unsigned char *)platform_cell_cleared(decoder_lanes, sizeof(unsigned char), platform_place_g_program_owner, 0);
+    unsigned char *const hit = (unsigned char *)platform_cell_cleared(
+        decoder_lanes, sizeof(unsigned char), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const decoder_host =
         (unsigned int *)platform_cell_cleared((size_t)decoder_lanes * decoder_loaded.layout.out_limbs,
-                                              sizeof(unsigned int), platform_place_g_program_owner, 0);
+                                              sizeof(unsigned int), platform_place_g_program_owner,
+                                              PLATFORM_TIER_TEMPORARY);
     unsigned int *const decoder_device =
         (unsigned int *)platform_cell_cleared((size_t)decoder_lanes * decoder_loaded.layout.out_limbs,
-                                              sizeof(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const rebuilt = (unsigned int *)platform_cell_cleared((size_t)inverse_lanes * n, sizeof(unsigned int),
-                                                                        platform_place_g_program_owner, 0);
+                                              sizeof(unsigned int), platform_place_g_program_owner,
+                                              PLATFORM_TIER_TEMPORARY);
+    unsigned int *const rebuilt = (unsigned int *)platform_cell_cleared(
+        (size_t)inverse_lanes * n, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const inverse_host =
         (unsigned int *)platform_cell_cleared((size_t)inverse_lanes * inverse_loaded.layout.out_limbs,
-                                              sizeof(unsigned int), platform_place_g_program_owner, 0);
+                                              sizeof(unsigned int), platform_place_g_program_owner,
+                                              PLATFORM_TIER_TEMPORARY);
     unsigned int *const inverse_device =
         (unsigned int *)platform_cell_cleared((size_t)inverse_lanes * inverse_loaded.layout.out_limbs,
-                                              sizeof(unsigned int), platform_place_g_program_owner, 0);
+                                              sizeof(unsigned int), platform_place_g_program_owner,
+                                              PLATFORM_TIER_TEMPORARY);
     const int buffers = (samples != NULL) && (crystal != NULL) && (encoder_host != NULL) && (encoder_device != NULL) &&
                         (words != NULL) && (hit != NULL) && (decoder_host != NULL) && (decoder_device != NULL) &&
                         (rebuilt != NULL) && (inverse_host != NULL) && (inverse_device != NULL);
@@ -473,7 +480,8 @@ int program_main(int count, char **arguments)
     results.checks = 0ULL;
     results.failures = 0ULL;
     results.line.capacity = BOUNDARY_TEST_LINE;
-    results.line.out = (char *)platform_cell_taken((size_t)BOUNDARY_TEST_LINE, platform_place_g_program_owner, 0);
+    results.line.out = (char *)platform_cell_taken((size_t)BOUNDARY_TEST_LINE, platform_place_g_program_owner,
+                                                   PLATFORM_TIER_TEMPORARY);
     results.line.at = 0ULL;
     if (results.line.out == NULL)
     {

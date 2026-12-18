@@ -594,8 +594,10 @@ int program_main(int argc, char **argv)
 
         // the spectrum and then the fold on the host, each in a cell of the temporary tier that the pass gives back
         ScopeComplex *const read_back =
-            (ScopeComplex *)platform_cell_taken(bins * sizeof(ScopeComplex), platform_place_g_program_owner, 1);
-        float *const fold = (float *)platform_cell_taken(length * sizeof(float), platform_place_g_program_owner, 1);
+            (ScopeComplex *)platform_cell_taken(bins * sizeof(ScopeComplex), platform_place_g_program_owner,
+                                                PLATFORM_TIER_TEMPORARY);
+        float *const fold = (float *)platform_cell_taken(length * sizeof(float), platform_place_g_program_owner,
+                                                         PLATFORM_TIER_TEMPORARY);
         if ((read_back == nullptr) || (fold == nullptr))
         {
             const char refused[] = "bench_scope: the pool cannot meet the spectrum of the stream\n";

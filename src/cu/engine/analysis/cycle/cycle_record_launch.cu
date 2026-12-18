@@ -208,10 +208,10 @@ static int cycle_record_check(const CycleRecord *record, CycleRecordLaunch launc
 {
     const size_t words = (size_t)launch.count * record->out_limbs;
     // the records of both runs, ephemeral work that goes back before the check returns
-    unsigned int *const compiled_records =
-        (unsigned int *)platform_cell_taken((unsigned long long)words * sizeof(unsigned int), CYCLE_LAUNCH_PLACE, 1);
-    unsigned int *const interpreted_records =
-        (unsigned int *)platform_cell_taken((unsigned long long)words * sizeof(unsigned int), CYCLE_LAUNCH_PLACE, 1);
+    unsigned int *const compiled_records = (unsigned int *)platform_cell_taken(
+        (unsigned long long)words * sizeof(unsigned int), CYCLE_LAUNCH_PLACE, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const interpreted_records = (unsigned int *)platform_cell_taken(
+        (unsigned long long)words * sizeof(unsigned int), CYCLE_LAUNCH_PLACE, PLATFORM_TIER_TEMPORARY);
     unsigned int compiled_error = 0u;
     unsigned int interpreted_error = 0u;
     void *interpreted = NULL;
@@ -581,9 +581,10 @@ extern "C" long cycle_record_sum(const CycleRecordSumRequest *request)
     const size_t total_bytes = (size_t)(runs * field_limbs) * sizeof(unsigned long long);
     const size_t negative_bytes = (size_t)runs * sizeof(unsigned long long);
     // the totals of the device, read back as ephemeral work that goes back before the sum returns
-    unsigned long long *const totals = (unsigned long long *)platform_cell_taken(total_bytes, CYCLE_LAUNCH_PLACE, 1);
+    unsigned long long *const totals =
+        (unsigned long long *)platform_cell_taken(total_bytes, CYCLE_LAUNCH_PLACE, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const negatives =
-        (unsigned long long *)platform_cell_taken(negative_bytes, CYCLE_LAUNCH_PLACE, 1);
+        (unsigned long long *)platform_cell_taken(negative_bytes, CYCLE_LAUNCH_PLACE, PLATFORM_TIER_TEMPORARY);
     void *totals_cell = NULL;
     void *negatives_cell = NULL;
     // the cells of the device, every byte 0, newest last: the negatives go back first

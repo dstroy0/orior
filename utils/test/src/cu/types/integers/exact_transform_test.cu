@@ -61,10 +61,12 @@ static unsigned int ladder_draw(void)
     return (unsigned int)ladder_mix(LADDER_KEY ^ ladder_mix(s_counter));
 }
 
+// The value lasts past this call until the caller gives it back. No call below the caller holds that life: the
+// persistent tier
 static OriorExactInteger *ladder_value(void)
 {
-    OriorExactInteger *const value =
-        (OriorExactInteger *)platform_cell_taken(sizeof(OriorExactInteger), platform_place_g_program_owner, 0);
+    OriorExactInteger *const value = (OriorExactInteger *)platform_cell_taken(
+        sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (value == NULL)
     {
         {
@@ -108,7 +110,8 @@ static int ladder_matches(const OriorExactInteger *left, const OriorExactInteger
     const size_t left_used = ladder_used(left);
     const size_t right_used = ladder_used(right);
     embed_u32 *const wide = (embed_u32 *)platform_cell_cleared(left_used + right_used + 1u, sizeof(embed_u32),
-                                                               platform_place_g_program_owner, 0);
+                                                               platform_place_g_program_owner,
+                                                               PLATFORM_TIER_TEMPORARY);
     if (wide == NULL)
     {
         return 0;

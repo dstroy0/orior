@@ -105,7 +105,8 @@ int adversarial_case_family_guard(void)
  */
 int adversarial_case_sampling_cost(void)
 {
-    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 *const corpus =
+        (embed_u8 *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u8 needle[12];
     int failed = 0;
 
@@ -190,7 +191,8 @@ int adversarial_case_sampling_cost(void)
  */
 int adversarial_case_permutation_null(void)
 {
-    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 *const corpus =
+        (embed_u8 *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u8 needle[16];
     int failed = 0;
 
@@ -263,7 +265,8 @@ int adversarial_case_permutation_null(void)
  */
 int adversarial_case_empty_plan(void)
 {
-    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 *const corpus =
+        (embed_u8 *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u8 needle[12];
     int failed = 0;
 
@@ -342,7 +345,8 @@ int adversarial_case_empty_plan(void)
  */
 int adversarial_case_growing_plan(void)
 {
-    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 *const corpus =
+        (embed_u8 *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u8 needle[20];
     int failed = 0;
 
@@ -465,7 +469,8 @@ int adversarial_case_growing_plan(void)
  */
 int adversarial_case_stop_equals_continue(void)
 {
-    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 *const corpus =
+        (embed_u8 *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u8 needle[16];
     size_t shallow[ORIOR_STEER_ANCHORS];
     size_t deep[ORIOR_STEER_ANCHORS];
@@ -487,7 +492,8 @@ int adversarial_case_stop_equals_continue(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = needle, .bytes = sizeof(needle), .val = 'm');
 
     const size_t alignments = ADVERSARIAL_CORPUS - sizeof(needle) + 1u;
-    embed_u8 *const survivors = (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, 0);
+    embed_u8 *const survivors =
+        (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
 
     if (survivors == NULL)
     {

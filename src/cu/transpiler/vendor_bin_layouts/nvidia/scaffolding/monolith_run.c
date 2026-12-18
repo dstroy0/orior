@@ -71,9 +71,12 @@ static unsigned char *monolith_file(const char *path)
     platform_file_seek(file, 0L, PLATFORM_FILE_FROM_END);
     const long size = platform_file_tell(file);
     platform_file_seek(file, 0L, PLATFORM_FILE_FROM_START);
-    // a size the file reported is at least 0, and a byte past it ends the image
-    unsigned char *const bytes =
-        (size > 0L) ? (unsigned char *)platform_cell_taken((size_t)size + 1u, platform_place_g_program_owner, 0) : NULL;
+    // A size the file reported is at least 0, and a byte past it ends the image. The image goes back to the caller,
+    // which gives it back. No call holds that life: the persistent tier
+    unsigned char *const bytes = (size > 0L) ? (unsigned char *)platform_cell_taken((size_t)size + 1u,
+                                                                                    platform_place_g_program_owner,
+                                                                                    PLATFORM_TIER_PERSISTENT)
+                                             : NULL;
     const int read = (bytes != NULL) && (platform_file_read_items(bytes, 1u, (size_t)size, file) == (size_t)size);
     platform_file_close(file);
     if (read == 0)

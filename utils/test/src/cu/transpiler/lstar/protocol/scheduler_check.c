@@ -154,8 +154,9 @@ int program_main(int count, char **words)
     // carrier reads none. The check names a list, and thus the round passes the airlock as a live round does
     const char *const carrier[] = {"dry", "--gated", "gated.txt", NULL};
     check_that(run_channel_open(carrier, 1000000ULL) == 1, "the dry channel opens");
-    RunQuestion *const pool =
-        (RunQuestion *)platform_cell_cleared(CHECK_QUESTIONS, sizeof(RunQuestion), platform_place_g_program_owner, 0);
+    RunQuestion *const pool = (RunQuestion *)platform_cell_cleared(CHECK_QUESTIONS, sizeof(RunQuestion),
+                                                                   platform_place_g_program_owner,
+                                                                   PLATFORM_TIER_TEMPORARY);
     if (pool == NULL)
     {
         {

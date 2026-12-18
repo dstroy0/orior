@@ -27,7 +27,7 @@ static long noise_ladder_sample(const unsigned short *volume, const unsigned lon
     *left_out = 0ULL;
     unsigned long long ceiling = 0ULL;
     unsigned char *const mask = (unsigned char *)platform_cell_taken((unsigned long long)((size_t)voxels),
-                                                                     place, 0);
+                                                                     place, PLATFORM_TIER_TEMPORARY);
     int ok = NOISE_DETECTOR_CHECK(mask != NULL, &mask, error, ENGINE_ERROR_RESOURCE) &&
              NOISE_DETECTOR_CHECK(noise_static_mask(volume, frames, voxels, 1u, mask, &ceiling, place) != 0, mask, error,
                                   ENGINE_ERROR_RESOURCE);
@@ -38,11 +38,11 @@ static long noise_ladder_sample(const unsigned short *volume, const unsigned lon
     }
     // one more than the members. A sample with none still allocates
     unsigned long long *const places = (unsigned long long *)platform_cell_taken(
-        (unsigned long long)((size_t)(members + 1ULL) * sizeof(unsigned long long)),
-        place, 0);
+        (unsigned long long)((size_t)(members + 1ULL) * sizeof(unsigned long long)), place,
+        PLATFORM_TIER_TEMPORARY);
     unsigned long long *const totals = (unsigned long long *)platform_cell_cleared(
-        (unsigned long long)((size_t)(members + 1ULL)), (unsigned long long)(sizeof(unsigned long long)),
-        place, 0);
+        (unsigned long long)((size_t)(members + 1ULL)), (unsigned long long)(sizeof(unsigned long long)), place,
+        PLATFORM_TIER_TEMPORARY);
     ok = ok && NOISE_DETECTOR_CHECK((places != NULL) && (totals != NULL), &places, error, ENGINE_ERROR_RESOURCE);
     if (ok != 0)
     {
@@ -141,7 +141,7 @@ extern "C" long noise_ladder_volume(const unsigned short *volume, const unsigned
         return NOISE_DETECTOR_ERROR;
     }
     NoiseLadderSums *const sums = (NoiseLadderSums *)platform_cell_taken(
-        (unsigned long long)(sizeof(NoiseLadderSums)), place, 0);
+        (unsigned long long)(sizeof(NoiseLadderSums)), place, PLATFORM_TIER_TEMPORARY);
     unsigned long long left_out = 0ULL;
     int ok = NOISE_DETECTOR_CHECK(sums != NULL, &sums, error, ENGINE_ERROR_RESOURCE) &&
              (noise_ladder_sample(volume, extent, sums, &left_out, place, error) == 0L);

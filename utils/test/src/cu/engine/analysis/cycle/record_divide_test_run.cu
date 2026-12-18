@@ -9,7 +9,7 @@
 
 static unsigned long long s_divide_state = 0x5EED0F0D1D1DEULL;
 
-// The count pass. While it is set, a load or a run on the device takes no cell. It adds what the device would take to
+// The count pass. While it is on, a load or a run on the device takes no cell. It adds what the device would take to
 // the most bytes, and a run on the device gives the records of the host
 static int s_divide_counting = 0;
 static unsigned long long s_divide_counted = 0ULL;
@@ -301,14 +301,14 @@ void divide_narrow(DivideResults *results)
     const unsigned int lanes = DIVIDE_TEST_NARROW_LANES;
     const unsigned int in_limbs = program.in_limbs[0];
     const unsigned int out_limbs = loaded.layout.out_limbs;
-    unsigned int *const atoms = (unsigned int *)platform_cell_cleared((size_t)lanes * in_limbs, sizeof(unsigned int),
-                                                                      platform_place_g_program_owner, 0);
+    unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
+        (size_t)lanes * in_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     OriorExactInteger *const operand = (OriorExactInteger *)platform_cell_taken(
-        (size_t)lanes * 3u * sizeof(OriorExactInteger), platform_place_g_program_owner, 0);
+        (size_t)lanes * 3u * sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((atoms == NULL) || (operand == NULL) || (host_out == NULL) || (device_out == NULL))
     {
         divide_check(results, 0, "the narrow lanes are allocated");

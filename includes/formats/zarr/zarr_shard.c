@@ -932,7 +932,8 @@ static ZarrShardOpen *zarr_shard_opened(ZarrShardWriter *writer, unsigned long l
     {
         const unsigned long long frame_bytes = writer->side->member_bytes[member];
         const ZstdLibzstdRecipe recipe = {(int)chunk->level, (unsigned int)chunk->checksum};
-        open->frame = (unsigned char *)platform_cell_taken((size_t)frame_bytes + 1u, platform_place_g_program_owner, 0);
+        open->frame = (unsigned char *)platform_cell_taken((size_t)frame_bytes + 1u, platform_place_g_program_owner,
+                                                           PLATFORM_TIER_PERSISTENT);
         const int begun = (open->frame != NULL) && (zstd_libzstd_stream_begun(&open->stream, elements * bytes, recipe,
                                                                               open->frame, frame_bytes) == 0L);
         if (!ZARR_CHECK(begun, &open->frame, error, ENGINE_ERROR_RESOURCE))
@@ -944,7 +945,8 @@ static ZarrShardOpen *zarr_shard_opened(ZarrShardWriter *writer, unsigned long l
         return open;
     }
     unsigned char *const raw =
-        (unsigned char *)platform_cell_taken((size_t)(elements * bytes) + 1u, platform_place_g_program_owner, 0);
+        (unsigned char *)platform_cell_taken((size_t)(elements * bytes) + 1u, platform_place_g_program_owner,
+                                             PLATFORM_TIER_PERSISTENT);
     if (!ZARR_CHECK(raw != NULL, &writer->opened, error, ENGINE_ERROR_RESOURCE))
     {
         return NULL;

@@ -108,10 +108,12 @@ void root_volume_shaped(RootVolume *volume, const unsigned long long extent[4])
 
 int root_volume_open(SimResults *results, RootVolume *volume)
 {
+    // The volume lasts past this call until root_volume_close. No call below the caller holds that life: the
+    // persistent tier
     volume->host = (unsigned short *)platform_cell_taken((size_t)volume->lanes * sizeof(unsigned short),
-                                                         platform_place_g_program_owner, 0);
+                                                         platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     volume->rebuilt = (unsigned short *)platform_cell_taken((size_t)volume->lanes * sizeof(unsigned short),
-                                                            platform_place_g_program_owner, 0);
+                                                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     int ok = (volume->host != NULL) && (volume->rebuilt != NULL);
     sim_check(results, ok, "the volume's host lanes were allocated");
     ok =
@@ -203,7 +205,9 @@ int root_crystal_trip(SimResults *results, RootVolume *volume, const TowerEdge *
     }
     // the crystal's code runs on the host: the coefficients cross out, and the decoded ones cross back in
     int *const host_coefficients =
-        ok ? (int *)platform_cell_taken((size_t)volume->lanes * sizeof(int), platform_place_g_program_owner, 0) : NULL;
+        ok ? (int *)platform_cell_taken((size_t)volume->lanes * sizeof(int), platform_place_g_program_owner,
+                                        PLATFORM_TIER_TEMPORARY)
+           : NULL;
     ok = ok && (host_coefficients != NULL) &&
          sim_status_check(results,
                           !platform_device_crossed_out(host_coefficients, coefficients, volume->lanes * sizeof(int)),

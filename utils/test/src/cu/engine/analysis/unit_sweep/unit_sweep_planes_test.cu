@@ -288,25 +288,27 @@ static int planes_test_reserve(PlanesTestDevice *device, PlanesTestHost *host)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = host, .bytes = sizeof(*host), .val = 0);
     const size_t lane_words = (size_t)PLANES_TEST_VOXELS_MAX * PLANES_TEST_LIMBS_MAX;
     const size_t plane_words = (size_t)PLANES_TEST_VOXELS_MAX * PLANES_TEST_INPUT_LIMBS_MAX;
+    // The host cells last past this call until planes_test_release. No call below the caller holds that life: the
+    // persistent tier
     host->parts = (unsigned short *)platform_cell_taken((size_t)PLANES_TEST_VOXELS_MAX * PLANES_TEST_PARTS_MAX *
                                                             sizeof(unsigned short),
-                                                        platform_place_g_program_owner, 0);
-    host->planes =
-        (unsigned int *)platform_cell_taken(plane_words * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    host->altered_planes =
-        (unsigned int *)platform_cell_taken(plane_words * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    host->part_residual =
-        (unsigned int *)platform_cell_taken(lane_words * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    host->expected =
-        (unsigned int *)platform_cell_taken(lane_words * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    host->residual =
-        (unsigned int *)platform_cell_taken(lane_words * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    host->cleared_residual =
-        (unsigned int *)platform_cell_taken(lane_words * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    host->raised_residual =
-        (unsigned int *)platform_cell_taken(lane_words * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    host->repeat_residual =
-        (unsigned int *)platform_cell_taken(lane_words * sizeof(unsigned int), platform_place_g_program_owner, 0);
+                                                        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    host->planes = (unsigned int *)platform_cell_taken(plane_words * sizeof(unsigned int),
+                                                       platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    host->altered_planes = (unsigned int *)platform_cell_taken(
+        plane_words * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    host->part_residual = (unsigned int *)platform_cell_taken(
+        lane_words * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    host->expected = (unsigned int *)platform_cell_taken(lane_words * sizeof(unsigned int),
+                                                         platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    host->residual = (unsigned int *)platform_cell_taken(lane_words * sizeof(unsigned int),
+                                                         platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    host->cleared_residual = (unsigned int *)platform_cell_taken(
+        lane_words * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    host->raised_residual = (unsigned int *)platform_cell_taken(
+        lane_words * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    host->repeat_residual = (unsigned int *)platform_cell_taken(
+        lane_words * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     return (host->parts != NULL) && (host->planes != NULL) && (host->altered_planes != NULL) &&
            (host->part_residual != NULL) && (host->expected != NULL) && (host->residual != NULL) &&
            (host->cleared_residual != NULL) && (host->raised_residual != NULL) && (host->repeat_residual != NULL) &&
@@ -434,7 +436,7 @@ static unsigned long long planes_test_declared(void)
         platform_cell_bytes((unsigned long long)PLANES_TEST_VOXELS_MAX * PLANES_TEST_LIMBS_MAX * sizeof(unsigned int));
     PlanesTestDevice device;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &device, .bytes = sizeof(device), .val = 0);
-    // the count reads only whether the request names planes, and so a stand-in that is not NULL names them
+    // the count reads only whether the request names planes. A stand-in that is not NULL names them
     unsigned int stand_in = 0u;
     unsigned long long most = 0ULL;
     for (unsigned int orders = 0u; orders < PLANES_TEST_ORDER_SETS; orders += 1u)

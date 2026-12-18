@@ -64,7 +64,8 @@ void test_bit_flips(const TestVectors *vectors, const unsigned char *device_patt
             continue;
         }
         unsigned char *const signa = (unsigned char *)platform_cell_taken(
-            (size_t)((flips + 1ULL) * OBSIGNATIO_SIGNUM_BYTES), platform_place_g_program_owner, 0);
+            (size_t)((flips + 1ULL) * OBSIGNATIO_SIGNUM_BYTES), platform_place_g_program_owner,
+            PLATFORM_TIER_TEMPORARY);
         unsigned char *device_flipped = NULL;
         unsigned char *device_signa = NULL;
         int ready = (signa != NULL) &&
@@ -127,8 +128,10 @@ void test_determinism(const TestVectors *vectors, const unsigned char *device_pa
 {
     const unsigned long long length = vectors->longest - TEST_PATTERN_PERIOD;
     const size_t bytes = (size_t)(TEST_PATTERN_PERIOD * OBSIGNATIO_SIGNUM_BYTES);
-    unsigned char *const first = (unsigned char *)platform_cell_taken(bytes, platform_place_g_program_owner, 0);
-    unsigned char *const second = (unsigned char *)platform_cell_taken(bytes, platform_place_g_program_owner, 0);
+    unsigned char *const first =
+        (unsigned char *)platform_cell_taken(bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const second =
+        (unsigned char *)platform_cell_taken(bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *device_signa = NULL;
     const int ran = (first != NULL) && (second != NULL) && (vectors->longest > TEST_PATTERN_PERIOD) &&
                     (platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&device_signa)) &&

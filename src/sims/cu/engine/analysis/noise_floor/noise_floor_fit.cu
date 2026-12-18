@@ -224,16 +224,16 @@ static void floor_transfer(SimResults *results, const SimScene *scene, const Sim
         ok = sim_status_check(results, !platform_device_waited(), "transfer: launch");
         ok = ok && sim_status_check(results, !platform_device_waited(), "transfer: run");
     }
-    unsigned long long *const count =
-        (unsigned long long *)platform_cell_taken((unsigned long long)(FLOOR_LEVELS * sizeof(unsigned long long)),
-                                                  (unsigned int)platform_place_g_program_owner, 0);
-    unsigned long long *const total =
-        (unsigned long long *)platform_cell_taken((unsigned long long)(FLOOR_LEVELS * sizeof(unsigned long long)),
-                                                  (unsigned int)platform_place_g_program_owner, 0);
+    unsigned long long *const count = (unsigned long long *)platform_cell_taken(
+        (unsigned long long)(FLOOR_LEVELS * sizeof(unsigned long long)), (unsigned int)platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
+    unsigned long long *const total = (unsigned long long *)platform_cell_taken(
+        (unsigned long long)(FLOOR_LEVELS * sizeof(unsigned long long)), (unsigned int)platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     // the truth route's counts, retained for its spreads after the other routes reuse count
-    unsigned long long *const truth_count =
-        (unsigned long long *)platform_cell_taken((unsigned long long)(FLOOR_LEVELS * sizeof(unsigned long long)),
-                                                  (unsigned int)platform_place_g_program_owner, 0);
+    unsigned long long *const truth_count = (unsigned long long *)platform_cell_taken(
+        (unsigned long long)(FLOOR_LEVELS * sizeof(unsigned long long)), (unsigned int)platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     ok = ok && (count != NULL) && (total != NULL) && (truth_count != NULL);
     FloorLine fit[FLOOR_ROUTES];
     for (unsigned int route = 0u; ok && (route < FLOOR_ROUTES); route += 1u)
@@ -360,11 +360,14 @@ int program_main(int argc, char **argv)
     mmgr_line_put(&results.line, "  the noise floor, measured on the camera law with the answer known\n");
 
     FloorStream *const streams = (FloorStream *)platform_cell_taken(
-        (unsigned long long)(FLOOR_STREAMS * sizeof(FloorStream)), (unsigned int)platform_place_g_program_owner, 0);
+        (unsigned long long)(FLOOR_STREAMS * sizeof(FloorStream)), (unsigned int)platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     unsigned int *const lengths = (unsigned int *)platform_cell_taken(
-        (unsigned long long)(FLOOR_STREAMS * sizeof(unsigned int)), (unsigned int)platform_place_g_program_owner, 0);
+        (unsigned long long)(FLOOR_STREAMS * sizeof(unsigned int)), (unsigned int)platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     unsigned int *const regenerated = (unsigned int *)platform_cell_taken(
-        (unsigned long long)(FLOOR_STREAMS * sizeof(unsigned int)), (unsigned int)platform_place_g_program_owner, 0);
+        (unsigned long long)(FLOOR_STREAMS * sizeof(unsigned int)), (unsigned int)platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     int ok = (streams != NULL) && (lengths != NULL) && (regenerated != NULL);
     sim_check(&results, ok, "stream buffers");
 
@@ -416,7 +419,7 @@ int program_main(int argc, char **argv)
 
     unsigned short *const lanes =
         (unsigned short *)platform_cell_taken((unsigned long long)((size_t)lanes_count * sizeof(unsigned short)),
-                                              (unsigned int)platform_place_g_program_owner, 0);
+                                              (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned short *device_lanes = NULL;
     unsigned int *device_signal = NULL;
     unsigned long long clipped = 0ULL;

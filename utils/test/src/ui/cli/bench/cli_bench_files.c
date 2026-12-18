@@ -43,7 +43,8 @@ static void readers_run(void *context)
             // capacity for the whole file from the system's allocator, outside the cells
             unsigned char *capacity = EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx,
                                                  .path = corpus->paths[index], .size_pointer = &size)
-                                          ? platform_cell_taken((size_t)size + 1u, platform_place_g_program_owner, 0)
+                                          ? platform_cell_taken((size_t)size + 1u, platform_place_g_program_owner,
+                                                                PLATFORM_TIER_TEMPORARY)
                                           : NULL;
             if (capacity != NULL)
             {

@@ -803,8 +803,10 @@ long zstd_libzstd_stream_begun(ZstdLibzstdStream *stream, unsigned long long in_
         return -1L;
     }
     stream->state = NULL;
+    // The state lasts past this call until zstd_libzstd_stream_released. No call below the caller holds that life: the
+    // persistent tier
     ZstdLibzstdStreamState *const s = (ZstdLibzstdStreamState *)platform_cell_cleared(
-        1u, sizeof(ZstdLibzstdStreamState), platform_place_g_program_owner, 0);
+        1u, sizeof(ZstdLibzstdStreamState), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (s == NULL)
     {
         return -1L;
@@ -820,7 +822,8 @@ long zstd_libzstd_stream_begun(ZstdLibzstdStream *stream, unsigned long long in_
     s->capacity = (1ULL << f->window_log) + (8ULL * f->block_size);
     s->total = in_bytes;
     s->held = (f->strategy == ZSTD_LIBZSTD_DFAST)
-                  ? (unsigned char *)platform_cell_taken((size_t)s->capacity, platform_place_g_program_owner, 0)
+                  ? (unsigned char *)platform_cell_taken((size_t)s->capacity, platform_place_g_program_owner,
+                                                         PLATFORM_TIER_PERSISTENT)
                   : NULL;
     f->in = s->held;
     if ((s->held == NULL) || !zstd_libzstd_begun(f))

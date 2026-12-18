@@ -6,7 +6,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "record_boundary_test_internal.h"
 
-// The count pass. While it is set, a load or a run on the device takes no cell. It adds what the device would take to
+// The count pass. While it is on, a load or a run on the device takes no cell. It adds what the device would take to
 // the most bytes, and a run on the device gives the records of the host
 static int s_boundary_counting = 0;
 static unsigned long long s_boundary_counted = 0ULL;
@@ -171,16 +171,16 @@ void boundary_precision(BoundaryResults *results, BoundaryLoaded *loaded, const 
     const unsigned int n = BOUNDARY_TEST_SAMPLES;
     const unsigned int lanes = 2u * BOUNDARY_TEST_PAIRS;
     const unsigned int out_limbs = loaded->layout.out_limbs;
-    unsigned int *const atoms = (unsigned int *)platform_cell_cleared((size_t)lanes * n, sizeof(unsigned int),
-                                                                      platform_place_g_program_owner, 0);
+    unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
+        (size_t)lanes * n, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const flip_at = (unsigned int *)platform_cell_cleared(BOUNDARY_TEST_PAIRS, sizeof(unsigned int),
-                                                                        platform_place_g_program_owner, 0);
-    unsigned int *const flip_bit = (unsigned int *)platform_cell_cleared(BOUNDARY_TEST_PAIRS, sizeof(unsigned int),
-                                                                         platform_place_g_program_owner, 0);
+        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const flip_at = (unsigned int *)platform_cell_cleared(
+        BOUNDARY_TEST_PAIRS, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const flip_bit = (unsigned int *)platform_cell_cleared(
+        BOUNDARY_TEST_PAIRS, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const int buffers =
         (atoms != NULL) && (host_out != NULL) && (device_out != NULL) && (flip_at != NULL) && (flip_bit != NULL);
     for (unsigned int pair = 0u; (buffers != 0) && (pair < BOUNDARY_TEST_PAIRS); pair += 1u)

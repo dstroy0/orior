@@ -134,7 +134,7 @@ int program_main(int argc, char **argv)
     sim_open(&results, line_buffer);
     PatternWork *const work =
         (PatternWork *)platform_cell_cleared((unsigned long long)(1u), (unsigned long long)(sizeof(PatternWork)),
-                                             (unsigned int)platform_place_g_program_owner, 0);
+                                             (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     sim_check(&results, work != NULL, "work buffers");
     if (work == NULL)
     {

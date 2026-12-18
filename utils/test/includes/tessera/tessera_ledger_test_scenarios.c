@@ -270,8 +270,10 @@ static void test_scenario(TestResults *head_results, TestResults *finished, cons
 {
     TesseraLedger ledger;
     tessera_ledger_open(&ledger);
-    ledger.history =
-        (TesseraHistory *)platform_cell_cleared(count, sizeof(TesseraHistory), platform_place_g_program_owner, 0);
+    // The history lasts in the ledger, which grows it, until tessera_ledger_close. It takes the tier of the ledger's
+    // arrays: the persistent tier
+    ledger.history = (TesseraHistory *)platform_cell_cleared(count, sizeof(TesseraHistory),
+                                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     ledger.history_capacity = count;
     for (unsigned int job = 0u; job < count; job += 1u)
     {

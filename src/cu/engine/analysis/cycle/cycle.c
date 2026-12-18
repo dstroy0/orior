@@ -353,7 +353,7 @@ long cycle_record_run_host(const CycleRecordHostRequest *request)
     }
     // the register file of the run, ephemeral work that goes back before the run returns
     OriorExactInteger *const file = (OriorExactInteger *)platform_cell_taken(
-        (unsigned long long)layout->steps * sizeof(OriorExactInteger), CYCLE_PLACE, 1);
+        (unsigned long long)layout->steps * sizeof(OriorExactInteger), CYCLE_PLACE, PLATFORM_TIER_TEMPORARY);
     if (!CYCLE_CHECK(file != NULL, layout, error, ENGINE_ERROR_RESOURCE))
     {
         return CYCLE_ERROR;
@@ -492,7 +492,8 @@ long cycle_record_sum_host(const CycleRecordSumRequest *request)
     }
     const unsigned int limbs = request->sum_limbs;
     unsigned int *const value =
-        (unsigned int *)platform_cell_taken((unsigned long long)limbs * sizeof(unsigned int), CYCLE_PLACE, 1);
+        (unsigned int *)platform_cell_taken((unsigned long long)limbs * sizeof(unsigned int), CYCLE_PLACE,
+                                            PLATFORM_TIER_TEMPORARY);
     if (!CYCLE_CHECK(value != NULL, request, error, ENGINE_ERROR_RESOURCE))
     {
         return CYCLE_ERROR;
@@ -566,7 +567,8 @@ long cycle_record_sort_host(const CycleRecordSortRequest *request)
     }
     // a run of at max 2^32 records goes into host memory, its count below SIZE_MAX
     unsigned int *const spare =
-        (unsigned int *)platform_cell_taken(request->group * sizeof(unsigned int), CYCLE_PLACE, 1);
+        (unsigned int *)platform_cell_taken(request->group * sizeof(unsigned int), CYCLE_PLACE,
+                                            PLATFORM_TIER_TEMPORARY);
     if (!CYCLE_CHECK(spare != NULL, request, error, ENGINE_ERROR_RESOURCE))
     {
         return CYCLE_ERROR;

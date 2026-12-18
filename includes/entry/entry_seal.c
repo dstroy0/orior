@@ -302,7 +302,7 @@ int entry_crystal_verify(const EngineStream *file, const EngineSideBytes *side, 
         (rebuilt != NULL)
             ? NULL
             : (unsigned short *)platform_cell_taken((size_t)entry_lanes(file->extent) * sizeof(unsigned short),
-                                                    platform_place_g_program_owner, 1);
+                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned short *const samples = (rebuilt != NULL) ? rebuilt : room;
     EngineSeal fresh;
     int ok = entry_crystal_opened(file, side, seal, &fresh, record, error);

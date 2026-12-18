@@ -31,7 +31,8 @@ static void test_device_error(TestResults *results)
 static int test_staged(VerbaLinea *line, const char *text, unsigned int columns)
 {
     const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    char *const staged = (char *)platform_cell_cleared((length / 8u) + 1u, 8u, platform_place_g_program_owner, 0);
+    char *const staged =
+        (char *)platform_cell_cleared((length / 8u) + 1u, 8u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (staged == NULL)
     {
         line->at = line->capacity;
@@ -56,8 +57,9 @@ static int test_report(const TestResults *tallies, unsigned int count, const cha
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = "  obsignatio against \n", .cap = PLATFORM_TEXT_TO_TERMINATOR) +
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = vectors_path, .cap = PLATFORM_TEXT_TO_TERMINATOR) +
         (count * TEST_REPORT_ROW) + 1ULL;
-    VerbaLinea line = {(char *)platform_cell_taken((size_t)capacity, platform_place_g_program_owner, 0), capacity,
-                       0ULL};
+    VerbaLinea line = {
+        (char *)platform_cell_taken((size_t)capacity, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY),
+        capacity, 0ULL};
     if (line.out == NULL)
     {
         return 0;
@@ -101,8 +103,8 @@ int program_main(int argc, char **argv)
                                 sizeof("  the test vectors could not be read\n") - 1ULL);
         return 2;
     }
-    unsigned char *const pattern =
-        (unsigned char *)platform_cell_taken((size_t)vectors.longest + 1u, platform_place_g_program_owner, 0);
+    unsigned char *const pattern = (unsigned char *)platform_cell_taken(
+        (size_t)vectors.longest + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char context_key[OBSIGNATIO_KEY_BYTES];
 #if defined(__CUDACC__)
     unsigned char *device_pattern = NULL;

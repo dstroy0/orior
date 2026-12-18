@@ -250,11 +250,13 @@ static int daemon_run(int count, char **arguments)
         {
             continue;
         }
-        // once the system asks the daemon to stop, it takes no new connection, and the client errs
+        // Once the system asks the daemon to stop, it takes no new connection, and the client errs. The peer lasts
+        // past this call until the daemon closes it. No call below the daemon holds that life: the persistent tier
         TesseraPeer *const peer =
-            daemon_stopping()
-                ? NULL
-                : (TesseraPeer *)platform_cell_cleared(1u, sizeof(TesseraPeer), platform_place_g_program_owner, 0);
+            daemon_stopping() ? NULL
+                              : (TesseraPeer *)platform_cell_cleared(1u, sizeof(TesseraPeer),
+                                                                     platform_place_g_program_owner,
+                                                                     PLATFORM_TIER_PERSISTENT);
         if (peer != NULL)
         {
             peer->link = link;

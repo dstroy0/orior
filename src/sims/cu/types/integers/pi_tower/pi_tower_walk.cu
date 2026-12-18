@@ -20,8 +20,8 @@ unsigned long long pi_tower_walk(const PiWide &alpha, unsigned int bits, unsigne
     }
     const unsigned long long cells = 1ULL << bits;
     // the etches of each cell, up to 2, in a cell of the temporary tier with every byte 0
-    unsigned char *const seen = (unsigned char *)platform_cell_cleared(cells, sizeof(unsigned char),
-                                                                       (unsigned int)platform_place_g_program_owner, 1);
+    unsigned char *const seen = (unsigned char *)platform_cell_cleared(
+        cells, sizeof(unsigned char), (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (seen == NULL)
     {
         pi_tower_refused("the pool gave no cell");

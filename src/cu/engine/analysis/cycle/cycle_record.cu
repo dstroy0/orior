@@ -10,10 +10,11 @@
 // the owner that the cells of a loaded record count to
 #define CYCLE_RECORD_PLACE ((unsigned int)platform_place_g_engine_owner)
 
-// a resource of `bytes`, all zero, or NULL where the pool cannot meet it
+// A resource of `bytes`, all zero, or NULL where the pool cannot meet it. The record lasts past this call until
+// cycle_record_release. No call below the caller holds that life: the persistent tier
 static void *cycle_record_cell(unsigned long long bytes)
 {
-    void *const cell = platform_cell_taken(bytes, CYCLE_RECORD_PLACE, 0);
+    void *const cell = platform_cell_taken(bytes, CYCLE_RECORD_PLACE, PLATFORM_TIER_PERSISTENT);
     if (cell != NULL)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = cell, .bytes = (size_t)bytes, .val = 0u);
@@ -150,7 +151,8 @@ extern "C" long cycle_record_load(const EngineRecordLayout *layout, CycleRecord 
     // the bytes that the signum reads, ephemeral work that goes back after it
     const unsigned long long program_bytes = step_bytes + sizeof(extent) + table_bytes;
     // Explicit cast reads the cell as the bytes that it holds
-    unsigned char *const program = (unsigned char *)platform_cell_taken(program_bytes, CYCLE_RECORD_PLACE, 1);
+    unsigned char *const program =
+        (unsigned char *)platform_cell_taken(program_bytes, CYCLE_RECORD_PLACE, PLATFORM_TIER_TEMPORARY);
     if (!CYCLE_CHECK(program != NULL, record, error, ENGINE_ERROR_RESOURCE))
     {
         cycle_record_release(record);
@@ -281,7 +283,7 @@ extern "C" unsigned long long cycle_record_bytes(const EngineRecordLayout *layou
 
 extern "C" unsigned long long cycle_record_load_bytes(const EngineRecordLayout *layout)
 {
-    // the load takes the cells of the record first, and the compile takes its cells while they are held
+    // the load takes the cells of the record first, and the compile then takes its cells beside them
     return cycle_record_bytes(layout) + cycle_record_compile_bytes(layout);
 }
 

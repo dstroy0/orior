@@ -8,7 +8,7 @@
 
 static unsigned long long s_coherence_state = 0x2AD1C0DE5EED0001ULL;
 
-// The count pass. While it is set, a load or a run on the device takes no cell. It adds what the device would take to
+// The count pass. While it is on, a load or a run on the device takes no cell. It adds what the device would take to
 // the most bytes, and a run on the device gives the records of the host
 static int s_coherence_counting = 0;
 static unsigned long long s_coherence_counted = 0ULL;
@@ -301,10 +301,11 @@ long long coherence_signed_input(unsigned int raw)
 void coherence_programs(CoherenceResults *results)
 {
     const unsigned int lanes = COHERENCE_TEST_LANES;
-    unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * COHERENCE_TEST_INPUTS, sizeof(unsigned int), platform_place_g_program_owner, 0);
-    CoherenceProgram *const program =
-        (CoherenceProgram *)platform_cell_cleared(1u, sizeof(CoherenceProgram), platform_place_g_program_owner, 0);
+    unsigned int *const atoms =
+        (unsigned int *)platform_cell_cleared((size_t)lanes * COHERENCE_TEST_INPUTS, sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    CoherenceProgram *const program = (CoherenceProgram *)platform_cell_cleared(
+        1u, sizeof(CoherenceProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((atoms == NULL) || (program == NULL))
     {
         coherence_check(results, 0, "the coherence lanes are allocated");
@@ -338,9 +339,9 @@ void coherence_programs(CoherenceResults *results)
         }
         const unsigned int out_limbs = loaded.layout.out_limbs;
         unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-            (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
+            (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-            (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
+            (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         int host_ran = 0;
         int device_ran = 0;
         if ((host_out != NULL) && (device_out != NULL))

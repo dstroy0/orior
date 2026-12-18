@@ -9,9 +9,9 @@
 // bytes than the pool holds. Each answer goes into the record, and the host crosses the record out once and agrees
 // with it.
 //
-// Then the copy engines carry a pattern in, a grid fills a span and copies a span on the device, and the copy engines
-// carry it out. It then takes a movable cell, crosses the pattern into it, fills a span, grows the cell, crosses it out and
-// gives it back.
+// Then the copy engines carry a pattern in, and a grid fills a span and copies a span on the device. The copy engines
+// carry it out. It then takes a movable cell, crosses the pattern into it, fills a span, grows the cell, crosses it out
+// and gives it back.
 //
 // At the close, a hook of the test reads the primary context of the device from the driver. The device's own hook ran
 // before it, and the pool of the host is still there. The context must be inactive. The device then holds no page of
@@ -168,10 +168,10 @@ static unsigned char device_test_pattern(unsigned long long at)
 // Each byte that comes back must be the byte that the host predicts. 1 where every byte agrees
 static unsigned int device_test_crossing(unsigned int *crossed)
 {
-    unsigned char *const sent =
-        (unsigned char *)platform_cell_taken(DEVICE_TEST_CROSSING_BYTES, platform_place_g_program_owner, 1);
-    unsigned char *const back =
-        (unsigned char *)platform_cell_taken(DEVICE_TEST_CROSSING_BYTES, platform_place_g_program_owner, 1);
+    unsigned char *const sent = (unsigned char *)platform_cell_taken(
+        DEVICE_TEST_CROSSING_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const back = (unsigned char *)platform_cell_taken(
+        DEVICE_TEST_CROSSING_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     void *device = NULL;
     *crossed = 0u;
     if ((sent == NULL) || (back == NULL) ||
@@ -208,15 +208,17 @@ static unsigned int device_test_crossing(unsigned int *crossed)
 
 // The movable crossing case: a movable cell taken from the host, the pattern crossed in, a span filled, and the cell
 // grown past the crossing. The whole grown cell then crosses out. Each byte must be the byte that the host predicts,
-// with 0 past the bytes that the growth kept. A crossing past the end of the cell must be refused. 1 where all of it
+// with 0 past the bytes that the growth kept. The cell must refuse a crossing past its end. 1 where all of it
 // holds, and `crossed` is 1 where each call answered 1. `working_agrees` is 1 where a copy out of the cell into a cell
 // of the device and a copy back in agree with the host
 static unsigned int device_test_movable_crossing(unsigned int *crossed, unsigned int *working_agrees)
 {
     *working_agrees = 0u;
     const unsigned long long grown_bytes = DEVICE_TEST_CROSSING_BYTES + DEVICE_TEST_GROWTH_BYTES;
-    unsigned char *const sent = (unsigned char *)platform_cell_taken(grown_bytes, platform_place_g_program_owner, 1);
-    unsigned char *const back = (unsigned char *)platform_cell_taken(grown_bytes, platform_place_g_program_owner, 1);
+    unsigned char *const sent =
+        (unsigned char *)platform_cell_taken(grown_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const back =
+        (unsigned char *)platform_cell_taken(grown_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const void *cell = NULL;
     *crossed = 0u;
     if ((sent == NULL) || (back == NULL) ||
@@ -249,8 +251,8 @@ static unsigned int device_test_movable_crossing(unsigned int *crossed, unsigned
     // a crossing of one byte past the end of the grown cell, which the cell refuses
     const int past_refused =
         (platform_device_movable_crossed_out(back, cell, grown_bytes, 1ULL, DEVICE_TEST_PLACE) == 0);
-    // The working copy: the grown cell copied on the device into a temporary cell, and the start of the temporary cell
-    // copied back over the second half of the movable cell. The whole movable cell then crosses out
+    // The working copy: the grown cell copied on the device into a temporary cell. The start of the temporary cell
+    // then goes back over the second half of the movable cell. The whole movable cell then crosses out
     void *working = NULL;
     const int copied =
         (agree != 0) && platform_device_room_taken(grown_bytes, DEVICE_TEST_PLACE, 1, &working) &&

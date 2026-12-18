@@ -78,7 +78,7 @@ static int machine_box_merge(ClimbMachine *machine, const unsigned int *cell_raw
             // the room of the sort, on the temporary tier, which goes back as the sort ends
             void *const sort_room =
                 platform_cell_taken((unsigned long long)(piece_count) * (unsigned long long)(sizeof(MachineBoxPiece)),
-                                    platform_place_g_program_owner, 1);
+                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
             (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = pieces, .bytes = sizeof(MachineBoxPiece),
                              .scratch = sort_room, .count = piece_count, .order = machine_box_piece_order);
             platform_cell_released(sort_room, platform_place_g_program_owner);

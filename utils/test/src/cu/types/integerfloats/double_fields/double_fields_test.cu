@@ -44,7 +44,7 @@ static void double_fields_test_check(DoubleFieldsTestResults *results, int passe
 }
 
 // `bits` bits of a record at `offset`, which the program never makes negative: the low 64 bits, and in `above`
-// whether any bit past the 64th is set
+// whether any bit past the 64th is 1
 static unsigned long long double_fields_test_take(const unsigned int *record, unsigned int offset, unsigned int bits,
                                                   int *above)
 {
@@ -98,7 +98,8 @@ int program_main(int count, char **arguments)
     results.checks = 0ULL;
     results.failures = 0ULL;
     results.line.capacity = DOUBLE_FIELDS_TEST_LINE;
-    results.line.out = (char *)platform_cell_taken((size_t)DOUBLE_FIELDS_TEST_LINE, platform_place_g_program_owner, 0);
+    results.line.out = (char *)platform_cell_taken((size_t)DOUBLE_FIELDS_TEST_LINE, platform_place_g_program_owner,
+                                                   PLATFORM_TIER_TEMPORARY);
     results.line.at = 0ULL;
     if (results.line.out == NULL)
     {
@@ -137,18 +138,24 @@ int program_main(int count, char **arguments)
         0x0000000000000001ULL, 0x000FFFFFFFFFFFFFULL, 0x0010000000000000ULL, 0x7FEFFFFFFFFFFFFFULL,
         0xFFFFFFFFFFFFFFFFULL, 0x00000000FFFFFFFFULL};
     const unsigned int out_limbs = layout.out_limbs;
-    unsigned int *const bits = (unsigned int *)platform_cell_cleared(
-        (size_t)DOUBLE_FIELDS_TEST_LANES * 2u, sizeof(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const merges = (unsigned int *)platform_cell_cleared(
-        (size_t)DOUBLE_FIELDS_TEST_LANES * 4u, sizeof(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const index = (unsigned int *)platform_cell_cleared(
-        (size_t)DOUBLE_FIELDS_TEST_LANES * 2u, sizeof(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (size_t)DOUBLE_FIELDS_TEST_LANES * (out_limbs + 1u), sizeof(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const device_answer = (unsigned int *)platform_cell_cleared(
-        (size_t)DOUBLE_FIELDS_TEST_LANES * (out_limbs + 1u), sizeof(unsigned int), platform_place_g_program_owner, 0);
-    unsigned long long *const words = (unsigned long long *)platform_cell_cleared(
-        (size_t)DOUBLE_FIELDS_TEST_LANES * 4u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
+    unsigned int *const bits =
+        (unsigned int *)platform_cell_cleared((size_t)DOUBLE_FIELDS_TEST_LANES * 2u, sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const merges =
+        (unsigned int *)platform_cell_cleared((size_t)DOUBLE_FIELDS_TEST_LANES * 4u, sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const index =
+        (unsigned int *)platform_cell_cleared((size_t)DOUBLE_FIELDS_TEST_LANES * 2u, sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const host_out =
+        (unsigned int *)platform_cell_cleared((size_t)DOUBLE_FIELDS_TEST_LANES * (out_limbs + 1u), sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const device_answer =
+        (unsigned int *)platform_cell_cleared((size_t)DOUBLE_FIELDS_TEST_LANES * (out_limbs + 1u), sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned long long *const words =
+        (unsigned long long *)platform_cell_cleared((size_t)DOUBLE_FIELDS_TEST_LANES * 4u, sizeof(unsigned long long),
+                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && (bits != NULL) && (merges != NULL) && (index != NULL) && (host_out != NULL) && (device_answer != NULL) &&
          (words != NULL);
     unsigned long long state = 0x9E3779B97F4A7C15ULL;

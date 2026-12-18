@@ -70,12 +70,12 @@ void test_lanes_reference(TestResults *results)
         const unsigned long long bytes = lanes * sizeof(unsigned short);
         const unsigned long long nodes = obsignatio_lanes_nodes(extent);
         const unsigned long long node_bytes = nodes * OBSIGNATIO_SIGNUM_BYTES;
-        unsigned char *const lane_bytes =
-            (unsigned char *)platform_cell_taken((size_t)bytes, platform_place_g_program_owner, 0);
-        unsigned char *const host =
-            (unsigned char *)platform_cell_taken((size_t)node_bytes, platform_place_g_program_owner, 0);
-        unsigned char *const device =
-            (unsigned char *)platform_cell_taken((size_t)node_bytes, platform_place_g_program_owner, 0);
+        unsigned char *const lane_bytes = (unsigned char *)platform_cell_taken(
+            (size_t)bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        unsigned char *const host = (unsigned char *)platform_cell_taken(
+            (size_t)node_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        unsigned char *const device = (unsigned char *)platform_cell_taken(
+            (size_t)node_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         unsigned short *device_lanes = NULL;
         unsigned char *device_nodes = NULL;
         int ready = (lane_bytes != NULL) && (host != NULL) && (device != NULL) && (nodes != 0ULL);
@@ -111,10 +111,12 @@ void test_lanes_locality(TestResults *results)
     const unsigned long long planes = extent[0] * extent[1];
     const unsigned long long nodes = obsignatio_lanes_nodes(extent);
     const size_t node_bytes = (size_t)(nodes * OBSIGNATIO_SIGNUM_BYTES);
-    unsigned short *const host_lanes = (unsigned short *)platform_cell_taken((size_t)lanes * sizeof(unsigned short),
-                                                                             platform_place_g_program_owner, 0);
-    unsigned char *const base = (unsigned char *)platform_cell_taken(node_bytes, platform_place_g_program_owner, 0);
-    unsigned char *const flipped = (unsigned char *)platform_cell_taken(node_bytes, platform_place_g_program_owner, 0);
+    unsigned short *const host_lanes = (unsigned short *)platform_cell_taken(
+        (size_t)lanes * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const base =
+        (unsigned char *)platform_cell_taken(node_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const flipped =
+        (unsigned char *)platform_cell_taken(node_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned short *device_lanes = NULL;
     unsigned char *device_nodes = NULL;
     int ready = (host_lanes != NULL) && (base != NULL) && (flipped != NULL);
@@ -243,10 +245,13 @@ static int test_bit_stream_make(TestBitStream *stream)
     }
     stream->bits = end;
     stream->limb_count = (end + 31ULL) / 32ULL;
+    // The limbs and the offsets last past this call until test_bit_stream_release. No call below the caller holds
+    // that life: the persistent tier
     stream->limbs = (unsigned int *)platform_cell_cleared((size_t)stream->limb_count, sizeof(unsigned int),
-                                                          platform_place_g_program_owner, 0);
-    stream->offsets = (unsigned long long *)platform_cell_cleared((size_t)stream->messages, sizeof(unsigned long long),
-                                                                  platform_place_g_program_owner, 0);
+                                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    stream->offsets =
+        (unsigned long long *)platform_cell_cleared((size_t)stream->messages, sizeof(unsigned long long),
+                                                    platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if ((stream->limbs == NULL) || (stream->offsets == NULL))
     {
         test_bit_stream_release(stream);
@@ -275,8 +280,8 @@ static int test_bits_host(const TestBitStream *stream, const unsigned char *key,
             ((message + 1ULL) < stream->messages) ? stream->offsets[message + 1ULL] : stream->bits;
         const unsigned long long length = end - stream->offsets[message];
         const unsigned long long count = TEST_LENGTH_BYTES + ((length + 7ULL) / 8ULL);
-        unsigned char *const bytes =
-            (unsigned char *)platform_cell_cleared((size_t)count + 1u, 1u, platform_place_g_program_owner, 0);
+        unsigned char *const bytes = (unsigned char *)platform_cell_cleared(
+            (size_t)count + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         if (bytes == NULL)
         {
             return 0;
@@ -345,9 +350,13 @@ void test_bits_reference(const TestVectors *vectors, TestResults *results)
     int ready = test_bit_stream_make(&stream) && test_bit_device_place(&stream, &device);
     const size_t signa_bytes = (size_t)(stream.messages * OBSIGNATIO_SIGNUM_BYTES);
     unsigned char *const host =
-        ready ? (unsigned char *)platform_cell_taken(signa_bytes, platform_place_g_program_owner, 0) : NULL;
+        ready ? (unsigned char *)platform_cell_taken(signa_bytes, platform_place_g_program_owner,
+                                                     PLATFORM_TIER_TEMPORARY)
+              : NULL;
     unsigned char *const read =
-        ready ? (unsigned char *)platform_cell_taken(signa_bytes, platform_place_g_program_owner, 0) : NULL;
+        ready ? (unsigned char *)platform_cell_taken(signa_bytes, platform_place_g_program_owner,
+                                                     PLATFORM_TIER_TEMPORARY)
+              : NULL;
     ready = ready && (host != NULL) && (read != NULL);
     const unsigned int modes[2] = {OBSIGNATIO_MODE_HASH, OBSIGNATIO_MODE_KEYED};
     for (unsigned int mode = 0u; mode < 2u; mode += 1u)
@@ -378,9 +387,13 @@ void test_bits_locality(TestResults *results)
     int ready = test_bit_stream_make(&stream) && test_bit_device_place(&stream, &device);
     const size_t signa_bytes = (size_t)(stream.messages * OBSIGNATIO_SIGNUM_BYTES);
     unsigned char *const base =
-        ready ? (unsigned char *)platform_cell_taken(signa_bytes, platform_place_g_program_owner, 0) : NULL;
+        ready ? (unsigned char *)platform_cell_taken(signa_bytes, platform_place_g_program_owner,
+                                                     PLATFORM_TIER_TEMPORARY)
+              : NULL;
     unsigned char *const flipped =
-        ready ? (unsigned char *)platform_cell_taken(signa_bytes, platform_place_g_program_owner, 0) : NULL;
+        ready ? (unsigned char *)platform_cell_taken(signa_bytes, platform_place_g_program_owner,
+                                                     PLATFORM_TIER_TEMPORARY)
+              : NULL;
     ready = ready && (base != NULL) && (flipped != NULL) &&
             (test_bits_device(device.limbs, device.offsets, &stream, NULL, OBSIGNATIO_MODE_HASH, device.signa) == 0L) &&
             (platform_device_crossed_out(base, device.signa, signa_bytes));
@@ -426,13 +439,17 @@ void test_bits_closed(const TestVectors *vectors, TestResults *results)
     }
     const size_t signa_bytes = (size_t)(stream.messages * OBSIGNATIO_SIGNUM_BYTES);
     unsigned char *const before =
-        placed ? (unsigned char *)platform_cell_taken(signa_bytes, platform_place_g_program_owner, 0) : NULL;
+        placed ? (unsigned char *)platform_cell_taken(signa_bytes, platform_place_g_program_owner,
+                                                      PLATFORM_TIER_TEMPORARY)
+               : NULL;
     unsigned char *const after =
-        placed ? (unsigned char *)platform_cell_taken(signa_bytes, platform_place_g_program_owner, 0) : NULL;
+        placed ? (unsigned char *)platform_cell_taken(signa_bytes, platform_place_g_program_owner,
+                                                      PLATFORM_TIER_TEMPORARY)
+               : NULL;
     unsigned long long *device_backward = NULL;
     unsigned long long *const backward =
         placed ? (unsigned long long *)platform_cell_taken((size_t)stream.messages * sizeof(unsigned long long),
-                                                           platform_place_g_program_owner, 0)
+                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
                : NULL;
     int ready = placed && (before != NULL) && (after != NULL) && (backward != NULL);
     if (ready)

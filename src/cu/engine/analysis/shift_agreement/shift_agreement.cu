@@ -339,8 +339,9 @@ const AxisTables *axis_tables(unsigned int length)
     unsigned int *const host =
         (unsigned int *)platform_cell_taken((unsigned long long)((size_t)length * sizeof(unsigned int)),
                                             (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
-    tables->negation =
-        (unsigned int *)platform_cell_taken((size_t)length * sizeof(unsigned int), platform_place_g_program_owner, 0);
+    // the run keeps the tables of each length to its end, and no call holds that life: the persistent tier
+    tables->negation = (unsigned int *)platform_cell_taken((size_t)length * sizeof(unsigned int),
+                                                           platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     const unsigned long long root_bytes = (unsigned long long)length * sizeof(unsigned int);
     // the two root tables of the length, persistent cells of the pool of the device that the agreement keeps
     int ok = (host != NULL) && (tables->negation != NULL) &&

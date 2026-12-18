@@ -239,7 +239,8 @@ struct Counts
  */
 Counts *counts_taken(size_t count)
 {
-    return (Counts *)platform_cell_cleared(count, sizeof(Counts), platform_place_g_program_owner, 1);
+    return (Counts *)platform_cell_cleared(count, sizeof(Counts), platform_place_g_program_owner,
+                                           PLATFORM_TIER_TEMPORARY);
 }
 
 /**
@@ -723,7 +724,8 @@ int walsh_transform_self_test(unsigned workers, unsigned stages)
 
     // the values of the test, in a cell of the temporary tier that the test gives back before it returns
     embed_i32 *const values =
-        (embed_i32 *)platform_cell_cleared(span_total, sizeof(embed_i32), platform_place_g_program_owner, 1);
+        (embed_i32 *)platform_cell_cleared(span_total, sizeof(embed_i32), platform_place_g_program_owner,
+                                           PLATFORM_TIER_TEMPORARY);
     if (values == nullptr)
     {
         mmgr_line_put(platform_line_out(), "  [!] self test: the pool cannot meet 2^");
@@ -841,7 +843,8 @@ void report_full_spectrum(const unsigned char *wide_window, size_t bins, embed_u
 
     // the spectrum, in a cell of the temporary tier that the pass gives back before it returns
     embed_i32 *const spectrum = (embed_i32 *)platform_cell_taken((unsigned long long)bins * sizeof(embed_i32),
-                                                                 platform_place_g_program_owner, 1);
+                                                                 platform_place_g_program_owner,
+                                                                 PLATFORM_TIER_TEMPORARY);
     if (spectrum == nullptr)
     {
         mmgr_line_put(platform_line_out(), "\n  [!] the allocation failed, so this pass is skipped.\n");
@@ -2138,7 +2141,8 @@ int program_main(int argc, char **argv)
     {
         // 2^30 words, four byte counters to each word, one counter to each 32-bit value
         wide_window = (embed_atomic_u32 *)platform_cell_taken((unsigned long long)sizeof(embed_atomic_u32) << 30u,
-                                                              platform_place_g_program_owner, 1);
+                                                              platform_place_g_program_owner,
+                                                              PLATFORM_TIER_TEMPORARY);
         if (wide_window == nullptr)
         {
             mmgr_line_put(platform_line_out(), "\n  [!] four gigabytes unavailable, the 32-bit window is skipped\n");

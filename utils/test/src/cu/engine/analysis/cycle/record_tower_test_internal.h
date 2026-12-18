@@ -85,7 +85,7 @@ typedef struct
 static inline unsigned int *tower_test_words(unsigned long long count)
 {
     return (unsigned int *)platform_cell_cleared((count != 0ULL) ? count : 1ULL, sizeof(unsigned int),
-                                                 platform_place_g_program_owner, 1);
+                                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
 }
 
 void tower_test_oracle(const unsigned long long extent[4], const TowerLiftingStep *rules, unsigned int rule_count,

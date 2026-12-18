@@ -24,8 +24,9 @@ extern "C" long cycle_key_load(const EngineKeyLayout *layout, CycleKey **key_out
         return CYCLE_ERROR;
     }
     *key_out = NULL;
-    // the key is a resource that the caller gives back with cycle_key_release
-    CycleKey *const key = (CycleKey *)platform_cell_taken(sizeof(CycleKey), CYCLE_KEY_PLACE, 0);
+    // The key is a resource that the caller gives back with cycle_key_release. It lasts past this call, and no call
+    // below the caller holds that life: the persistent tier
+    CycleKey *const key = (CycleKey *)platform_cell_taken(sizeof(CycleKey), CYCLE_KEY_PLACE, PLATFORM_TIER_PERSISTENT);
     int ok = CYCLE_CHECK(key != NULL, key_out, error, ENGINE_ERROR_RESOURCE);
     if (ok)
     {
@@ -244,7 +245,7 @@ extern "C" long cycle_run(const CycleRunRequest *request)
     unsigned int *const device_scratch = (unsigned int *)cell;
     // the table of lanes on the host, ephemeral work that the run crosses in and gives back
     const unsigned short **const table = (const unsigned short **)platform_cell_taken(
-        (unsigned long long)request->count * sizeof(const unsigned short *), CYCLE_KEY_PLACE, 1);
+        (unsigned long long)request->count * sizeof(const unsigned short *), CYCLE_KEY_PLACE, PLATFORM_TIER_TEMPORARY);
     ok = ok && CYCLE_CHECK(table != NULL, request, error, ENGINE_ERROR_RESOURCE);
     for (size_t atom = 0u; (ok != 0) && (atom < (size_t)request->count); atom += 1u)
     {
@@ -272,7 +273,7 @@ extern "C" long cycle_run(const CycleRunRequest *request)
         fold_count += launch.extent[axis] + (2ULL * launch.range[axis]);
     }
     PlatformArray folds;
-    platform_array_begun(&folds, sizeof(unsigned long long), CYCLE_KEY_PLACE, 1);
+    platform_array_begun(&folds, sizeof(unsigned long long), CYCLE_KEY_PLACE, PLATFORM_TIER_TEMPORARY);
     ok = ok && CYCLE_CHECK(platform_array_counted(&folds, fold_count), request, error, ENGINE_ERROR_RESOURCE);
     unsigned long long fold_at = 0ULL;
     for (unsigned int axis = 0u; (ok != 0) && (axis < 3u); axis += 1u)

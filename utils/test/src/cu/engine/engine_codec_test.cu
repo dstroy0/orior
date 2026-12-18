@@ -87,8 +87,10 @@ static int codec_test_npy_written(const char *path, const unsigned short *lanes)
 static long codec_test_bits_host(const int *values, const unsigned long long extent[4], unsigned long long *bits)
 {
     const unsigned int place = platform_place_g_program_owner;
-    int *const coefficients = (int *)platform_cell_taken((size_t)CODEC_TEST_LANES * sizeof(int), place, 0);
-    int *const scratch = (int *)platform_cell_taken((size_t)tower_host_scratch_ints(extent) * sizeof(int), place, 0);
+    int *const coefficients =
+        (int *)platform_cell_taken((size_t)CODEC_TEST_LANES * sizeof(int), place, PLATFORM_TIER_TEMPORARY);
+    int *const scratch = (int *)platform_cell_taken((size_t)tower_host_scratch_ints(extent) * sizeof(int), place,
+                                                    PLATFORM_TIER_TEMPORARY);
     long answer = -1L;
     unsigned int floors = 0u;
     if ((coefficients != NULL) && (scratch != NULL))
@@ -143,8 +145,10 @@ int program_main(int argc, char **argv)
     }
     const unsigned int place = platform_place_g_program_owner;
     unsigned short *const lanes =
-        (unsigned short *)platform_cell_taken((size_t)CODEC_TEST_LANES * sizeof(unsigned short), place, 1);
-    int *const values = (int *)platform_cell_taken((size_t)CODEC_TEST_LANES * sizeof(int), place, 1);
+        (unsigned short *)platform_cell_taken((size_t)CODEC_TEST_LANES * sizeof(unsigned short), place,
+                                              PLATFORM_TIER_TEMPORARY);
+    int *const values =
+        (int *)platform_cell_taken((size_t)CODEC_TEST_LANES * sizeof(int), place, PLATFORM_TIER_TEMPORARY);
     if ((lanes == NULL) || (values == NULL))
     {
         return 1;

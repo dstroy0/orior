@@ -44,7 +44,8 @@ static int bench_table_once(const embed_u32 *corpus, size_t corpus_len, const em
                             size_t *order_out)
 {
     embed_u32 *const counts =
-        (embed_u32 *)platform_cell_cleared(sigma, sizeof(embed_u32), platform_place_g_program_owner, 0);
+        (embed_u32 *)platform_cell_cleared(sigma, sizeof(embed_u32), platform_place_g_program_owner,
+                                           PLATFORM_TIER_TEMPORARY);
 
     if (counts == NULL)
     {
@@ -161,9 +162,10 @@ int program_main(int argc, char **argv)
     (void)argc;
     (void)argv;
     const size_t corpus_cap = 1u << 17;
-    embed_u32 *const corpus =
-        (embed_u32 *)platform_cell_taken(corpus_cap * sizeof(embed_u32), platform_place_g_program_owner, 0);
-    embed_u8 *const survivors = (embed_u8 *)platform_cell_taken(corpus_cap, platform_place_g_program_owner, 0);
+    embed_u32 *const corpus = (embed_u32 *)platform_cell_taken(corpus_cap * sizeof(embed_u32),
+                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    embed_u8 *const survivors =
+        (embed_u8 *)platform_cell_taken(corpus_cap, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u32 needle[BENCH_NEEDLE_LEN];
     size_t order[BENCH_CANDIDATES];
 

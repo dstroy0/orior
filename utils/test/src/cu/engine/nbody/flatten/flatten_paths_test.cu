@@ -178,7 +178,8 @@ int program_main(int argc, char **argv)
     }
     const unsigned int place = platform_place_g_program_owner;
     unsigned short *const lanes =
-        (unsigned short *)platform_cell_taken(FLATTEN_TEST_VALUES_MAX * sizeof(unsigned short), place, 1);
+        (unsigned short *)platform_cell_taken(FLATTEN_TEST_VALUES_MAX * sizeof(unsigned short), place,
+                                              PLATFORM_TIER_TEMPORARY);
     if (lanes == NULL)
     {
         return 1;

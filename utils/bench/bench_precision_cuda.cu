@@ -395,8 +395,8 @@ static int run_width(const char *name, double digits, const int *live, int live_
                      const int *rotations)
 {
     const size_t bytes = (size_t)ROTATION_COUNT * COEFFICIENT_COUNT * sizeof(T);
-    T *host = (T *)platform_cell_taken(bytes, platform_place_g_program_owner, 0);
-    T *back = (T *)platform_cell_taken(bytes, platform_place_g_program_owner, 0);
+    T *host = (T *)platform_cell_taken(bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    T *back = (T *)platform_cell_taken(bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     T *device = NULL;
     if (!host || !back)
     {

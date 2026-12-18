@@ -12,13 +12,13 @@ static void test_volume(SimResults *results, const char *name, const unsigned sh
     const unsigned long long entries = period_agreement_entries(rank, extent);
     const size_t entry_count = (size_t)((entries != 0ULL) ? entries : 1ULL);
     unsigned long long *const counts = (unsigned long long *)platform_cell_cleared(
-        entry_count, sizeof(unsigned long long), platform_place_g_program_owner, 0);
+        entry_count, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const reference = (unsigned long long *)platform_cell_cleared(
-        entry_count, sizeof(unsigned long long), platform_place_g_program_owner, 0);
-    PeriodMargin *const band = (PeriodMargin *)platform_cell_cleared((size_t)(TEST_DRAWS * rank), sizeof(PeriodMargin),
-                                                                     platform_place_g_program_owner, 0);
+        entry_count, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    PeriodMargin *const band = (PeriodMargin *)platform_cell_cleared(
+        (size_t)(TEST_DRAWS * rank), sizeof(PeriodMargin), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     PeriodMargin *const band_again = (PeriodMargin *)platform_cell_cleared(
-        (size_t)(TEST_DRAWS * rank), sizeof(PeriodMargin), platform_place_g_program_owner, 0);
+        (size_t)(TEST_DRAWS * rank), sizeof(PeriodMargin), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     PeriodMeasurement measurement;
     PeriodMeasurement measurement_again;
     EngineError error;
@@ -50,8 +50,8 @@ static void test_volume(SimResults *results, const char *name, const unsigned sh
         {
             voxels *= extent[axis];
         }
-        unsigned int *const histogram =
-            (unsigned int *)platform_cell_cleared(65536u, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        unsigned int *const histogram = (unsigned int *)platform_cell_cleared(
+            65536u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         for (unsigned long long voxel = 0ULL; (histogram != NULL) && (voxel < voxels); voxel += 1ULL)
         {
             histogram[volume[voxel]] += 1u;

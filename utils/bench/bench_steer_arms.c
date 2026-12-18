@@ -198,8 +198,10 @@ int program_main(int argc, char **argv)
     }
 #endif
 
-    embed_u8 *corpus = (embed_u8 *)platform_cell_taken(ARMS_CORPUS, platform_place_g_program_owner, 0);
-    embed_u8 *alive = (embed_u8 *)platform_cell_taken(ARMS_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 *corpus =
+        (embed_u8 *)platform_cell_taken(ARMS_CORPUS, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    embed_u8 *alive =
+        (embed_u8 *)platform_cell_taken(ARMS_CORPUS, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((corpus == NULL) || (alive == NULL))
     {
         {

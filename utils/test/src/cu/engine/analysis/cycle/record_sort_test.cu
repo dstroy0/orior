@@ -63,7 +63,7 @@ static void sort_check(SortResults *results, int passed, const char *what)
     }
 }
 
-// The count pass. While it is set, the rooms, the loads, the runs and the sorts on the device take no cell. They add
+// The count pass. While it is on, the rooms, the loads, the runs and the sorts on the device take no cell. They add
 // what the device would take to the most bytes. A host cell stands in for each room, and the device's route gives the
 // answers of the host. s_sort_held is the bytes that the test holds on the device now
 static int s_sort_counting = 0;
@@ -188,11 +188,11 @@ static void sort_records(SortResults *results, unsigned int *records, unsigned i
 {
     const size_t words = (size_t)SORT_TEST_RECORDS * SORT_TEST_RECORD_LIMBS;
     unsigned int *const device_order = (unsigned int *)platform_cell_taken(
-        (size_t)SORT_TEST_RECORDS * sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (size_t)SORT_TEST_RECORDS * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_order = (unsigned int *)platform_cell_taken(
-        (size_t)SORT_TEST_RECORDS * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    unsigned char *const seen =
-        (unsigned char *)platform_cell_taken((size_t)SORT_TEST_RECORDS, platform_place_g_program_owner, 0);
+        (size_t)SORT_TEST_RECORDS * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const seen = (unsigned char *)platform_cell_taken(
+        (size_t)SORT_TEST_RECORDS, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *order_on_device = NULL;
     int ok = (device_order != NULL) && (host_order != NULL) && (seen != NULL) &&
              (sort_room((unsigned long long)SORT_TEST_RECORDS * sizeof(unsigned int), device_order,
@@ -308,7 +308,7 @@ static void sort_index(SortResults *results, unsigned int *records, unsigned int
     unsigned long long record_held = 0ULL;
     if ((ok != 0) && (s_sort_counting != 0))
     {
-        // the load beside what the test holds, and then the record held until its release
+        // the load beside what the test holds, and then the record that stays until its release
         sort_count(s_sort_held + cycle_record_load_bytes(&layout));
         record_held = cycle_record_bytes(&layout);
         s_sort_held += record_held;
@@ -319,10 +319,11 @@ static void sort_index(SortResults *results, unsigned int *records, unsigned int
     }
     sort_check(results, ok, "the index program is encoded, arranged and loaded");
     const unsigned int out_limbs = layout.out_limbs;
-    unsigned int *const order = (unsigned int *)platform_cell_taken((size_t)SORT_TEST_RECORDS * sizeof(unsigned int),
-                                                                    platform_place_g_program_owner, 0);
-    unsigned int *const out = (unsigned int *)platform_cell_taken(
-        (size_t)SORT_TEST_RECORDS * out_limbs * sizeof(unsigned int), platform_place_g_program_owner, 0);
+    unsigned int *const order = (unsigned int *)platform_cell_taken(
+        (size_t)SORT_TEST_RECORDS * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const out =
+        (unsigned int *)platform_cell_taken((size_t)SORT_TEST_RECORDS * out_limbs * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *device_order = NULL;
     unsigned int *device_out = NULL;
     const unsigned long long order_bytes = (unsigned long long)SORT_TEST_RECORDS * sizeof(unsigned int);
@@ -401,8 +402,9 @@ static void sort_index(SortResults *results, unsigned int *records, unsigned int
 static void sort_cases(SortResults *results)
 {
     const size_t words = (size_t)SORT_TEST_RECORDS * SORT_TEST_RECORD_LIMBS;
-    unsigned int *const records =
-        (unsigned int *)platform_cell_taken(words * sizeof(unsigned int), platform_place_g_program_owner, 0);
+    unsigned int *const records = (unsigned int *)platform_cell_taken(words * sizeof(unsigned int),
+                                                                      platform_place_g_program_owner,
+                                                                      PLATFORM_TIER_TEMPORARY);
     unsigned int *device_records = NULL;
     const int opened =
         (records != NULL) && (sort_room(words * sizeof(unsigned int), records, (void **)&device_records));
@@ -422,7 +424,8 @@ int program_main(int count, char **arguments)
     results.checks = 0ULL;
     results.failures = 0ULL;
     results.line.capacity = SORT_TEST_LINE;
-    results.line.out = (char *)platform_cell_taken((size_t)SORT_TEST_LINE, platform_place_g_program_owner, 0);
+    results.line.out =
+        (char *)platform_cell_taken((size_t)SORT_TEST_LINE, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     results.line.at = 0ULL;
     if (results.line.out == NULL)
     {

@@ -309,14 +309,14 @@ int program_main(int argc, char **argv)
     sim_open(&results, line_buffer);
     ClassifyWork *const work =
         (ClassifyWork *)platform_cell_cleared((unsigned long long)(1u), (unsigned long long)(sizeof(ClassifyWork)),
-                                              (unsigned int)platform_place_g_program_owner, 0);
+                                              (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     sim_check(&results, work != NULL, "work buffers");
     if (work == NULL)
     {
         return sim_close(&results, "classify reject recover");
     }
-    // the most that one call holds on the device: a recover of every period to the frame, the means of the frame's
-    // period, or the consensus of the frame's phases
+    // the most that one call holds on the device. That is a recover of every period to the frame, the means of the
+    // frame's period, or the consensus of the frame's phases
     const unsigned long long recover = energy_recover_bytes(CLASSIFY_LENGTH, CLASSIFY_FRAME);
     const unsigned long long welford = energy_welford_bytes(CLASSIFY_LENGTH, CLASSIFY_FRAME);
     const unsigned long long consensus = platform_cell_bytes(CLASSIFY_LENGTH * sizeof(long long)) +

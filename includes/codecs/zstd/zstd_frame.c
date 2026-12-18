@@ -325,9 +325,12 @@ long zstd_stream_begun(ZstdStream *stream, ZstdStreamFetch fetch, void *context)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = stream, .bytes = sizeof(*stream), .val = 0);
     stream->fetch = fetch;
     stream->context = context;
-    stream->coded = (unsigned char *)platform_cell_taken(ZSTD_STREAM_CODED_ROOM, platform_place_g_program_owner, 0);
-    ZstdDecoder *const decoder =
-        (ZstdDecoder *)platform_cell_taken(sizeof(ZstdDecoder), platform_place_g_program_owner, 0);
+    // The stream's room and decoder last past this call until zstd_stream_released. No call below the caller holds
+    // that life: the persistent tier
+    stream->coded = (unsigned char *)platform_cell_taken(ZSTD_STREAM_CODED_ROOM, platform_place_g_program_owner,
+                                                         PLATFORM_TIER_PERSISTENT);
+    ZstdDecoder *const decoder = (ZstdDecoder *)platform_cell_taken(sizeof(ZstdDecoder), platform_place_g_program_owner,
+                                                                    PLATFORM_TIER_PERSISTENT);
     stream->state = decoder;
     if ((stream->coded == NULL) || (decoder == NULL) || !zstd_stream_fetched(stream, 6ULL) ||
         (EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = stream->coded, .width = MMGR_ENDIAN_32) !=
@@ -362,8 +365,9 @@ long zstd_stream_begun(ZstdStream *stream, ZstdStreamFetch fetch, void *context)
         (stream->window_bytes < ZSTD_BLOCK_MAXIMUM) ? stream->window_bytes : ZSTD_BLOCK_MAXIMUM;
     // the window keeps the bytes a match may reach, and one block more decodes after them
     stream->capacity = stream->window_bytes + block_max;
+    // the window lasts past this call until zstd_stream_released, with the room and the decoder: the persistent tier
     stream->window = (unsigned char *)platform_cell_taken((size_t)stream->capacity + 1u, platform_place_g_program_owner,
-                                                          0);
+                                                          PLATFORM_TIER_PERSISTENT);
     if (stream->window == NULL)
     {
         zstd_stream_released(stream);

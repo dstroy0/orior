@@ -68,7 +68,7 @@ static int marginal_host_question(const MarginalRequest *request, unsigned int q
     const MarginalSource *const sources = &request->sources[one->source_first];
     OriorExactInteger *const totals = (OriorExactInteger *)platform_cell_taken(
         (unsigned long long)(((size_t)sources[0].options + MARGINAL_SUMS) * sizeof(OriorExactInteger)),
-        (unsigned int)platform_place_g_engine_owner, 0);
+        (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     if (totals == NULL)
     {
         return 0;

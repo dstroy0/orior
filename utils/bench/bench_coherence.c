@@ -69,9 +69,10 @@ int program_main(int argc, char **argv)
     (void)argc;
     (void)argv;
     const size_t type_count = sizeof TYPES / sizeof TYPES[0];
-    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(CORPUS_BYTES, platform_place_g_program_owner, 0);
-    embed_u8 *const absent =
-        (embed_u8 *)platform_cell_taken(NEEDLE_BYTES * NEEDLES_PER_ROW, platform_place_g_program_owner, 0);
+    embed_u8 *const corpus =
+        (embed_u8 *)platform_cell_taken(CORPUS_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    embed_u8 *const absent = (embed_u8 *)platform_cell_taken(NEEDLE_BYTES * NEEDLES_PER_ROW,
+                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
 
     if ((corpus == NULL) || (absent == NULL))
     {

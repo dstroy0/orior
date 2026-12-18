@@ -263,11 +263,13 @@ void floor_planes(SimResults *results, const unsigned short *lanes, unsigned lon
     const unsigned int per_plane = count / FLOOR_PLANES;
     FloorStream *const streams =
         (FloorStream *)platform_cell_cleared((unsigned long long)(count), (unsigned long long)(sizeof(FloorStream)),
-                                             (unsigned int)platform_place_g_program_owner, 0);
+                                             (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const lengths = (unsigned int *)platform_cell_taken(
-        (unsigned long long)(count * sizeof(unsigned int)), (unsigned int)platform_place_g_program_owner, 0);
+        (unsigned long long)(count * sizeof(unsigned int)), (unsigned int)platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     unsigned int *const regenerated = (unsigned int *)platform_cell_taken(
-        (unsigned long long)(count * sizeof(unsigned int)), (unsigned int)platform_place_g_program_owner, 0);
+        (unsigned long long)(count * sizeof(unsigned int)), (unsigned int)platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     const int ok = (streams != NULL) && (lengths != NULL) && (regenerated != NULL);
     sim_check(results, ok, "plane buffers");
     if (ok)

@@ -259,8 +259,9 @@ static int track_scene(SimResults *results, const char *name, const SimScene *sc
     return ok;
 }
 
-// What the sim puts on the device at once. The rooms stay for the whole run: the frames of the longest scene, floor 2
-// and its planes for every frame, the queries, and the candidate word and reads of each query for every word. Beside
+// What the sim puts on the device at once. The rooms stay for the whole run. They are the frames of the longest scene,
+// floor 2 and its planes for every frame, and the queries. They also hold the candidate word and reads of each query
+// for every word. Beside
 // them go the tower's pool for one frame and a render of the most bodies. A render takes no truth
 static unsigned long long track_declared(void)
 {
@@ -288,31 +289,36 @@ int program_main(int count, char **arguments)
     sim_open(&results, line_buffer);
     TrackHost host;
     host.lanes = (unsigned short *)platform_cell_taken(
-        (size_t)(TRACK_FRAMES_MAX * TRACK_SAMPLES) * sizeof(unsigned short), platform_place_g_program_owner, 0);
-    host.crystal = (int *)platform_cell_taken((size_t)TRACK_SAMPLES * sizeof(int), platform_place_g_program_owner, 0);
+        (size_t)(TRACK_FRAMES_MAX * TRACK_SAMPLES) * sizeof(unsigned short), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
+    host.crystal = (int *)platform_cell_taken((size_t)TRACK_SAMPLES * sizeof(int), platform_place_g_program_owner,
+                                              PLATFORM_TIER_TEMPORARY);
     host.corner =
-        (int *)platform_cell_taken((size_t)TRACK_FLOOR_VALUES * sizeof(int), platform_place_g_program_owner, 0);
+        (int *)platform_cell_taken((size_t)TRACK_FLOOR_VALUES * sizeof(int), platform_place_g_program_owner,
+                                   PLATFORM_TIER_TEMPORARY);
     host.floors = (unsigned short *)platform_cell_taken(
-        (size_t)(TRACK_FRAMES_MAX * TRACK_FLOOR_VALUES) * sizeof(unsigned short), platform_place_g_program_owner, 0);
-    host.work =
-        (long long *)platform_cell_taken((size_t)TRACK_SAMPLES * sizeof(long long), platform_place_g_program_owner, 0);
-    host.before =
-        (long long *)platform_cell_taken((size_t)TRACK_SAMPLES * sizeof(long long), platform_place_g_program_owner, 0);
+        (size_t)(TRACK_FRAMES_MAX * TRACK_FLOOR_VALUES) * sizeof(unsigned short), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
+    host.work = (long long *)platform_cell_taken((size_t)TRACK_SAMPLES * sizeof(long long),
+                                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    host.before = (long long *)platform_cell_taken((size_t)TRACK_SAMPLES * sizeof(long long),
+                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     host.floor_host = (long long *)platform_cell_taken((size_t)TRACK_FLOOR_VALUES * sizeof(long long),
-                                                       platform_place_g_program_owner, 0);
+                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     host.planes = (unsigned int *)platform_cell_taken((size_t)(TRACK_FRAMES_MAX * TRACK_BITS * TRACK_WORDS) *
                                                           sizeof(unsigned int),
-                                                      platform_place_g_program_owner, 0);
+                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     host.queries = (TrackQuery *)platform_cell_taken((size_t)TRACK_QUERIES_MAX * sizeof(TrackQuery),
-                                                     platform_place_g_program_owner, 0);
+                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     host.truths = (TrackTruth *)platform_cell_taken((size_t)TRACK_QUERIES_MAX * sizeof(TrackTruth),
-                                                    platform_place_g_program_owner, 0);
+                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     host.candidates = (unsigned int *)platform_cell_taken(
-        (size_t)(TRACK_QUERIES_MAX * TRACK_WORDS) * sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (size_t)(TRACK_QUERIES_MAX * TRACK_WORDS) * sizeof(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     host.reads = (unsigned int *)platform_cell_taken((size_t)(TRACK_QUERIES_MAX * TRACK_WORDS) * sizeof(unsigned int),
-                                                     platform_place_g_program_owner, 0);
+                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     host.expected = (unsigned int *)platform_cell_taken((size_t)TRACK_WORDS * sizeof(unsigned int),
-                                                        platform_place_g_program_owner, 0);
+                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = (host.lanes != NULL) && (host.crystal != NULL) && (host.corner != NULL) && (host.floors != NULL) &&
              (host.work != NULL) && (host.before != NULL) && (host.floor_host != NULL) && (host.planes != NULL) &&
              (host.queries != NULL) && (host.truths != NULL) && (host.candidates != NULL) && (host.reads != NULL) &&

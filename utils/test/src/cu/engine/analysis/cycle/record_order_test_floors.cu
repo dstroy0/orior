@@ -8,7 +8,7 @@
 
 static unsigned long long s_order_state = 0x0DE7C0DE5EEDF00DULL;
 
-// The count pass. While it is set, a load or a run on the device takes no cell. It adds what the device would take to
+// The count pass. While it is on, a load or a run on the device takes no cell. It adds what the device would take to
 // the most bytes, and a run on the device gives the records of the host
 static int s_order_counting = 0;
 static unsigned long long s_order_counted = 0ULL;
@@ -251,14 +251,15 @@ void order_both_ways(OrderResults *results)
     const unsigned int output_count = ORDER_TEST_WORDS * ORDER_TEST_FLOORS;
     const unsigned int span = (2u * ORDER_TEST_DEPTH) + 1u;
     OrderStack stack = {
-        (EngineRecordStep *)platform_cell_cleared(count, sizeof(EngineRecordStep), platform_place_g_program_owner, 0),
+        (EngineRecordStep *)platform_cell_cleared(count, sizeof(EngineRecordStep), platform_place_g_program_owner,
+                                                  PLATFORM_TIER_TEMPORARY),
         0u};
-    unsigned int *const outputs = (unsigned int *)platform_cell_taken((size_t)output_count * sizeof(unsigned int),
-                                                                      platform_place_g_program_owner, 0);
-    int *const floor_order =
-        (int *)platform_cell_taken((size_t)ORDER_TEST_FLOORS * sizeof(int), platform_place_g_program_owner, 0);
-    OrderState *const states =
-        (OrderState *)platform_cell_taken((size_t)span * sizeof(OrderState), platform_place_g_program_owner, 0);
+    unsigned int *const outputs = (unsigned int *)platform_cell_taken(
+        (size_t)output_count * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int *const floor_order = (int *)platform_cell_taken((size_t)ORDER_TEST_FLOORS * sizeof(int),
+                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    OrderState *const states = (OrderState *)platform_cell_taken(
+        (size_t)span * sizeof(OrderState), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((stack.steps == NULL) || (outputs == NULL) || (floor_order == NULL) || (states == NULL))
     {
         order_check(results, 0, "the orders' program is allocated");
@@ -315,12 +316,13 @@ void order_both_ways(OrderResults *results)
     }
     const unsigned int lanes = ORDER_TEST_LANES;
     const unsigned int out_limbs = loaded.layout.out_limbs;
-    unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * ORDER_TEST_WORDS, sizeof(unsigned int), platform_place_g_program_owner, 0);
+    unsigned int *const atoms =
+        (unsigned int *)platform_cell_cleared((size_t)lanes * ORDER_TEST_WORDS, sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const int buffers = (atoms != NULL) && (host_out != NULL) && (device_out != NULL);
     for (unsigned int lane = 0u; (buffers != 0) && (lane < lanes); lane += 1u)
     {

@@ -147,8 +147,10 @@ static int reserve_volumes(size_t total, size_t words)
     {
         ok = agreement_cell_taken((void **)&resident->volumes[at], volume_bytes);
     }
-    resident->cached_words = (unsigned long long *)platform_cell_taken(words * sizeof(unsigned long long),
-                                                                       platform_place_g_program_owner, 0);
+    // The cached words last past this call until release_volumes. No call below the caller holds that life: the
+    // persistent tier
+    resident->cached_words = (unsigned long long *)platform_cell_taken(
+        words * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     ok = ok && (resident->cached_words != NULL);
     if (ok == 0)
     {
@@ -264,7 +266,8 @@ extern "C" long shift_agreement_run(ShiftAgreementRequest *args)
     const size_t words = ((size_t)layout.voxels + 63u) / 64u;
     unsigned int *const host_counts =
         (args->counts != NULL)
-            ? (unsigned int *)platform_cell_taken(total * sizeof(unsigned int), platform_place_g_program_owner, 0)
+            ? (unsigned int *)platform_cell_taken(total * sizeof(unsigned int), platform_place_g_program_owner,
+                                                  PLATFORM_TIER_TEMPORARY)
             : NULL;
     int ok = ((args->counts == NULL) || (host_counts != NULL)) ? 1 : 0;
     ok = ok && reserve_volumes(total, words);

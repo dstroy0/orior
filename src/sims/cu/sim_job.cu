@@ -37,7 +37,7 @@ int sim_job_submit(SimResults *results, const char *name, int count, char *const
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = arguments[at], .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1ULL;
     }
     unsigned char *const request = (unsigned char *)platform_cell_taken(
-        (unsigned long long)((size_t)bytes), (unsigned int)platform_place_g_program_owner, 0);
+        (unsigned long long)((size_t)bytes), (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     // The declaration sizes the pool of the device, and the call takes the pool and the context before the job
     // requests. The daemon measures them with the process. The process thus holds all that the job needs as it requests
     const int sized = (declared != 0ULL) && platform_device_pool_declared(declared);

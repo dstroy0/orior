@@ -98,7 +98,8 @@ int program_main(int argc, char **argv)
     }
     // the values on the host, and the answer the host expects of them
     unsigned int *const values = (unsigned int *)platform_cell_taken(
-        (unsigned long long)JOB_TEST_VALUES * sizeof(unsigned int), platform_place_g_program_owner, 1);
+        (unsigned long long)JOB_TEST_VALUES * sizeof(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     if (values == NULL)
     {
         return 1;

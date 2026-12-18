@@ -199,12 +199,15 @@ int program_main(int count, char **arguments)
     }
     ok = ok && sim_job_submit(&results, "record_speed_test", count, arguments, declared);
 
-    unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
-        (size_t)SPEED_TEST_LANES * in_limbs_max + 1u, sizeof(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (size_t)SPEED_TEST_CHECKED * out_limbs_max + 1u, sizeof(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (size_t)SPEED_TEST_CHECKED * out_limbs_max + 1u, sizeof(unsigned int), platform_place_g_program_owner, 0);
+    unsigned int *const atoms =
+        (unsigned int *)platform_cell_cleared((size_t)SPEED_TEST_LANES * in_limbs_max + 1u, sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const host_out =
+        (unsigned int *)platform_cell_cleared((size_t)SPEED_TEST_CHECKED * out_limbs_max + 1u, sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const device_out =
+        (unsigned int *)platform_cell_cleared((size_t)SPEED_TEST_CHECKED * out_limbs_max + 1u, sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && (atoms != NULL) && (host_out != NULL) && (device_out != NULL);
     for (unsigned long long word = 0ULL; (ok != 0) && (word < ((unsigned long long)SPEED_TEST_LANES * in_limbs_max));
          word += 1ULL)

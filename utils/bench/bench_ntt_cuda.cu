@@ -496,7 +496,10 @@ static NttLimbs ntt_limbs_taken(size_t count)
     NttLimbs limbs = {nullptr, count};
     if (count != 0u)
     {
-        limbs.at = (embed_u32 *)platform_cell_cleared(count, sizeof(embed_u32), platform_place_g_program_owner, 1);
+        // The limbs last past this call until ntt_limbs_released. No call below the caller holds that life: the
+        // persistent tier
+        limbs.at = (embed_u32 *)platform_cell_cleared(count, sizeof(embed_u32), platform_place_g_program_owner,
+                                                      PLATFORM_TIER_PERSISTENT);
         if (limbs.at == nullptr)
         {
             ntt_stopped("the pool cannot meet the limbs of an operand", "");
@@ -601,7 +604,10 @@ static void limbs_to_stream(const embed_u32 *values, size_t count)
 /** @brief The convolution of two limb arrays on the host, exactly, for lengths small enough to. */
 static NttWide host_convolve(const NttLimbs &left, const NttLimbs &right, embed_u32 prime)
 {
-    NttWide out = {(embed_u64 *)platform_cell_cleared(left.count, sizeof(embed_u64), platform_place_g_program_owner, 1),
+    // The product lasts past this call until the caller gives it back. No call below the caller holds that life: the
+    // persistent tier
+    NttWide out = {(embed_u64 *)platform_cell_cleared(left.count, sizeof(embed_u64), platform_place_g_program_owner,
+                                                      PLATFORM_TIER_PERSISTENT),
                    left.count};
     if (out.at == nullptr)
     {
@@ -936,7 +942,8 @@ static void run_domain(void)
                 ntt_stopped("a second OPEN, which the session does not take", "");
             }
             slot_count = (size_t)header[1];
-            slots = (Resident *)platform_cell_cleared(slot_count, sizeof(Resident), platform_place_g_program_owner, 1);
+            slots = (Resident *)platform_cell_cleared(slot_count, sizeof(Resident), platform_place_g_program_owner,
+                                                      PLATFORM_TIER_TEMPORARY);
             if ((slots == nullptr) && (slot_count != 0u))
             {
                 ntt_stopped("the pool cannot meet the resident operands", "");

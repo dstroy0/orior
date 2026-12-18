@@ -259,7 +259,7 @@ int scheduler_record(const char *path)
         // the room of the sort, on the temporary tier, which goes back as the sort ends
         void *const sort_room =
             platform_cell_taken((unsigned long long)(s_operations) * (unsigned long long)(sizeof(s_operation[0])),
-                                platform_place_g_program_owner, 1);
+                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = s_operation, .bytes = sizeof(s_operation[0]),
                          .scratch = sort_room, .count = s_operations, .order = scheduler_by_count);
         platform_cell_released(sort_room, platform_place_g_program_owner);

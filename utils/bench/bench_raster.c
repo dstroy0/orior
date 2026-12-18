@@ -75,10 +75,13 @@ int program_main(int argc, char **argv)
     (void)argv;
     int failed = 0;
 
-    embed_u8 *corpus = (embed_u8 *)platform_cell_taken(RASTER_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 *corpus =
+        (embed_u8 *)platform_cell_taken(RASTER_CORPUS, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const size_t cells = (size_t)RASTER_EDGE * RASTER_EDGE;
-    embed_u8 *host_pixels = (embed_u8 *)platform_cell_taken(cells, platform_place_g_program_owner, 0);
-    embed_u8 *device_pixels = (embed_u8 *)platform_cell_taken(cells, platform_place_g_program_owner, 0);
+    embed_u8 *host_pixels =
+        (embed_u8 *)platform_cell_taken(cells, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    embed_u8 *device_pixels =
+        (embed_u8 *)platform_cell_taken(cells, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u8 *survivors = NULL;
     if ((corpus == NULL) || (host_pixels == NULL) || (device_pixels == NULL))
     {
@@ -99,7 +102,7 @@ int program_main(int argc, char **argv)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = needle, .src = corpus + (RASTER_CORPUS / 3u), .bytes = sizeof(needle));
 
     const size_t alignments = (RASTER_CORPUS - RASTER_NEEDLE) + 1u;
-    survivors = (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, 0);
+    survivors = (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (survivors == NULL)
     {
         {
@@ -381,10 +384,12 @@ int program_main(int argc, char **argv)
 
     const size_t volume_edge = 32u;
     const size_t volume_cells = volume_edge * volume_edge * volume_edge;
-    embed_u8 *const voxels = (embed_u8 *)platform_cell_taken(volume_cells, platform_place_g_program_owner, 0);
-    embed_u8 *const device_voxels = (embed_u8 *)platform_cell_taken(volume_cells, platform_place_g_program_owner, 0);
-    size_t *const seen =
-        (size_t *)platform_cell_taken(volume_cells * sizeof(size_t), platform_place_g_program_owner, 0);
+    embed_u8 *const voxels =
+        (embed_u8 *)platform_cell_taken(volume_cells, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    embed_u8 *const device_voxels =
+        (embed_u8 *)platform_cell_taken(volume_cells, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    size_t *const seen = (size_t *)platform_cell_taken(volume_cells * sizeof(size_t), platform_place_g_program_owner,
+                                                       PLATFORM_TIER_TEMPORARY);
 
     if ((voxels == NULL) || (device_voxels == NULL) || (seen == NULL))
     {

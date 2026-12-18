@@ -151,7 +151,7 @@ int program_main(int argc, char **argv)
     // the first word of the signum of the counts of the device, the answer of the device path
     static const unsigned long long SIGNUM = 0x9e04cc4926c4ba25ULL;
     const unsigned int place = platform_place_g_program_owner;
-    BoxTestCase *const one = (BoxTestCase *)platform_cell_taken(sizeof(BoxTestCase), place, 1);
+    BoxTestCase *const one = (BoxTestCase *)platform_cell_taken(sizeof(BoxTestCase), place, PLATFORM_TIER_TEMPORARY);
     if (one == NULL)
     {
         return 1;

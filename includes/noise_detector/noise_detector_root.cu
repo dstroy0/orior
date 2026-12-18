@@ -143,14 +143,14 @@ extern "C" long noise_root_box(const NoiseRootRequest *request)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = measurement, .bytes = sizeof(*measurement), .val = 0);
     measurement->root = NOISE_ROOT_TERMS;
     int *const values = (int *)platform_cell_taken((unsigned long long)((size_t)voxels * sizeof(int)),
-                                                   place, 0);
+                                                   place, PLATFORM_TIER_TEMPORARY);
     int *const residual = (int *)platform_cell_taken((unsigned long long)((size_t)voxels * sizeof(int)),
-                                                     place, 0);
+                                                     place, PLATFORM_TIER_TEMPORARY);
     int *const pattern = (int *)platform_cell_taken((unsigned long long)((size_t)voxels * sizeof(int)),
-                                                    place, 0);
+                                                    place, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const sums =
         (unsigned long long *)platform_cell_taken((unsigned long long)((size_t)voxels * sizeof(unsigned long long)),
-                                                  place, 0);
+                                                  place, PLATFORM_TIER_TEMPORARY);
     int ok = NOISE_DETECTOR_CHECK((values != NULL) && (residual != NULL) && (pattern != NULL) && (sums != NULL),
                                   &values, error, ENGINE_ERROR_RESOURCE);
     if (ok != 0)

@@ -37,17 +37,18 @@
 static int adversarial_case_joint_projection(void)
 {
     const size_t buffer_positions = ADVERSARIAL_PROJECTED + ADVERSARIAL_PROJECTED_NEEDLE;
-    embed_u32 *const corpus =
-        (embed_u32 *)platform_cell_taken(ADVERSARIAL_PROJECTED * sizeof(embed_u32), platform_place_g_program_owner, 0);
-    embed_u8 *const corpus_ranks =
-        (embed_u8 *)platform_cell_taken(ADVERSARIAL_PROJECTED, platform_place_g_program_owner, 0);
+    embed_u32 *const corpus = (embed_u32 *)platform_cell_taken(
+        ADVERSARIAL_PROJECTED * sizeof(embed_u32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    embed_u8 *const corpus_ranks = (embed_u8 *)platform_cell_taken(ADVERSARIAL_PROJECTED,
+                                                                   platform_place_g_program_owner,
+                                                                   PLATFORM_TIER_TEMPORARY);
     const AdversarialClassBuffers buffers = {
-        .class_of_position =
-            (embed_u32 *)platform_cell_taken(buffer_positions * sizeof(embed_u32), platform_place_g_program_owner, 0),
-        .members_in_class =
-            (embed_u32 *)platform_cell_taken(buffer_positions * sizeof(embed_u32), platform_place_g_program_owner, 0),
-        .rarity_place_of_class =
-            (embed_u32 *)platform_cell_taken(buffer_positions * sizeof(embed_u32), platform_place_g_program_owner, 0),
+        .class_of_position = (embed_u32 *)platform_cell_taken(
+            buffer_positions * sizeof(embed_u32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY),
+        .members_in_class = (embed_u32 *)platform_cell_taken(
+            buffer_positions * sizeof(embed_u32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY),
+        .rarity_place_of_class = (embed_u32 *)platform_cell_taken(
+            buffer_positions * sizeof(embed_u32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY),
         .classes_length = buffer_positions};
     embed_u32 needle[ADVERSARIAL_PROJECTED_NEEDLE];
     embed_u8 needle_ranks[ADVERSARIAL_PROJECTED_NEEDLE];

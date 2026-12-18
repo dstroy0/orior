@@ -155,8 +155,10 @@ int tessera_measure_host(const TesseraMeasure *measure)
 
 TesseraMeasure *tessera_measure_open(const unsigned char device[TESSERA_DEVICE_BYTES], unsigned long long luid)
 {
-    TesseraMeasure *const measure =
-        (TesseraMeasure *)platform_cell_cleared(1u, sizeof(TesseraMeasure), platform_place_g_program_owner, 0);
+    // The measure lasts past this call until tessera_measure_close. No call below the caller holds that life: the
+    // persistent tier
+    TesseraMeasure *const measure = (TesseraMeasure *)platform_cell_cleared(
+        1u, sizeof(TesseraMeasure), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (measure == NULL)
     {
         return NULL;

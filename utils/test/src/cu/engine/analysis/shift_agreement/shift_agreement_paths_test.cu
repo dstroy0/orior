@@ -186,11 +186,12 @@ int program_main(int argc, char **argv)
     static const unsigned int ONE[1] = {300u};
     static const int SHIFTS[AGREEMENT_TEST_CASES][3] = {{1, -3, 2}, {0, 2, -1}, {-4, 5, 0}, {7, 0, 0}};
     const unsigned int place = platform_place_g_program_owner;
-    AgreementTestCase *const one = (AgreementTestCase *)platform_cell_taken(sizeof(AgreementTestCase), place, 1);
+    AgreementTestCase *const one =
+        (AgreementTestCase *)platform_cell_taken(sizeof(AgreementTestCase), place, PLATFORM_TIER_TEMPORARY);
     AgreementTestAnswer *const answers =
-        (AgreementTestAnswer *)platform_cell_taken(2u * sizeof(AgreementTestAnswer), place, 1);
-    unsigned char *const signed_bytes =
-        (unsigned char *)platform_cell_taken(AGREEMENT_TEST_CASES * sizeof(AgreementTestAnswer), place, 1);
+        (AgreementTestAnswer *)platform_cell_taken(2u * sizeof(AgreementTestAnswer), place, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const signed_bytes = (unsigned char *)platform_cell_taken(
+        AGREEMENT_TEST_CASES * sizeof(AgreementTestAnswer), place, PLATFORM_TIER_TEMPORARY);
     if ((one == NULL) || (answers == NULL) || (signed_bytes == NULL))
     {
         return 1;

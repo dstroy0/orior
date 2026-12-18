@@ -133,7 +133,8 @@ static int codegen_device_written(DeviceArena *device_arena, const EngineRecordL
     }
     unsigned long long written = 0ULL;
     memory.ok = (memory.ok != 0) && platform_device_bytes_selected(bytes, gathered, lanes, &written);
-    char *const host_bytes = (char *)platform_cell_taken(written + 1ULL, platform_place_g_program_owner, 1);
+    char *const host_bytes =
+        (char *)platform_cell_taken(written + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     memory.ok = (memory.ok != 0) && (host_bytes != NULL);
     codegen_device_read(&memory, host_bytes, (const char *)gathered, written);
     if (memory.ok == 0)
@@ -402,7 +403,7 @@ unsigned long long codegen_device_lane_bytes(const EngineRecordLayout *layout, c
                                              unsigned long long lanes, unsigned long long printer_load,
                                              unsigned long long printer_run)
 {
-    // The takes of codegen_device, in its order, each held until the call gives the memory back. A scan, the
+    // The takes of codegen_device, in its order, each one kept until the call gives the memory back. A scan, the
     // arrangement of the assembly printer, its record and the gather of its bytes each take cells of their own while
     // they run
     unsigned long long peak = 0ULL;
@@ -423,8 +424,8 @@ unsigned long long codegen_device_lane_bytes(const EngineRecordLayout *layout, c
     codegen_device_peak(&peak, held + platform_device_scanned_bytes(records, sizeof(unsigned long long)));
     held += codegen_device_take_bytes<unsigned int>(lanes);
     codegen_device_peak(&peak, held + asm_printer_program_bytes(&text_rules->program));
-    // the load of the record of the assembly printer, then its run with its records. The record is held from its load
-    // to its release
+    // the load of the record of the assembly printer, then its run with its records. The record stays from its load to
+    // its release
     codegen_device_peak(&peak, held + printer_load);
     held += codegen_device_take_bytes<unsigned int>(lanes * text_rules->program.layout.out_limbs);
     codegen_device_peak(&peak, held + cycle_record_bytes(&text_rules->program.layout) + printer_run);
@@ -445,14 +446,17 @@ int layout_device(const LayoutRequest *request, EngineRecordLayout *layout, Verb
     // the step table and the tables' values read back, arranged as key_schedule_record_layout positions them out
     if (ok != 0)
     {
-        // the tables are resources of the layout, which key_schedule_record_release gives back to the pool
-        device_layout.step_table =
-            (DeviceRecordStep *)platform_cell_taken((unsigned long long)device_layout.steps * sizeof(DeviceRecordStep),
-                                                    (unsigned int)platform_place_g_engine_owner, 0);
+        // The tables are resources of the layout, which key_schedule_record_release gives back to the pool. They last
+        // past this call, and no call below the caller holds that life: the persistent tier
+        device_layout.step_table = (DeviceRecordStep *)platform_cell_taken(
+            (unsigned long long)device_layout.steps * sizeof(DeviceRecordStep),
+            (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_PERSISTENT);
         device_layout.table_values =
-            (value_count != 0ULL) ? (unsigned int *)platform_cell_taken((value_count + 1ULL) * sizeof(unsigned int),
-                                                                        (unsigned int)platform_place_g_engine_owner, 0)
-                                  : NULL;
+            (value_count != 0ULL)
+                ? (unsigned int *)platform_cell_taken((value_count + 1ULL) * sizeof(unsigned int),
+                                                      (unsigned int)platform_place_g_engine_owner,
+                                                      PLATFORM_TIER_PERSISTENT)
+                : NULL;
         device_layout.table_word_count = value_count;
         ok = (device_layout.step_table != NULL) && ((value_count == 0ULL) || (device_layout.table_values != NULL));
         if (ok != 0)
@@ -475,7 +479,7 @@ int layout_device(const LayoutRequest *request, EngineRecordLayout *layout, Verb
 
 unsigned long long layout_device_bytes(const LayoutRequest *request, unsigned long long arena_capacity)
 {
-    // the takes of layout_steps, in its order, each held until layout_device gives the memory back
+    // the takes of layout_steps, in its order, each one kept until layout_device gives the memory back
     const unsigned long long count = request->count;
     unsigned long long words = 0ULL;
     for (unsigned int table = 0u; table < request->table_count; table += 1u)
@@ -512,8 +516,8 @@ unsigned long long layout_device_bytes(const LayoutRequest *request, unsigned lo
 unsigned long long codegen_device_steps_bytes(const LayoutRequest *request, unsigned long long arena_capacity,
                                               unsigned long long lane_bytes)
 {
-    // the takes of layout_steps stay while the lane is written, from the step table that they arranged. The lane thus
-    // takes no copy of the step table
+    // the takes of layout_steps stay while the call writes the lane from the step table that they arranged. The lane
+    // thus takes no copy of the step table
     const unsigned long long copy = codegen_device_take_bytes<DeviceRecordStep>(request->count);
     return (lane_bytes > copy) ? (layout_device_bytes(request, arena_capacity) + lane_bytes - copy) : 0ULL;
 }

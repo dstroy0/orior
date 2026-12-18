@@ -41,8 +41,12 @@ static unsigned char *history_file_read(const char *path, unsigned long long *le
     ok = ok && (size > 0L) && (platform_file_seek(file, 0L, PLATFORM_FILE_FROM_START) == 0);
     // a length checked positive above is the file's byte count
     *length = ok ? (unsigned long long)size : 0ULL;
+    // The bytes last past this call until the caller gives them back. No call below the caller holds that life: the
+    // persistent tier
     unsigned char *const bytes =
-        ok ? (unsigned char *)platform_cell_taken((size_t)*length, platform_place_g_program_owner, 0) : NULL;
+        ok ? (unsigned char *)platform_cell_taken((size_t)*length, platform_place_g_program_owner,
+                                                  PLATFORM_TIER_PERSISTENT)
+           : NULL;
     ok = ok && (bytes != NULL) && (platform_file_read_items(bytes, 1u, (size_t)*length, file) == (size_t)*length);
     platform_file_close(file);
     if (!ok)
@@ -123,8 +127,8 @@ int program_main(int count, char **arguments)
     history_check(whole, "read back, each tracked peak and duration is the one saved");
     if (sealed != NULL)
     {
-        unsigned char *const damaged =
-            (unsigned char *)platform_cell_taken((size_t)length, platform_place_g_program_owner, 0);
+        unsigned char *const damaged = (unsigned char *)platform_cell_taken(
+            (size_t)length, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = damaged, .src = sealed, .bytes = (size_t)length);
         // one byte of the first record's peak, past the head, the owner and the signum
         damaged[TESSERA_HISTORY_HEAD + (2u * ENGINE_SIGNUM_BYTES)] ^= 0x01u;

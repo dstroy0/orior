@@ -87,7 +87,8 @@ int program_main(int argc, char **argv)
 
     const unsigned long long voxels = sim_scene_voxels(&scene);
     unsigned short *const lanes = (unsigned short *)platform_cell_taken(
-        (unsigned long long)((size_t)voxels * sizeof(unsigned short)), (unsigned int)platform_place_g_program_owner, 0);
+        (unsigned long long)((size_t)voxels * sizeof(unsigned short)), (unsigned int)platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     PeriodMargin band[19ULL * SIM_AXES];
     unsigned short *device_lanes = NULL;
     int ok = lanes != NULL;

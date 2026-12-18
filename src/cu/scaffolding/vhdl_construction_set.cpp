@@ -105,10 +105,11 @@ static int construction_line(const char *line, size_t length, ConstructionForm *
     return fits;
 }
 
-// the forms vhdl.krs gives, in its order, into `forms`, a ConstructionForm each, which the call begins
+// The forms vhdl.krs gives, in its order, into `forms`, a ConstructionForm each, which the call begins. The forms
+// last past this call until the caller ends them. No call below the caller holds that life: the persistent tier
 static void construction_forms(const char *path, PlatformArray *forms)
 {
-    platform_array_begun(forms, sizeof(ConstructionForm), platform_place_g_program_owner, 0);
+    platform_array_begun(forms, sizeof(ConstructionForm), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     PlatformText text;
     platform_text_begun(&text, CONSTRUCTION_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     PlatformFile *const file = platform_file_open(path, "rb");
@@ -533,7 +534,7 @@ int program_main(int argc, char **argv)
         return 1;
     }
     PlatformText package;
-    platform_text_begun(&package, CONSTRUCTION_TEXT_BYTES, platform_place_g_program_owner, 0);
+    platform_text_begun(&package, CONSTRUCTION_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (construction_package(rules, &package) == 0)
     {
         platform_text_ended(&package);
@@ -541,7 +542,7 @@ int program_main(int argc, char **argv)
         return 1;
     }
     PlatformArray costs;
-    platform_array_begun(&costs, sizeof(unsigned long long), platform_place_g_program_owner, 0);
+    platform_array_begun(&costs, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     // a cost for each form at most, the room taken once before the measures
     (void)platform_array_counted(&costs, forms.count);
     (void)platform_array_counted(&costs, 0ULL);

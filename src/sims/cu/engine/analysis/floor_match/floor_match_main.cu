@@ -18,41 +18,43 @@ int program_main(int count, char **arguments)
     sim_open(&results, line_buffer);
     unsigned short *const lanes =
         (unsigned short *)platform_cell_taken((unsigned long long)((size_t)MATCH_SAMPLES * sizeof(unsigned short)),
-                                              (unsigned int)platform_place_g_program_owner, 0);
+                                              (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int *const crystal = (int *)platform_cell_taken((unsigned long long)((size_t)MATCH_SAMPLES * sizeof(int)),
-                                                    (unsigned int)platform_place_g_program_owner, 0);
+                                                    (unsigned int)platform_place_g_program_owner,
+                                                    PLATFORM_TIER_TEMPORARY);
     int *const corner = (int *)platform_cell_taken((unsigned long long)((size_t)MATCH_FLOOR_VALUES * sizeof(int)),
-                                                   (unsigned int)platform_place_g_program_owner, 0);
+                                                   (unsigned int)platform_place_g_program_owner,
+                                                   PLATFORM_TIER_TEMPORARY);
     unsigned short *const floor_values =
         (unsigned short *)platform_cell_taken((unsigned long long)((size_t)MATCH_FLOOR_VALUES * sizeof(unsigned short)),
-                                              (unsigned int)platform_place_g_program_owner, 0);
+                                              (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     long long *const work =
         (long long *)platform_cell_taken((unsigned long long)((size_t)MATCH_SAMPLES * sizeof(long long)),
-                                         (unsigned int)platform_place_g_program_owner, 0);
+                                         (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     long long *const before =
         (long long *)platform_cell_taken((unsigned long long)((size_t)MATCH_SAMPLES * sizeof(long long)),
-                                         (unsigned int)platform_place_g_program_owner, 0);
+                                         (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     long long *const floor_host =
         (long long *)platform_cell_taken((unsigned long long)((size_t)MATCH_FLOOR_VALUES * sizeof(long long)),
-                                         (unsigned int)platform_place_g_program_owner, 0);
+                                         (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const planes = (unsigned int *)platform_cell_taken(
         (unsigned long long)((size_t)(MATCH_BITS * MATCH_WORDS) * sizeof(unsigned int)),
-        (unsigned int)platform_place_g_program_owner, 0);
+        (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const queries =
         (unsigned int *)platform_cell_taken((unsigned long long)((size_t)MATCH_QUERIES * sizeof(unsigned int)),
-                                            (unsigned int)platform_place_g_program_owner, 0);
+                                            (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const matches = (unsigned int *)platform_cell_taken(
         (unsigned long long)((size_t)MATCH_QUERIES * MATCH_WORDS * sizeof(unsigned int)),
-        (unsigned int)platform_place_g_program_owner, 0);
+        (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const reads = (unsigned char *)platform_cell_taken(
         (unsigned long long)((size_t)MATCH_QUERIES * MATCH_WORDS * sizeof(unsigned char)),
-        (unsigned int)platform_place_g_program_owner, 0);
+        (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const present = (unsigned char *)platform_cell_cleared(
         (unsigned long long)((size_t)MATCH_VALUES_MAX), (unsigned long long)(sizeof(unsigned char)),
-        (unsigned int)platform_place_g_program_owner, 0);
+        (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const expected =
         (unsigned int *)platform_cell_taken((unsigned long long)((size_t)MATCH_WORDS * sizeof(unsigned int)),
-                                            (unsigned int)platform_place_g_program_owner, 0);
+                                            (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = (lanes != NULL) && (crystal != NULL) && (corner != NULL) && (floor_values != NULL) && (work != NULL) &&
              (before != NULL) && (floor_host != NULL) && (planes != NULL) && (queries != NULL) && (matches != NULL) &&
              (reads != NULL) && (present != NULL) && (expected != NULL);

@@ -129,10 +129,10 @@ long shift_agreement_host(ShiftAgreementRequest *args)
     const size_t count = (size_t)voxels;
     unsigned int *const reflected =
         (unsigned int *)platform_cell_cleared((unsigned long long)(total), (unsigned long long)(sizeof(unsigned int)),
-                                              (unsigned int)platform_place_g_engine_owner, 0);
+                                              (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const moved =
         (unsigned int *)platform_cell_cleared((unsigned long long)(total), (unsigned long long)(sizeof(unsigned int)),
-                                              (unsigned int)platform_place_g_engine_owner, 0);
+                                              (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     if ((reflected == NULL) || (moved == NULL))
     {
         platform_cell_released(reflected, (unsigned int)platform_place_g_engine_owner);

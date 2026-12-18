@@ -31,15 +31,17 @@ static int compression_context_room(CompressionCells *cells, unsigned long long 
     if ((chunks + 1ULL) > cells->offsets_room)
     {
         platform_cell_released(cells->offsets, COMPRESSION_CONTEXT_PLACE);
+        // The cells last past this call until compression_cells_release. No call below the caller holds that life:
+        // the persistent tier
         cells->offsets = (unsigned long long *)platform_cell_taken((size_t)(chunks + 1ULL) * sizeof(unsigned long long),
-                                                                   COMPRESSION_CONTEXT_PLACE, 0);
+                                                                   COMPRESSION_CONTEXT_PLACE, PLATFORM_TIER_PERSISTENT);
         cells->offsets_room = (cells->offsets != 0) ? (chunks + 1ULL) : 0ULL;
     }
     if ((limbs + 1ULL) > cells->stream_room)
     {
         platform_cell_released(cells->stream, COMPRESSION_CONTEXT_PLACE);
         cells->stream = (unsigned int *)platform_cell_taken((size_t)(limbs + 1ULL) * sizeof(unsigned int),
-                                                            COMPRESSION_CONTEXT_PLACE, 0);
+                                                            COMPRESSION_CONTEXT_PLACE, PLATFORM_TIER_PERSISTENT);
         cells->stream_room = (cells->stream != 0) ? (limbs + 1ULL) : 0ULL;
     }
     return COMPRESSION_CHECK((cells->offsets != 0) && (cells->stream != 0), cells, error, ENGINE_ERROR_RESOURCE);

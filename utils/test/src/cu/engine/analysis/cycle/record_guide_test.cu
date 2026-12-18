@@ -74,7 +74,8 @@ int program_main(int count, char **arguments)
     results.checks = 0ULL;
     results.failures = 0ULL;
     results.line.capacity = GUIDE_TEST_LINE;
-    results.line.out = (char *)platform_cell_taken((size_t)GUIDE_TEST_LINE, platform_place_g_program_owner, 0);
+    results.line.out =
+        (char *)platform_cell_taken((size_t)GUIDE_TEST_LINE, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     results.line.at = 0ULL;
     if (results.line.out == NULL)
     {
@@ -150,7 +151,7 @@ int program_main(int count, char **arguments)
     // the program arranged on the device as well, checked against the host's layout, and the device's loaded
     ok = ok && (layout_device_agrees(&device_request, &layout, 1) != 0);
     guide_check(&results, ok, "the device arranges the example program word for word the host's");
-    // outputs are packed in the order named, each one bit wider than its register for the sign
+    // the outputs pack in the order named, each one bit wider than its register for the sign
     guide_check(&results,
                 ok && (layout.step_table[4].out_offset == 0u) && (layout.step_table[4].out_bits == 34u) &&
                     (layout.step_table[6].out_offset == 34u) && (layout.step_table[6].out_bits == 2u) &&
@@ -162,14 +163,14 @@ int program_main(int count, char **arguments)
 
     // the bodies (member 0) and the one time step (member 1), paired by the index
     unsigned int *const bodies = (unsigned int *)platform_cell_cleared(
-        (size_t)GUIDE_TEST_BODIES * 2u, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (size_t)GUIDE_TEST_BODIES * 2u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int step_record[1] = {0u};
     unsigned int *const index = (unsigned int *)platform_cell_taken(
-        (size_t)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (size_t)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (size_t)GUIDE_TEST_BODIES * 2u, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (size_t)GUIDE_TEST_BODIES * 2u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (size_t)GUIDE_TEST_BODIES * 2u, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (size_t)GUIDE_TEST_BODIES * 2u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const long long dt = 37;
     guide_put(step_record, 0u, 16u, dt);
     for (unsigned int body = 0u; body < GUIDE_TEST_BODIES; body += 1u)

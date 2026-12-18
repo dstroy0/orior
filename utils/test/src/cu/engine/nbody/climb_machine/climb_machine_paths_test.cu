@@ -415,16 +415,19 @@ int program_main(int argc, char **argv)
     static const char *const NAMES[CLIMB_TEST_PATHS] = {"the climb", "the box", "the core", "the extents"};
     const unsigned int place = platform_place_g_program_owner;
     ClimbTestFrame *const frames =
-        (ClimbTestFrame *)platform_cell_taken(CLIMB_TEST_FRAMES * sizeof(ClimbTestFrame), place, 1);
-    ClimbTestBlobs *const blobs = (ClimbTestBlobs *)platform_cell_taken(sizeof(ClimbTestBlobs), place, 1);
+        (ClimbTestFrame *)platform_cell_taken(CLIMB_TEST_FRAMES * sizeof(ClimbTestFrame), place,
+                                              PLATFORM_TIER_TEMPORARY);
+    ClimbTestBlobs *const blobs =
+        (ClimbTestBlobs *)platform_cell_taken(sizeof(ClimbTestBlobs), place, PLATFORM_TIER_TEMPORARY);
     ClimbTestClimb *const climbs =
-        (ClimbTestClimb *)platform_cell_taken(CLIMB_TEST_PAIRS * sizeof(ClimbTestClimb), place, 1);
+        (ClimbTestClimb *)platform_cell_taken(CLIMB_TEST_PAIRS * sizeof(ClimbTestClimb), place,
+                                              PLATFORM_TIER_TEMPORARY);
     unsigned int *const labels =
-        (unsigned int *)platform_cell_taken(CLIMB_TEST_VOXELS * sizeof(unsigned int), place, 1);
-    unsigned long long *const positive =
-        (unsigned long long *)platform_cell_taken(CLIMB_TEST_WORDS * sizeof(unsigned long long), place, 1);
-    unsigned char *const bytes =
-        (unsigned char *)platform_cell_taken(CLIMB_TEST_PATHS * CLIMB_TEST_ANSWER_BYTES, place, 1);
+        (unsigned int *)platform_cell_taken(CLIMB_TEST_VOXELS * sizeof(unsigned int), place, PLATFORM_TIER_TEMPORARY);
+    unsigned long long *const positive = (unsigned long long *)platform_cell_taken(
+        CLIMB_TEST_WORDS * sizeof(unsigned long long), place, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const bytes = (unsigned char *)platform_cell_taken(CLIMB_TEST_PATHS * CLIMB_TEST_ANSWER_BYTES, place,
+                                                                      PLATFORM_TIER_TEMPORARY);
     if ((frames == NULL) || (blobs == NULL) || (climbs == NULL) || (labels == NULL) || (positive == NULL) ||
         (bytes == NULL))
     {

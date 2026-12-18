@@ -169,9 +169,11 @@ char **run_channel_open(RunChannel *channel, const RunRequest *request, char *co
     const int named =
         placed && run_path_joined(channel->records, "", channel->named_records, sizeof(channel->named_records));
 #endif
-    // a word count is positive. It converts exactly
+    // A word count is positive. It converts exactly. The words last past this call until the caller gives them back.
+    // No call below the caller holds that life: the persistent tier
     char **const watched = named ? (char **)platform_cell_taken(((size_t)count + RUN_WATCH_WORDS + 1u) * sizeof(char *),
-                                                                platform_place_g_program_owner, 0)
+                                                                platform_place_g_program_owner,
+                                                                PLATFORM_TIER_PERSISTENT)
                                  : NULL;
     if (watched == NULL)
     {

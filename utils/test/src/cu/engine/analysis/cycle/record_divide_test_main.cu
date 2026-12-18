@@ -41,14 +41,14 @@ static void divide_wide(DivideResults *results)
     exact.output_count = 1u;
 
     const unsigned int lanes = DIVIDE_TEST_WIDE_LANES;
-    unsigned int *const atoms = (unsigned int *)platform_cell_cleared((size_t)lanes * 96u, sizeof(unsigned int),
-                                                                      platform_place_g_program_owner, 0);
+    unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
+        (size_t)lanes * 96u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     OriorExactInteger *const operand = (OriorExactInteger *)platform_cell_taken(
-        (size_t)lanes * 2u * sizeof(OriorExactInteger), platform_place_g_program_owner, 0);
-    unsigned int *const host_out = (unsigned int *)platform_cell_cleared((size_t)lanes * 256u, sizeof(unsigned int),
-                                                                         platform_place_g_program_owner, 0);
-    unsigned int *const device_out = (unsigned int *)platform_cell_cleared((size_t)lanes * 256u, sizeof(unsigned int),
-                                                                           platform_place_g_program_owner, 0);
+        (size_t)lanes * 2u * sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
+        (size_t)lanes * 256u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
+        (size_t)lanes * 256u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     DivideLoaded loaded;
     if ((atoms == NULL) || (operand == NULL) || (host_out == NULL) || (device_out == NULL) ||
         (divide_load(&program, &loaded) == 0))
@@ -203,14 +203,14 @@ static void divide_constant(DivideResults *results)
     const unsigned int lanes = DIVIDE_TEST_NARROW_LANES;
     const unsigned int in_limbs = program.in_limbs[0];
     const unsigned int out_limbs = loaded.layout.out_limbs;
-    unsigned int *const atoms = (unsigned int *)platform_cell_cleared((size_t)lanes * in_limbs, sizeof(unsigned int),
-                                                                      platform_place_g_program_owner, 0);
+    unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
+        (size_t)lanes * in_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     OriorExactInteger *const operand = (OriorExactInteger *)platform_cell_taken(
-        (size_t)lanes * 2u * sizeof(OriorExactInteger), platform_place_g_program_owner, 0);
+        (size_t)lanes * 2u * sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((atoms == NULL) || (operand == NULL) || (host_out == NULL) || (device_out == NULL))
     {
         divide_check(results, 0, "the constant lanes are allocated");
@@ -289,7 +289,8 @@ int program_main(int count, char **arguments)
     results.checks = 0ULL;
     results.failures = 0ULL;
     results.line.capacity = DIVIDE_TEST_LINE;
-    results.line.out = (char *)platform_cell_taken((size_t)DIVIDE_TEST_LINE, platform_place_g_program_owner, 0);
+    results.line.out = (char *)platform_cell_taken((size_t)DIVIDE_TEST_LINE, platform_place_g_program_owner,
+                                                   PLATFORM_TIER_TEMPORARY);
     results.line.at = 0ULL;
     if (results.line.out == NULL)
     {

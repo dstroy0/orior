@@ -333,8 +333,8 @@ int program_main(int argc, char **argv)
         header[at] = (embed_u8)((at * 37u) + 11u);
     }
 
-    embed_u32 *const winners =
-        (embed_u32 *)platform_cell_taken(sizeof(embed_u32) * WANTED_WINNERS, platform_place_g_program_owner, 0);
+    embed_u32 *const winners = (embed_u32 *)platform_cell_taken(
+        sizeof(embed_u32) * WANTED_WINNERS, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (winners == NULL)
     {
         {
@@ -413,8 +413,8 @@ int program_main(int argc, char **argv)
      * arithmetic. Here the same routine gets the same winners, with a one percent departure PLANTED
      * on one bit. Its report is the actual sensitivity of this bench. A null is only worth its
      * positive control. */
-    embed_u32 *const planted =
-        (embed_u32 *)platform_cell_taken(sizeof(embed_u32) * sample_count, platform_place_g_program_owner, 0);
+    embed_u32 *const planted = (embed_u32 *)platform_cell_taken(
+        sizeof(embed_u32) * sample_count, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (planted == NULL)
     {
         {

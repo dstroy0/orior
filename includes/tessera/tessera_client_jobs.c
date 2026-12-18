@@ -166,8 +166,10 @@ long tessera_job_submit(const TesseraJobSubmit *submit, TesseraClient **client, 
     {
         return TESSERA_ERROR;
     }
-    TesseraClient *const made =
-        (TesseraClient *)platform_cell_cleared(1u, sizeof(TesseraClient), platform_place_g_program_owner, 0);
+    // The client lasts past this call until the caller closes it. No call below the caller holds that life: the
+    // persistent tier
+    TesseraClient *const made = (TesseraClient *)platform_cell_cleared(
+        1u, sizeof(TesseraClient), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (!TESSERA_CHECK(made != NULL, submit, submit->error, ENGINE_ERROR_RESOURCE))
     {
         return TESSERA_ERROR;

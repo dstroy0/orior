@@ -10,12 +10,12 @@
 // Flips of the crystal's bits are T^-1's precision.
 void boundary_written(BoundaryResults *results)
 {
-    BoundaryProgram *const program =
-        (BoundaryProgram *)platform_cell_cleared(1u, sizeof(BoundaryProgram), platform_place_g_program_owner, 0);
-    BoundaryTower *const back =
-        (BoundaryTower *)platform_cell_cleared(1u, sizeof(BoundaryTower), platform_place_g_program_owner, 0);
-    BoundaryTower *const again =
-        (BoundaryTower *)platform_cell_cleared(1u, sizeof(BoundaryTower), platform_place_g_program_owner, 0);
+    BoundaryProgram *const program = (BoundaryProgram *)platform_cell_cleared(
+        1u, sizeof(BoundaryProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    BoundaryTower *const back = (BoundaryTower *)platform_cell_cleared(
+        1u, sizeof(BoundaryTower), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    BoundaryTower *const again = (BoundaryTower *)platform_cell_cleared(
+        1u, sizeof(BoundaryTower), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((program == NULL) || (back == NULL) || (again == NULL))
     {
         boundary_check(results, 0, "the written boundary is allocated");
@@ -63,10 +63,10 @@ static void boundary_identity(BoundaryResults *results, BoundaryLoaded *loaded, 
 
 void boundary_read_off(BoundaryResults *results)
 {
-    BoundaryProgram *const program =
-        (BoundaryProgram *)platform_cell_cleared(1u, sizeof(BoundaryProgram), platform_place_g_program_owner, 0);
-    BoundaryTower *const tower =
-        (BoundaryTower *)platform_cell_cleared(1u, sizeof(BoundaryTower), platform_place_g_program_owner, 0);
+    BoundaryProgram *const program = (BoundaryProgram *)platform_cell_cleared(
+        1u, sizeof(BoundaryProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    BoundaryTower *const tower = (BoundaryTower *)platform_cell_cleared(
+        1u, sizeof(BoundaryTower), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((program == NULL) || (tower == NULL))
     {
         boundary_check(results, 0, "the forward tower is allocated");
@@ -109,14 +109,14 @@ static void boundary_through(BoundaryResults *results, BoundaryLoaded *loaded, c
     const unsigned int lows = BOUNDARY_TEST_SAMPLES >> BOUNDARY_TEST_LEVELS;
     const unsigned int lanes = 2u * BOUNDARY_TEST_PAIRS;
     const unsigned int out_limbs = loaded->layout.out_limbs;
-    unsigned int *const atoms = (unsigned int *)platform_cell_cleared((size_t)lanes * n, sizeof(unsigned int),
-                                                                      platform_place_g_program_owner, 0);
+    unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
+        (size_t)lanes * n, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
-    long long *const added = (long long *)platform_cell_cleared((size_t)BOUNDARY_TEST_PAIRS * n, sizeof(long long),
-                                                                platform_place_g_program_owner, 0);
+        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    long long *const added = (long long *)platform_cell_cleared(
+        (size_t)BOUNDARY_TEST_PAIRS * n, sizeof(long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const int buffers = (atoms != NULL) && (host_out != NULL) && (device_out != NULL) && (added != NULL);
     for (unsigned int pair = 0u; (buffers != 0) && (pair < BOUNDARY_TEST_PAIRS); pair += 1u)
     {
@@ -258,12 +258,12 @@ static void boundary_identity(BoundaryResults *results, BoundaryLoaded *loaded, 
     const unsigned int group = 1u + BOUNDARY_TEST_IDENTITY_DRAWS;
     const unsigned int lanes = BOUNDARY_TEST_CLASSES * BOUNDARY_TEST_IDENTITY_BASES * group;
     const unsigned int out_limbs = loaded->layout.out_limbs;
-    unsigned int *const atoms = (unsigned int *)platform_cell_cleared((size_t)lanes * n, sizeof(unsigned int),
-                                                                      platform_place_g_program_owner, 0);
+    unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
+        (size_t)lanes * n, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const int buffers = (atoms != NULL) && (host_out != NULL) && (device_out != NULL);
     for (unsigned int first = 0u; (buffers != 0) && (first < lanes); first += group)
     {

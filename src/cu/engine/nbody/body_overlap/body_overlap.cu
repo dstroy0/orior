@@ -228,7 +228,9 @@ static long overlap_results(const BodyOverlapRequest *args, TesseraJobCells *cel
     unsigned int *const device_counts = (unsigned int *)counts_cell;
     unsigned int *const device_offsets = (unsigned int *)offsets_cell;
     unsigned int *const offsets =
-        (ok != 0) ? (unsigned int *)platform_cell_taken(chunk_bytes, platform_place_g_program_owner, 1) : NULL;
+        (ok != 0) ? (unsigned int *)platform_cell_taken(chunk_bytes, platform_place_g_program_owner,
+                                                        PLATFORM_TIER_TEMPORARY)
+                  : NULL;
     ok = ok && (offsets != NULL);
     if (ok != 0)
     {
@@ -267,11 +269,12 @@ static long overlap_results(const BodyOverlapRequest *args, TesseraJobCells *cel
     const size_t room = (total != 0u) ? total : 1u;
     unsigned long long *const pairs =
         (ok != 0) ? (unsigned long long *)platform_cell_taken(room * sizeof(unsigned long long),
-                                                              platform_place_g_program_owner, 1)
+                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
                   : NULL;
     unsigned int *const lengths =
         (pairs != NULL)
-            ? (unsigned int *)platform_cell_taken(room * sizeof(unsigned int), platform_place_g_program_owner, 1)
+            ? (unsigned int *)platform_cell_taken(room * sizeof(unsigned int), platform_place_g_program_owner,
+                                                  PLATFORM_TIER_TEMPORARY)
             : NULL;
     ok = ok && (lengths != NULL) &&
          ((total == 0u) ||

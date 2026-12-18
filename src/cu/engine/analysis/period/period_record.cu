@@ -272,7 +272,7 @@ static void period_record_given(PeriodRecordResident *resident)
 }
 
 // The programs made where they are not, and the cells taken once to contain `voxels`. Cells that already contain them
-// stay as they are. Cells that contain less refuse the call, and nothing is taken again
+// stay as they are. Cells that contain less refuse the call, and the call takes nothing again
 extern "C" int period_record_reserve(unsigned long long voxels, EngineError *error)
 {
     PeriodRecordResident *const resident = &g_period_record;
@@ -357,8 +357,8 @@ extern "C" unsigned long long period_record_bytes(const PeriodRequest *request, 
     }
     held += period_record_reserve_bytes((voxels > kept) ? voxels : kept);
     period_record_most(&most, held);
-    // Each run, sum and sort beside the records and the cells. The count reads no record, so a stand-in address fills
-    // the addresses that the requests must name
+    // Each run, sum and sort beside the records and the cells. The count reads no record. A stand-in address fills the
+    // addresses that the requests must name
     const unsigned int *const stand_in = (const unsigned int *)(const void *)&built;
     unsigned int sum[2] = {0u, 0u};
     unsigned int order[1] = {0u};
@@ -565,17 +565,18 @@ extern "C" long period_record_read(const PeriodRequest *request)
     const unsigned long long draws = request->draws;
     const size_t agreement_entries = (size_t)((entries != 0ULL) ? entries : 1ULL);
     unsigned int *const histogram = (unsigned int *)platform_cell_taken(
-        (unsigned long long)(PERIOD_VALUES * sizeof(unsigned int)), (unsigned int)platform_place_g_engine_owner, 0);
+        (unsigned long long)(PERIOD_VALUES * sizeof(unsigned int)), (unsigned int)platform_place_g_engine_owner,
+        PLATFORM_TIER_TEMPORARY);
     unsigned long long *const agreement = (unsigned long long *)platform_cell_cleared(
         (unsigned long long)(agreement_entries), (unsigned long long)(sizeof(unsigned long long)),
-        (unsigned int)platform_place_g_engine_owner, 0);
+        (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const shuffled_agreement = (unsigned long long *)platform_cell_cleared(
         (unsigned long long)(agreement_entries), (unsigned long long)(sizeof(unsigned long long)),
-        (unsigned int)platform_place_g_engine_owner, 0);
+        (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     const size_t band_count = (size_t)((draws != 0ULL) ? (draws * lattice.rank) : 1ULL);
-    PeriodMargin *const bands = (PeriodMargin *)platform_cell_cleared((unsigned long long)(band_count),
-                                                                      (unsigned long long)(sizeof(PeriodMargin)),
-                                                                      (unsigned int)platform_place_g_engine_owner, 0);
+    PeriodMargin *const bands = (PeriodMargin *)platform_cell_cleared(
+        (unsigned long long)(band_count), (unsigned long long)(sizeof(PeriodMargin)),
+        (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long band_counts[ENGINE_ARRAY_RANK] = {0ULL};
     int ok = PERIOD_CHECK((histogram != NULL) && (agreement != NULL) && (shuffled_agreement != NULL) && (bands != NULL),
                           request, error, ENGINE_ERROR_RESOURCE) &&
@@ -670,7 +671,7 @@ extern "C" long period_record_draw(const PeriodRequest *request, unsigned long l
     const size_t agreement_entries = (size_t)((lattice.lag_total != 0ULL) ? lattice.lag_total : 1ULL);
     unsigned long long *const shuffled_agreement = (unsigned long long *)platform_cell_cleared(
         (unsigned long long)(agreement_entries), (unsigned long long)(sizeof(unsigned long long)),
-        (unsigned int)platform_place_g_engine_owner, 0);
+        (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     int ok = PERIOD_CHECK(shuffled_agreement != NULL, request, error, ENGINE_ERROR_RESOURCE);
     for (unsigned int axis = 0u; (ok != 0) && (axis < lattice.rank); axis += 1u)
     {

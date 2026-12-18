@@ -174,11 +174,12 @@ static void asm_printer_host_ended(AsmPrinterHostRun *run)
 // a cell of `count` elements of `size` bytes, every byte zero, on the temporary tier, and never empty
 static void *asm_printer_host_cell(unsigned long long count, unsigned long long size)
 {
-    return platform_cell_cleared((count != 0ULL) ? count : 1ULL, size, platform_place_g_program_owner, 1);
+    return platform_cell_cleared((count != 0ULL) ? count : 1ULL, size, platform_place_g_program_owner,
+                                 PLATFORM_TIER_TEMPORARY);
 }
 
-// The first half of the host oracle, in the order of the device: the records of each item, counted and arranged into
-// the cells of `run`, with their count in `*record_count` and the sum of their lanes in `*lanes`. 1, or 0 with the
+// The first half of the host oracle, in the order of the device. The records of each item, counted and arranged into
+// the cells of `run`. Their count goes in `*record_count` and the sum of their lanes in `*lanes`. 1, or 0 with the
 // reason on `error_message` and the cells of `run` given back
 static int asm_printer_host_records(const AsmPrinterLists *forms, const MachineInstr *items, unsigned long long count,
                                     AsmPrinterHostRun *run, unsigned long long *record_count, unsigned long long *lanes,

@@ -165,7 +165,7 @@ int program_main(int argc, char **argv)
     }
 
     OriorExactInteger *const positions = (OriorExactInteger *)platform_cell_taken(
-        (size_t)places * sizeof(OriorExactInteger), platform_place_g_program_owner, 0);
+        (size_t)places * sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (positions == NULL)
     {
         {

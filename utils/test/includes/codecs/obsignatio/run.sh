@@ -46,7 +46,7 @@ if ! command -v nvcc > /dev/null 2>&1; then
         OBJECTS+=("$object")
     done
     "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c++20 -O2 -Wall -Wextra "${INCLUDES[@]}" -o "$BINARY" \
-        -x c++ "$TEST"/obsignatio_test_{vectors,properties,streams,main}.cu "$MODULE_CU/../../../../../includes/codecs/obsignatio/obsignatio_hash.cu" "$MODULE_CU/obsignatio_seal.cu" \
+        -x c++ "$TEST"/obsignatio_test_{vectors,properties,streams,main}.cu "$MODULE_CU/obsignatio_hash.cu" "$MODULE_CU/obsignatio_seal.cu" \
         -x none "${OBJECTS[@]}" "${EXACT_TYPES_LIBRARIES[@]}"
     [ -f "$BINARY" ] || { echo "  build failed: c++ could not build the test"; exit 1; }
     "$BINARY" "$TEST/test_vectors.json"
@@ -71,7 +71,7 @@ rm -f "$BINARY"
 # (exact_types_device_platform_link). nvcc links the test with its device link
 exact_types_device_platform_link || exit 1
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
-exact_types_split_link "$BINARY" "$TEST"/obsignatio_test_{vectors,properties,streams,main}.cu "$MODULE_CU/../../../../../includes/codecs/obsignatio/obsignatio_hash.cu" "$MODULE_CU/obsignatio_seal.cu" "${PLATFORM_LINK[@]}"
+exact_types_split_link "$BINARY" "$TEST"/obsignatio_test_{vectors,properties,streams,main}.cu "$MODULE_CU/obsignatio_hash.cu" "$MODULE_CU/obsignatio_seal.cu" "${PLATFORM_LINK[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build the test"; exit 1; }
 
 "$BINARY" "$TEST/test_vectors.json"

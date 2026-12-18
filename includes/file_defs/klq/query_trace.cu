@@ -84,7 +84,8 @@ int query_trace_read(const char *path, QueryTrace *trace, VerbaLinea *error)
     trace->count = 0u;
     unsigned long long size = 0ULL;
     char *const cell = (platform_file_size(path, &size) != 0)
-                           ? (char *)platform_cell_taken(size + 1ULL, platform_place_g_program_owner, 1)
+                           ? (char *)platform_cell_taken(size + 1ULL, platform_place_g_program_owner,
+                                                         PLATFORM_TIER_TEMPORARY)
                            : NULL;
     unsigned long long read = 0ULL;
     if ((cell == NULL) || (platform_file_read(path, cell, size, &read) == 0))

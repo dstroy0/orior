@@ -52,7 +52,10 @@ static unsigned char *check_file(const char *path, unsigned long long *bytes)
     {
         return NULL;
     }
-    unsigned char *const cell = (unsigned char *)platform_cell_taken(*bytes + 1ULL, platform_place_g_program_owner, 0);
+    // The bytes last past this call until the caller gives them back. No call below the caller holds that life: the
+    // persistent tier
+    unsigned char *const cell =
+        (unsigned char *)platform_cell_taken(*bytes + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     unsigned long long got = 0ULL;
     if ((cell == NULL) || !platform_file_read_at(path, 0ULL, cell, *bytes, &got) || (got != *bytes))
     {
@@ -338,8 +341,10 @@ int program_main(int count, char **words)
     }
     // a raw block costs 3 bytes in 131072, and the frame's header and checksum 22
     const unsigned long long capacity = largest + (largest / 8ULL) + 1024ULL;
-    unsigned char *const out = (unsigned char *)platform_cell_taken(capacity, platform_place_g_program_owner, 0);
-    unsigned char *const copy = (unsigned char *)platform_cell_taken(capacity, platform_place_g_program_owner, 0);
+    unsigned char *const out =
+        (unsigned char *)platform_cell_taken(capacity, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const copy =
+        (unsigned char *)platform_cell_taken(capacity, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     check_line("the inputs read: inputs", input_count, read && (out != NULL) && (copy != NULL));
     if (read && (out != NULL) && (copy != NULL) && (input_count > CHECK_TEXT_INPUT))
     {
@@ -347,6 +352,13 @@ int program_main(int count, char **words)
         check_own_frames(inputs, input_bytes, input_count, out, copy, capacity);
         check_against(inputs[CHECK_TEXT_INPUT], input_bytes[CHECK_TEXT_INPUT], out, capacity, copy);
         check_refusals(inputs[CHECK_TEXT_INPUT], input_bytes[CHECK_TEXT_INPUT], out, capacity);
+    }
+    platform_cell_released(copy, platform_place_g_program_owner);
+    platform_cell_released(out, platform_place_g_program_owner);
+    for (unsigned int index = 0u; index < input_count; index += 1u)
+    {
+        // Explicit cast gives back the cell that check_file took, which the checks read as constant
+        platform_cell_released((void *)(embed_word)inputs[index], platform_place_g_program_owner);
     }
     VerbaLinea *const line = platform_line_out();
     mmgr_line_put(line, "  zstd_libzstd_check: ");

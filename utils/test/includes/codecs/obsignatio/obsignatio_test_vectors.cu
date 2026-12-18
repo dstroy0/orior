@@ -28,9 +28,11 @@ static char *test_file_read(const char *path)
     }
     const int sought = platform_file_seek(file, 0L, PLATFORM_FILE_FROM_END);
     const long size = (sought == 0) ? platform_file_tell(file) : -1L;
-    // a size of zero or more from ftell converts to size_t exactly
-    char *const text =
-        (size >= 0L) ? (char *)platform_cell_taken((size_t)size + 1u, platform_place_g_program_owner, 0) : NULL;
+    // a size of zero or more from ftell converts to size_t exactly. The text lasts past this call until
+    // test_vectors_load gives it back. No call below the caller holds that life: the persistent tier
+    char *const text = (size >= 0L) ? (char *)platform_cell_taken((size_t)size + 1u, platform_place_g_program_owner,
+                                                                  PLATFORM_TIER_PERSISTENT)
+                                    : NULL;
     const int rewound = (text != NULL) ? platform_file_seek(file, 0L, PLATFORM_FILE_FROM_START) : -1;
     // a size of zero or more from ftell converts to size_t exactly
     const size_t read = (rewound == 0) ? platform_file_read_items(text, 1u, (size_t)size, file) : 0u;
@@ -90,8 +92,10 @@ static unsigned char *test_hex_decode(const char *hex, unsigned long long digits
     {
         return NULL;
     }
-    unsigned char *const bytes =
-        (unsigned char *)platform_cell_taken((size_t)(digits / 2ULL) + 1u, platform_place_g_program_owner, 0);
+    // The bytes last past this call until test_vectors_release. No call below the caller holds that life: the
+    // persistent tier
+    unsigned char *const bytes = (unsigned char *)platform_cell_taken(
+        (size_t)(digits / 2ULL) + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (bytes == NULL)
     {
         return NULL;
@@ -147,10 +151,14 @@ int test_vectors_load(const char *path, TestVectors *vectors)
         count += 1u;
     }
     int ok = (key != NULL) && (key_length == OBSIGNATIO_KEY_BYTES) && (context != NULL) && (count != 0u);
-    vectors->cases =
-        ok ? (TestCase *)platform_cell_cleared(count, sizeof(TestCase), platform_place_g_program_owner, 0) : NULL;
-    vectors->context =
-        ok ? (char *)platform_cell_taken((size_t)context_length + 1u, platform_place_g_program_owner, 0) : NULL;
+    // The cases and the context last past this call until test_vectors_release. No call below the caller holds that
+    // life: the persistent tier
+    vectors->cases = ok ? (TestCase *)platform_cell_cleared(count, sizeof(TestCase), platform_place_g_program_owner,
+                                                            PLATFORM_TIER_PERSISTENT)
+                        : NULL;
+    vectors->context = ok ? (char *)platform_cell_taken((size_t)context_length + 1u, platform_place_g_program_owner,
+                                                        PLATFORM_TIER_PERSISTENT)
+                          : NULL;
     ok = ok && (vectors->cases != NULL) && (vectors->context != NULL);
     if (ok)
     {
@@ -238,8 +246,8 @@ void test_host_vectors(const TestVectors *vectors, const unsigned char *pattern,
     for (unsigned int index = 0u; index < vectors->count; index += 1u)
     {
         const TestCase *const one = &vectors->cases[index];
-        unsigned char *const out =
-            (unsigned char *)platform_cell_taken((size_t)one->out_bytes, platform_place_g_program_owner, 0);
+        unsigned char *const out = (unsigned char *)platform_cell_taken(
+            (size_t)one->out_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         for (unsigned int mode = 0u; mode < 3u; mode += 1u)
         {
             const unsigned char *const key = test_mode_key(test_modes[mode], vectors, context_key);
@@ -271,8 +279,8 @@ void test_device_vectors(const TestVectors *vectors, const unsigned char *patter
             {
                 const unsigned long long stride = one->length + gap;
                 const unsigned long long capacity = offset + (stride * TEST_LAYOUT_MESSAGES) + 1ULL;
-                unsigned char *const host_messages =
-                    (unsigned char *)platform_cell_taken((size_t)capacity, platform_place_g_program_owner, 0);
+                unsigned char *const host_messages = (unsigned char *)platform_cell_taken(
+                    (size_t)capacity, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
                 unsigned char *device_messages = NULL;
                 unsigned char *device_signa = NULL;
                 unsigned char signa[TEST_LAYOUT_MESSAGES * OBSIGNATIO_SIGNUM_BYTES];

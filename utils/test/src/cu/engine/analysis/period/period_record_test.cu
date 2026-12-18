@@ -164,12 +164,13 @@ static int ref_null(const unsigned short *lanes, const PeriodLattice *lattice, c
     const unsigned long long extent = lattice->extent[axis];
     const unsigned long long stride = lattice->stride[axis];
     const unsigned long long lines = voxels / extent;
-    unsigned short *const shuffled = (unsigned short *)platform_cell_taken((size_t)voxels * sizeof(unsigned short),
-                                                                           platform_place_g_program_owner, 0);
-    RefKeyed *const keyed =
-        (RefKeyed *)platform_cell_taken((size_t)extent * sizeof(RefKeyed), platform_place_g_program_owner, 0);
+    unsigned short *const shuffled = (unsigned short *)platform_cell_taken(
+        (size_t)voxels * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    RefKeyed *const keyed = (RefKeyed *)platform_cell_taken((size_t)extent * sizeof(RefKeyed),
+                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const same = (unsigned long long *)platform_cell_cleared(
-        (size_t)(extent / 2ULL) + 1u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
+        (size_t)(extent / 2ULL) + 1u, sizeof(unsigned long long), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     if ((shuffled == NULL) || (keyed == NULL) || (same == NULL))
     {
         platform_cell_released(shuffled, platform_place_g_program_owner);
@@ -261,8 +262,8 @@ static unsigned long long record_now(void)
 static void record_shape(SimResults *results, const RecordShape *shape)
 {
     const unsigned long long voxels = shape->extent[0] * shape->extent[1] * shape->extent[2];
-    unsigned short *const lanes = (unsigned short *)platform_cell_taken((size_t)voxels * sizeof(unsigned short),
-                                                                        platform_place_g_program_owner, 0);
+    unsigned short *const lanes = (unsigned short *)platform_cell_taken(
+        (size_t)voxels * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned short *device_lanes = NULL;
     int ok = (lanes != NULL) &&
              sim_status_check(results,
@@ -278,10 +279,10 @@ static void record_shape(SimResults *results, const RecordShape *shape)
     }
     const EngineSignum content = sim_content(lanes, voxels, RECORD_TEST_KEY);
     const unsigned long long entries = period_agreement_entries(3u, shape->extent);
-    unsigned long long *const kernel_agreement =
-        (unsigned long long *)platform_cell_cleared((size_t)entries + 1u, 8u, platform_place_g_program_owner, 0);
-    unsigned long long *const record_agreement =
-        (unsigned long long *)platform_cell_cleared((size_t)entries + 1u, 8u, platform_place_g_program_owner, 0);
+    unsigned long long *const kernel_agreement = (unsigned long long *)platform_cell_cleared(
+        (size_t)entries + 1u, 8u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned long long *const record_agreement = (unsigned long long *)platform_cell_cleared(
+        (size_t)entries + 1u, 8u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     PeriodMargin record_band[RECORD_TEST_DRAWS * 3ULL];
     ok = ok && (kernel_agreement != NULL) && (record_agreement != NULL);
     char what[256];
@@ -476,8 +477,8 @@ static void record_timed(SimResults *results)
 {
     const RecordShape shape = s_record_timed;
     const unsigned long long voxels = shape.extent[0] * shape.extent[1] * shape.extent[2];
-    unsigned short *const lanes = (unsigned short *)platform_cell_taken((size_t)voxels * sizeof(unsigned short),
-                                                                        platform_place_g_program_owner, 0);
+    unsigned short *const lanes = (unsigned short *)platform_cell_taken(
+        (size_t)voxels * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned short *device_lanes = NULL;
     int ok = (lanes != NULL) &&
              sim_status_check(results,

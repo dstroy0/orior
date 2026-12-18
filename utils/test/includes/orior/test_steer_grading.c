@@ -81,7 +81,10 @@ embed_u8 *read_whole_file(const char *path, size_t *length)
     }
     (void)platform_file_seek(handle, 0LL, PLATFORM_FILE_FROM_START);
 
-    embed_u8 *bytes = (embed_u8 *)platform_cell_taken((size_t)span, platform_place_g_program_owner, 0);
+    // The bytes last past this call until the caller gives them back. No call below the caller holds that life:
+    // the persistent tier
+    embed_u8 *bytes =
+        (embed_u8 *)platform_cell_taken((size_t)span, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (bytes == NULL)
     {
         platform_file_close(handle);
@@ -133,7 +136,8 @@ int grade_field(const char *label, const embed_u8 *corpus, size_t corpus_len)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = needle, .src = corpus + (corpus_len / 3u), .bytes = sizeof(needle));
 
     const size_t alignments = (corpus_len - needle_len) + 1u;
-    embed_u8 *survivors = (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, 0);
+    embed_u8 *survivors =
+        (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (survivors == NULL)
     {
         {
@@ -394,7 +398,8 @@ int check_arm_is_wired(const embed_u8 *corpus, size_t corpus_len, const embed_u8
 {
     int failed = 0;
     const size_t alignments = (corpus_len - needle_len) + 1u;
-    embed_u8 *survivors = (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, 0);
+    embed_u8 *survivors =
+        (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (survivors == NULL)
     {
         {

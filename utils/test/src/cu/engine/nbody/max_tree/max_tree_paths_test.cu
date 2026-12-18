@@ -279,12 +279,12 @@ static int paths_test_frame(const unsigned int *residual)
     const unsigned int place = resident->frame_current;
     const unsigned int top = resident->frame_top[place];
     const unsigned long long value_words = ((unsigned long long)top + 2ULL) * ENGINE_RESIDUAL_LIMBS;
-    unsigned int *const codes = (unsigned int *)platform_cell_taken(PATHS_TEST_VOXELS * sizeof(unsigned int),
-                                                                    platform_place_g_program_owner, 1);
-    unsigned int *const frame_codes = (unsigned int *)platform_cell_taken(PATHS_TEST_VOXELS * sizeof(unsigned int),
-                                                                          platform_place_g_program_owner, 1);
-    unsigned int *const values =
-        (unsigned int *)platform_cell_taken(value_words * sizeof(unsigned int), platform_place_g_program_owner, 1);
+    unsigned int *const codes = (unsigned int *)platform_cell_taken(
+        PATHS_TEST_VOXELS * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const frame_codes = (unsigned int *)platform_cell_taken(
+        PATHS_TEST_VOXELS * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const values = (unsigned int *)platform_cell_taken(
+        value_words * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int agree = (codes != NULL) && (frame_codes != NULL) && (values != NULL) && (resident->frame_ready[place] != 0u) &&
                 (top == resident->top) &&
                 (platform_device_crossed_out(codes, resident->code, PATHS_TEST_VOXELS * sizeof(unsigned int))) &&
@@ -334,10 +334,12 @@ int program_main(int argc, char **argv)
     const unsigned int place = platform_place_g_program_owner;
     const unsigned long long residual_bytes =
         (unsigned long long)PATHS_TEST_VOXELS * ENGINE_RESIDUAL_LIMBS * sizeof(unsigned int);
-    unsigned int *const first = (unsigned int *)platform_cell_taken(residual_bytes, place, 1);
-    unsigned int *const second = (unsigned int *)platform_cell_taken(residual_bytes, place, 1);
-    EngineBody *const bodies = (EngineBody *)platform_cell_taken(PATHS_TEST_BODIES_MAX * sizeof(EngineBody), place, 1);
-    PathsTestAnswers *const answers = (PathsTestAnswers *)platform_cell_taken(sizeof(PathsTestAnswers), place, 1);
+    unsigned int *const first = (unsigned int *)platform_cell_taken(residual_bytes, place, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const second = (unsigned int *)platform_cell_taken(residual_bytes, place, PLATFORM_TIER_TEMPORARY);
+    EngineBody *const bodies = (EngineBody *)platform_cell_taken(PATHS_TEST_BODIES_MAX * sizeof(EngineBody), place,
+                                                                 PLATFORM_TIER_TEMPORARY);
+    PathsTestAnswers *const answers =
+        (PathsTestAnswers *)platform_cell_taken(sizeof(PathsTestAnswers), place, PLATFORM_TIER_TEMPORARY);
     if ((first == NULL) || (second == NULL) || (bodies == NULL) || (answers == NULL))
     {
         return 1;

@@ -33,12 +33,16 @@ static int entry_order_names(const void *left, const void *right)
                                      PLATFORM_TEXT_TO_TERMINATOR);
 }
 
-// what one listing gathers: the folder, whether it lists the samples of a set, and the names found
+// What one pass of a listing gathers: the folder, whether it lists the samples of a set, and the names. The count pass
+// has no list and counts the names alone. The fill pass copies each name into the list, at max `room` of them
 typedef struct
 {
     const char *directory;
     int samples_of_set;
-    PlatformArray *found;
+    char **listed;
+    unsigned long long room;
+    unsigned long long count;
+    int refused;
 } EntryListing;
 
 // one entry of the folder, which the platform heard: its stem kept where it names a sample
@@ -46,7 +50,7 @@ static void entry_listing_named(void *context, const char *name, int folder)
 {
     (void)folder;
     // Explicit cast takes the context that entry_listing gave as the listing that it holds
-    const EntryListing *const listing = (const EntryListing *)context;
+    EntryListing *const listing = (EntryListing *)context;
     if (name[0] == '.')
     {
         return;
@@ -75,46 +79,69 @@ static void entry_listing_named(void *context, const char *name, int folder)
             has_sample = 1;
         }
     }
-    if (has_sample != 0)
+    if ((has_sample == 0) || (listing->refused != 0))
     {
-        const size_t size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = stem, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u;
-        char *const copy = (char *)platform_cell_taken(size, platform_place_g_program_owner, 0);
-        if (copy != NULL)
-        {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = copy, .src = stem, .bytes = size);
-        }
-        if ((copy != NULL) && (platform_array_appended(listing->found, &copy) == 0))
-        {
-            platform_cell_released(copy, platform_place_g_program_owner);
-        }
+        return;
     }
+    if (listing->listed == NULL)
+    {
+        listing->count += 1ULL;
+        return;
+    }
+    // a name that the folder gained after the count pass passes the room: the listing refuses
+    if (listing->count >= listing->room)
+    {
+        listing->refused = 1;
+        return;
+    }
+    const size_t size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = stem, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u;
+    // the name goes back to the caller with its list, and the caller gives it back. No call holds that life: the
+    // persistent tier
+    char *const copy = (char *)platform_cell_taken(size, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    if (copy == NULL)
+    {
+        listing->refused = 1;
+        return;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = copy, .src = stem, .bytes = size);
+    listing->listed[listing->count] = copy;
+    listing->count += 1ULL;
 }
 
 static unsigned int entry_listing(const char *directory, char ***names, int samples_of_set)
 {
-    PlatformArray found;
-    platform_array_begun(&found, sizeof(char *), platform_place_g_program_owner, 0);
-    EntryListing listing = {directory, samples_of_set, &found};
-    // a folder that the system does not open lists no names
+    *names = NULL;
+    // the count pass: a folder that the system does not open lists no names
+    EntryListing listing = {directory, samples_of_set, NULL, 0ULL, 0ULL, 0};
     (void)platform_folder_listed(directory, entry_listing_named, &listing);
-    // the names end in NULL, which the array holds past its count
-    const unsigned long long count = found.count;
-    const char *const end = NULL;
-    if (platform_array_appended(&found, &end) == 0)
+    const unsigned long long room = listing.count;
+    // The list goes back to the caller, which gives it back. No call holds that life: the persistent tier. The names
+    // end in NULL, which the list holds past its count
+    char **const listed = (char **)platform_cell_cleared(room + 1ULL, sizeof(char *), platform_place_g_program_owner,
+                                                         PLATFORM_TIER_PERSISTENT);
+    if (listed == NULL)
+    {
+        return 0u;
+    }
+    // the fill pass, into the list that the count pass sized
+    listing.listed = listed;
+    listing.room = room;
+    listing.count = 0ULL;
+    (void)platform_folder_listed(directory, entry_listing_named, &listing);
+    const unsigned long long count = listing.count;
+    if (listing.refused != 0)
     {
         for (unsigned long long found_at = 0ULL; found_at < count; found_at += 1ULL)
         {
-            platform_cell_released(*(char **)platform_array_at(&found, found_at), platform_place_g_program_owner);
+            platform_cell_released(listed[found_at], platform_place_g_program_owner);
         }
-        platform_array_ended(&found);
-        *names = NULL;
+        platform_cell_released(listed, platform_place_g_program_owner);
         return 0u;
     }
-    char **const listed = (char **)found.cell;
     {
         // the room of the sort, on the temporary tier, which goes back as the sort ends
-        void *const sort_room =
-            platform_cell_taken(count * (unsigned long long)(sizeof(char *)), platform_place_g_program_owner, 1);
+        void *const sort_room = platform_cell_taken(count * (unsigned long long)(sizeof(char *)),
+                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = listed, .bytes = sizeof(char *), .scratch = sort_room,
                          .count = (size_t)count, .order = entry_order_names);
         platform_cell_released(sort_room, platform_place_g_program_owner);
@@ -525,7 +552,8 @@ static int entry_lattice_encoded(const unsigned short *lanes, const int *values,
                                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
                                   : NULL;
     int ok = entry_lattice_lifted(lanes, values, extent, planes, coefficients, floors, error);
-    const CompressionContextEncodeRequest code = entry_encode_request(coefficients, extent, planes, cells, stream, error);
+    const CompressionContextEncodeRequest code =
+        entry_encode_request(coefficients, extent, planes, cells, stream, error);
     const unsigned long long code_begun = platform_clock_ns();
     ok = ok && (compression_context_encode(&code) == 0L);
     entry_phase_timed(ENTRY_PHASE_CODE, code_begun);
@@ -546,7 +574,8 @@ int entry_iapx_code_begun(int *coefficients, const unsigned long long extent[4],
     pending->state = NULL;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = stream, .bytes = sizeof(*stream), .val = 0);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = stream->extent, .src = extent, .bytes = sizeof(stream->extent));
-    const CompressionContextEncodeRequest code = entry_encode_request(coefficients, extent, planes, cells, stream, error);
+    const CompressionContextEncodeRequest code =
+        entry_encode_request(coefficients, extent, planes, cells, stream, error);
     const CompressionFloorsSlots *const slots = entry_compression_slots();
     const unsigned long long code_begun = platform_clock_ns();
     // a code that cannot wait in slots codes at once

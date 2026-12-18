@@ -55,7 +55,8 @@ int program_main(int argc, char **argv)
     // the first word of the signum of the history and the cloud of the device, the answer of the device path
     static const unsigned long long SIGNUM = 0x7f631766f71e8cf0ULL;
     const unsigned int place = platform_place_g_program_owner;
-    EntropyTestCase *const one = (EntropyTestCase *)platform_cell_taken(sizeof(EntropyTestCase), place, 1);
+    EntropyTestCase *const one =
+        (EntropyTestCase *)platform_cell_taken(sizeof(EntropyTestCase), place, PLATFORM_TIER_TEMPORARY);
     if (one == NULL)
     {
         return 1;

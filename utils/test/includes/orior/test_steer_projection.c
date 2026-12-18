@@ -110,15 +110,16 @@ static int check_projection_closes(void)
     // whose mean occupancies differed by a factor of 8.5. Erroring is checked here because a silent
     // degradation is indistinguishable from a good projection at the call site.
     const size_t wide_len = 400u;
-    embed_u32 *const wide =
-        (embed_u32 *)platform_cell_taken(wide_len * sizeof(embed_u32), platform_place_g_program_owner, 0);
-    embed_u8 *const wide_ranks = (embed_u8 *)platform_cell_taken(wide_len, platform_place_g_program_owner, 0);
-    embed_u32 *const wide_class_of =
-        (embed_u32 *)platform_cell_taken(wide_len * sizeof(embed_u32), platform_place_g_program_owner, 0);
-    embed_u32 *const wide_members =
-        (embed_u32 *)platform_cell_taken(wide_len * sizeof(embed_u32), platform_place_g_program_owner, 0);
-    embed_u32 *const wide_place =
-        (embed_u32 *)platform_cell_taken(wide_len * sizeof(embed_u32), platform_place_g_program_owner, 0);
+    embed_u32 *const wide = (embed_u32 *)platform_cell_taken(wide_len * sizeof(embed_u32),
+                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    embed_u8 *const wide_ranks =
+        (embed_u8 *)platform_cell_taken(wide_len, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    embed_u32 *const wide_class_of = (embed_u32 *)platform_cell_taken(
+        wide_len * sizeof(embed_u32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    embed_u32 *const wide_members = (embed_u32 *)platform_cell_taken(
+        wide_len * sizeof(embed_u32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    embed_u32 *const wide_place = (embed_u32 *)platform_cell_taken(
+        wide_len * sizeof(embed_u32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
 
     if ((wide == NULL) || (wide_ranks == NULL) || (wide_class_of == NULL) || (wide_members == NULL) ||
         (wide_place == NULL))
@@ -319,7 +320,8 @@ static int check_any_type_agrees(void)
 
     int failed = 0;
     const size_t length = 16384u;
-    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(length, platform_place_g_program_owner, 0);
+    embed_u8 *const corpus =
+        (embed_u8 *)platform_cell_taken(length, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (corpus == NULL)
     {
         {
@@ -336,7 +338,8 @@ static int check_any_type_agrees(void)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = needle, .src = corpus + 2048u, .bytes = sizeof(needle));
 
     const size_t alignments = (length - sizeof(needle)) + 1u;
-    embed_u8 *const survivors = (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, 0);
+    embed_u8 *const survivors =
+        (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (survivors == NULL)
     {
         {
@@ -406,8 +409,8 @@ static int check_any_type_agrees(void)
 
     // A field no byte engine can read. Projected to ranks it becomes one that every byte engine can.
     const size_t sample_len = 4096u;
-    embed_u32 *const samples =
-        (embed_u32 *)platform_cell_taken(sample_len * sizeof(embed_u32), platform_place_g_program_owner, 0);
+    embed_u32 *const samples = (embed_u32 *)platform_cell_taken(
+        sample_len * sizeof(embed_u32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (samples == NULL)
     {
         {
@@ -484,13 +487,14 @@ static int check_any_type_agrees(void)
         }
     }
 
-    embed_u8 *const ranks = (embed_u8 *)platform_cell_taken(sample_len, platform_place_g_program_owner, 0);
-    embed_u32 *const class_of =
-        (embed_u32 *)platform_cell_taken(sample_len * sizeof(embed_u32), platform_place_g_program_owner, 0);
-    embed_u32 *const members =
-        (embed_u32 *)platform_cell_taken(sample_len * sizeof(embed_u32), platform_place_g_program_owner, 0);
-    embed_u32 *const place =
-        (embed_u32 *)platform_cell_taken(sample_len * sizeof(embed_u32), platform_place_g_program_owner, 0);
+    embed_u8 *const ranks =
+        (embed_u8 *)platform_cell_taken(sample_len, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    embed_u32 *const class_of = (embed_u32 *)platform_cell_taken(
+        sample_len * sizeof(embed_u32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    embed_u32 *const members = (embed_u32 *)platform_cell_taken(
+        sample_len * sizeof(embed_u32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    embed_u32 *const place = (embed_u32 *)platform_cell_taken(
+        sample_len * sizeof(embed_u32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     size_t classes = 0u;
     if ((ranks == NULL) || (class_of == NULL) || (members == NULL) || (place == NULL))
     {
@@ -581,7 +585,8 @@ int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    embed_u8 *corpus = (embed_u8 *)platform_cell_taken(STEER_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 *corpus =
+        (embed_u8 *)platform_cell_taken(STEER_CORPUS, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (corpus == NULL)
     {
         {
@@ -637,7 +642,8 @@ int program_main(int argc, char **argv)
     // span what a byte field can be: no structure to find, rarity that varies, and a field that
     // repeats. A route that pays on one of them and costs on another is a route with a domain, and
     // the domain is what a reader needs.
-    embed_u8 *swept = (embed_u8 *)platform_cell_taken(STEER_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 *swept =
+        (embed_u8 *)platform_cell_taken(STEER_CORPUS, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (swept == NULL)
     {
         {

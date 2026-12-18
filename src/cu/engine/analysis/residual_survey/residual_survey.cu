@@ -49,7 +49,8 @@ void survey_residual(const unsigned int *residual, size_t voxels)
         return;
     }
     unsigned long long *const keys = (unsigned long long *)platform_cell_taken(
-        (unsigned long long)(positive * sizeof(unsigned long long)), (unsigned int)platform_place_g_engine_owner, 0);
+        (unsigned long long)(positive * sizeof(unsigned long long)), (unsigned int)platform_place_g_engine_owner,
+        PLATFORM_TIER_TEMPORARY);
     if (keys == NULL)
     {
         return;

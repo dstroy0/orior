@@ -31,12 +31,12 @@ static unsigned int boundary_floor_registers(const BoundaryTower *tower, const B
 // from the device's values, per floor, per class
 void boundary_floors(BoundaryResults *results)
 {
-    BoundaryProgram *const program =
-        (BoundaryProgram *)platform_cell_cleared(1u, sizeof(BoundaryProgram), platform_place_g_program_owner, 0);
-    BoundaryTower *const tower =
-        (BoundaryTower *)platform_cell_cleared(1u, sizeof(BoundaryTower), platform_place_g_program_owner, 0);
-    BoundaryTower *const back =
-        (BoundaryTower *)platform_cell_cleared(1u, sizeof(BoundaryTower), platform_place_g_program_owner, 0);
+    BoundaryProgram *const program = (BoundaryProgram *)platform_cell_cleared(
+        1u, sizeof(BoundaryProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    BoundaryTower *const tower = (BoundaryTower *)platform_cell_cleared(
+        1u, sizeof(BoundaryTower), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    BoundaryTower *const back = (BoundaryTower *)platform_cell_cleared(
+        1u, sizeof(BoundaryTower), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((program == NULL) || (tower == NULL) || (back == NULL))
     {
         boundary_check(results, 0, "the floors are allocated");
@@ -94,16 +94,16 @@ void boundary_floors(BoundaryResults *results)
         return;
     }
     // each output register's place in the record, by register
-    unsigned int *const place =
-        (unsigned int *)platform_cell_cleared(program->count, sizeof(unsigned int), platform_place_g_program_owner, 0);
+    unsigned int *const place = (unsigned int *)platform_cell_cleared(
+        program->count, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const unsigned int lanes = BOUNDARY_TEST_CLASSES * BOUNDARY_TEST_CLASS_LANES;
     const unsigned int out_limbs = loaded.layout.out_limbs;
-    unsigned int *const atoms = (unsigned int *)platform_cell_cleared((size_t)lanes * n, sizeof(unsigned int),
-                                                                      platform_place_g_program_owner, 0);
+    unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
+        (size_t)lanes * n, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const int buffers = (place != NULL) && (atoms != NULL) && (host_out != NULL) && (device_out != NULL);
     for (unsigned int lane = 0u; (buffers != 0) && (lane < lanes); lane += 1u)
     {
@@ -262,8 +262,8 @@ void boundary_top(BoundaryResults *results)
     int ran_all = 1;
     for (unsigned int setting = 0u; setting < BOUNDARY_TEST_TOP_SETTINGS; setting += 1u)
     {
-        BoundaryProgram *const program =
-            (BoundaryProgram *)platform_cell_cleared(1u, sizeof(BoundaryProgram), platform_place_g_program_owner, 0);
+        BoundaryProgram *const program = (BoundaryProgram *)platform_cell_cleared(
+            1u, sizeof(BoundaryProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         if (program == NULL)
         {
             ran_all = 0;
@@ -299,12 +299,12 @@ void boundary_top(BoundaryResults *results)
             continue;
         }
         const unsigned int out_limbs = loaded.layout.out_limbs;
-        unsigned int *const atoms = (unsigned int *)platform_cell_cleared((size_t)lanes * 2u, sizeof(unsigned int),
-                                                                          platform_place_g_program_owner, 0);
+        unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
+            (size_t)lanes * 2u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-            (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
+            (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-            (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, 0);
+            (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         const int buffers = (atoms != NULL) && (host_out != NULL) && (device_out != NULL);
         for (unsigned int word = 0u; (buffers != 0) && (word < (2u * lanes)); word += 1u)
         {
