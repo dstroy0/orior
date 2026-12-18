@@ -10,20 +10,29 @@
 # there are none.
 #
 #     ui/arto/build_arto_device.sh [sm_86 ...]
+#
+# A bench links the parts of arto in place of its command line. It names its C in ARTO_PROGRAM and its program in
+# ARTO_NAME, and the build then writes build/<ARTO_NAME>/<ARTO_NAME>.
 set -u
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../.." && pwd)"
 source "$TOP/utils/maint/engine/build_stamp.sh"
-BUILD_OUT="$TOP/build/arto_device"
-build_stamp arto_device
+NAME="${ARTO_NAME:-arto}"
+PROGRAM=("$HERE/arto.c" "$HERE/arto_sieve.c")
+if [ -n "${ARTO_PROGRAM:-}" ]; then
+    # the paths split at each space, and so no path of the bench holds a space
+    PROGRAM=($ARTO_PROGRAM)
+fi
+BUILD_OUT="$TOP/build/${ARTO_NAME:-arto_device}"
+build_stamp "${ARTO_NAME:-arto_device}"
 
 # the words of the host compiler and of the link. On Windows the link writes the program's symbols beside it
 HOST_FLAGS=()
 LINK_FLAGS=()
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*)
-        BINARY="$OUT/arto.exe"
+        BINARY="$OUT/$NAME.exe"
         MSVC_BIN="$(toolchain_folder msvc cl)"
         if [ -z "$MSVC_BIN" ]; then
             echo "  no host compiler nvcc accepts on this platform was found."
@@ -33,7 +42,7 @@ case "$(uname -s)" in
         LINK_FLAGS=(-Xlinker -DEBUG -Xlinker -OPT:REF -Xlinker -OPT:ICF)
         ;;
     *)
-        BINARY="$OUT/arto"
+        BINARY="$OUT/$NAME"
         HOST_FLAGS=(-Xcompiler -fPIC)
         ;;
 esac
@@ -60,7 +69,7 @@ PORTABLE=(../includes/codecs/tower ../includes/codecs/kcr ../includes/file_defs/
           ../includes/formats/fits ../includes/codecs/rice ../includes/codecs/plio ../includes/codecs/hcompress
           ../includes/instrument/noise_catalog)
 INCLUDES=(-I "$TOP/includes/codecs/crc" -I "$TOP/includes/formats/stack" -I "$TOP")
-SOURCES=("$HERE/arto.c" "$HERE/arto_sieve.c" "$TOP/includes/entry"/entry_{files,zarr,source,listing,seal,crystal,error}.c)
+SOURCES=("${PROGRAM[@]}" "$TOP/includes/entry"/entry_{files,zarr,source,listing,seal,crystal,error}.c)
 for portable in "${PORTABLE[@]}"; do
     INCLUDES+=(-I "$TOP/src/$portable")
     for source in "$TOP/src/$portable"/*.c; do
@@ -71,6 +80,8 @@ done
 # file's seal beside it
 SOURCES+=("$TOP/includes/file_defs/krep/disk/krep_disk.c" "$TOP/includes/file_defs/ksg/ksg_seal.c"
           "$TOP/includes/file_defs/ksg/ksg_writing.c" "${EXACT_TYPES_INTEGERS[@]}" "${PLATFORM_MOUNT[@]}")
+# the shared C of the period that the reader of periodic interference reads. Its device body is among the .cu sources
+SOURCES+=("$TOP/includes/period/period.c")
 
 # the process stage, the pool and the system calls of the platform, with no run of tessera
 PLATFORM_SOURCES=()
@@ -79,7 +90,7 @@ for source in "${EXACT_TYPES_PLATFORM[@]}"; do
 done
 CU_SOURCES=("$TOP/includes/entry/entry_device.cu" "$HERE/arto_device.cu"
             "$TOP/includes/codecs/obsignatio/obsignatio_hash.cu"
-            "$TOP/includes/codecs/kcr/compression_floors.cu")
+            "$TOP/includes/codecs/kcr/compression_floors.cu" "$TOP/includes/period/period_device.cu")
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}")
 rm -f "$BINARY"
 

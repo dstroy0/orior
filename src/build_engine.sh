@@ -82,7 +82,7 @@ MODULES=(engine/formats/stack ../includes/formats/stack ../includes/file_defs/kr
          cu/engine/nbody/division engine/nbody/marginal cu/engine/nbody/marginal engine/nbody/contact_side
          cu/engine/nbody/contact_side engine/nbody/box_history cu/engine/nbody/box_history
          engine/nbody/heaviest_matching engine/arithmetic/double_fields ../includes/exact_types/integerfloats/double_fields engine/arithmetic/decimal_double
-         engine/analysis/period cu/engine/analysis/period)
+         ../includes/period cu/engine/analysis/period)
 INGEST=(../includes/formats/cfg_json ../includes/formats/zarr ../includes/codecs/zstd ../includes/codecs/inflate
         ../includes/codecs/deflate ../includes/codecs/lz4 ../includes/codecs/snappy ../includes/codecs/blosc
         ../includes/formats/tiff ../includes/formats/hdf5 ../includes/codecs/zip ../includes/formats/dicom ../includes/codecs/ljpeg
@@ -149,6 +149,8 @@ done
 C_SOURCES+=("$TOP/includes/entry"/entry_{files,zarr,source,listing,seal,crystal,error}.c)
 # the history's shared C. Its folder is no portable folder, since its host body would collide with the device one
 C_SOURCES+=("$TOP/includes/instrument/entropy_history/entropy_history.c")
+# the period's shared C, for the same reason: its host body would collide with the device one
+C_SOURCES+=("$TOP/includes/period/period.c")
 C_SOURCES+=("$TOP/includes/file_defs/qry/writer"/*.c "$TOP/includes/file_defs/ksg/ksg_seal.c" "$TOP/includes/file_defs/ksg/ksg_writing.c" "${PLATFORM_QRY_RUN[@]}"
     "$TOP/includes/file_defs/qry/qry_read.c" "${EXACT_TYPES_PLATFORM_LIBRARY[@]}" "${PLATFORM_PROGRAMS[@]}")
 shared_objects_built C_WORDS "${C_SOURCES[@]}" || exit 1

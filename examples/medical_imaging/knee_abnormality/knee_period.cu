@@ -465,7 +465,7 @@ static int knee_period_call(const KneeSeries *series, const unsigned short *volu
                (platform_device_crossed_into(device_lanes, volume, (size_t)voxels * sizeof(unsigned short)));
     PeriodRequest request;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
-    request.device_lanes = device_lanes;
+    request.lanes = device_lanes;
     request.rank = KNEE_RANK;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.extent, .src = shape, .bytes = sizeof(shape));
     request.content = *root;

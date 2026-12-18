@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 //
-// Calls period_read and period_draw (src/cu/engine/analysis/period/) on the requests a file contains and prints
+// Calls period_read and period_draw (includes/period/) on the requests a file contains and prints
 // each measurement in full, every count and every ratio as its exact numerator and denominator. It is the engine's side
 // of archive/utils/test/src/python/engine/analysis/period/period_test.py, which writes the file and reads these lines
 // against measure/period.py.
@@ -19,11 +19,11 @@
 //
 // Each record prints "case <n> mode <read|draw> status <s>", the measurement's lines when the status is 0, and "end".
 
-#include "../../../../../../../includes/platform/platform.h"
-#include "../../../../../../../src/cu/engine/analysis/period/period.h"
+#include "../../../../includes/platform/platform.h"
+#include "../../../../includes/period/period.h"
 #include "sim.h"
 
-#include "../../../../../../../includes/platform/platform_device.h"
+#include "../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 
 #define PROBE_MAGIC 0x31445250u
@@ -280,7 +280,7 @@ static int probe_run(const ProbeRecord *record, const unsigned short *lanes, uns
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &measurement, .bytes = sizeof(measurement), .val = 0);
     PeriodRequest request;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
-    request.device_lanes = device_lanes;
+    request.lanes = device_lanes;
     request.rank = record->rank;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.extent, .src = record->extent, .bytes = sizeof(request.extent));
     request.draws = (record->mode == 0u) ? record->draws : 0ULL;

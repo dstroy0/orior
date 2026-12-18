@@ -26,8 +26,8 @@ source "$TOP/../includes/file_defs/file_defs.sh"
 
 source "$TOP/../includes/exact_types/exact_types.sh"
 NO_ROUNDING="$TOP/../includes/exact_types/integers"
-PERIOD="$TOP/cu/engine/analysis/period"
-PERIOD_CU="$TOP/cu/engine/analysis/period"
+PERIOD="$TOP/../includes/period"
+PERIOD_CU="$TOP/../includes/period"
 TOWER="$TOP/cu/engine/analysis/tower"
 TOWER_CU="$TOP/cu/engine/analysis/tower"
 TOWER_HOST="$TOP/../includes/codecs/tower"
@@ -63,7 +63,7 @@ NOISE_DETECTOR_SOURCES=("$NOISE_DETECTOR_CU"/noise_detector_{flicker,lines,lines
                         "$NOISE_DETECTOR_CU"/noise_detector_{moments,ladder,crosstalk,structure,halves,root}.cu)
 MODULE_SOURCES=()
 if [ "$SIM" = "period_power" ]; then
-    MODULE_SOURCES+=("$PERIOD_CU"/period_{measure,select}.cu)
+    MODULE_SOURCES+=("$PERIOD_CU/period_device.cu")
 fi
 if [ "$SIM" = "root_universal" ]; then
     MODULE_SOURCES+=("$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu" "$TOWER_CU/tower_run.cu")
@@ -86,6 +86,10 @@ if [ "$SIM" = "floor_match" ] || [ "$SIM" = "floor_track" ]; then
 fi
 # chaitin_omega runs its reduction and pi_tower its BBP terms, as programs on the engine's record machine
 HOST_SOURCES=()
+# the shared C of the period, beside its device body
+if [ "$SIM" = "period_power" ]; then
+    HOST_SOURCES+=("$PERIOD/period.c")
+fi
 # the shared C of the entropy history, beside its device body
 if [ "$SIM" = "knf_identity" ]; then
     HOST_SOURCES+=("$ENTROPY_HISTORY/entropy_history.c")

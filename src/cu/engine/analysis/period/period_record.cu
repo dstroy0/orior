@@ -4,7 +4,9 @@
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
-#include "period_internal.h"
+#include "../../../../../includes/period/period_internal.h"
+#include "../../../../../includes/tessera/tessera_job.h"
+#include "period_record.h"
 
 #include "../../../../../includes/exact_types/integers/exact_record/exact_record.h"
 #include "../cycle/cycle.h"
@@ -534,7 +536,7 @@ static int period_record_open(const PeriodRequest *request, PeriodLattice *latti
         const unsigned long long needed = (*voxels + PERIOD_THREADS - 1ULL) / PERIOD_THREADS;
         // Explicit cast takes a count of blocks below 4096
         const unsigned int blocks = (unsigned int)((needed < 4096ULL) ? needed : 4096ULL);
-        PLATFORM_DEVICE_LAUNCH(period_record_widen_kernel, blocks, PERIOD_THREADS, 0u, request->device_lanes, *voxels,
+        PLATFORM_DEVICE_LAUNCH(period_record_widen_kernel, blocks, PERIOD_THREADS, 0u, request->lanes, *voxels,
                                resident->lanes);
         ok = PERIOD_STATUS_CHECK(!platform_device_waited(), resident->lanes, error);
     }
@@ -548,7 +550,7 @@ extern "C" long period_record_read(const PeriodRequest *request)
         return PERIOD_ERROR;
     }
     EngineError *const error = request->error;
-    if (!PERIOD_CHECK((request->device_lanes != NULL) && (request->measurement != NULL), request, error,
+    if (!PERIOD_CHECK((request->lanes != NULL) && (request->measurement != NULL), request, error,
                       ENGINE_ERROR_REQUEST))
     {
         return PERIOD_ERROR;
@@ -587,7 +589,7 @@ extern "C" long period_record_read(const PeriodRequest *request)
         const unsigned long long needed = (voxels + PERIOD_THREADS - 1ULL) / PERIOD_THREADS;
         // the block count has a bound below the block limit of the record machine, far below `2^31`
         const unsigned int blocks = (unsigned int)((needed < 4096ULL) ? needed : 4096ULL);
-        PLATFORM_DEVICE_LAUNCH(period_histogram_kernel, blocks, PERIOD_THREADS, 0u, request->device_lanes, voxels,
+        PLATFORM_DEVICE_LAUNCH(period_histogram_kernel, blocks, PERIOD_THREADS, 0u, request->lanes, voxels,
                                resident->histogram);
         ok = PERIOD_STATUS_CHECK(!platform_device_waited(), resident->histogram, error) &&
              PERIOD_CHECK(tessera_job_crossed_out(histogram, resident->histogram, PERIOD_VALUES * sizeof(unsigned int)),
@@ -658,7 +660,7 @@ extern "C" long period_record_draw(const PeriodRequest *request, unsigned long l
         return PERIOD_ERROR;
     }
     EngineError *const error = request->error;
-    if (!PERIOD_CHECK((request->device_lanes != NULL) && (heights != NULL), request, error, ENGINE_ERROR_REQUEST))
+    if (!PERIOD_CHECK((request->lanes != NULL) && (heights != NULL), request, error, ENGINE_ERROR_REQUEST))
     {
         return PERIOD_ERROR;
     }

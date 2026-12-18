@@ -5,7 +5,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "sim_camera.h"
 
-#include "../../../../../cu/engine/analysis/period/period.h"
+#include "../../../../../../includes/period/period.h"
 
 #define POWER_KEY 0x504F574552ULL
 
@@ -37,7 +37,7 @@ static int power_read(SimResults *results, const unsigned short *lanes, const un
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     PeriodRequest request;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
-    request.device_lanes = device_lanes;
+    request.lanes = device_lanes;
     request.rank = SIM_AXES;
     for (unsigned int axis = 0u; axis < SIM_AXES; axis += 1u)
     {

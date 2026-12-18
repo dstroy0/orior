@@ -13,8 +13,8 @@
 // one job on the device's tessera daemon.
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../includes/platform/platform_device.h"
-#include "../../../../../../../src/cu/engine/analysis/period/period.h"
-#include "../../../../../../../src/cu/engine/analysis/period/period_internal.h"
+#include "../../../../../../../src/cu/engine/analysis/period/period_record.h"
+#include "../../../../../../../includes/period/period_internal.h"
 #include "sim.h"
 
 #include "memoria_operor/memoria_operor.h"
@@ -242,7 +242,7 @@ static void record_request(PeriodRequest *request, const unsigned short *device_
                            const EngineSignum *content, EngineError *error)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = request, .bytes = sizeof(*request), .val = 0);
-    request->device_lanes = device_lanes;
+    request->lanes = device_lanes;
     request->rank = 3u;
     for (unsigned int axis = 0u; axis < 3u; axis += 1u)
     {
@@ -562,7 +562,7 @@ int program_main(int count, char **arguments)
         PeriodMeasurement measurement;
         PeriodRequest request;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
-        request.device_lanes = (const unsigned short *)&error;
+        request.lanes = (const unsigned short *)&error;
         request.rank = 2u;
         request.extent[0] = 2ULL;
         request.extent[1] = (1ULL << 30u) + 1ULL;

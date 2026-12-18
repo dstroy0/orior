@@ -6,6 +6,7 @@ set -u
 TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$TEST/../../../../../../.." && pwd)"
 MODULE="$TOP/src/cu/engine/analysis/period"
+PERIOD="$TOP/includes/period"
 CYCLE="$TOP/src/cu/engine/analysis/cycle"
 CODEGEN="$TOP/src/cu/engine/rmc"
 LSTAR_PARSER="$TOP/includes/parsers"
@@ -46,7 +47,7 @@ for one in $ARCHES; do
     GENCODE+=(-gencode "arch=compute_${one#sm_},code=${one}")
 done
 
-INCLUDES=(-I "$TOP/src/cu/engine" -I "$MODULE" -I "$CYCLE" -I "$CODEGEN" -I "$LSTAR_PARSER" -I "$KEYMATH"
+INCLUDES=(-I "$TOP/src/cu/engine" -I "$MODULE" -I "$PERIOD" -I "$CYCLE" -I "$CODEGEN" -I "$LSTAR_PARSER" -I "$KEYMATH"
           -I "$KEY_SCHEDULE" -I "$NO_ROUNDING" -I "$EXACT_RECORD" "${FILE_DEFS_MMGR_FLAGS[@]}" "${TESSERA_INCLUDES[@]}")
 rm -f "$BINARY"
 # The sources that the program links, each compiled one time for these words (shared_objects.sh). The line of
@@ -62,7 +63,7 @@ exact_types_device_line || exit 1
 LINEA_OBJECTS=("${EXACT_TYPES_DEVICE_LINE[@]}")
 # The ruleset reader reads the blob of a ruleset through the member reader of a query file, as the engine does
 shared_objects_built SHARED_WORDS "${EXACT_TYPES_INTEGERS[@]}" "${EXACT_TYPES_PLATFORM[@]}" \
-    "$CYCLE/cycle.c" "$EXACT_RECORD/exact_record.c" "$TOP/includes/file_defs/qry/writer"/*.c "$TOP/includes/file_defs/ksg/ksg_seal.c" "$TOP/includes/file_defs/ksg/ksg_writing.c" \
+    "$PERIOD/period.c" "$CYCLE/cycle.c" "$EXACT_RECORD/exact_record.c" "$TOP/includes/file_defs/qry/writer"/*.c "$TOP/includes/file_defs/ksg/ksg_seal.c" "$TOP/includes/file_defs/ksg/ksg_writing.c" \
     "${PLATFORM_QRY_RUN[@]}" "$TOP/includes/file_defs/qry/qry_read.c" || exit 1
 OBJECTS=("${LINEA_OBJECTS[@]}" "${SHARED_OBJECTS[@]}")
 # the test is a job on the device's tessera daemon, built beside it
@@ -70,7 +71,7 @@ tessera_build "${LINEA_OBJECTS[@]}" || exit 1
 
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
 exact_types_split_link "$BINARY" "$TEST"/period_record_test.cu "$TOP/src/sims/cu/sim_job.cu" \
-    "$MODULE"/period_{measure,select,record}.cu "$CYCLE"/cycle*.cu "$CODEGEN"/*.cu \
+    "$PERIOD"/period_device.cu "$MODULE"/period_record.cu "$CYCLE"/cycle*.cu "$CODEGEN"/*.cu \
     "$TOP/includes/file_defs/krs/ruleset_flat"/*.cu "$KEYMATH/keymath.cu" "$KEY_SCHEDULE/key_schedule.cu" \
     "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${TESSERA_SEAL[@]}" \
     "${PLATFORM_LINUX_LINK[@]+"${PLATFORM_LINUX_LINK[@]}"}"

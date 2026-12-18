@@ -72,7 +72,7 @@ MODULES=(../includes/formats/stack ../includes/file_defs/krep
          cu/engine/nbody/flatten cu/engine/nbody/grow
          ../includes/exact_types/integerfloats/double_fields ../includes/exact_types/integerfloats/decimal_double
          cu/engine/nbody/body_overlap cu/engine/nbody/heaviest_matching
-         cu/engine/analysis/shift_agreement cu/engine/analysis/period
+         cu/engine/analysis/shift_agreement ../includes/period cu/engine/analysis/period
          )
 INGEST=(../includes/formats/cfg_json ../includes/formats/zarr ../includes/codecs/zstd ../includes/codecs/inflate ../includes/codecs/deflate
         ../includes/codecs/lz4 ../includes/codecs/snappy ../includes/codecs/blosc ../includes/formats/tiff ../includes/formats/hdf5
@@ -109,6 +109,7 @@ done
 # the member reader of a query file, which the ruleset reader reads the blob of a ruleset through
 PORTABLE_SOURCES+=("$ENGINE/../../../includes/entry"/entry_{files,zarr,source,listing,seal,crystal,error}.c)
 PORTABLE_SOURCES+=("$ENGINE/../../../includes/instrument/entropy_history/entropy_history.c")
+PORTABLE_SOURCES+=("$ENGINE/../../../includes/period/period.c")
 PORTABLE_SOURCES+=("$ENGINE/../../../includes/file_defs/qry/writer"/*.c "$ENGINE/../../../includes/file_defs/ksg/ksg_seal.c" "$ENGINE/../../../includes/file_defs/ksg/ksg_writing.c"
     "${PLATFORM_QRY_RUN[@]}" "$ENGINE/../../../includes/file_defs/qry/qry_read.c"
     "${EXACT_TYPES_PLATFORM_LIBRARY[@]}")

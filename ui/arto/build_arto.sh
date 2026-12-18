@@ -7,13 +7,23 @@
 # seals on the host, and links no C library.
 #
 #     ui/arto/build_arto.sh
+#
+# A bench links the parts of arto in place of its command line. It names its C in ARTO_PROGRAM and its program in
+# ARTO_NAME, and the build then writes build/<ARTO_NAME>_host/<ARTO_NAME>.
 set -u
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../.." && pwd)"
 source "$TOP/includes/file_defs/file_defs.sh"
 source "$TOP/includes/exact_types/exact_types.sh"
+NAME="${ARTO_NAME:-arto}"
+PROGRAM=("$HERE/arto.c" "$HERE/arto_sieve.c")
+if [ -n "${ARTO_PROGRAM:-}" ]; then
+    # the paths split at each space, and so no path of the bench holds a space
+    PROGRAM=($ARTO_PROGRAM)
+fi
 OUT="$TOP/build/arto"
+[ -n "${ARTO_NAME:-}" ] && OUT="$TOP/build/${ARTO_NAME}_host"
 mkdir -p "$OUT"
 
 # The folders whose C arto links. They hold the coder and the tower, krep, and the readers of the sources and their
@@ -26,7 +36,7 @@ PORTABLE=(../includes/codecs/tower ../includes/codecs/kcr ../includes/file_defs/
           ../includes/formats/fits ../includes/codecs/rice ../includes/codecs/plio ../includes/codecs/hcompress
           ../includes/instrument/noise_catalog)
 INCLUDES=(-I "$TOP/includes/codecs/crc" -I "$TOP/includes/formats/stack")
-SOURCES=("$HERE/arto.c" "$HERE/arto_sieve.c" "$TOP/includes/entry"/entry_{files,zarr,source,listing,seal,crystal,error,no_device}.c)
+SOURCES=("${PROGRAM[@]}" "$TOP/includes/entry"/entry_{files,zarr,source,listing,seal,crystal,error,no_device}.c)
 for portable in "${PORTABLE[@]}"; do
     INCLUDES+=(-I "$TOP/src/$portable")
     for source in "$TOP/src/$portable"/*.c; do
@@ -37,6 +47,8 @@ done
 # file's seal beside it. DICOM reads its decimals as exact integers
 SOURCES+=("$TOP/includes/file_defs/krep/disk/krep_disk.c" "$TOP/includes/file_defs/ksg/ksg_seal.c"
           "$TOP/includes/file_defs/ksg/ksg_writing.c" "${EXACT_TYPES_INTEGERS[@]}" "${PLATFORM_MOUNT[@]}")
+# The period that the reader of periodic interference reads: the shared C and the host body
+SOURCES+=("$TOP/includes/period/period.c" "$TOP/includes/period/period_host.c")
 case "$(uname -s)" in
 MINGW* | MSYS* | CYGWIN*)
     # On Windows arto compiles with clang for the target of MSVC. Then lld optimizes it whole through thin LTO, as it
@@ -45,12 +57,12 @@ MINGW* | MSYS* | CYGWIN*)
     source "$TOP/ui/cli/lto_words.sh"
     clang --target=x86_64-pc-windows-msvc "${LTO_WORDS[@]}" "${LINK_WORDS[@]}" -std=c11 -O2 -g -Wall -Wextra \
         -Wl,/OPT:REF -Wl,/OPT:ICF "${EXACT_TYPES_FLAGS[@]}" "${INCLUDES[@]}" -I "$TOP" \
-        -o "$OUT/arto.exe" "${SOURCES[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
+        -o "$OUT/$NAME.exe" "${SOURCES[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
     ;;
 *)
     cc "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c11 -O2 -Wall -Wextra \
         -ffunction-sections -fdata-sections -Wl,--gc-sections "${EXACT_TYPES_FLAGS[@]}" "${INCLUDES[@]}" -I "$TOP" \
-        -o "$OUT/arto" "${SOURCES[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
+        -o "$OUT/$NAME" "${SOURCES[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
     ;;
 esac
-echo "  built $OUT/arto"
+echo "  built $OUT/$NAME"

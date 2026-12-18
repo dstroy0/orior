@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // period_test_main.cu: volumes, errors and main
-#include "../../../../../../../includes/platform/platform.h"
-#include "../../../../../../../includes/platform/platform_device.h"
+#include "../../../../includes/platform/platform.h"
+#include "../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "period_test_internal.h"
 
@@ -120,7 +120,7 @@ static void test_error(SimResults *results, const char *name, const unsigned sho
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     PeriodRequest request;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
-    request.device_lanes = device_lanes;
+    request.lanes = device_lanes;
     request.rank = rank;
     for (unsigned int axis = 0u; (axis < rank) && (axis < ENGINE_ARRAY_RANK); axis += 1u)
     {
@@ -315,7 +315,7 @@ int program_main(int count, char **arguments)
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
         PeriodRequest request;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
-        request.device_lanes = device_lanes;
+        request.lanes = device_lanes;
         request.rank = 2u;
         request.extent[0] = 8ULL;
         request.extent[1] = 8ULL;

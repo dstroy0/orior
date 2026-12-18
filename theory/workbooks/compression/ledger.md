@@ -2627,3 +2627,79 @@ The JWST ramp keeps its mean image alone. The sieve ends 7,376,959 bytes under k
 | the test of the catalog, with the cases of `noise_term_lowest` | 41 of 41 pass, and the same under ASan and UBSan |
 | arto with the counts fixed, and the scratch build of the mean form | both build with no warning |
 | the restores of the 28 runs | each gives every sample back |
+
+## The period moves down to includes/period, with a host body (R6)
+
+The reader of periodic interference needs the period of each axis, and arto cannot reach into the engine. The user chose to move the period down to includes/period. The period counts the pairs of equal samples at each lag of each axis. A null shuffles each line along one axis, 19 times. The period is the smallest lag whose peak clears the band of the null.
+
+The shared C, period.c, holds the lattice, the selection, the null, the read, the draw and the printed lines. Two bodies hold the counts and the shuffle. A program links one of them: period_device.cu with a device, and period_host.c with none. The key of each shuffle is one function, which the kernel and the loop of the host both call. The device body takes its cells from the platform calls, and links no part of tessera. The record of the engine stays in src/, in period_record.h and period_record.cu.
+
+| check | result |
+|---|---|
+| the device test of the period, against its host reference | 707 of 707 pass |
+| the test of the record | 47 of 47 pass |
+| the host test: three volumes of the device test, the direct count of each lag, the planted periods and a refusal | 12 of 12 pass |
+| the 10 measurement lines of the host test against the device test's | the 10 are equal |
+| the engine build, with the period from includes/ | builds |
+
+## The device's floors copied past the host's cell on a strip that overflows (device)
+
+Device arto stopped with an access violation on adv_noise16 and adv_tile. On those two sets a strip of the floors overflows its room, and the host then codes that floor again. The range counts each byte past the room, and so its length passes the room. The copy out of the device took each floor up to the length of its last strip. Thus it wrote past the host's cell, over the head of the next cell of the pool.
+
+The copy now stops at the end of the room where the last strip overflows. Device arto then writes the same crystals as host arto on both sets.
+
+| set | host arto | device arto |
+|---|---|---|
+| adv_noise16 | 8,581,996 bytes, root 18e0d5b5 | 8,581,996 bytes, the same file |
+| adv_tile | 8,453,276 bytes, root 7a0bc75b | 8,453,276 bytes, the same file |
+
+The six files of the check give their six roots on both programs. Device arto codes them in 2.29 s, 2.04 s, 6.68 s, 15.72 s, 16.04 s and 16.43 s on the RTX 3070.
+
+On these two sets each crystal is larger than its source, by 193,388 and 64,668 bytes. That is open.
+
+## The reader of periodic interference over 31 sets (R6)
+
+The reader of catalog row 36 is includes/instrument/noise_catalog/noise_periodic.c. It reads the period of the rows and the period of the columns. For each axis with a period p, the term is the profile of one period. At each phase the profile holds the rounded mean of every sample at that phase, over every frame.
+
+The term is a depth along its axis. It takes the shift of `noise_term_lowest`, as each term of arto -N does. A refusal leaves the field whole.
+
+The coder kcr prices each part, head and all. The offer is the profile as a crystal, the two bytes of p, the two bytes of the shift, and the rest as a crystal. Each offer stands alone, with no term before it. The null takes 19 draws, the Monte Carlo test at 5 percent of Hope (1968). The reader has no other constant.
+
+The sets are the 14 stacks of frames_apart and the 17 of more_stacks, copied from the Raspberry Pi 5. The bench utils/bench/noise_periodic links the parts of device arto, and it ran on the RTX 3070. A budget of 6 GiB holds each whole field.
+
+| set | axis | p | term | rest | offer | kcr | offer less kcr |
+|---|---|---|---|---|---|---|---|
+| keck_lris | rows | 11 | 166 | 22,249,671 | 22,249,841 | 22,451,519 | −201,678 |
+| jwst_nircam | columns | 2 | 158 | 49,404,092 | 49,404,254 | 49,404,660 | −406 |
+| US-MONO2-8-8x-execho | rows | 2 | 154 | 71,477 | 71,635 | 71,477 | +158 |
+| US-MONO2-8-8x-execho | columns | 11 | 158 | 71,901 | 72,063 | 71,477 | +586 |
+| adv_checker | rows | 2 | 158 | 1,836,635 | 1,836,797 | 1,836,635 | +162 |
+| adv_checker | columns | 2 | 158 | 1,836,635 | 1,836,797 | 1,836,635 | +162 |
+| adv_tile | rows | 64 | 287 | 8,458,863 | 8,459,154 | 8,453,267 | +5,887 |
+| adv_tile | columns | 64 | 287 | 8,464,467 | 8,464,758 | 8,453,267 | +11,491 |
+| ccd_bias | rows | 3 | 154 | 110,031,704 | 110,031,862 | 110,031,704 | +158 |
+| ccd_bias | columns | 8 | 154 | 110,031,704 | 110,031,862 | 110,031,704 | +158 |
+| ccd_dark | rows | 3 | 154 | 112,006,096 | 112,006,254 | 112,006,096 | +158 |
+| ccd_dark | columns | 8 | 158 | 112,013,524 | 112,013,686 | 112,006,096 | +7,590 |
+| ccd_light | rows | 740 | 312 | 25,873,195 | 25,873,511 | 25,870,651 | +2,860 |
+| ccd_light | columns | 40 | 154 | 25,870,647 | 25,870,805 | 25,870,651 | +154 |
+| hst_acs | rows | 2 | 154 | 57,381,460 | 57,381,618 | 57,355,532 | +26,086 |
+
+The other 22 sets have no period on either axis. They are ccd_flat, adv_stripes, adv_constant, adv_impulse, adv_labels, adv_mask, adv_noise12, adv_noise16, adv_palette, adv_ramp, adv_shifted, adv_swapped, ct_torso, hela01, organoid_l0c0, sdss_cube, GE_DLX-8-MONO2-Multiframe, MR-MONO2-8-16x-heart, NM-MONO2-16-13x-heart, OBXXXX1A_2frame, eCT_Supplemental and emri_small. On each of the 31 sets the restore gives every sample back.
+
+Two offers pay. On keck_lris the period of 11 rows saves 201,678 bytes against kcr. The four readers of arto -N end at 22,336,066 on that set, and the offer alone ends 86,225 bytes under them. On jwst_nircam the period of 2 columns saves 406 bytes alone. The sieve keeps the mean image there first, and no offer after it ran.
+
+The adversarial sets show the bound of the term. adv_tile repeats one tile of 64 by 64, and the reader finds 64 on each axis. Its profile is the mean of the tile along one axis, and the mean of random values is nearly flat. Thus the strip takes almost nothing, and the offer costs bytes. adv_checker is the same case with a period of 2. A term of one axis cannot hold a pattern of two axes. adv_stripes holds a random value in each row, constant along it. No lag along the rows repeats, and a constant line gives the null the same counts as the line. Thus neither axis has a period, and the row bands of arto -N are its term.
+
+On the stacks of the CCD, ccd_bias and ccd_dark have periods of 3 rows and 8 columns. Their profiles strip to a rest of the same bytes, or more. The bias of those sets has a period but no amplitude that kcr does not already take. ccd_flat has no period.
+
+The host body reads the same periods as the device body on the five sets it ran: US-MONO2-8-8x-execho, adv_checker, adv_tile, sdss_cube and keck_lris. The host body is slow. On the 5960X it reads keck_lris in 567.8 s, adv_checker in 115.9 s and sdss_cube in 76.3 s. The device reads them in 3.7 s, 0.9 s and 0.6 s. The device reads ccd_bias, 168,304,640 samples, in 77.4 s.
+
+The comparison with the ends of the E2 sieve waits for its full table.
+
+| check | result |
+|---|---|
+| the test of the reader: a planted period of 12 columns, its profile, the strip, the restore and three refusals | 8 of 8 pass |
+| the test of the catalog | 38 rows of the Lean, 38 of the C, 0 differ |
+| host arto and device arto, each with the period linked | both build, and the six roots hold on both |
+| the restores of the 31 sets | each gives every sample back |

@@ -533,13 +533,16 @@ static int floors_slot_emptied(const KcrFloorsJobRequest *request, FloorsSlot *s
         ok = floors_carried_out(request->segment_length, floors->segment_length, strips * sizeof(unsigned long long)) &&
              floors_carried_out(request->segment_overflow, floors->segment_overflow, strips * sizeof(int));
         // Each floor's bytes in one copy, from its first strip's segment to the end of its last. A floor's strips lie
-        // in order in the plan, each segment after the one before it
+        // in order in the plan, each segment after the one before it. The length of a strip that overflows counts
+        // past its room, and the copy then stops at the end of the room. The host codes that floor again
         for (unsigned int level = 1u; ok && (level <= request->cut); level += 1u)
         {
             const unsigned int first = request->level_first[level];
             const unsigned int last = first + request->level_count[level] - 1u;
             const unsigned long long from = request->segment_at[first];
-            const unsigned long long to = request->segment_at[last] + request->segment_length[last];
+            const unsigned long long to =
+                request->segment_at[last] +
+                ((request->segment_overflow[last] == 0) ? request->segment_length[last] : request->segment_room[last]);
             ok = (request->level_count[level] == 0u) ||
                  floors_carried_out(request->bytes + from, floors->bytes + from, to - from);
         }
