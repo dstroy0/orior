@@ -2513,3 +2513,28 @@ A zero is a real owner, the owner of exact_types, and the descent treats it as n
 | the host pass of clang-23 over the CUDA arm and its unit wrapper | 2 of 2 pass |
 | the gate of the L* protocol, its test, bench_raster.c and bench_sigma.c, compiled alone | no error, no warning |
 | `check_arm_families.py` | both families name the same 6 sets |
+
+## The catalog of noise categories in C (R6)
+
+The Lean catalog of the set N* had no C side, and no program could strip a term by it. The user chose a new instrument, includes/noise_catalog, beside the noise detector. The detector keeps its readers on the device. The catalog holds the table, the four shapes of a term, the strip, the restore and the sieve.
+
+The table holds the 38 rows of Catalog.lean in the Lean's order. A row gives the law, the support, the memory, the reading, the strip, the shape and the name. The test prints each row in the Lean's own words. noise_catalog_check.py reads `catalog` and `names` from Catalog.lean and compares the two texts row for row. A change of one row in the printed table makes the check fail, and so the check can catch a row that differs.
+
+A set is a field of 16-bit samples: frame, then row, then column. A page holds one value at each pixel. A depth holds one value at each index of one axis, in each frame. A coordinate holds points, and two points at one place add. A scalar holds one value in each frame. Along the frame axis a depth holds one value in each frame, as a scalar does, and the Lean's depth reads the same value there.
+
+The strip and the restore share one walk, and only the sign differs. Each works modulo 65,536, as `lane_restore_strip` states. The walk refuses a term that names a point off the field, has no shape or holds no values. The field then keeps every sample.
+
+The sieve takes one offer at a time, and the caller prices each offer with the terms that it kept before. No set went through the sieve yet. Arto's report mode comes next.
+
+| check | result |
+|---|---|
+| the theorems of Catalog.lean on the C table: `rows_once`, `drawn_has_reading`, `fixed_strips`, `omega_last`, `shape_iff_drawn`, `shot_drawn`, `names_length` | 7 of 7 hold |
+| the C table against Catalog.lean, by noise_catalog_check.py | 38 rows of each, 0 differ |
+| the same check with one strip of row 18 changed in the printed table | 1 differs, and the check fails |
+| `rebuild` for a page, a depth on each of the 3 axes, a scalar and a coordinate on 3 frames of 4 rows and 5 columns | 6 of 6 give each sample back |
+| `deterministic_leaves_zero`, `coordinate_off` and the Lean's example of three terms on t + 3 y + 5 x | hold |
+| `lane_restore_strip` at the wrap: 2 less 5 | 65,533, and the restore gives 2 |
+| the refusals: a point off the field, no shape, no axis, no values, no field | 5 of 5 refuse, and the field keeps its samples |
+| the sieve on Strip.lean's example, 100 and the offers 120, 90, 95 and 80 | ends at 80 and keeps [1, 3] |
+| the test, built with `-Wall -Wextra` and with no C library | 28 of 28 pass, no warning |
+| the same test under ASan and UBSan | 28 of 28 pass |

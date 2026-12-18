@@ -3710,3 +3710,8 @@ number	source
 0x0e80	utils/test/includes/unit/noise_detector/noise_detector_root_wrap.cu
 0x0e81	utils/test/includes/unit/noise_detector/noise_detector_structure_wrap.cu
 0x0e82	utils/test/src/includes/reddo2d/dopesheet_test.c
+0x0e83	includes/noise_catalog/noise_catalog.c
+0x0e84	includes/noise_catalog/noise_catalog.h
+0x0e85	includes/noise_catalog/noise_terms.c
+0x0e86	includes/reddo2d/dopesheet_write.c
+0x0e87	utils/test/includes/noise_catalog/noise_catalog_test.c

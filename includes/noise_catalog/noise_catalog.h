@@ -1,0 +1,166 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// noise_catalog.h: the catalog of noise categories, the set N*, an instrument. Each row names one category of noise. It
+// gives the law of a draw, its support, its memory, the sums that read it, its strip and the shape of its term. The
+// rows and their order are those of theory/noise_catalog/NoiseCatalog/Catalog.lean. A check holds the C table to the
+// Lean.
+//
+// A term takes one of four shapes. A page holds one value at each pixel, the same in each frame. A depth holds one
+// value at each index of one axis, in each frame. A coordinate holds a list of points, each a place and a value. A
+// scalar holds one value in each frame. A drawn category has no term, and its draws are the floor.
+//
+// The strip takes a term out of a set in the 16-bit lane, and the restore puts it back. Shapes.lean proves the rebuild
+// for each list of terms, and Strip.lean proves it in the lane. The sieve offers the categories one at a time. It keeps
+// a term only where the bytes fall below the count that it holds, and so it never ends above its start
+#ifndef NOISE_CATALOG_H
+#define NOISE_CATALOG_H
+#include "embed_compiler_directives.h"
+
+EMBED_BEGIN_DECLS
+
+// the laws of a draw, in the order of Catalog.lean
+#define NOISE_LAW_COUNT 0u
+#define NOISE_LAW_ADDITIVE 1u
+#define NOISE_LAW_UNIFORM 2u
+#define NOISE_LAW_FIXED 3u
+#define NOISE_LAW_SCALE 4u
+#define NOISE_LAW_LEVELS 5u
+#define NOISE_LAW_SPARSE 6u
+#define NOISE_LAW_EXPONENTIAL 7u
+#define NOISE_LAW_MAGNITUDE 8u
+#define NOISE_LAW_PERIODIC 9u
+#define NOISE_LAW_OPEN 10u
+#define NOISE_LAWS 11u
+
+// the samples that one draw reaches
+#define NOISE_SUPPORT_VOXEL 0u
+#define NOISE_SUPPORT_ROW 1u
+#define NOISE_SUPPORT_COLUMN 2u
+#define NOISE_SUPPORT_PLANE 3u
+#define NOISE_SUPPORT_VOLUME 4u
+#define NOISE_SUPPORT_NEIGHBORS 5u
+#define NOISE_SUPPORT_EVENTS 6u
+#define NOISE_SUPPORTS 7u
+
+// how a draw at one frame ties to a draw at another
+#define NOISE_MEMORY_WHITE 0u
+#define NOISE_MEMORY_FIXED 1u
+#define NOISE_MEMORY_POWER_LAW 2u
+#define NOISE_MEMORY_DWELL 3u
+#define NOISE_MEMORY_PHASE 4u
+#define NOISE_MEMORIES 5u
+
+// the exact sums that measure a category
+#define NOISE_READING_TRANSFER_SLOPE 0u
+#define NOISE_READING_TRANSFER_INTERCEPT 1u
+#define NOISE_READING_STRUCTURE_FUNCTION 2u
+#define NOISE_READING_LINE_SUMS 3u
+#define NOISE_READING_NEIGHBOR_PRODUCTS 4u
+#define NOISE_READING_PIXEL_HALVES 5u
+#define NOISE_READING_VALUE_CENSUS 6u
+#define NOISE_READING_CLIP_CENSUS 7u
+#define NOISE_READING_CUMULANTS 8u
+#define NOISE_READING_DWELL_COUNTS 9u
+#define NOISE_READING_LAPLACIAN 10u
+#define NOISE_READING_PHASE_SUMS 11u
+#define NOISE_READING_MOMENT_RATIO 12u
+#define NOISE_READING_CALIBRATION 13u
+#define NOISE_READING_NONE 14u
+#define NOISE_READINGS 15u
+
+// how the strip takes a category out of a frame
+#define NOISE_STRIP_ADDITIVE 0u
+#define NOISE_STRIP_SCALE 1u
+#define NOISE_STRIP_SPARSE 2u
+#define NOISE_STRIP_DRAWN 3u
+#define NOISE_STRIPS 4u
+
+// the shape of a term
+#define NOISE_SHAPE_PAGE 0u
+#define NOISE_SHAPE_DEPTH 1u
+#define NOISE_SHAPE_COORDINATE 2u
+#define NOISE_SHAPE_SCALAR 3u
+#define NOISE_SHAPE_NONE 4u
+#define NOISE_SHAPES 5u
+
+// the axis of a depth
+#define NOISE_AXIS_FRAME 0u
+#define NOISE_AXIS_ROW 1u
+#define NOISE_AXIS_COLUMN 2u
+#define NOISE_AXES 3u
+
+// the count of the catalog's rows, which Catalog.lean's `count` proves
+#define NOISE_CATALOG_COUNT 38u
+
+// One row of the catalog. `row` is the row of the noise vector integration table, or 0 for a row beyond it
+typedef struct
+{
+    unsigned char row;
+    unsigned char law;
+    unsigned char support;
+    unsigned char memory;
+    unsigned char reading;
+    unsigned char strip;
+    unsigned char shape;
+    const char *name;
+} NoiseCategory;
+
+// the catalog, the set N*, with Ω last
+extern const NoiseCategory noise_catalog[NOISE_CATALOG_COUNT];
+
+// The names that Catalog.lean gives each value of a column, for the check against the Lean. `column` is 0 for the law,
+// then the support, the memory, the reading, the strip and the shape. A value past its column has no name: NULL
+const char *noise_catalog_value_name(unsigned int column, unsigned int value);
+
+// A set in the 16-bit lane: frame, then row, then column. The caller owns the samples
+typedef struct
+{
+    unsigned short *samples;
+    unsigned int frames;
+    unsigned int rows;
+    unsigned int columns;
+} NoiseField;
+
+// one point of a coordinate term: its place, and its value in the lane
+typedef struct
+{
+    unsigned int frame;
+    unsigned int row;
+    unsigned int column;
+    unsigned short value;
+} NoisePoint;
+
+// A term, in the lane. A page holds rows times columns values. A depth holds frames times the length of its axis, frame
+// first. Along the frame axis a depth holds one value in each frame, as a scalar does. A scalar holds one value in each
+// frame. A coordinate holds its points, and two points at one place add
+typedef struct
+{
+    unsigned int shape;
+    unsigned int axis;
+    const unsigned short *values;
+    const NoisePoint *points;
+    unsigned long long point_count;
+} NoiseTerm;
+
+// The term taken out of each sample of the field, modulo 65,536. 1, or 0 where the term has no shape, holds no values
+// or names a point off the field. At 0 the field keeps its samples
+int noise_term_stripped(NoiseField *field, const NoiseTerm *term);
+// the term added back to each sample of the field, modulo 65,536, with the refusals of the strip
+int noise_term_restored(NoiseField *field, const NoiseTerm *term);
+
+// The sieve. `held` is the byte count of the set as it stands. `kept` is the caller's array, with room for one entry
+// for each offer. It gets the place of each kept offer among the offers
+typedef struct
+{
+    unsigned long long held;
+    unsigned int *kept;
+    unsigned int kept_count;
+    unsigned int offered;
+} NoiseSieve;
+
+// One offer: the byte count with one more term taken out. 1 where the offer falls below `held`, which it then becomes
+int noise_sieve_offered(NoiseSieve *sieve, unsigned long long offer);
+
+EMBED_END_DECLS
+
+#endif
