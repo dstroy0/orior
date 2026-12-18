@@ -416,7 +416,6 @@ includes/file_defs/krs/ruleset_flat/flat.cu	2
 includes/parsers/target_parse.cu	2
 includes/tessera/service/tessera.service	4
 includes/tessera/service/tessera.socket	1
-mkdocs.yml	2
 repotools.toml	4
 sonar-project.properties	7
 src/cu/transpiler/lstar/protocol/kdecode/kdecode.sh	1

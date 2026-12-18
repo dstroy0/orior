@@ -1,0 +1,58 @@
+# arto
+
+Arto compresses a source into its crystal, `.kcr`, and writes the source back from it byte for byte. Its code is in [`ui/arto/`](https://github.com/dstroy0/orior/tree/main/ui/arto). It links the crystal's bridges in [`includes/entry/`](https://github.com/dstroy0/orior/tree/main/includes/entry), and it links no C library. It runs the same read, code, seal, read back and bridge as the engine.
+
+There are two builds:
+
+- `ui/arto/build_arto.sh` builds the host program, `build/arto/arto.exe`.
+- `ui/arto/build_arto_device.sh` builds the program that codes on the GPU, `build/arto_device/arto.exe`.
+
+The two builds write the same crystal from the same source.
+
+## The command line
+
+| call | what it does |
+| --- | --- |
+| `arto [-f] [-o <out.kcr>] [-m <member>] [-a <axes>] [-n <channel>] [-M <bytes>] <source>` | compresses a file, or a folder that is one store, such as a zarr |
+| `arto -d [-o <folder>] <in.kcr>` | writes the source again |
+| `arto -t <in.kcr>...` | checks each crystal |
+| `arto -l <in.kcr>...` | reads the head of each crystal |
+| `arto -F <folder> [-o <cache>] <in.kcr>...` | mounts the sources at the folder, read only, on Linux |
+| `arto -N [-m <member>] [-a <axes>] [-n <channel>] <source>` | runs the sieve of the noise catalog over the source and reports the bytes, and writes no file |
+
+The flag `-p` with any call gives the time of each phase after the run. The flag `-s` writes a seal, `.ksg`, beside each file of the crystal. Each call that takes a `.kcr` also takes a shard, `.ksh`.
+
+Arto reads zarr, OME-zarr and N5, TIFF and OME-TIFF, HDF5 and IMS, npy and npz, NRRD, NIfTI, `.stack` and FITS.
+
+## Memory
+
+The flag `-M` gives the memory that arto works in. The platform places a pool of that many bytes, and the pool refuses a take past it. Where `-M` names none, the pool is 8 GiB, and the program uses its pages only as it touches them.
+
+An image whose crystal does not fit `-M` goes into a shard, `.ksh`, as a grid of tiles. The shard holds a crystal for each tile and the construction set that they share. A tile that is one value throughout has no crystal. A FITS image of two or more images also goes into a shard.
+
+A FITS image cuts into square tiles. A zarr image cuts into slabs along its first axis: the largest run of planes that fits the budget. A slab reads its zstd chunk as a stream, and so it does not hold the whole chunk. The [compression workbook](https://github.com/dstroy0/orior/tree/main/theory/workbooks/compression) gives the three tile shapes that the zarr tiles tried, and their sizes and times.
+
+## The device
+
+The device build keeps the staging region of the device in the host pool. Its tiles thus fit `-M` less that region, and the pool of the device takes the same bytes. A decode or a check on the device takes the `-M` of the compress. The device codes the tiles of a batch in one launch, and it reads and writes through the platform's asynchronous calls.
+
+## The mount
+
+On Linux, `arto -F <folder> <in.kcr>...` serves the sources of the crystals as a folder, read only, through FUSE. The files show at once. Arto writes a source into the cache only when a reader opens one of its files, and a read waits for its own bytes alone. `fusermount3 -u <folder>` unmounts it. Windows and macOS refuse the mount.
+
+## The noise catalog
+
+The catalog of noise categories, the set N\*, holds 38 categories. Each one gives the law of a draw, its support, its memory, the sums that read it, its strip and the shape of its term. A term is a page, a depth along one axis, a list of points or a value for each frame. Of the 38, 16 have no term, and their draws are the floor. The Lean project in [`theory/noise_catalog/`](https://github.com/dstroy0/orior/tree/main/theory/noise_catalog) states the catalog, and the C table in [`includes/noise_catalog/`](https://github.com/dstroy0/orior/tree/main/includes/noise_catalog) follows it row for row.
+
+`arto -N` offers the terms to a source one at a time:
+
+1. the mean image, a page;
+2. the row bands, a depth along the rows;
+3. the column bands, a depth along the columns;
+4. the level of each frame.
+
+The coder prices each offer as the kept terms, the new term and the rest. The sieve keeps a term only where the bytes fall, and so it never ends above the crystal of the source. The run then restores the kept terms and compares each sample with the source.
+
+## What a crystal must beat
+
+No lossless coder may make a crystal smaller. A crystal that xz, zstd or bzip2 can make smaller fails. The workbook's [ledger](https://github.com/dstroy0/orior/blob/main/theory/workbooks/compression/ledger.md) gives each run on the host and on the device, with its bytes and its times.

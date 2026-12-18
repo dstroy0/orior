@@ -48,7 +48,11 @@ train a model.
 
 - **Search**: the [sift](docs/sift.md), the [permutation test](docs/method.md), and shift agreement.
 - **Compression.** The engine removes noise of known types that it can reproduce exactly, such as pink,
-  Poisson, photon and Johnson–Nyquist noise. See [Compression](theory/workbooks/compression).
+  Poisson, photon and Johnson–Nyquist noise. The catalog of noise categories in
+  [`includes/noise_catalog/`](includes/noise_catalog) holds 38 of them, and a Lean project checks it.
+  **Arto** ([`ui/arto/`](ui/arto)) compresses a file or a store into its crystal, on the host or on the
+  GPU, inside the memory that `-M` gives it. On Linux, `arto -F` mounts crystals as a folder, read
+  only, through FUSE. See [arto](docs/arto.md) and [Compression](theory/workbooks/compression).
 - **Error detection and correction** ([`includes/codecs/obsignatio/`](includes/codecs/obsignatio), and its device kernels in
   [`includes/codecs/obsignatio/`](includes/codecs/obsignatio)).
   A BLAKE3 hash of each line of a file goes into a Merkle DAG. A flipped bit shows as one line with a
@@ -94,6 +98,7 @@ The tests:
 | [The engine](docs/engine.md) | the parts and their status, the files, the compression floor and the transforms |
 | [The language: gnascor](docs/gnascor.md) | the internal language, the query protocol, and the transpiler |
 | [The sift](docs/sift.md) | the search kernel, what each grader answers, and the renderer |
+| [arto](docs/arto.md) | the compressor: its command line, its memory, its tiles, the mount and the noise catalog |
 | [Why the count is exact](docs/ENGINE_PROOF.md) | the proofs that every probe set returns the exact count |
 | [What those proofs allow](docs/ENGINE_DIRECTIONS.md) | a search of an encoded corpus, a search by equality pattern, and a plan from the census alone |
 | [Areas of research](docs/research.md) | the results of each subject, and every row that failed |
