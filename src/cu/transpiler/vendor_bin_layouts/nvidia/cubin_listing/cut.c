@@ -146,7 +146,7 @@ static int cubin_code_section(const char *listing, size_t begin, size_t end, siz
 static const char *cubin_note_end(const char *listing, size_t from, size_t end)
 {
     const char *const close = (from < end) ? EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = listing + from,
-                                                        .cap = end - from, .other = "*)")
+                                                        .cap = end - from, .other = "*)", .other_len = 2u)
                                            : NULL;
     return (close != NULL) ? (close + 2) : NULL;
 }

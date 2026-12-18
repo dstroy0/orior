@@ -105,7 +105,8 @@ static int listing_stopped_at(unsigned long long *address)
     const char *at = (s_output_size != 0ULL) ? s_output : NULL;
     while (at != NULL)
     {
-        at = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = at, .cap = (size_t)(end - at), .other = s_address_marker);
+        at = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = at, .cap = (size_t)(end - at), .other = s_address_marker,
+                        .other_len = sizeof(s_address_marker) - 1u);
         if (at == NULL)
         {
             return 0;
