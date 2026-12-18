@@ -540,8 +540,8 @@ static int k_typed(GuiWork *work, const GuiFrame *frame, GuiGlyphs *glyphs)
 }
 
 // The keys of animate mode with Translate, at the frame 0 of the animation turn. The lit bone has a key of Rotate
-// there, and no other key. A drag of the bone is a change that no key holds: the bone moves, and the text stays. K
-// keys it. With Auto Key each move keys it, and one undo takes back the drag.
+// there, and no other key. A drag of the bone is a change that no key holds: the bone and the frame move, and the text
+// stays. K keys it. With Auto Key each move keys it, and one undo takes back the drag.
 //
 // A key button keys its tool. A change of the frame on show loses a change
 static void keys_checked(GuiRaster *raster, GuiWork *work, const GuiFrame *frame, GuiGlyphs *glyphs,
@@ -569,6 +569,10 @@ static void keys_checked(GuiRaster *raster, GuiWork *work, const GuiFrame *frame
               "a drag of a bone in animate mode is a change that no key holds, and its key button is yellow");
     drawn(raster, work, frame, glyphs, palette);
     cli_check(pixel_at(raster, box.x + 112, box.y + 64) == palette->signal, "the bone on show follows the change");
+    // the square runs four units each side of the root, and the drag moves the root four units across
+    cli_check((pixel_at(raster, box.x + 120, box.y + 40) == 0xffff0000u) &&
+                  (pixel_at(raster, box.x + 40, box.y + 40) != 0xffff0000u),
+              "the frame on show follows the change, as the pose_bake draws it");
     EMBED_CALL(gui_work.released, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
     cli_check((k_typed(work, frame, glyphs) == (int)GUI_WORK_EDITED) &&
                   view_holds(key, "time 0\nroot.rotate(deg 0)\nroot.translate(px 4 0)\ntime 1\n") &&
@@ -595,6 +599,10 @@ static void keys_checked(GuiRaster *raster, GuiWork *work, const GuiFrame *frame
     cli_check((key_state(REDDO2D_TOOL_TRANSLATE) == CLI_SKELETON_EDITOR_KEY_NONE) &&
                   (k_typed(work, frame, glyphs) == (int)GUI_WORK_TAKEN) && !view_holds(key, "translate"),
               "a change of the frame on show loses the change, and K then keys nothing");
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check((pixel_at(raster, box.x + 40, box.y + 40) == 0xffff0000u) &&
+                  (pixel_at(raster, box.x + 120, box.y + 40) != 0xffff0000u),
+              "with the change lost, the frame of the store shows again");
 }
 
 // Animate mode: the mode switch at the top left, with Setup lit. Animate makes the first animation active, and the

@@ -36,7 +36,8 @@ typedef struct
 } Reddo2dArt;
 
 // The art that `images` names, from the folder `folder`, into `art`. An empty `images` reads no art. The cells come
-// from `owner` on the temporary tier. The answer is REDDO2D_READ, or one of these refusals:
+// from `owner` on the temporary tier, or on the persistent tier where `persistent` is 1. The answer is REDDO2D_READ,
+// or one of these refusals:
 // - REDDO2D_TEXT_LONG for a path past REDDO2D_ART_PATH.
 // - REDDO2D_NAME_UNKNOWN for a file that does not read, or a folder that does not list.
 // - REDDO2D_BUDGET for a PNG file with more bytes than the most pixels of a PNG take.
@@ -68,6 +69,7 @@ struct Reddo2dArtCfg
     const CellOwner *owner;
     unsigned int *line_out;
     Reddo2dArtStamp *stamp_out;
+    unsigned int persistent;
 };
 
 typedef struct

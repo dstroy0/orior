@@ -14,6 +14,7 @@
 #include "atlas.h"
 #include "live.h"
 #include "png_art.h"
+#include "pose.h"
 #include "skeleton.h"
 #include "svg.h"
 
@@ -74,6 +75,34 @@ unsigned long long reddo2d_bake_bytes(const Reddo2dBakeCfg *args);
 // has the name of the skeleton alone and the index 0. The constraints apply, and the physics moves nothing
 unsigned int reddo2d_bake_baked(const Reddo2dBakeCfg *args);
 
+// A pose bake: a bake that stays open across calls, and draws one pose at a time. It holds the cell of the bake, NULL
+// where no pose bake is open. Then it holds the frame of the last pose, each pixel multiplied by its alpha. Last comes
+// the box of the pixels with cover: left, top, width and height. The frame is the size of the box of the head at the
+// scale, with no trim
+typedef struct
+{
+    void *cell;
+    GuiRaster frame;
+    unsigned int box[4];
+} Reddo2dPoseBake;
+
+// The pose bake `pose_bake` of `skeleton_read` begun, with its art and its scale as for a bake. The pose bake finds the
+// kind of each region and reads the document of the inline shapes. It finds the box of each group of the art, and lays
+// the images of the meshes. Each of these comes once, and stays until the end of the pose bake.
+//
+// The cells come from `owner` on the persistent tier, as the pose bake outlasts the call. The skeleton and the art stay
+// in place until the end of the pose bake. The answer is REDDO2D_READ, or a refusal as the bake gives it, at the line
+// in `refused_out`. A refusal gives back each cell, and the pose bake stays closed
+unsigned int reddo2d_bake_pose_begun(const Reddo2dBakeCfg *args);
+// The pose `pose_read` drawn into the frame of the pose bake `pose_bake`, as a frame of a bake draws. The pose is a
+// pose of the world of the skeleton of the pose bake, from the root of the frame (pose.h). The draw first clears the
+// box of the last pose. Then the box takes the pixels with cover, 0 by 0 where no pixel has cover. The answer is
+// REDDO2D_READ, or the refusal of a paint at the line in `refused_out`
+unsigned int reddo2d_bake_posed(const Reddo2dBakeCfg *args);
+// the cells of the pose bake `pose_bake` given back to `owner`, and the pose bake closed. A closed pose bake does
+// nothing
+void reddo2d_bake_pose_ended(const Reddo2dBakeCfg *args);
+
 struct Reddo2dBakeCfg
 {
     const Reddo2dSkeleton *skeleton_read;
@@ -93,6 +122,8 @@ struct Reddo2dBakeCfg
     Reddo2dLive *live;
     Reddo2dBakeBone *bones_out;
     unsigned int setup;
+    Reddo2dPoseBake *pose_bake;
+    const Reddo2dPose *pose_read;
 };
 
 typedef struct
@@ -100,12 +131,18 @@ typedef struct
     unsigned int (*frames)(const Reddo2dBakeCfg *args);
     unsigned long long (*bytes)(const Reddo2dBakeCfg *args);
     unsigned int (*baked)(const Reddo2dBakeCfg *args);
+    unsigned int (*pose_begun)(const Reddo2dBakeCfg *args);
+    unsigned int (*posed)(const Reddo2dBakeCfg *args);
+    void (*pose_ended)(const Reddo2dBakeCfg *args);
 } Reddo2dBakeNs;
-EMBED_TABLE_LAYOUT(Reddo2dBakeNs, frames, bytes, baked);
+EMBED_TABLE_LAYOUT(Reddo2dBakeNs, frames, bytes, baked, pose_begun, posed, pose_ended);
 EMBED_TABLE_STORAGE Reddo2dBakeNs reddo2d_bake EMBED_UNUSED = {
     .frames = reddo2d_bake_frames,
     .bytes = reddo2d_bake_bytes,
     .baked = reddo2d_bake_baked,
+    .pose_begun = reddo2d_bake_pose_begun,
+    .posed = reddo2d_bake_posed,
+    .pose_ended = reddo2d_bake_pose_ended,
 };
 
 #endif

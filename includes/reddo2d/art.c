@@ -18,7 +18,7 @@ static const char s_png_end[] = ".png";
 // A walk of a folder of PNG files. It holds the path of the file at hand, its bytes, and the bytes of the path of the
 // art with the slash after it. It holds the count of the PNG files, the bytes of the largest, and the newest time of
 // change. It holds whether the walk fills, and the place in the cell for the bytes of one file. Last come the art, the
-// owner, and the answer
+// owner, whether the cells go on the persistent tier, and the answer
 typedef struct
 {
     char path[REDDO2D_ART_PATH];
@@ -31,8 +31,16 @@ typedef struct
     unsigned char *bytes;
     Reddo2dArt *art;
     const CellOwner *owner;
+    unsigned int persistent;
     unsigned int answer;
 } ArtWalk;
+
+// a cell of `bytes` from the owner of the walk, on the persistent tier where the walk asks for it, else temporary
+static void *art_cell_taken(const ArtWalk *walk, size_t bytes)
+{
+    return (walk->persistent != 0u) ? g_platform_guard->persistent_buf_alloc(bytes, walk->owner)
+                                    : g_platform_guard->temporary_buf_alloc(bytes, walk->owner);
+}
 
 // the bytes of a terminated text, a path at most
 static unsigned int art_length(const char *text)
@@ -98,7 +106,7 @@ static unsigned int art_png_read(ArtWalk *walk)
     }
     art->raster_list[file] = &art->rasters[file];
     return EMBED_CALL(reddo2d_png_art.read, Reddo2dPngArtCfg, .bytes = walk->bytes, .size = got,
-                      .raster_out = &art->rasters[file], .owner = walk->owner);
+                      .raster_out = &art->rasters[file], .owner = walk->owner, .persistent = walk->persistent);
 }
 
 static void art_entry(void *context, const char *name, int folder);
@@ -164,7 +172,7 @@ static unsigned int art_folder_read(ArtWalk *walk, unsigned int *line_out)
     const size_t list = (((size_t)count * sizeof(GuiRaster *)) + 7u) & ~(size_t)7u;
     // the largest file is under the bound of the pixels of a PNG, as checked, and fits a size
     const size_t bytes = (size_t)walk->largest + 1u;
-    unsigned char *const cell = g_platform_guard->temporary_buf_alloc(parts + rasters + list + bytes, walk->owner);
+    unsigned char *const cell = art_cell_taken(walk, parts + rasters + list + bytes);
     if (cell == NULL)
     {
         return REDDO2D_NO_CELL;
@@ -199,7 +207,7 @@ static unsigned int art_svg_read(ArtWalk *walk, unsigned int *line_out)
     {
         return REDDO2D_NAME_UNKNOWN;
     }
-    art->text = g_platform_guard->temporary_buf_alloc((size_t)size + 1u, walk->owner);
+    art->text = art_cell_taken(walk, (size_t)size + 1u);
     if (art->text == NULL)
     {
         return REDDO2D_NO_CELL;
@@ -212,7 +220,7 @@ static unsigned int art_svg_read(ArtWalk *walk, unsigned int *line_out)
     art->text[got] = '\0';
     // a file under 4 GiB fits an unsigned int, as checked
     return EMBED_CALL(reddo2d_svg_file.read, Reddo2dSvgFileCfg, .text = art->text, .length = (unsigned int)got,
-                      .file = &art->svg, .owner = walk->owner, .persistent = 0u, .line_out = line_out);
+                      .file = &art->svg, .owner = walk->owner, .persistent = walk->persistent, .line_out = line_out);
 }
 
 void reddo2d_art_ended(const Reddo2dArtCfg *args)
@@ -291,7 +299,7 @@ unsigned int reddo2d_art_read(const Reddo2dArtCfg *args)
     {
         return REDDO2D_READ;
     }
-    ArtWalk walk = {.art = art, .owner = args->owner, .answer = REDDO2D_READ};
+    ArtWalk walk = {.art = art, .owner = args->owner, .persistent = args->persistent, .answer = REDDO2D_READ};
     if (!art_path_put(&walk, args))
     {
         return REDDO2D_TEXT_LONG;

@@ -5,6 +5,8 @@
 // reads back to the red of the square. A sheet with bones holds each bone of each frame. A sheet with the setup pose
 // bakes it first, under the name of the skeleton
 //
+// A pose bake draws one pose at a time, and a new pose clears the old one.
+//
 // A refusal of the read gives its line and its step. A refusal of the art names its step. A folder that is not there
 // is a file that does not write
 #include "../../../../../includes/arith/arith.h"
@@ -159,6 +161,53 @@ static void setup_checked(void)
     EMBED_CALL(reddo2d_sheet.ended, Reddo2dSheetCfg, .sheet = &s_sheet, .owner = g_cli_view_owner);
 }
 
+// the pixel at `x`, `y` of the frame of the pose bake of the sheet
+static GuiColor posed_pixel(unsigned int x, unsigned int y)
+{
+    const GuiRaster *const frame = &s_sheet.pose_bake.frame;
+    return frame->pixels[((size_t)y * frame->width) + x];
+}
+
+// The pose bake of the square. The setup pose draws the square in the middle of the frame, and its box holds it. The
+// root two units across moves the square and its box, and the old place goes clear. The end gives back each cell. A
+// refusal of the art names its step, and leaves the pose bake closed
+static void pose_bake_checked(void)
+{
+    unsigned int line = 0u;
+    unsigned int step = 0u;
+    const unsigned int begun = EMBED_CALL(reddo2d_sheet.pose_begun, Reddo2dSheetCfg, .text = s_square,
+                                          .length = length_of(s_square), .folder = s_root, .sheet = &s_sheet,
+                                          .owner = g_cli_view_owner, .line_out = &line, .step_out = &step);
+    const Reddo2dSkeleton *const skeleton = &s_sheet.skeleton;
+    static Reddo2dPose pose;
+    // the place of the box of the square is far inside the range of a float
+    EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = skeleton, .pose = &pose, .skin = REDDO2D_NONE,
+               .x = (float)-skeleton->x, .y = (float)-skeleton->y);
+    EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = &pose);
+    const unsigned int *const box = s_sheet.pose_bake.box;
+    cli_check((begun == REDDO2D_READ) && (s_sheet.pose_bake.cell != NULL) && (s_sheet.text_cell != NULL) &&
+                  (EMBED_CALL(reddo2d_sheet.posed, Reddo2dSheetCfg, .sheet = &s_sheet, .pose_read = &pose,
+                              .line_out = &line) == REDDO2D_READ) &&
+                  (box[0] == 4u) && (box[1] == 4u) && (box[2] == 8u) && (box[3] == 8u) &&
+                  (posed_pixel(8u, 8u) == 0xffff0000u),
+              "a pose_bake draws the setup pose, and its box holds the square");
+    pose.bones[0].local.x += 2.0f;
+    EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = &pose);
+    cli_check((EMBED_CALL(reddo2d_sheet.posed, Reddo2dSheetCfg, .sheet = &s_sheet, .pose_read = &pose,
+                          .line_out = &line) == REDDO2D_READ) &&
+                  (box[0] == 6u) && (box[2] == 8u) && (posed_pixel(4u, 8u) == 0u) &&
+                  (posed_pixel(13u, 8u) == 0xffff0000u),
+              "a new pose moves the square, and the old place goes clear");
+    EMBED_CALL(reddo2d_sheet.pose_ended, Reddo2dSheetCfg, .sheet = &s_sheet, .owner = g_cli_view_owner);
+    cli_check((s_sheet.pose_bake.cell == NULL) && (s_sheet.text_cell == NULL) && (s_sheet.skeleton_cell == NULL),
+              "the end of a pose_bake gives back each cell");
+    cli_check((EMBED_CALL(reddo2d_sheet.pose_begun, Reddo2dSheetCfg, .text = s_lost, .length = length_of(s_lost),
+                          .folder = s_root, .sheet = &s_sheet, .owner = g_cli_view_owner, .line_out = &line,
+                          .step_out = &step) == REDDO2D_NAME_UNKNOWN) &&
+                  (step == REDDO2D_SHEET_ART) && (s_sheet.pose_bake.cell == NULL) && (s_sheet.text_cell == NULL),
+              "a refusal of the art names its step, and the pose_bake stays closed");
+}
+
 // the file `relative` of the folder of the check read into the file of the check, with its bytes into `size`
 static int file_read(const char *relative, unsigned long long *size)
 {
@@ -228,6 +277,7 @@ int program_main(int word_count, char **words)
     made_checked();
     bones_checked();
     setup_checked();
+    pose_bake_checked();
     written_checked();
     return cli_on_check();
 }

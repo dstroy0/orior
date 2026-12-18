@@ -2,14 +2,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_editor_pose.c: the pose of animate mode and its keys, as Spine keys a pose. A drag of a bone in animate mode
 // gives the bone a change that no key holds. The editor holds the local values of each bone with a change, and the
-// bits of the values that changed. The bones on show then come from a pose of the text with the changes, in place of
-// the bones of the bake. A change of the frame on show or of the mode loses the changes. An edit of the text from
-// outside the editor loses them too.
+// bits of the values that changed. A change of the frame on show or of the mode loses the changes. An edit of the text
+// from outside the editor loses them too.
+//
+// The first change begins a pose bake of the text (sheet.h). The pose bake reads the text and the art once, and each
+// move then draws one frame with the changes. That frame and its bones show in place of those of the bake. The pose
+// bake ends where the changes go, or where a key changes the text.
 //
 // A key button keys its tool on the bone whose statement holds the cursor. K keys each change, and Auto Key keys each
 // change of a drag as the drag makes it. Each key goes into the body of the active animation (skeleton_editor_keys.c)
 #include "skeleton_editor_internal.h"
 
+#include "../command_line/cli_internal_calls.h"
 #include "../editor/document.h"
 #include "../editor/view.h"
 #include "memoria_operor/memoria_operor.h"
@@ -48,24 +52,26 @@ unsigned int skeleton_editor_tools(unsigned int changed)
            ((unsigned int)((changed & shear) != 0u) << REDDO2D_TOOL_SHEAR);
 }
 
+// the pose bake of the changes ended, its cells given back, and its frame no longer on show
+static void pose_sheet_ended(void)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    EMBED_CALL(reddo2d_sheet.pose_ended, Reddo2dSheetCfg, .sheet = &editor->pose_sheet, .owner = g_cli_skeleton_owner);
+    editor->posed = 0;
+}
+
 void skeleton_editor_changes_cleared(void)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = editor->changed, .val = 0u, .bytes = sizeof(editor->changed));
     editor->change_count = 0u;
+    pose_sheet_ended();
 }
 
-// The bones on show from a pose of `skeleton` in a temporary cell, with the changes. The cell goes back
-static void pose_bones_put(const Reddo2dSkeleton *skeleton, void *context)
+// the bones on show from the pose `pose` of `skeleton`
+static void pose_bones_kept(const Reddo2dSkeleton *skeleton, const Reddo2dPose *pose)
 {
-    (void)context;
     SkeletonEditor *const editor = &g_skeleton_editor;
-    Reddo2dPose *const pose = g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), g_cli_skeleton_owner);
-    if (pose == NULL)
-    {
-        return;
-    }
-    skeleton_editor_posed(skeleton, pose);
     for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
     {
         const Reddo2dPoseBone *const bone = &pose->bones[at];
@@ -74,6 +80,20 @@ static void pose_bones_put(const Reddo2dSkeleton *skeleton, void *context)
         editor->bones[at] = (Reddo2dBakeBone){bone->world_x, bone->world_y, bone->world_x + (bone->a * length),
                                               bone->world_y + (bone->c * length)};
     }
+}
+
+// The bones on show from a pose of `skeleton` in a temporary cell, with the changes. The cell goes back. With no
+// pose bake open, this is the road of the bones while no change holds the pose bake
+static void pose_bones_put(const Reddo2dSkeleton *skeleton, void *context)
+{
+    (void)context;
+    Reddo2dPose *const pose = g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), g_cli_skeleton_owner);
+    if (pose == NULL)
+    {
+        return;
+    }
+    skeleton_editor_posed(skeleton, pose);
+    pose_bones_kept(skeleton, pose);
     g_platform_guard->buf_release(pose, g_cli_skeleton_owner);
 }
 
@@ -84,11 +104,75 @@ static void pose_text_read(const CliEachTextLengthCfg *args)
         &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = pose_bones_put, .context = NULL});
 }
 
-// the bones on show posed from the text of the view on show
+// The pose bake of the text of the view begun, at the whole scale 1 of the bake of the servers. The art reads from the
+// folder of the file. A text past the bound of the servers begins nothing, and a refusal leaves the pose bake closed
+static void pose_sheet_begun(const CliEachTextLengthCfg *args)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    char folder[CLI_PATH_MAX_LEN];
+    if (!EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = editor->path, .out = folder))
+    {
+        folder[0] = '.';
+        folder[1] = '\0';
+    }
+    unsigned int line = 0u;
+    unsigned int step = 0u;
+    if (args->length < CLI_SHEETS_TEXT)
+    {
+        // the length is under CLI_SHEETS_TEXT, as checked, and fits an unsigned int
+        (void)EMBED_CALL(reddo2d_sheet.pose_begun, Reddo2dSheetCfg, .text = args->text,
+                         .length = (unsigned int)args->length, .folder = folder, .sheet = &editor->pose_sheet,
+                         .owner = g_cli_skeleton_owner, .line_out = &line, .step_out = &step);
+    }
+}
+
+// The frame of the pose bake drawn from a pose of its skeleton with the changes, and the bones on show from that pose.
+// The pose takes a temporary cell, which goes back. The frame of the pose bake then stands in place of the frame of the
+// store. 1 where the frame draws
+static int pose_sheet_drawn(void)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    const Reddo2dSkeleton *const skeleton = &editor->pose_sheet.skeleton;
+    Reddo2dPose *const pose = g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), g_cli_skeleton_owner);
+    if (pose == NULL)
+    {
+        return 0;
+    }
+    skeleton_editor_posed(skeleton, pose);
+    pose_bones_kept(skeleton, pose);
+    unsigned int line = 0u;
+    const unsigned int answer = EMBED_CALL(reddo2d_sheet.posed, Reddo2dSheetCfg, .sheet = &editor->pose_sheet,
+                                           .pose_read = pose, .line_out = &line);
+    g_platform_guard->buf_release(pose, g_cli_skeleton_owner);
+    const Reddo2dPoseBake *const pose_bake = &editor->pose_sheet.pose_bake;
+    // a frame is inside a page, and each of its sides is far inside an int
+    editor->posed_frame =
+        (CliSheetFrame){.page = SKELETON_EDITOR_POSED_PAGE,
+                        .x = pose_bake->box[0],
+                        .y = pose_bake->box[1],
+                        .width = pose_bake->box[2],
+                        .height = pose_bake->box[3],
+                        .offset_x = (embed_i32)pose_bake->box[0],
+                        .offset_y = (embed_i32)(pose_bake->frame.height - pose_bake->box[1] - pose_bake->box[3])};
+    return answer == REDDO2D_READ;
+}
+
+// The bones on show posed from the changes. Where a bone holds a change, the pose bake begins on its first move, and
+// its frame shows. Else, or where the pose bake does not begin, the bones come from a read of the text of the view
 static void pose_bones_posed(void)
 {
-    (void)EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = g_skeleton_editor.key,
-                     .each = pose_text_read, .context = NULL);
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    if ((editor->change_count != 0u) && (editor->pose_sheet.pose_bake.cell == NULL))
+    {
+        (void)EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = editor->key, .each = pose_sheet_begun,
+                         .context = NULL);
+    }
+    editor->posed = (editor->change_count != 0u) && (editor->pose_sheet.pose_bake.cell != NULL) && pose_sheet_drawn();
+    if (!editor->posed)
+    {
+        (void)EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = editor->key, .each = pose_text_read,
+                         .context = NULL);
+    }
 }
 
 void skeleton_editor_changes_followed(void)
@@ -166,6 +250,8 @@ static int pose_keyed(const unsigned int *tools, unsigned int drag)
     {
         return 0;
     }
+    // the pose bake holds the text before the keys, and a change left begins a new pose bake from the new text
+    pose_sheet_ended();
     // the values that each tool changes, in the order of the tools
     const unsigned int values[REDDO2D_TOOLS] = {
         REDDO2D_EDIT_BIT(REDDO2D_BONE_ROTATION), REDDO2D_EDIT_BIT(REDDO2D_BONE_X) | REDDO2D_EDIT_BIT(REDDO2D_BONE_Y),

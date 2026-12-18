@@ -360,8 +360,11 @@ green where the lit bone has no key of its tool at the frame on show. It shows r
 and yellow where the bone has a change of the tool that no key holds.
 
 A drag of a bone in animate mode poses the frame on show, and moves the bone by the tool. No key holds the move: the
-bone moves, and the text stays. A change of the frame on show loses it, and so does a change of the
-mode. A press on a key button keys its tool on the lit bone, with its values at the frame on show. K keys each change.
+bone and its art move, and the text stays. The first move reads the text and the art once, and each move then draws
+the frame with the changes (`sheet.h`). A change of the frame on show loses it, and so does a change of the
+mode.
+
+A press on a key button keys its tool on the lit bone, with its values at the frame on show. K keys each change.
 With Auto Key on, each move of a drag keys its change, and one undo takes back the whole drag.
 
 A key goes into the body of the active animation at the time of the frame on show (`dopesheet.h`). A turn, a place and

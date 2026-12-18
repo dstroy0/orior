@@ -31,8 +31,12 @@
 // bits of edit.h of the values that changed. Then come the count of the bones with a change and the frame of the
 // changes.
 //
-// Then comes whether Auto Key is on. Last come the marks of the keys of the bones and their count, sorted. A mark is
-// the bone, its frame and its tool in one number (skeleton_editor_sheet.c)
+// Then comes whether Auto Key is on. Then come the marks of the keys of the bones and their count, sorted. A mark is
+// the bone, its frame and its tool in one number (skeleton_editor_sheet.c).
+//
+// Last come the pose bake of the changes and the frame that it drew. Then comes whether that frame shows in place of
+// the frame of the store. The pose bake reads the text and the art once, and holds them until the changes go or the
+// text changes (skeleton_editor_pose.c)
 typedef struct
 {
     char key[CLI_NAME_MAX_LEN];
@@ -73,7 +77,13 @@ typedef struct
     int auto_key;
     unsigned long long marks[CLI_SKELETON_EDITOR_SHEET_KEYS];
     unsigned int mark_count;
+    Reddo2dSheet pose_sheet;
+    CliSheetFrame posed_frame;
+    int posed;
 } SkeletonEditor;
+
+// the page of a frame that names the frame of the pose bake, past every page of a sheet
+#define SKELETON_EDITOR_POSED_PAGE REDDO2D_PAGES
 
 // the mark of a key of the bone `bone_` at the frame `frame_` of the tool `tool_`
 #define SKELETON_EDITOR_MARK(bone_, frame_, tool_)                                                                     \

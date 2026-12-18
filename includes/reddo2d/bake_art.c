@@ -415,7 +415,7 @@ unsigned int bake_art_made(Bake *bake)
 {
     const Reddo2dBakeCfg *const args = bake->args;
     const unsigned long long bytes = bake->measure->text;
-    bake->shapes_text = g_platform_guard->temporary_buf_alloc((size_t)bytes, args->owner);
+    bake->shapes_text = bake_cell_taken(args, (size_t)bytes);
     if (bake->shapes_text == NULL)
     {
         return REDDO2D_NO_CELL;
@@ -424,13 +424,12 @@ unsigned int bake_art_made(Bake *bake)
     art_text_put(bake, &line);
     // the text of the document is far shorter than an unsigned int counts
     const unsigned int length = (unsigned int)mmgr_line_finish(&line);
-    unsigned int answer =
-        EMBED_CALL(reddo2d_svg_file.read, Reddo2dSvgFileCfg, .text = bake->shapes_text, .length = length,
-                   .file = &bake->shapes, .owner = args->owner, .persistent = 0u, .line_out = args->refused_out);
+    unsigned int answer = EMBED_CALL(reddo2d_svg_file.read, Reddo2dSvgFileCfg, .text = bake->shapes_text,
+                                     .length = length, .file = &bake->shapes, .owner = args->owner,
+                                     .persistent = (args->pose_bake != NULL) ? 1u : 0u, .line_out = args->refused_out);
     const unsigned int shapes = bake->shapes.document.shapes_count;
     bake->images = (answer == REDDO2D_READ)
-                       ? g_platform_guard->temporary_buf_alloc(
-                             (size_t)((shapes == 0u) ? 1u : shapes) * sizeof(GuiRaster *), args->owner)
+                       ? bake_cell_taken(args, (size_t)((shapes == 0u) ? 1u : shapes) * sizeof(GuiRaster *))
                        : NULL;
     answer = ((answer == REDDO2D_READ) && (bake->images == NULL)) ? REDDO2D_NO_CELL : answer;
     if (answer == REDDO2D_READ)

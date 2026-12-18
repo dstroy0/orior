@@ -3,7 +3,10 @@
 // sheet.h: the sheet of a skeleton, the one road from the text of a `.skeleton` to its baked atlas. The text reads
 // into a skeleton at its counts (skeleton.h). The art that `images` names reads from the folder of the file (art.h).
 // Then the bake gives each page to the caller and fills the atlas (bake.h). The preview of TABVLA, its Build job and
-// impero each make a sheet through this one call, and each step is here once (sheet.c)
+// impero each make a sheet through this one call, and each step is here once (sheet.c).
+//
+// A pose bake of a sheet reads the text and the art once. It then draws one pose at a time while it stays open. The
+// skeleton editor draws a pose that no key holds through it
 #ifndef REDDO2D_SHEET_H
 #define REDDO2D_SHEET_H
 #include "art.h"
@@ -20,7 +23,10 @@ typedef struct Reddo2dSheetCfg Reddo2dSheetCfg;
 
 // A sheet as the make gives it: the skeleton and its cell, the art, and the atlas with the cell of its regions. Then
 // come the live limbs with their cell, NULL where the skeleton does not play live (live.h). Last come the bones of each
-// frame in a cell of their own, NULL where the caller asks for none (bake.h)
+// frame in a cell of their own, NULL where the caller asks for none (bake.h).
+//
+// A pose bake of the sheet holds its own copy of the text in a cell, as the skeleton holds bytes of it. Then comes the
+// pose bake of the bake
 typedef struct
 {
     Reddo2dSkeleton skeleton;
@@ -31,6 +37,8 @@ typedef struct
     Reddo2dLive live;
     void *live_cell;
     Reddo2dBakeBone *bones;
+    char *text_cell;
+    Reddo2dPoseBake pose_bake;
 } Reddo2dSheet;
 
 // The `length` bytes at `text`, the text of a skeleton in the folder `folder`, made into `sheet`. The text stays in
@@ -45,6 +53,19 @@ typedef struct
 // The answer is REDDO2D_READ, or the refusal of a step at the line in `line_out`, with the step in `step_out`. A
 // refusal gives back each cell that the make took
 unsigned int reddo2d_sheet_made(const Reddo2dSheetCfg *args);
+// The pose bake of the `length` bytes at `text`, the text of a skeleton in the folder `folder`, begun into `sheet` at
+// the whole scale `scale`. The text goes into a cell of the sheet. The skeleton and its art then read once, and the
+// pose bake of the bake begins (bake.h). The cells come from `owner` on the persistent tier, as the pose bake outlasts
+// the call. They last until reddo2d_sheet_pose_ended.
+//
+// The answer is REDDO2D_READ, or the refusal of a step at the line in `line_out`, with the step in `step_out`. A
+// refusal gives back each cell that the pose bake took
+unsigned int reddo2d_sheet_pose_begun(const Reddo2dSheetCfg *args);
+// The pose `pose_read` of the skeleton of `sheet` drawn into the frame of the pose bake of the sheet (bake.h). The
+// answer is REDDO2D_READ, or the refusal of a paint at the line in `line_out`
+unsigned int reddo2d_sheet_posed(const Reddo2dSheetCfg *args);
+// the pose bake of `sheet` ended, each of its cells given back to `owner`. A sheet with no pose bake open does nothing
+void reddo2d_sheet_pose_ended(const Reddo2dSheetCfg *args);
 // The cells of `sheet` given back to `owner`, in the reverse order of their takes. The tables then hold no records.
 // The name and the head of the skeleton, and the pages of the atlas, stay for the caller to name
 void reddo2d_sheet_ended(const Reddo2dSheetCfg *args);
@@ -81,18 +102,25 @@ struct Reddo2dSheetCfg
     unsigned int line;
     unsigned int step;
     VerbaLinea *text_out;
+    const Reddo2dPose *pose_read;
 };
 
 typedef struct
 {
     unsigned int (*made)(const Reddo2dSheetCfg *args);
+    unsigned int (*pose_begun)(const Reddo2dSheetCfg *args);
+    unsigned int (*posed)(const Reddo2dSheetCfg *args);
+    void (*pose_ended)(const Reddo2dSheetCfg *args);
     void (*ended)(const Reddo2dSheetCfg *args);
     unsigned int (*written)(const Reddo2dSheetCfg *args);
     void (*refusal_put)(const Reddo2dSheetCfg *args);
 } Reddo2dSheetNs;
-EMBED_TABLE_LAYOUT(Reddo2dSheetNs, made, ended, written, refusal_put);
+EMBED_TABLE_LAYOUT(Reddo2dSheetNs, made, pose_begun, posed, pose_ended, ended, written, refusal_put);
 EMBED_TABLE_STORAGE Reddo2dSheetNs reddo2d_sheet EMBED_UNUSED = {
     .made = reddo2d_sheet_made,
+    .pose_begun = reddo2d_sheet_pose_begun,
+    .posed = reddo2d_sheet_posed,
+    .pose_ended = reddo2d_sheet_pose_ended,
     .ended = reddo2d_sheet_ended,
     .written = reddo2d_sheet_written,
     .refusal_put = reddo2d_sheet_refusal_put,

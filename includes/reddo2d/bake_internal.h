@@ -147,11 +147,17 @@ typedef struct
 //
 // Then come the meshes. The paint of the art puts the pixels of each group that a mesh takes onto a text of the movable
 // tier. After the paint, one cell of the temporary tier takes them whole. The places of the vertices of a mesh and the
-// triangles of all the meshes are parts of the cell of the bake
+// triangles of all the meshes are parts of the cell of the bake.
+//
+// A pose bake outlasts the call that began it. Thus its bake holds a copy of that call and of its measure, and its call
+// and its measure point to them. The refusal of a paint of a pose bake goes into its own line
 typedef struct
 {
     const Reddo2dBakeCfg *args;
     const BakeMeasure *measure;
+    Reddo2dBakeCfg held_args;
+    BakeMeasure held_measure;
+    unsigned int refused;
     const Reddo2dSkeleton *skeleton;
     unsigned int width;
     unsigned int height;
@@ -216,6 +222,12 @@ void bake_meshes_ended(Bake *bake);
 // The track of the bake steps to the time `time` in seconds since its start, with its physics. The animation
 // REDDO2D_NONE draws the setup pose with no physics. The answer is REDDO2D_READ, or a refusal of a paint or of the text
 unsigned int bake_frame_drawn(Bake *bake, unsigned int animation, unsigned int index, double time);
+// The pose of the bake drawn into its frame, with no trim (bake_frame.c). The box of its pixels with cover goes into
+// `box`, 0 by 0 where no pixel has cover. The answer is REDDO2D_READ, or the refusal of a paint
+unsigned int bake_frame_posed(Bake *bake, unsigned int *box);
+// A cell of `bytes` from the owner of the call. A pose bake outlasts the call, and takes the persistent tier. Each
+// other bake takes the temporary tier (bake.c)
+void *bake_cell_taken(const Reddo2dBakeCfg *args, size_t bytes);
 // The light color of the `slot` `slot` and its attachment, BGRA multiplied by its alpha (bake_frame.c)
 embed_u32 bake_light(const Reddo2dPoseSlot *slot, const Reddo2dAttachment *attachment);
 // The capsules of each attachment of a live skeleton, through the place of its keys (bake_live.c)

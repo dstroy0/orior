@@ -152,8 +152,7 @@ unsigned int bake_meshes_made(Bake *bake)
     {
         return REDDO2D_READ;
     }
-    const CellOwner *const owner = bake->args->owner;
-    bake->mesh_pixels = g_platform_guard->temporary_buf_alloc((size_t)bytes, owner);
+    bake->mesh_pixels = bake_cell_taken(bake->args, (size_t)bytes);
     if ((bake->mesh_pixels == NULL) || (platform_text_read(&bake->mesh_text, 0ULL, bake->mesh_pixels, bytes) == 0))
     {
         return REDDO2D_NO_CELL;

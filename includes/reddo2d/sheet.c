@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // sheet.c: the make of a sheet. Each step takes its cell at the count of the step before it. The skeleton takes its
 // cell at the counts of its text, and the art at the count of its files. The regions take theirs at the count of the
-// frames. The cells go back in the reverse order of their takes, as the temporary tier is a stack
+// frames. The cells go back in the reverse order of their takes, as the temporary tier is a stack.
+//
+// A pose bake outlasts its call, and so its text, its skeleton, its art and its bake take the persistent tier
 #include "sheet.h"
 #include "../platform/platform_pool.h"
 #include "memoria_operor/memoria_operor.h"
@@ -38,12 +40,13 @@ void reddo2d_sheet_ended(const Reddo2dSheetCfg *args)
     sheet->atlas.regions_room = 0u;
 }
 
-// The skeleton of the text read into its cell. The answer is REDDO2D_READ or the refusal of the read
-static unsigned int sheet_skeleton_read(const Reddo2dSheetCfg *args)
+// The skeleton of the text `text` read into its cell, on the persistent tier where `persistent` is 1, else on the
+// temporary tier. The answer is REDDO2D_READ or the refusal of the read
+static unsigned int sheet_skeleton_read(const Reddo2dSheetCfg *args, const char *text, int persistent)
 {
     Reddo2dSheet *const sheet = args->sheet;
     Reddo2dSkeletonCounts counts;
-    const unsigned int counted = EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = args->text,
+    const unsigned int counted = EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text,
                                             .length = args->length, .counts_out = &counts);
     if (counted != REDDO2D_READ)
     {
@@ -51,14 +54,15 @@ static unsigned int sheet_skeleton_read(const Reddo2dSheetCfg *args)
     }
     const unsigned long long bytes = EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts);
     // the counts are inside their bounds, as the count checks, and their bytes fit a size
-    sheet->skeleton_cell = g_platform_guard->temporary_buf_alloc((size_t)bytes, args->owner);
+    sheet->skeleton_cell = persistent ? g_platform_guard->persistent_buf_alloc((size_t)bytes, args->owner)
+                                      : g_platform_guard->temporary_buf_alloc((size_t)bytes, args->owner);
     if (sheet->skeleton_cell == NULL)
     {
         return REDDO2D_NO_CELL;
     }
     EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = sheet->skeleton_cell,
                .skeleton = &sheet->skeleton);
-    return EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = args->text, .length = args->length,
+    return EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = text, .length = args->length,
                       .skeleton = &sheet->skeleton, .owner = args->owner, .line_out = args->line_out);
 }
 
@@ -131,7 +135,7 @@ unsigned int reddo2d_sheet_made(const Reddo2dSheetCfg *args)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = sheet, .val = 0u, .bytes = sizeof(Reddo2dSheet));
     *args->line_out = 0u;
     *args->step_out = REDDO2D_SHEET_SKELETON;
-    unsigned int answer = sheet_skeleton_read(args);
+    unsigned int answer = sheet_skeleton_read(args, args->text, 0);
     if (answer == REDDO2D_READ)
     {
         *args->step_out = REDDO2D_SHEET_ART;
@@ -148,4 +152,59 @@ unsigned int reddo2d_sheet_made(const Reddo2dSheetCfg *args)
         reddo2d_sheet_ended(args);
     }
     return answer;
+}
+
+void reddo2d_sheet_pose_ended(const Reddo2dSheetCfg *args)
+{
+    Reddo2dSheet *const sheet = args->sheet;
+    EMBED_CALL(reddo2d_bake.pose_ended, Reddo2dBakeCfg, .pose_bake = &sheet->pose_bake, .owner = args->owner);
+    reddo2d_sheet_ended(args);
+    if (sheet->text_cell != NULL)
+    {
+        g_platform_guard->buf_release(sheet->text_cell, args->owner);
+        sheet->text_cell = NULL;
+    }
+}
+
+unsigned int reddo2d_sheet_pose_begun(const Reddo2dSheetCfg *args)
+{
+    Reddo2dSheet *const sheet = args->sheet;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = sheet, .val = 0u, .bytes = sizeof(Reddo2dSheet));
+    *args->line_out = 0u;
+    *args->step_out = REDDO2D_SHEET_SKELETON;
+    sheet->text_cell = g_platform_guard->persistent_buf_alloc((size_t)args->length + 1u, args->owner);
+    if (sheet->text_cell == NULL)
+    {
+        return REDDO2D_NO_CELL;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sheet->text_cell, .src = args->text, .bytes = args->length);
+    sheet->text_cell[args->length] = '\0';
+    unsigned int answer = sheet_skeleton_read(args, sheet->text_cell, 1);
+    if (answer == REDDO2D_READ)
+    {
+        *args->step_out = REDDO2D_SHEET_ART;
+        answer = EMBED_CALL(reddo2d_art.read, Reddo2dArtCfg, .folder = args->folder, .images = sheet->skeleton.images,
+                            .art = &sheet->art, .owner = args->owner, .line_out = args->line_out, .persistent = 1u);
+    }
+    if (answer == REDDO2D_READ)
+    {
+        *args->step_out = REDDO2D_SHEET_BAKE;
+        const Reddo2dArt *const art = &sheet->art;
+        answer = EMBED_CALL(reddo2d_bake.pose_begun, Reddo2dBakeCfg, .skeleton_read = &sheet->skeleton,
+                            .art_read = (art->kind == REDDO2D_ART_SVG) ? &art->svg.document : NULL,
+                            .parts_read = art->parts, .parts_count = art->parts_count, .rasters = art->raster_list,
+                            .skin = REDDO2D_NONE, .scale = args->scale, .owner = args->owner,
+                            .refused_out = args->line_out, .pose_bake = &sheet->pose_bake);
+    }
+    if (answer != REDDO2D_READ)
+    {
+        reddo2d_sheet_pose_ended(args);
+    }
+    return answer;
+}
+
+unsigned int reddo2d_sheet_posed(const Reddo2dSheetCfg *args)
+{
+    return EMBED_CALL(reddo2d_bake.posed, Reddo2dBakeCfg, .pose_bake = &args->sheet->pose_bake,
+                      .pose_read = args->pose_read, .refused_out = args->line_out);
 }

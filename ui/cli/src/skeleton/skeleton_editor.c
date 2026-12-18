@@ -58,6 +58,7 @@ void cli_skeleton_editor_closed(const CliSkeletonEditorCfg *args)
                    .cap = CLI_NAME_MAX_LEN))
     {
         cli_skeleton_editor_released(args);
+        skeleton_editor_changes_cleared();
         g_skeleton_editor.key[0] = '\0';
     }
 }
@@ -167,7 +168,7 @@ void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args)
     skeleton_editor_key_states(states);
     *args->shown_out = (CliSkeletonEditorShown){.key = editor->key,
                                                 .head = &editor->head,
-                                                .frame = &editor->frame,
+                                                .frame = editor->posed ? &editor->posed_frame : &editor->frame,
                                                 .bones = editor->bones,
                                                 .tool = editor->tool,
                                                 .axes = editor->axes,
@@ -224,6 +225,19 @@ unsigned long long cli_skeleton_editor_press(const CliSkeletonEditorCfg *args)
 int cli_skeleton_editor_row(const CliPreviewImageCfg *args)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
-    return EMBED_CALL(cli_servers_sheets.row, CliServersSheetsCfg, .path = editor->path, .puts = editor->head.puts,
-                      .page = args->page, .x = args->x, .y = args->y, .width = args->width, .row_out = args->out);
+    if (args->page != SKELETON_EDITOR_POSED_PAGE)
+    {
+        return EMBED_CALL(cli_servers_sheets.row, CliServersSheetsCfg, .path = editor->path, .puts = editor->head.puts,
+                          .page = args->page, .x = args->x, .y = args->y, .width = args->width, .row_out = args->out);
+    }
+    const GuiRaster *const frame = &editor->pose_sheet.pose_bake.frame;
+    const int inside = editor->posed && (args->y < frame->height) && (args->x <= frame->width) &&
+                       (args->width <= (frame->width - args->x));
+    if (inside)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->out,
+                   .src = frame->pixels + ((size_t)args->y * frame->width) + args->x,
+                   .bytes = (size_t)args->width * sizeof(GuiColor));
+    }
+    return inside;
 }

@@ -395,3 +395,20 @@ unsigned int bake_frame_drawn(Bake *bake, unsigned int animation, unsigned int i
     bake->frames_count += (answer == REDDO2D_READ) ? 1u : 0u;
     return answer;
 }
+
+unsigned int bake_frame_posed(Bake *bake, unsigned int *box)
+{
+    // a pose bake measures one frame, and its record takes the boxes and the points of the pose
+    BakeFrame *const frame = &bake->frames[0];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = frame, .val = 0u, .bytes = sizeof(BakeFrame));
+    const unsigned int answer = frame_slots_drawn(bake, frame);
+    if ((answer != REDDO2D_READ) || (bake_covered(&bake->frame, box) == 0u))
+    {
+        bake_cleared(&bake->frame, (const unsigned int[4]){0u, 0u, bake->width, bake->height});
+        box[0] = 0u;
+        box[1] = 0u;
+        box[2] = 0u;
+        box[3] = 0u;
+    }
+    return answer;
+}
