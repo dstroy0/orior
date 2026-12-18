@@ -3401,6 +3401,30 @@ Ten stacks through device arto, each written, then `arto -t`:
 | adv_checker | 30,437 | bytes | 973 ms | 127 ms |
 | adv_labels | 119,321 | bytes | 1,647 ms | 1,824 ms |
 
-Each crystal passes `arto -t`. The batch of a grid does not test a set of ranks here, as no stack of this machine holds
-an element of 4 bytes. Status: measured. The flat form codes one tile at a time on one core, and the byte form waits
-for it. The next step runs the blocks of a batch on the ring beside the flat form.
+Each crystal passes `arto -t`.
+
+Two raw frames of TESS, int32, through device arto with each `-P`. The frame of s0040 goes as tiles under -M 64000000,
+through the device's batch of a grid. The frame of s0001 goes whole under -M 1073741824. Each crystal passes `arto -t`,
+and `arto -d` writes its FITS file back byte for byte. The encode is the whole run of arto, and the check is `-t` and
+`-d` together:
+
+| set | -P | bytes | kept | encode | check |
+|---|---|---|---|---|---|
+| TESS s0040 2-4, tiles | none | 4,281,264 | ranks | 21,049 ms | 6,095 ms |
+| | words | 8,320,236 | words | 4,278 ms | 7,615 ms |
+| | decode | 4,281,264 | ranks | 5,370 ms | 4,853 ms |
+| | encode | 4,281,264 | ranks | 5,533 ms | 4,800 ms |
+| | ranks | 4,281,264 | ranks | 5,733 ms | 5,447 ms |
+| | size,flat,bytes | 6,298,346 | bytes | 18,582 ms | 5,023 ms |
+| TESS s0001 1-1, whole | none | 3,889,546 | ranks | 12,188 ms | 2,666 ms |
+| | words | 7,712,143 | words | 3,149 ms | 3,685 ms |
+| | decode | 3,889,546 | ranks | 2,369 ms | 2,579 ms |
+
+The bytes are those of the Pi to the byte. The batch keeps the ranks under each goal of speed, and their crystals
+decode. The size over every form takes 21,049 ms on the tiles against 5,370 for `-P decode`. The flat and byte forms
+of the words take the difference, and the ranks still beat them. The byte form of the words takes 6,298,346 bytes
+against 8,320,236 for the tower. The four forms do not yet apply to the ranks' lanes, as a stream of ranks keeps a basis
+of 0.
+
+Status: measured. The flat form codes one tile at a time on one core, and the byte form waits for it. The next step runs
+the blocks of a batch on the ring beside the flat form.
