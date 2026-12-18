@@ -1449,7 +1449,7 @@ From the build plan ([build_plan.md](build_plan.md)):
           - The first two files are `ptx.krs` and `c.krs`.
           - Ruled out: JSON, YAML, TOML and S-expressions, and `.reg`, the extension of the Windows registry.
         - **Stage 2a, the ruleset as data** (built and proved). There are n rulesets, each a `.krs` file whose first line is `krs 1`.
-          - A process reads them once, from `src/cu/transpiler/lstar/protocol/table/` or from the folder that `CYCLE_RULESETS` names (`includes/parsers/target_parse.cu`).
+          - A process reads them once, from `src/cu/transpiler/lstar/protocol/table/` or from the folder that `CYCLE_RULESETS` names (`src/cu/engine/rmc/target_parse.cu`).
           - `CYCLE_RULESETS` names a folder, as `CYCLE_CACHE` does.
           - The six switches stay `CYCLE_RECORD_CHECK`, `CYCLE_RECORD_INTERPRET`, `CYCLE_RECORD_LTO`, `CYCLE_RECORD_NVRTC`, `CYCLE_RECORD_REPORT` and `CYCLE_RECORD_TTL`.
           - The entry types:

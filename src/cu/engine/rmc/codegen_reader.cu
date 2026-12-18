@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // codegen_reader.cu: a ruleset's .krs file read, and its scratch arranged, on the device, and checked against the
 // host's
-#include "../../src/cu/engine/rmc/codegen_device.h"
-#include "../../src/cu/engine/rmc/codegen_device_internal.h"
-#include "../file_defs/krs/ruleset_flat.h"
-#include "../platform/platform_device.h"
+#include "codegen_device.h"
+#include "codegen_device_internal.h"
+#include "../../../../includes/file_defs/krs/ruleset_flat.h"
+#include "../../../../includes/platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -223,8 +223,8 @@ unsigned long long ruleset_read_device_bytes(const Ruleset *rules, const char *p
     {
         return 0ULL;
     }
-    // the takes of ruleset_read_device, in its order, each held until the call gives the arena back: the schema, the
-    // file, the memory of the read and the read
+    // The takes of ruleset_read_device, in its order. Each stays until the call gives the arena back. They are the
+    // schema, the file, the memory of the read and the read
     RulesetCoreRead sized{};
     RulesetCellPlan schema_plan = {NULL, 0ULL};
     ruleset_flat_layout(rules->schema, &schema_plan, &sized.schema);
@@ -239,7 +239,7 @@ unsigned long long ruleset_read_device_bytes(const Ruleset *rules, const char *p
 
 unsigned long long ruleset_scratch_device_bytes(const Ruleset *rules)
 {
-    // the takes of ruleset_scratch_device, in its order, each held until the call gives the arena back
+    // the takes of ruleset_scratch_device, in its order, each kept until the call gives the arena back
     const unsigned long long forms = rules->schema->form_count;
     RulesetFlatConstructs flat;
     ruleset_flat_constructs_counted(rules, &flat);

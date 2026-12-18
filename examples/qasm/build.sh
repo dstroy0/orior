@@ -95,7 +95,7 @@ qasm_build()
     OBJECTS=("${LINEA_OBJECTS[@]}" "${PLATFORM_OBJECTS[@]}" "${SHARED_OBJECTS[@]}")
     exact_types_split_built cu_words "$QASM_CU/qasm.cu" "$QASM_CU/qasm_program.cu" "$QASM_CU/qasm_run.cu" \
         "$QASM_CU"/qasm_self_{program,run}.cu "$CYCLE_CU"/cycle*.cu \
-        "$CODEGEN_CU"/*.cu "$CODEGEN_CU_2"/*.cu "$CODEGEN_CU_2"/../file_defs/krs/ruleset_flat/*.cu \
+        "$CODEGEN_CU"/*.cu "$CODEGEN_CU_2"/../file_defs/krs/ruleset_flat/*.cu \
         "$KEYMATH_CU/keymath.cu" "$KEY_SCHEDULE_CU/key_schedule.cu" || return 1
     OBJECTS+=("${SHARED_OBJECTS[@]}")
     # A run on the device is a job on the device's tessera daemon. The client goes into the program. The script builds

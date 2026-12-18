@@ -94,7 +94,7 @@ exact_types_split_link "$BINARY" "${OBJECTS[@]}" "${PLATFORM_LINK[@]}"
 # The probe reads rulesets and writes forms. The record machine runs the code generator's assembly printer
 # (asm_printer_*.cu) and the code generator on the device (codegen*.cu). The probe does not link the record machine
 CODEGEN_SOURCES=()
-for source in "$CODEGEN_CU"/*.cu "$CODEGEN_CU_2"/*.cu "$CODEGEN_CU_2"/../file_defs/krs/ruleset_flat/*.cu; do
+for source in "$CODEGEN_CU"/*.cu "$CODEGEN_CU_2"/../file_defs/krs/ruleset_flat/*.cu; do
     case "$(basename "$source")" in
         asm_printer_*.cu|codegen*.cu) ;;
         *) CODEGEN_SOURCES+=("$source") ;;

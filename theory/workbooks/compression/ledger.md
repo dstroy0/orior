@@ -2185,3 +2185,18 @@ The byte counts differ from the entry before, which gave 48,546,400 and 6,197,12
 The recheck now makes the set once and keeps it, with a sha256 of each file. A run stops where the kept set changed. The counts in this entry are on the kept set. The generator in the tree still writes the clock, and that find stays open.
 
 The checks passed. The suites of ksg and of the writer of qry passed with 0 failed, and so did test_settle (11). The ksg check passed with the tool built with no file of qry. The CLI builds, the host pass passes 92 files, and the changed files compile for Windows with no error.
+
+## includes/ reaches up into src/ no more (R3)
+
+Three files under includes/ still read headers under src/. The user chose to move them to the layer that uses them.
+
+The two readers of the rulesets, codegen_reader.cu and target_parse.cu, read the internal headers of the code generator. Only the engine, the sims and their checks build them. They moved into src/cu/engine/rmc beside those headers. Each build that read them from includes/parsers already read every .cu of rmc. The 39 such builds and two more drop the old path, and the sims name the new one.
+
+The third file, form_text.c, is part of the writer of the machine file, a tool of the CLI. The question to the user named it a file of one check. That was wrong. Its sibling files reach the transpiler through the call headers under includes/, and form_text.c now does the same. The declaration of sass_constant_offset_read moved into the call header of the assembler. RUN_COUNT_PLACE moved into a new call header of the run channel.
+
+| | before | after |
+|---|---|---|
+| files under includes/ that include a header under src/ | 3 | 0 |
+| includes of src/ from those files | 5 | 0 |
+
+The checks passed. The host pass of clang passes the 92 files of the engine, and the two moved files by name. The nine C files that include the changed headers compile.

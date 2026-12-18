@@ -3549,3 +3549,8 @@ number	source
 0x0ddf	utils/test/includes/platform/posix/test_platform_posix/test_platform_posix.c
 0x0de0	utils/test/includes/platform/posix/test_platform_posix/unity_runner.c
 0x0de1	includes/file_defs/krep/disk/krep_disk.h
+0x0de2	includes/transpiler_run_channel/transpiler_run_channel_calls.h
+0x0de3	src/cu/engine/rmc/codegen_reader.cu
+0x0de4	src/cu/engine/rmc/target_parse.cu
+0x0de5	utils/test/src/cu/unit/engine/rmc/codegen_reader_wrap.cu
+0x0de6	utils/test/src/cu/unit/engine/rmc/target_parse_wrap.cu

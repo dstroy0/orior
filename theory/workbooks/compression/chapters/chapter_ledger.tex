@@ -3354,3 +3354,26 @@ The byte counts differ from the entry before, which gave 48,546,400 and 6,197,12
 The recheck now makes the set once and keeps it, with a sha256 of each file. A run stops where the kept set changed. The counts in this entry are on the kept set. The generator in the tree still writes the clock, and that find stays open.
 
 The checks passed. The suites of ksg and of the writer of qry passed with 0 failed, and so did test\_\allowbreak{}settle (11). The ksg check passed with the tool built with no file of qry. The CLI builds, the host pass passes 92 files, and the changed files compile for Windows with no error.
+
+\section{\texorpdfstring{includes/ reaches up into src/ no more (R3)}{includes/ reaches up into src/ no more (R3)}}
+
+Three files under includes/ still read headers under src/. The user chose to move them to the layer that uses them.
+
+The two readers of the rulesets, codegen\_\allowbreak{}reader.cu and target\_\allowbreak{}parse.cu, read the internal headers of the code generator. Only the engine, the sims and their checks build them. They moved into src/cu/engine/rmc beside those headers. Each build that read them from includes/parsers already read every .cu of rmc. The 39 such builds and two more drop the old path, and the sims name the new one.
+
+The third file, form\_\allowbreak{}text.c, is part of the writer of the machine file, a tool of the CLI. The question to the user named it a file of one check. That was wrong. Its sibling files reach the transpiler through the call headers under includes/, and form\_\allowbreak{}text.c now does the same. The declaration of sass\_\allowbreak{}constant\_\allowbreak{}offset\_\allowbreak{}read moved into the call header of the assembler. RUN\_\allowbreak{}COUNT\_\allowbreak{}PLACE moved into a new call header of the run channel.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.5173\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2472\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2355\linewidth-2\tabcolsep\relax}}
+\toprule
+ & before & after \\
+\midrule
+\endhead
+files under includes/ that include a header under src/ & 3 & 0 \\
+includes of src/ from those files & 5 & 0 \\
+\bottomrule
+\end{longtable}
+}
+
+The checks passed. The host pass of clang passes the 92 files of the engine, and the two moved files by name. The nine C files that include the changed headers compile.

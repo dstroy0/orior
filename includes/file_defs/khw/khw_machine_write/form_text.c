@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // form_text.c: the text of a form. It finds the runs that print an operand, and composes the text of a form from them.
 // It stores a form in the machine under that text.
-#include "../../../../src/cu/transpiler/lstar/protocol/teacher/run_channel.h"
-#include "../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/sass_assemble.h"
 #include "../../../platform/platform.h"
+#include "../../../transpiler_run_channel/transpiler_run_channel_calls.h"
+#include "../../../transpiler_sass_assemble/transpiler_sass_assemble_calls.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "khw_machine_write_internal.h"
 #include "memoria_operor/memoria_operor.h"

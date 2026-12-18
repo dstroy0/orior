@@ -45,7 +45,7 @@ What the engine reads, writes and computes with is outside `c/engine/`:
 - `c/types/integers/` holds exact arithmetic, and `c/types/integerfloats/` the exact decimal and double fields.
 - `cu/transpiler/` asks and writes down the rules it learns: the rulesets, each language's map and the bridge between
   languages, in `lstar/`. `cu/transpiler/vendor_bin_layouts/` is the vendors' folder: each vendor's binary layouts.
-- `includes/parsers/` reads the rulesets.
+- `cu/engine/rmc/` reads the rulesets, on the host and the device (`target_parse.cu`, `codegen_reader.cu`).
 - `sims/` holds the simulations. Each builds a lattice with a known answer, and grades a measurement against it, on
   the device, in exact integers.
 

@@ -48,12 +48,6 @@ int sass_encoding_read(const SassMachine *machine, unsigned long long low, unsig
 // return is 1, or 0 where the call could not store them
 int sass_encoding_places_built(SassMachine *machine);
 
-// The offset of a constant in `low` and `high`, as the assembler writes it. A run from bit `first` to bit `last` lies
-// inside the constant field. The call reads that whole field and counts it in the units of the field. It returns 0 for
-// a run outside the field, else 1.
-int sass_constant_offset_read(unsigned long long low, unsigned long long high, unsigned int first, unsigned int last,
-                              unsigned long long *offset);
-
 // A loop is an address that grows until it comes back where it began. The walk tests whether one encoding is the
 // instruction that takes a loop back. Its guard must be the flag that alone steers the loop, and it branches only where
 // the flag is true. One of its label or immediate operands, added to the address after it and limited to the own width

@@ -26,6 +26,12 @@ extern "C"
     // the count of instructions `text` contains, one a line, and each assembled into `code` at sixteen bytes apiece,
     // labels resolved from the lines that name them. 0 where a line did not assemble, with the reason printed; `code`
     // contains `room` bytes
+    // The offset of a constant in `low` and `high`, as the assembler writes it. A run from bit `first` to bit `last`
+    // lies inside the constant field. The call reads that whole field and counts it in the units of the field. It
+    // returns 0 for a run outside the field, else 1.
+    int sass_constant_offset_read(unsigned long long low, unsigned long long high, unsigned int first,
+                                  unsigned int last, unsigned long long *offset);
+
     unsigned int sass_assemble_lines(const SassMachine *machine, const char *text, unsigned int control,
                                      unsigned char *code, unsigned long long room);
 

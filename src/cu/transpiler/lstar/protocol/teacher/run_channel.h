@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #ifndef RUN_CHANNEL_H
 #define RUN_CHANNEL_H
+#include "../../../../../../includes/transpiler_run_channel/transpiler_run_channel_calls.h"
 
 // The run channel: words put at a part's address, the part started, words read back.
 //
@@ -63,10 +64,6 @@ extern "C"
 // wrote nothing, and compute the lane and block of each thread from them
 #define RUN_UNWRITTEN_WORD 0xffffffffu
 #define RUN_THREADS_A_BLOCK 256u
-
-// the place of the count among the parameters of the launch, in bytes, the carrier's own (cubin_run_internal.h). The
-// queries of the frame read the count as the word of a parameter, the threads that the launch gives a case each
-#define RUN_COUNT_PLACE 16u
 
 // the place of the address of the shared region among the parameters of the launch, in bytes, the carrier's own
 // (cubin_run_internal.h). A load or a store through it stays inside the question's shared bytes (msq_access_bounded)
