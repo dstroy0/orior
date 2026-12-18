@@ -31,7 +31,7 @@ int ruleset_folder(char *folder, size_t bytes)
         return (length < bytes) &&
                (EMBED_CALL(cellul.copy, CatenaFinitaCfg, .src = named, .cap = bytes, .dst = folder) == length);
     }
-    return tree_folder_from(__FILE__, 2u, "src/cu/transpiler/lstar/protocol/table", folder, bytes);
+    return tree_folder_from(__FILE__, 4u, "src/cu/transpiler/lstar/protocol/table", folder, bytes);
 }
 
 unsigned int ruleset_find(const RulesetName *names, unsigned int count, const char *word)
