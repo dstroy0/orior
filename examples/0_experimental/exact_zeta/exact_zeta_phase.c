@@ -646,8 +646,35 @@ static int report_flips(PlatformFile *out, embed_i64 jitters)
     return every;
 }
 
+/** @brief How many times the places of a phase double from 8 in the keys that the program states. */
+#define PHASE_DOUBLINGS 12
+
+/**
+ * @brief States the constants of the program. pi and ln 2 at 8 places, then at each count of places twice the last.
+ *        Then the constants at the places of the control, of the line and of theta at 40 places.
+ */
+static void phase_constants_stated(void)
+{
+    ZetaConstantKey keys[(2 * PHASE_DOUBLINGS) + 4];
+    size_t count = 0u;
+    for (embed_i32 doubling = 0; doubling < PHASE_DOUBLINGS; doubling += 1)
+    {
+        const embed_i32 digits = (8 << doubling) + ZETA_GUARD;
+        keys[count] = zeta_constant_key(ZETA_CONSTANT_PI, 0, digits);
+        keys[count + 1u] = zeta_constant_key(ZETA_CONSTANT_LN, 2, digits);
+        count += 2u;
+    }
+    keys[count] = zeta_constant_key(ZETA_CONSTANT_PI, 0, 30 + ZETA_GUARD);
+    keys[count + 1u] = zeta_constant_key(ZETA_CONSTANT_PI, 0, 40);
+    keys[count + 2u] = zeta_constant_key(ZETA_CONSTANT_PI, 0, 40 + ZETA_GUARD);
+    keys[count + 3u] = zeta_constant_key(ZETA_CONSTANT_LN, 10, 40 + ZETA_GUARD);
+    count += 4u;
+    zeta_constants_stated(keys, count);
+}
+
 int program_main(int argument_count, char **arguments)
 {
+    phase_constants_stated();
     PlatformFile *const out = platform_file_output();
     const embed_i64 top = (argument_count > 1)
                               ? (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[1], .end = NULL)

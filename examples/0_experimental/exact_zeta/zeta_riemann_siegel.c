@@ -214,13 +214,17 @@ void rs_main_sum(embed_i64 nu, const DecimalPair *t, const OriorExactInteger *th
     OriorExactInteger im;
     orior_exact_zero(&re);
     orior_exact_zero(&im);
+    // The powers read pi, ln 2 and ln n at the places from one walk, which ends with the loop
+    ZetaPowerWalk walk;
+    zeta_power_walk_begun(&walk, digits);
     for (embed_i64 n = 1; n <= nu; n += 1)
     {
         OriorExactInteger wave[4];
-        zeta_power_minus_s(n, &point, digits, wave);
+        zeta_power_walked(&walk, n, &point, wave);
         z_add(&re, &wave[0], &re);
         z_add(&im, &wave[1], &im);
     }
+    zeta_power_walk_ended(&walk);
     OriorExactInteger first;
     OriorExactInteger second;
     z_mul(&cosine, &re, &first);

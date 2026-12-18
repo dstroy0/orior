@@ -2415,10 +2415,13 @@ static int members_at(embed_i64 nu, const DecimalPair *p, embed_i64 cut, embed_i
     z_floor_div(&wave_budget, &guard, &wave_budget);
     z_set(&extra, 2);
     z_add(&wave_budget, &extra, &wave_budget);
+    // The powers read pi, ln 2 and ln n at the work places from one walk, which ends with the loop
+    ZetaPowerWalk walk;
+    zeta_power_walk_begun(&walk, work);
     for (embed_i64 n = 1; n <= nu; n += 1)
     {
         OriorExactInteger wave[4];
-        zeta_power_minus_s(n, &point, work, wave);
+        zeta_power_walked(&walk, n, &point, wave);
         OriorExactInteger first;
         OriorExactInteger second;
         z_mul(&turn[0], &wave[0], &first);
@@ -2430,6 +2433,7 @@ static int members_at(embed_i64 nu, const DecimalPair *p, embed_i64 cut, embed_i
         z_add(summed, &first, summed);
         z_add(budget, &wave_budget, budget);
     }
+    zeta_power_walk_ended(&walk);
     OriorExactInteger unit;
     OriorExactInteger big_x;
     point_of(nu, p, &unit, &big_x);

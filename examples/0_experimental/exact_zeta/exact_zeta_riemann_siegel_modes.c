@@ -190,10 +190,13 @@ static void ball_at(embed_i64 nu, const DecimalPair *p, embed_i64 cut, embed_i32
     orior_exact_zero(&ball->radius);
     orior_exact_zero(&ball->shadow[0]);
     orior_exact_zero(&ball->shadow[1]);
+    // The powers read pi, ln 2 and ln n at the work places from one walk, which ends with the loop
+    ZetaPowerWalk walk;
+    zeta_power_walk_begun(&walk, work);
     for (embed_i64 n = 1; n <= nu; n += 1)
     {
         OriorExactInteger wave[4];
-        zeta_power_minus_s(n, &point, work, wave);
+        zeta_power_walked(&walk, n, &point, wave);
         OriorExactInteger first;
         OriorExactInteger second;
         OriorExactInteger re;
@@ -213,6 +216,7 @@ static void ball_at(embed_i64 nu, const DecimalPair *p, embed_i64 cut, embed_i32
         z_add(&ball->shadow[0], &re, &ball->shadow[0]);
         z_add(&ball->shadow[1], &im, &ball->shadow[1]);
     }
+    zeta_power_walk_ended(&walk);
     z_floor_div(&ball->radius, &scale, &ball->radius);
     OriorExactInteger s;
     OriorExactInteger r;
@@ -842,10 +846,13 @@ static void motion_point(MotionCell *cell, const OriorExactInteger *j, embed_i64
     at_point.t = t;
     OriorExactInteger(*const waves)[2] = (OriorExactInteger(*)[2])siegel_memory(platform_cell_taken(
         (size_t)nu * sizeof(OriorExactInteger[2]), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    // The cell holds ln n at the work places. The walk gives pi and ln 2 there, and holds no logs
+    ZetaPowerWalk walk;
+    zeta_power_walk_begun(&walk, work);
     for (embed_i64 n = 1; n <= nu; n += 1)
     {
         OriorExactInteger wave[4];
-        zeta_power_minus_s(n, &at_point, work, wave);
+        zeta_power_of_log(&walk, &cell->logs[n - 1], &at_point, wave);
         OriorExactInteger first;
         OriorExactInteger second;
         z_mul(&cosine, &wave[0], &first);
@@ -857,6 +864,7 @@ static void motion_point(MotionCell *cell, const OriorExactInteger *j, embed_i64
         z_add(&first, &second, &waves[n - 1][1]);
         z_floor_div(&waves[n - 1][1], scale, &waves[n - 1][1]);
     }
+    zeta_power_walk_ended(&walk);
     OriorExactInteger turn;
     theta_prime_at(&t, work, &turn);
     OriorExactInteger *const rates = (OriorExactInteger *)siegel_memory(
@@ -1205,6 +1213,9 @@ static int motion_main(embed_i64 first, embed_i64 last, embed_i64 bits, embed_i6
     }
     OriorExactInteger big_pi;
     zeta_pi(work, &big_pi);
+    // The heads of every cell read pi and ln 2 at the work places from one walk, which holds no logs
+    ZetaPowerWalk walk;
+    zeta_power_walk_begun(&walk, work);
     for (embed_i64 nu = first; nu <= last; nu += 1)
     {
         const embed_i64 begun = now_ms();
@@ -1242,7 +1253,7 @@ static int motion_main(embed_i64 first, embed_i64 last, embed_i64 bits, embed_i6
         for (embed_i64 n = 1; n <= nu; n += 1)
         {
             OriorExactInteger wave[4];
-            zeta_power_minus_s(n, &at_point, work, wave);
+            zeta_power_of_log(&walk, &logs[n - 1], &at_point, wave);
             OriorExactInteger first_part;
             OriorExactInteger second_part;
             OriorExactInteger re;
@@ -1474,6 +1485,7 @@ static int motion_main(embed_i64 first, embed_i64 last, embed_i64 bits, embed_i6
         platform_cell_released(cell.zeros, platform_place_g_program_owner);
         platform_cell_released(cell.open, platform_place_g_program_owner);
     }
+    zeta_power_walk_ended(&walk);
     embed_i64 *const agree = (embed_i64 *)siegel_memory(
         platform_cell_cleared(ball_count, sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     embed_i64 *const pairs = (embed_i64 *)siegel_memory(
@@ -2303,6 +2315,9 @@ static int em_on_device(DeviceTail *tail, const CellKey *keys, const size_t *pla
         (OriorExactInteger(*)[2])siegel_memory(platform_cell_taken((count + 1u) * sizeof(OriorExactInteger[2]),
                                                                    platform_place_g_program_owner,
                                                                    PLATFORM_TIER_TEMPORARY))};
+    // The powers of every point read pi, ln 2 and ln m at the work places from one walk, which ends with the loop
+    ZetaPowerWalk walk;
+    zeta_power_walk_begun(&walk, work);
     while (open_count > 0u)
     {
         for (size_t at = 0u; at < open_count; at += 1u)
@@ -2331,7 +2346,7 @@ static int em_on_device(DeviceTail *tail, const CellKey *keys, const size_t *pla
                 OriorExactInteger last[4];
                 for (embed_i64 m = 1; m <= n; m += 1)
                 {
-                    zeta_power_minus_s(m, &point, work, last);
+                    zeta_power_walked(&walk, m, &point, last);
                     if (m < n)
                     {
                         z_add(&re, &last[0], &re);
@@ -2377,6 +2392,7 @@ static int em_on_device(DeviceTail *tail, const CellKey *keys, const size_t *pla
         open_count = next;
         n_sum *= 2;
     }
+    zeta_power_walk_ended(&walk);
     platform_cell_released(routes[0], platform_place_g_program_owner);
     platform_cell_released(routes[1], platform_place_g_program_owner);
     platform_cell_released(asked, platform_place_g_program_owner);
@@ -3165,6 +3181,19 @@ static embed_i64 argument_or(int argument_count, char **arguments, int at, embed
 // run, and they pass the 64 MB default
 const unsigned long long g_program_pool_bytes = 1ULL << 31u;
 
+/**
+ * @brief States the constants of a mode over cells to the last: pi, and ln n for each n to last + 1, at the work
+ *        places.
+ *
+ * @param[in] last   The last cell nu.
+ * @param[in] digits The places, without the guard.
+ */
+static void modes_constants_stated(embed_i64 last, embed_i32 digits)
+{
+    const ZetaConstantRange range = {digits + ZETA_GUARD, last + 1};
+    zeta_constant_ranges_stated(&range, 1u);
+}
+
 int program_main(int argument_count, char **arguments)
 {
     const char *const mode = (argument_count > 1) ? arguments[1] : "";
@@ -3172,6 +3201,8 @@ int program_main(int argument_count, char **arguments)
                    .ci = EMBED_FALSE))
     {
         // The places are small, and fit an int.
+        modes_constants_stated(argument_or(argument_count, arguments, 3, 1),
+                               (embed_i32)argument_or(argument_count, arguments, 6, 24));
         return omitted_main(argument_or(argument_count, arguments, 2, 1), argument_or(argument_count, arguments, 3, 1),
                             argument_or(argument_count, arguments, 4, 1), argument_or(argument_count, arguments, 5, 3),
                             (embed_i32)argument_or(argument_count, arguments, 6, 24),
@@ -3181,6 +3212,8 @@ int program_main(int argument_count, char **arguments)
                    .ci = EMBED_FALSE))
     {
         // The places are small, and fit an int.
+        modes_constants_stated(argument_or(argument_count, arguments, 3, 1),
+                               (embed_i32)argument_or(argument_count, arguments, 5, 24));
         return set_main(argument_or(argument_count, arguments, 2, 1), argument_or(argument_count, arguments, 3, 1),
                         argument_or(argument_count, arguments, 4, 1),
                         (embed_i32)argument_or(argument_count, arguments, 5, 24),
@@ -3208,6 +3241,8 @@ int program_main(int argument_count, char **arguments)
                    .ci = EMBED_FALSE))
     {
         // The places are small, and fit an int.
+        modes_constants_stated(argument_or(argument_count, arguments, 3, 6),
+                               (embed_i32)argument_or(argument_count, arguments, 6, 20));
         return motion_main(argument_or(argument_count, arguments, 2, 6), argument_or(argument_count, arguments, 3, 6),
                            argument_or(argument_count, arguments, 4, 9), argument_or(argument_count, arguments, 5, 16),
                            (embed_i32)argument_or(argument_count, arguments, 6, 20));
@@ -3216,6 +3251,8 @@ int program_main(int argument_count, char **arguments)
                    .ci = EMBED_FALSE))
     {
         // The places are small, and fit an int.
+        modes_constants_stated(argument_or(argument_count, arguments, 3, 1),
+                               (embed_i32)argument_or(argument_count, arguments, 6, 24));
         return sphere_main(argument_or(argument_count, arguments, 2, 1), argument_or(argument_count, arguments, 3, 1),
                            argument_or(argument_count, arguments, 4, 10), argument_or(argument_count, arguments, 5, 8),
                            (embed_i32)argument_or(argument_count, arguments, 6, 24));

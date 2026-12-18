@@ -356,6 +356,60 @@ void pair_print(const DecimalPair *value, embed_i32 places, PlatformFile *out);
 
 /* ---------------------------------------------------------------- the natural constants */
 
+/** @brief The kind of a natural constant. */
+typedef enum
+{
+    ZETA_CONSTANT_PI = 0, /**< pi, with no argument. */
+    ZETA_CONSTANT_LN = 1  /**< The natural log of its argument. */
+} ZetaConstantKind;
+
+/** @brief The key of a natural constant: its kind, its argument and its places. */
+typedef struct
+{
+    ZetaConstantKind kind;      /**< The kind. */
+    OriorExactInteger argument; /**< The argument of a log, and zero for pi. */
+    embed_i32 places;           /**< The places. */
+} ZetaConstantKey;
+
+/**
+ * @brief The key of a constant with an argument that fits a machine integer.
+ *
+ * @param[in] kind     The kind.
+ * @param[in] argument The argument of a log, and zero for pi.
+ * @param[in] places   The places.
+ * @return             The key.
+ */
+ZetaConstantKey zeta_constant_key(ZetaConstantKind kind, embed_i64 argument, embed_i32 places);
+
+/**
+ * @brief The constants that the program keeps for its run. The program states them once, before its first call of
+ *        zeta_pi, zeta_ln or zeta_ln_big.
+ *
+ * @note The call takes one table at the count, sorts it once, and later calls search it by halves. The first call
+ *       that asks for a stated key fills its value, and the later calls read it. A call computes an unstated key
+ *       each time, and keeps nothing.
+ * @note A second call stops the program.
+ *
+ * @param[in] keys  The keys [BORROWS].
+ * @param[in] count How many keys.
+ */
+void zeta_constants_stated(const ZetaConstantKey *keys, size_t count);
+
+/** @brief A range of constants at one count of places: pi, and ln n for each n from 1 to the top. */
+typedef struct
+{
+    embed_i32 places; /**< The places. */
+    embed_i64 top;    /**< The last n of the logs, zero for pi alone. */
+} ZetaConstantRange;
+
+/**
+ * @brief zeta_constants_stated over the keys of each range.
+ *
+ * @param[in] ranges The ranges [BORROWS].
+ * @param[in] count  How many ranges.
+ */
+void zeta_constant_ranges_stated(const ZetaConstantRange *ranges, size_t count);
+
 /**
  * @brief floor(pi * 10^places), by the identities of Machin and Euler, which must agree.
  *
@@ -575,6 +629,64 @@ void rational_text(const ZetaRational *value, char *text, size_t capacity);
  * @param[out] out    Re, Im, Re', Im' [BORROWS].
  */
 void zeta_power_minus_s(embed_i64 n, const ZetaPoint *point, embed_i32 digits, OriorExactInteger out[4]);
+
+/**
+ * @brief What a run of powers n^-s at one count of places holds: ln n for each n that it reads, pi and ln 2.
+ *
+ * @note A loop over n begins a walk, reads each power through it, and ends it. The walk reads pi and ln 2 once, and
+ *       each ln n once.
+ */
+typedef struct
+{
+    PlatformArray logs;          /**< ln n times 10^digits at index n - 1, on the movable tier. */
+    OriorExactInteger half_turn; /**< pi times 10^digits. */
+    OriorExactInteger ln_two;    /**< ln 2 times 10^digits. */
+    embed_i32 digits;            /**< The places. */
+} ZetaPowerWalk;
+
+/**
+ * @brief Begins a walk at the places: its pi and ln 2, and no logs.
+ *
+ * @param[out] walk   The walk [BORROWS].
+ * @param[in]  digits The places.
+ */
+void zeta_power_walk_begun(ZetaPowerWalk *walk, embed_i32 digits);
+
+/**
+ * @brief Grows the logs of a walk to ln n for each n from 1 to a count.
+ *
+ * @param[in,out] walk  The walk [BORROWS].
+ * @param[in]     count The count.
+ */
+void zeta_power_walk_grown(ZetaPowerWalk *walk, embed_i64 count);
+
+/**
+ * @brief zeta_power_minus_s at the places of a walk, with ln n, pi and ln 2 from the walk.
+ *
+ * @param[in,out] walk  The walk [BORROWS].
+ * @param[in]     n     The base, at least one.
+ * @param[in]     point The point s [BORROWS].
+ * @param[out]    out   Re, Im, Re', Im' [BORROWS].
+ */
+void zeta_power_walked(ZetaPowerWalk *walk, embed_i64 n, const ZetaPoint *point, OriorExactInteger out[4]);
+
+/**
+ * @brief zeta_power_minus_s from ln n that the caller holds, with pi and ln 2 from a walk at the places of the log.
+ *
+ * @param[in]  walk  The walk, which this call reads and does not grow [BORROWS].
+ * @param[in]  log   ln n times 10^digits [BORROWS].
+ * @param[in]  point The point s [BORROWS].
+ * @param[out] out   Re, Im, Re', Im' [BORROWS].
+ */
+void zeta_power_of_log(const ZetaPowerWalk *walk, const OriorExactInteger *log, const ZetaPoint *point,
+                       OriorExactInteger out[4]);
+
+/**
+ * @brief Ends a walk and gives back its logs.
+ *
+ * @param[in,out] walk The walk [BORROWS].
+ */
+void zeta_power_walk_ended(ZetaPowerWalk *walk);
 
 /**
  * @brief The floor sum of (n/d)^(2k+1) / (2k+1) at the scale, for 0 <= n/d < 1.

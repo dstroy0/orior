@@ -806,186 +806,236 @@ static void ln_by_three(const OriorExactInteger *argument, const OriorExactInteg
     z_add(&three, &rest, result);
 }
 
-/** @brief One kept value of a constant, at a key. */
+/** @brief One stated constant: its key, and its value once the first call that asks for it fills it. */
 typedef struct
 {
-    embed_i64 key_number;    /**< The argument, where it fits a machine integer. */
-    char *key_text;          /**< The argument as text, or NULL [OWNS]. */
-    embed_i32 key_places;    /**< The places. */
-    int used;                /**< Nonzero where the entry holds a value. */
+    ZetaConstantKey key;     /**< The key that the program stated. */
+    int filled;              /**< Nonzero where the value holds the constant. */
     OriorExactInteger value; /**< The value. */
 } ConstantEntry;
 
-/** @brief A table of kept constant values, by argument and places. A full bucket passes a key to the next one. */
+/** @brief The constants that the program stated, in the order of their keys. */
 typedef struct
 {
-    ConstantEntry *entries; /**< The entries [OWNS]. */
-    size_t capacity;        /**< How many entries, a power of two. */
-    size_t count;           /**< How many hold a value. */
+    ConstantEntry *entries; /**< The entries, sorted by key [OWNS]. */
+    size_t count;           /**< How many entries. */
+    int stated;             /**< Nonzero after the program states its set. */
 } ConstantTable;
 
+/** @brief The stated constants of the run. */
+static ConstantTable s_constants = {NULL, 0u, 0};
+
 /**
- * @brief The hash of a key: a machine integer, or text where it is not NULL, and the places.
+ * @brief The order of two keys: the kind, then the places, then the argument.
  *
- * @param[in] number The argument.
- * @param[in] text   The argument as text, or NULL [BORROWS].
- * @param[in] places The places.
- * @return           The hash.
+ * @param[in] left  The first key [BORROWS].
+ * @param[in] right The second key [BORROWS].
+ * @return          Less than, equal to or more than zero.
  */
-static embed_u64 constant_hash(embed_i64 number, const char *text, embed_i32 places)
+static int constant_key_order(const ZetaConstantKey *left, const ZetaConstantKey *right)
 {
-    embed_u64 hash = ((embed_u64)number * 1000003u) ^ (embed_u64)(embed_u32)places;
-    for (const char *at = text; (at != NULL) && (*at != '\0'); at += 1)
+    if (left->kind != right->kind)
     {
-        hash = (hash ^ (embed_u64)(unsigned char)*at) * 1099511628211u;
+        return (left->kind < right->kind) ? -1 : 1;
     }
-    return hash;
+    if (left->places != right->places)
+    {
+        return (left->places < right->places) ? -1 : 1;
+    }
+    return z_cmp(&left->argument, &right->argument);
 }
 
 /**
- * @brief Whether an entry holds a key.
+ * @brief The order of two entries for the sort of MMgr, by their keys.
  *
- * @param[in] entry  The entry [BORROWS].
- * @param[in] number The argument.
- * @param[in] text   The argument as text, or NULL [BORROWS].
- * @param[in] places The places.
- * @return           1 where the entry holds the key.
+ * @param[in] left  The first entry [BORROWS].
+ * @param[in] right The second entry [BORROWS].
+ * @return          Less than, equal to or more than zero.
  */
-static int constant_matches(const ConstantEntry *entry, embed_i64 number, const char *text, embed_i32 places)
+static int constant_entry_order(const void *left, const void *right)
 {
-    if ((entry->key_number != number) || (entry->key_places != places))
-    {
-        return 0;
-    }
-    if ((text == NULL) || (entry->key_text == NULL))
-    {
-        return (text == NULL) && (entry->key_text == NULL);
-    }
-    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                      .other = entry->key_text, .ci = EMBED_FALSE);
+    return constant_key_order(&((const ConstantEntry *)left)->key, &((const ConstantEntry *)right)->key);
 }
 
-/**
- * @brief The entry of a key in a table, empty where the key is new.
- *
- * @param[in,out] table  The table [BORROWS].
- * @param[in]     number The argument.
- * @param[in]     text   The argument as text, or NULL [BORROWS].
- * @param[in]     places The places.
- * @return               The entry [BORROWS].
- */
-static ConstantEntry *constant_slot(ConstantTable *table, embed_i64 number, const char *text, embed_i32 places)
+ZetaConstantKey zeta_constant_key(ZetaConstantKind kind, embed_i64 argument, embed_i32 places)
 {
-    if ((table->count * 2u) >= table->capacity)
+    ZetaConstantKey key;
+    key.kind = kind;
+    z_set(&key.argument, argument);
+    key.places = places;
+    return key;
+}
+
+void zeta_constants_stated(const ZetaConstantKey *keys, size_t count)
+{
+    if (s_constants.stated)
     {
-        const size_t grown = (table->capacity == 0u) ? 256u : (table->capacity * 2u);
-        // The entries last in the table for the whole run: the persistent tier
-        ConstantEntry *const entries = (ConstantEntry *)zeta_memory(platform_cell_cleared(
-            grown, sizeof(ConstantEntry), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
-        for (size_t at = 0u; at < table->capacity; at += 1u)
+        platform_terminal_write(1, "the program states its constants once\n", 38ULL);
+        platform_process_ended(1);
+    }
+    s_constants.stated = 1;
+    if (count == 0u)
+    {
+        return;
+    }
+    // The values serve each call of the run that asks for them, and no caller holds the run's span: the persistent tier
+    ConstantEntry *const entries = (ConstantEntry *)zeta_memory(platform_cell_cleared(
+        count, sizeof(ConstantEntry), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+    for (size_t at = 0u; at < count; at += 1u)
+    {
+        entries[at].key = keys[at];
+    }
+    {
+        // the sort of MMgr, a merge through a temporary cell of every element
+        void *const sort_scratch = platform_cell_taken((unsigned long long)(count) * (sizeof(ConstantEntry)),
+                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        if (sort_scratch == NULL)
         {
-            if (table->entries[at].used)
-            {
-                const ConstantEntry *const old = &table->entries[at];
-                size_t place = (size_t)(constant_hash(old->key_number, old->key_text, old->key_places) & (grown - 1u));
-                while (entries[place].used)
-                {
-                    place = (place + 1u) & (grown - 1u);
-                }
-                entries[place] = *old;
-            }
+            platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+            platform_process_ended(1);
         }
-        platform_cell_released(table->entries, platform_place_g_program_owner);
-        table->entries = entries;
-        table->capacity = grown;
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = entries, .bytes = sizeof(ConstantEntry),
+                         .scratch = sort_scratch, .count = count, .order = constant_entry_order);
+        platform_cell_released(sort_scratch, platform_place_g_program_owner);
     }
-    size_t place = (size_t)(constant_hash(number, text, places) & (table->capacity - 1u));
-    while (table->entries[place].used && !constant_matches(&table->entries[place], number, text, places))
+    // A key that the program states twice keeps one entry
+    size_t kept = 1u;
+    for (size_t at = 1u; at < count; at += 1u)
     {
-        place = (place + 1u) & (table->capacity - 1u);
+        if (constant_key_order(&entries[at].key, &entries[kept - 1u].key) != 0)
+        {
+            entries[kept] = entries[at];
+            kept += 1u;
+        }
     }
-    return &table->entries[place];
+    s_constants.entries = entries;
+    s_constants.count = kept;
+}
+
+void zeta_constant_ranges_stated(const ZetaConstantRange *ranges, size_t count)
+{
+    size_t keys_count = 0u;
+    for (size_t range = 0u; range < count; range += 1u)
+    {
+        keys_count += 1u + (size_t)((ranges[range].top > 0) ? ranges[range].top : 0);
+    }
+    // The keys serve this call alone, which gives them to zeta_constants_stated: the temporary tier
+    ZetaConstantKey *const keys = (ZetaConstantKey *)zeta_memory(platform_cell_taken(
+        (keys_count + 1u) * sizeof(ZetaConstantKey), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    size_t at = 0u;
+    for (size_t range = 0u; range < count; range += 1u)
+    {
+        keys[at] = zeta_constant_key(ZETA_CONSTANT_PI, 0, ranges[range].places);
+        at += 1u;
+        for (embed_i64 n = 1; n <= ranges[range].top; n += 1)
+        {
+            keys[at] = zeta_constant_key(ZETA_CONSTANT_LN, n, ranges[range].places);
+            at += 1u;
+        }
+    }
+    zeta_constants_stated(keys, keys_count);
+    platform_cell_released(keys, platform_place_g_program_owner);
 }
 
 /**
- * @brief Fills a new entry of a table with its key, and counts it.
+ * @brief The entry of a key among the stated constants, by halves, or NULL where the program did not state it.
  *
- * @param[in,out] table  The table [BORROWS].
- * @param[in,out] entry  The entry [BORROWS].
- * @param[in]     number The argument.
- * @param[in]     text   The argument as text, or NULL [BORROWS].
- * @param[in]     places The places.
+ * @param[in] key The key [BORROWS].
+ * @return        The entry, or NULL [BORROWS].
  */
-static void constant_fill(ConstantTable *table, ConstantEntry *entry, embed_i64 number, const char *text,
-                          embed_i32 places)
+static ConstantEntry *constant_found(const ZetaConstantKey *key)
 {
-    entry->key_number = number;
-    entry->key_text = NULL;
-    if (text != NULL)
+    size_t low = 0u;
+    size_t high = s_constants.count;
+    while (low < high)
     {
-        // The key lasts in the table for the whole run: the persistent tier
-        entry->key_text = (char *)zeta_memory(platform_cell_taken(
-            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u,
-            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = entry->key_text, .src = text,
-                   .bytes =
-                       EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u);
+        const size_t middle = (low + high) / 2u;
+        if (constant_key_order(&s_constants.entries[middle].key, key) < 0)
+        {
+            low = middle + 1u;
+        }
+        else
+        {
+            high = middle;
+        }
     }
-    entry->key_places = places;
-    entry->used = 1;
-    table->count += 1u;
+    if ((low < s_constants.count) && (constant_key_order(&s_constants.entries[low].key, key) == 0))
+    {
+        return &s_constants.entries[low];
+    }
+    return NULL;
+}
+
+/**
+ * @brief The value of a constant at a key, by its two routes.
+ *
+ * @param[in]  key    The key [BORROWS].
+ * @param[out] result The value [BORROWS].
+ */
+static void constant_computed(const ZetaConstantKey *key, OriorExactInteger *result)
+{
+    if (key->kind == ZETA_CONSTANT_PI)
+    {
+        agree(route_machin, route_euler, NULL, key->places, "pi", result);
+        return;
+    }
+    if (z_bit_length(&key->argument) > 62)
+    {
+        agree(ln_by_two, ln_by_three, &key->argument, key->places, "ln of a large integer", result);
+        return;
+    }
+    char name[32];
+    {
+        VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
+        mmgr_line_put(&buffer_line, "ln ");
+        mmgr_line_decimal_signed(&buffer_line, (long long)z_small(&key->argument));
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    agree(ln_by_two, ln_by_three, &key->argument, key->places, name, result);
+}
+
+/**
+ * @brief The value of a constant at a key. A stated key keeps its value after the first call. The call computes an
+ *        unstated key each time, and keeps nothing.
+ *
+ * @param[in]  key    The key [BORROWS].
+ * @param[out] result The value [BORROWS].
+ */
+static void constant_value(const ZetaConstantKey *key, OriorExactInteger *result)
+{
+    ConstantEntry *const entry = constant_found(key);
+    if (entry == NULL)
+    {
+        constant_computed(key, result);
+        return;
+    }
+    if (!entry->filled)
+    {
+        constant_computed(key, &entry->value);
+        entry->filled = 1;
+    }
+    *result = entry->value;
 }
 
 void zeta_pi(embed_i32 places, OriorExactInteger *result)
 {
-    static ConstantTable table = {NULL, 0u, 0u};
-    ConstantEntry *const entry = constant_slot(&table, 0, NULL, places);
-    if (!entry->used)
-    {
-        agree(route_machin, route_euler, NULL, places, "pi", &entry->value);
-        constant_fill(&table, entry, 0, NULL, places);
-    }
-    *result = entry->value;
+    const ZetaConstantKey key = zeta_constant_key(ZETA_CONSTANT_PI, 0, places);
+    constant_value(&key, result);
 }
 
 void zeta_ln(embed_i64 n, embed_i32 places, OriorExactInteger *result)
 {
-    static ConstantTable table = {NULL, 0u, 0u};
-    ConstantEntry *const entry = constant_slot(&table, n, NULL, places);
-    if (!entry->used)
-    {
-        char name[32];
-        {
-            VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
-            mmgr_line_put(&buffer_line, "ln ");
-            mmgr_line_decimal_signed(&buffer_line, (long long)n);
-            (void)mmgr_line_finish(&buffer_line);
-        }
-        OriorExactInteger argument;
-        z_set(&argument, n);
-        agree(ln_by_two, ln_by_three, &argument, places, name, &entry->value);
-        constant_fill(&table, entry, n, NULL, places);
-    }
-    *result = entry->value;
+    const ZetaConstantKey key = zeta_constant_key(ZETA_CONSTANT_LN, n, places);
+    constant_value(&key, result);
 }
 
 void zeta_ln_big(const OriorExactInteger *n, embed_i32 places, OriorExactInteger *result)
 {
-    if (z_bit_length(n) <= 62)
-    {
-        zeta_ln(z_small(n), places, result);
-        return;
-    }
-    static ConstantTable table = {NULL, 0u, 0u};
-    static char text[40000];
-    z_text(n, text, sizeof(text));
-    ConstantEntry *const entry = constant_slot(&table, 0, text, places);
-    if (!entry->used)
-    {
-        agree(ln_by_two, ln_by_three, n, places, "ln of a large integer", &entry->value);
-        constant_fill(&table, entry, 0, text, places);
-    }
-    *result = entry->value;
+    ZetaConstantKey key;
+    key.kind = ZETA_CONSTANT_LN;
+    key.argument = *n;
+    key.places = places;
+    constant_value(&key, result);
 }
 
 /* ---------------------------------------------------------------- n^-s at a point */
@@ -995,21 +1045,21 @@ void zeta_ln_big(const OriorExactInteger *n, embed_i32 places, OriorExactInteger
  *
  * @param[in]  x      The argument times 10^digits [BORROWS].
  * @param[in]  digits The places.
+ * @param[in]  ln_two ln 2 times 10^digits [BORROWS].
  * @param[out] result The value [BORROWS].
  */
-static void exp_of(const OriorExactInteger *x, embed_i32 digits, OriorExactInteger *result)
+static void exp_of(const OriorExactInteger *x, embed_i32 digits, const OriorExactInteger *ln_two,
+                   OriorExactInteger *result)
 {
     OriorExactInteger scale;
     z_ten_to(digits, &scale);
-    OriorExactInteger ln_two;
-    zeta_ln(2, digits, &ln_two);
     OriorExactInteger negative;
     z_neg(x, &negative);
     OriorExactInteger count;
-    z_floor_div(&negative, &ln_two, &count);
+    z_floor_div(&negative, ln_two, &count);
     const embed_i64 k = z_small(&count) + 1;
     OriorExactInteger r;
-    z_mul_small(&ln_two, k, &r);
+    z_mul_small(ln_two, k, &r);
     z_add(x, &r, &r);
     OriorExactInteger total = scale;
     OriorExactInteger term = scale;
@@ -1029,19 +1079,27 @@ static void exp_of(const OriorExactInteger *x, embed_i32 digits, OriorExactInteg
     z_floor_div(&total, &down, result);
 }
 
-void zeta_cos_sin(const OriorExactInteger *y, embed_i32 digits, OriorExactInteger *cosine, OriorExactInteger *sine)
+/**
+ * @brief zeta_cos_sin, with pi at the places from the caller.
+ *
+ * @param[in]  y         The angle times 10^digits [BORROWS].
+ * @param[in]  digits    The places.
+ * @param[in]  half_turn pi times 10^digits [BORROWS].
+ * @param[out] cosine    The cosine [BORROWS].
+ * @param[out] sine      The sine [BORROWS].
+ */
+static void cos_sin_turned(const OriorExactInteger *y, embed_i32 digits, const OriorExactInteger *half_turn,
+                           OriorExactInteger *cosine, OriorExactInteger *sine)
 {
     static const int cos_sign[4] = {1, 0, -1, 0};
     static const int sin_sign[4] = {0, 1, 0, -1};
     OriorExactInteger scale;
     z_ten_to(digits, &scale);
-    OriorExactInteger half_turn;
-    zeta_pi(digits, &half_turn);
     OriorExactInteger turn;
-    z_mul_small(&half_turn, 2, &turn);
+    z_mul_small(half_turn, 2, &turn);
     OriorExactInteger angle;
     z_mod(y, &turn, &angle);
-    if (z_cmp(&angle, &half_turn) >= 0)
+    if (z_cmp(&angle, half_turn) >= 0)
     {
         z_sub(&angle, &turn, &angle);
     }
@@ -1074,37 +1132,121 @@ void zeta_cos_sin(const OriorExactInteger *y, embed_i32 digits, OriorExactIntege
     }
 }
 
-void zeta_power_minus_s(embed_i64 n, const ZetaPoint *point, embed_i32 digits, OriorExactInteger out[4])
+void zeta_cos_sin(const OriorExactInteger *y, embed_i32 digits, OriorExactInteger *cosine, OriorExactInteger *sine)
 {
+    OriorExactInteger half_turn;
+    zeta_pi(digits, &half_turn);
+    cos_sin_turned(y, digits, &half_turn, cosine, sine);
+}
+
+/**
+ * @brief n^-s and its slope at a point, from ln n, with pi and ln 2 from a walk at the places.
+ *
+ * @param[in]  log   ln n times 10^digits [BORROWS].
+ * @param[in]  point The point [BORROWS].
+ * @param[in]  walk  The walk [BORROWS].
+ * @param[out] out   The real and imaginary parts of n^-s, then of its slope [BORROWS].
+ */
+static void power_minus_s_of_log(const OriorExactInteger *log, const ZetaPoint *point, const ZetaPowerWalk *walk,
+                                 OriorExactInteger out[4])
+{
+    const embed_i32 digits = walk->digits;
     OriorExactInteger scale;
     z_ten_to(digits, &scale);
-    OriorExactInteger log;
-    zeta_ln(n, digits, &log);
     OriorExactInteger product;
-    z_mul(&point->sigma.numerator, &log, &product);
+    z_mul(&point->sigma.numerator, log, &product);
     z_neg(&product, &product);
     OriorExactInteger under;
     z_ten_to(point->sigma.places, &under);
     z_floor_div(&product, &under, &product);
     OriorExactInteger size;
-    exp_of(&product, digits, &size);
-    z_mul(&point->t.numerator, &log, &product);
+    exp_of(&product, digits, &walk->ln_two, &size);
+    z_mul(&point->t.numerator, log, &product);
     z_ten_to(point->t.places, &under);
     z_floor_div(&product, &under, &product);
     OriorExactInteger cosine;
     OriorExactInteger sine;
-    zeta_cos_sin(&product, digits, &cosine, &sine);
+    cos_sin_turned(&product, digits, &walk->half_turn, &cosine, &sine);
     z_mul(&size, &cosine, &out[0]);
     z_floor_div(&out[0], &scale, &out[0]);
     z_mul(&size, &sine, &out[1]);
     z_floor_div(&out[1], &scale, &out[1]);
     z_neg(&out[1], &out[1]);
-    z_mul(&log, &out[0], &out[2]);
+    z_mul(log, &out[0], &out[2]);
     z_neg(&out[2], &out[2]);
     z_floor_div(&out[2], &scale, &out[2]);
-    z_mul(&log, &out[1], &out[3]);
+    z_mul(log, &out[1], &out[3]);
     z_neg(&out[3], &out[3]);
     z_floor_div(&out[3], &scale, &out[3]);
+}
+
+void zeta_power_walk_begun(ZetaPowerWalk *walk, embed_i32 digits)
+{
+    walk->digits = digits;
+    // The logs grow as the walk reads further n, and end with it: the movable tier
+    platform_array_begun(&walk->logs, sizeof(OriorExactInteger), platform_place_g_program_owner,
+                         PLATFORM_TIER_MOVABLE);
+    zeta_pi(digits, &walk->half_turn);
+    zeta_ln(2, digits, &walk->ln_two);
+}
+
+void zeta_power_walk_grown(ZetaPowerWalk *walk, embed_i64 count)
+{
+    const size_t held = (size_t)walk->logs.count;
+    const size_t wanted = (size_t)count;
+    if (held >= wanted)
+    {
+        return;
+    }
+    if (platform_array_counted(&walk->logs, wanted) == 0)
+    {
+        zeta_stop("out of memory");
+    }
+    for (size_t at = held; at < wanted; at += 1u)
+    {
+        OriorExactInteger log;
+        // The index is below the count, which is an embed_i64
+        zeta_ln((embed_i64)at + 1, walk->digits, &log);
+        if (platform_array_written(&walk->logs, at, &log) == 0)
+        {
+            zeta_stop("a log of the walk did not write");
+        }
+    }
+}
+
+void zeta_power_walked(ZetaPowerWalk *walk, embed_i64 n, const ZetaPoint *point, OriorExactInteger out[4])
+{
+    zeta_power_walk_grown(walk, n);
+    OriorExactInteger log;
+    // n is at least one, and below the count that the walk grew to
+    if (platform_array_read(&walk->logs, (size_t)(n - 1), &log) == 0)
+    {
+        zeta_stop("a log of the walk did not read");
+    }
+    power_minus_s_of_log(&log, point, walk, out);
+}
+
+void zeta_power_of_log(const ZetaPowerWalk *walk, const OriorExactInteger *log, const ZetaPoint *point,
+                       OriorExactInteger out[4])
+{
+    power_minus_s_of_log(log, point, walk, out);
+}
+
+void zeta_power_walk_ended(ZetaPowerWalk *walk)
+{
+    platform_array_ended(&walk->logs);
+}
+
+void zeta_power_minus_s(embed_i64 n, const ZetaPoint *point, embed_i32 digits, OriorExactInteger out[4])
+{
+    // One power reads its own ln n, and the walk holds no logs
+    ZetaPowerWalk walk;
+    walk.digits = digits;
+    zeta_pi(digits, &walk.half_turn);
+    zeta_ln(2, digits, &walk.ln_two);
+    OriorExactInteger log;
+    zeta_ln(n, digits, &log);
+    power_minus_s_of_log(&log, point, &walk, out);
 }
 
 /* ---------------------------------------------------------------- Euler-Maclaurin, every coefficient an exact rational
@@ -1457,17 +1599,32 @@ static void zeta_at(const ZetaPoint *point, embed_i64 n_sum, int integral, const
     z_add(&result[3], &second_slope[1], &result[3]);
 }
 
-void zeta_routes(const ZetaPoint *point, embed_i32 places, embed_i64 n_sum, int integral, OriorExactInteger values[8])
+/**
+ * @brief zeta_routes, with ln n, pi and ln 2 from a walk at places + ZETA_GUARD.
+ *
+ * @param[in]     point    The point [BORROWS].
+ * @param[in]     n_sum    The cut N.
+ * @param[in]     integral Nonzero for the integral of the tail.
+ * @param[in,out] walk     The walk, begun at places + ZETA_GUARD [BORROWS].
+ * @param[out]    values   The values of zeta_routes [BORROWS].
+ */
+static void routes_walked(const ZetaPoint *point, embed_i64 n_sum, int integral, ZetaPowerWalk *walk,
+                          OriorExactInteger values[8])
 {
-    const embed_i32 digits = places + ZETA_GUARD;
     // The count of powers is 2N, which fits size_t.
     const size_t count = (size_t)(2 * n_sum);
+    zeta_power_walk_grown(walk, 2 * n_sum);
     OriorExactInteger(*const powers)[4] = (OriorExactInteger(*)[4])zeta_memory(
         platform_cell_taken(count * sizeof(OriorExactInteger[4]), platform_place_g_program_owner,
                             PLATFORM_TIER_TEMPORARY));
-    for (embed_i64 n = 1; n <= (2 * n_sum); n += 1)
+    for (size_t at = 0u; at < count; at += 1u)
     {
-        zeta_power_minus_s(n, point, digits, powers[n - 1]);
+        OriorExactInteger log;
+        if (platform_array_read(&walk->logs, at, &log) == 0)
+        {
+            zeta_stop("a log of the walk did not read");
+        }
+        power_minus_s_of_log(&log, point, walk, powers[at]);
     }
     zeta_at(point, n_sum, integral, (const OriorExactInteger(*)[4])powers, &values[0]);
     zeta_at(point, 2 * n_sum, integral, (const OriorExactInteger(*)[4])powers, &values[4]);
@@ -1487,11 +1644,30 @@ void zeta_routes(const ZetaPoint *point, embed_i32 places, embed_i64 n_sum, int 
     }
 }
 
-void zeta_gap(const ZetaPoint *point, embed_i32 places, embed_i64 n_sum, int integral, OriorExactInteger *gap,
-              OriorExactInteger value[2])
+void zeta_routes(const ZetaPoint *point, embed_i32 places, embed_i64 n_sum, int integral, OriorExactInteger values[8])
+{
+    // A walk of one pass
+    ZetaPowerWalk walk;
+    zeta_power_walk_begun(&walk, places + ZETA_GUARD);
+    routes_walked(point, n_sum, integral, &walk, values);
+    zeta_power_walk_ended(&walk);
+}
+
+/**
+ * @brief zeta_gap, with ln n, pi and ln 2 from a walk at places + ZETA_GUARD.
+ *
+ * @param[in]     point    The point [BORROWS].
+ * @param[in]     n_sum    The cut N.
+ * @param[in]     integral Nonzero for the integral of the tail.
+ * @param[in,out] walk     The walk, begun at places + ZETA_GUARD [BORROWS].
+ * @param[out]    gap      The gap between the two cuts [BORROWS].
+ * @param[out]    value    The value at the cut N [BORROWS].
+ */
+static void gap_walked(const ZetaPoint *point, embed_i64 n_sum, int integral, ZetaPowerWalk *walk,
+                       OriorExactInteger *gap, OriorExactInteger value[2])
 {
     OriorExactInteger values[8];
-    zeta_routes(point, places, n_sum, integral, values);
+    routes_walked(point, n_sum, integral, walk, values);
     OriorExactInteger part;
     z_sub(&values[0], &values[4], &part);
     z_abs(&part, gap);
@@ -1502,9 +1678,23 @@ void zeta_gap(const ZetaPoint *point, embed_i32 places, embed_i64 n_sum, int int
     value[1] = values[1];
 }
 
+void zeta_gap(const ZetaPoint *point, embed_i32 places, embed_i64 n_sum, int integral, OriorExactInteger *gap,
+              OriorExactInteger value[2])
+{
+    // A walk of one pass
+    ZetaPowerWalk walk;
+    zeta_power_walk_begun(&walk, places + ZETA_GUARD);
+    gap_walked(point, n_sum, integral, &walk, gap, value);
+    zeta_power_walk_ended(&walk);
+}
+
 embed_i64 zeta_agreed_value(const ZetaPoint *point, embed_i32 places, OriorExactInteger value[2],
                             OriorExactInteger gaps[64], size_t *count)
 {
+    // The walk holds ln n for each n that its passes read, with pi and ln 2. Each pass doubles N and grows the logs to
+    // 2N
+    ZetaPowerWalk walk;
+    zeta_power_walk_begun(&walk, places + ZETA_GUARD);
     embed_i64 n_sum = 1;
     *count = 0u;
     for (;;)
@@ -1514,10 +1704,11 @@ embed_i64 zeta_agreed_value(const ZetaPoint *point, embed_i32 places, OriorExact
         {
             zeta_stop("the two routes do not meet by N = 2^62");
         }
-        zeta_gap(point, places, n_sum, 1, &gaps[*count], value);
+        gap_walked(point, n_sum, 1, &walk, &gaps[*count], value);
         *count += 1u;
         if (gaps[*count - 1u].sign == 0)
         {
+            zeta_power_walk_ended(&walk);
             return n_sum;
         }
         n_sum *= 2;

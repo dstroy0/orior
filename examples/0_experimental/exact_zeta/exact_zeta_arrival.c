@@ -829,6 +829,60 @@ static void find_binary(char binary[512])
     }
 }
 
+/** @brief One more than the most places of a run: 30 plus twice the 20 characters of a machine integer. */
+#define ARRIVAL_PLACES_BOUND 71
+
+/**
+ * @brief Notes a window in the reach of its places: the furthest wave that the run asks the log of, at each count of
+ *        places.
+ *
+ * @param[in,out] reach The furthest wave at each count of places, zero where the run asks none [BORROWS].
+ * @param[in]     start The first boundary of the window.
+ * @param[in]     top   The last wave of the window.
+ */
+static void arrival_window_reached(embed_i64 reach[ARRIVAL_PLACES_BOUND], embed_i64 start, embed_i64 top)
+{
+    // The seeds read ln p for each prime p up to top, at the places of start
+    const embed_i32 seeded = digits_for(start);
+    reach[seeded] = (top > reach[seeded]) ? top : reach[seeded];
+    // The direct sums and the tallies read ln m for each m below top, at the places of top
+    const embed_i32 read = digits_for(top);
+    reach[read] = (top > reach[read]) ? top : reach[read];
+}
+
+/**
+ * @brief States the constants of the run: pi, and ln m for each m from 1 to the reach, at each count of places.
+ *
+ * @param[in] reach The furthest wave at each count of places, zero where the run asks none [BORROWS].
+ */
+static void arrival_constants_stated(const embed_i64 reach[ARRIVAL_PLACES_BOUND])
+{
+    size_t count = 0u;
+    for (embed_i32 places = 0; places < ARRIVAL_PLACES_BOUND; places += 1)
+    {
+        count += (reach[places] > 0) ? (1u + (size_t)reach[places]) : 0u;
+    }
+    // The keys serve this call alone, which gives them to zeta_constants_stated: the temporary tier
+    ZetaConstantKey *const keys = (ZetaConstantKey *)arrival_memory(platform_cell_taken(
+        count * sizeof(ZetaConstantKey), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    size_t at = 0u;
+    for (embed_i32 places = 0; places < ARRIVAL_PLACES_BOUND; places += 1)
+    {
+        if (reach[places] > 0)
+        {
+            keys[at] = zeta_constant_key(ZETA_CONSTANT_PI, 0, places);
+            at += 1u;
+            for (embed_i64 m = 1; m <= reach[places]; m += 1)
+            {
+                keys[at] = zeta_constant_key(ZETA_CONSTANT_LN, m, places);
+                at += 1u;
+            }
+        }
+    }
+    zeta_constants_stated(keys, count);
+    platform_cell_released(keys, platform_place_g_program_owner);
+}
+
 /**
  * @brief The windows from each n0, after the control from n0 = 0.
  *
@@ -839,6 +893,16 @@ static void find_binary(char binary[512])
  */
 static int main_windows(PlatformFile *out, const embed_i64 *windows, size_t count)
 {
+    {
+        // the control from n0 = 0 to its eight sweeps of floors, then each window
+        embed_i64 reach[ARRIVAL_PLACES_BOUND] = {0};
+        arrival_window_reached(reach, 0, 8 * FLOORS);
+        for (size_t which = 0u; which < count; which += 1u)
+        {
+            arrival_window_reached(reach, windows[which], windows[which] + WINDOW);
+        }
+        arrival_constants_stated(reach);
+    }
     platform_file_text_put("  what each wave lands in where it joins the main sum, at t = 2pi n^2, on the device\n",
                            out);
     platform_file_text_put("  this reads angles at boundaries and claims nothing about the Riemann hypothesis\n\n",
@@ -985,6 +1049,14 @@ static int main_windows(PlatformFile *out, const embed_i64 *windows, size_t coun
  */
 static int main_stretch(PlatformFile *out, embed_i64 n0, embed_i64 count)
 {
+    {
+        embed_i64 reach[ARRIVAL_PLACES_BOUND] = {0};
+        for (embed_i64 j = 0; j < count; j += 1)
+        {
+            arrival_window_reached(reach, n0 + (j * WINDOW), n0 + (j * WINDOW) + WINDOW);
+        }
+        arrival_constants_stated(reach);
+    }
     char binary[512];
     find_binary(binary);
     {
