@@ -39,6 +39,25 @@ static unsigned int job_test_check(int held, const char *what)
     return (held != 0) ? 0u : 1u;
 }
 
+// The step of a direct seal that did not hold, with the type, the module and the site of its engine error
+static void job_test_step_failed(const char *step, const EngineError *error)
+{
+    VerbaLinea *const output_line = platform_line_out();
+    mmgr_line_put(output_line, "       ");
+    mmgr_line_put(output_line, step);
+    mmgr_line_put(output_line, " did not hold: error type ");
+    mmgr_line_decimal(output_line, (unsigned long long)error->type, 1u);
+    mmgr_line_put(output_line, ", module ");
+    mmgr_line_decimal(output_line, (unsigned long long)error->module, 1u);
+    mmgr_line_put(output_line, ", site ");
+    mmgr_line_decimal(output_line, error->site, 1u);
+    mmgr_line_put(output_line, ", status ");
+    mmgr_line_decimal_signed(output_line, error->status);
+    mmgr_line_ch(output_line, '\n');
+    platform_line_out_ended();
+}
+
+#if defined(__CUDACC__)
 // the nodes of the lanes sealed by obsignatio_lanes from the memory of the device, copied back into `nodes`
 static long job_test_lanes(const unsigned short *lanes, const unsigned long long extent[4], unsigned char *nodes)
 {
@@ -47,26 +66,39 @@ static long job_test_lanes(const unsigned short *lanes, const unsigned long long
     void *device_lanes = NULL;
     void *device_nodes = NULL;
     long answer = -1L;
-    if ((platform_device_room_taken((size_t)count * sizeof(unsigned short), platform_place_g_program_owner, 1,
+    EngineError error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    const int roomed =
+        (platform_device_room_taken((size_t)count * sizeof(unsigned short), platform_place_g_program_owner, 1,
                                     (void **)&device_lanes)) &&
-        (platform_device_room_taken((size_t)bytes, platform_place_g_program_owner, 1, (void **)&device_nodes)) &&
-        (platform_device_crossed_into(device_lanes, lanes, (size_t)count * sizeof(unsigned short))))
+        (platform_device_room_taken((size_t)bytes, platform_place_g_program_owner, 1, (void **)&device_nodes));
+    const int crossed =
+        roomed && platform_device_crossed_into(device_lanes, lanes, (size_t)count * sizeof(unsigned short));
+    if (crossed)
     {
-        EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
         // Explicit casts read the memory of the device as the lanes and the room of the nodes
         const ObsignatioLanesRequest request = {(const unsigned short *)device_lanes, extent,
                                                 (unsigned char *)device_nodes, &error};
         answer = obsignatio_lanes(&request);
+        if (answer != 0L)
+        {
+            job_test_step_failed("obsignatio_lanes", &error);
+        }
         if ((answer == 0L) && (!platform_device_crossed_out(nodes, device_nodes, (size_t)bytes)))
         {
+            job_test_step_failed("the crossing out of the nodes", &error);
             answer = -1L;
         }
+    }
+    else
+    {
+        job_test_step_failed(roomed ? "the crossing into the lanes" : "the rooms of the lanes and the nodes", &error);
     }
     platform_device_given(device_nodes, platform_place_g_program_owner);
     platform_device_given(device_lanes, platform_place_g_program_owner);
     return answer;
 }
+#endif
 
 // the nodes of the lanes sealed by obsignatio_lanes_job into `nodes`
 static long job_test_lanes_job(const unsigned short *lanes, const unsigned long long extent[4], unsigned char *nodes)
@@ -98,6 +130,7 @@ static unsigned int job_test_lanes_host_case(const char *what, const unsigned sh
     return job_test_check(agree, what);
 }
 
+#if defined(__CUDACC__)
 // One case of the lanes: the nodes sealed both ways and compared byte for byte
 static unsigned int job_test_lanes_case(const char *what, const unsigned short *lanes,
                                         const unsigned long long extent[4], unsigned char *nodes,
@@ -109,6 +142,27 @@ static unsigned int job_test_lanes_case(const char *what, const unsigned short *
         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = nodes, .other = nodes_job, .bytes = (size_t)bytes) == 0);
     return job_test_check(agree, what);
 }
+#else
+// A program with no runtime of the device has no direct seal. Its direct seals of the lanes and of the stream give the
+// resource error of obsignatio, as the stubs of obsignatio_seal.cu give it
+static unsigned int job_test_device_errored(void)
+{
+    unsigned char bytes[OBSIGNATIO_SIGNUM_BYTES] = {0};
+    unsigned char signa[OBSIGNATIO_SIGNUM_BYTES];
+    EngineError error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    const ObsignatioManyRequest many = {bytes, 1ULL, 1ULL, 1ULL, NULL, OBSIGNATIO_MODE_HASH, signa, &error};
+    const int many_errored = (obsignatio_many(&many) == OBSIGNATIO_ERROR) && (error.type == ENGINE_ERROR_RESOURCE) &&
+                             (error.module == ENGINE_MODULE_OBSIGNATIO);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    const unsigned long long offsets[2] = {0ULL, 0ULL};
+    const ObsignatioBitsRequest bits = {NULL, offsets, 1ULL, 0ULL, NULL, OBSIGNATIO_MODE_HASH, signa, &error};
+    const int bits_errored = (obsignatio_bits(&bits) == OBSIGNATIO_ERROR) && (error.type == ENGINE_ERROR_RESOURCE) &&
+                             (error.module == ENGINE_MODULE_OBSIGNATIO);
+    return job_test_check(many_errored && bits_errored,
+                          "the direct seals give the resource error where the program has no runtime of the device");
+}
+#endif
 
 // the signa of the stream sealed by obsignatio_bits from the memory of the device, copied back into `signa`
 static long job_test_bits(const unsigned int *limbs, const unsigned long long *offsets, unsigned long long bits,
@@ -118,18 +172,28 @@ static long job_test_bits(const unsigned int *limbs, const unsigned long long *o
     void *device_offsets = NULL;
     void *device_signa = NULL;
     long answer = -1L;
-    if ((platform_device_room_taken((JOB_TEST_LIMBS + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 1,
+    EngineError error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    const int roomed =
+        (platform_device_room_taken((JOB_TEST_LIMBS + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 1,
                                     (void **)&device_limbs)) &&
         (platform_device_room_taken(JOB_TEST_MESSAGES * sizeof(unsigned long long), platform_place_g_program_owner, 1,
                                     (void **)&device_offsets)) &&
         (platform_device_room_taken(JOB_TEST_MESSAGES * OBSIGNATIO_SIGNUM_BYTES, platform_place_g_program_owner, 1,
-                                    (void **)&device_signa)) &&
+                                    (void **)&device_signa));
+    const int crossed =
+        roomed &&
         (platform_device_filled(device_limbs, (unsigned char)(0), (JOB_TEST_LIMBS + 1u) * sizeof(unsigned int))) &&
         (platform_device_crossed_into(device_limbs, limbs, JOB_TEST_LIMBS * sizeof(unsigned int))) &&
-        (platform_device_crossed_into(device_offsets, offsets, JOB_TEST_MESSAGES * sizeof(unsigned long long))))
+        (platform_device_crossed_into(device_offsets, offsets, JOB_TEST_MESSAGES * sizeof(unsigned long long)));
+    if (crossed == 0)
     {
-        EngineError error;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        job_test_step_failed(roomed ? "the crossing into the stream and the offsets"
+                                    : "the rooms of the stream, the offsets and the signa",
+                             &error);
+    }
+    if (crossed)
+    {
         // Explicit casts read the memory of the device as the stream, the offsets and the room of the signa
         const ObsignatioBitsRequest request = {(const unsigned int *)device_limbs,
                                                (const unsigned long long *)device_offsets,
@@ -143,6 +207,7 @@ static long job_test_bits(const unsigned int *limbs, const unsigned long long *o
         if ((answer == 0L) &&
             (!platform_device_crossed_out(signa, device_signa, JOB_TEST_MESSAGES * OBSIGNATIO_SIGNUM_BYTES)))
         {
+            job_test_step_failed("the crossing out of the signa", &error);
             answer = -1L;
         }
     }
@@ -225,6 +290,8 @@ int program_main(int argc, char **argv)
     const unsigned long long short_rows[4] = {1ULL, 3ULL, 5ULL, 300ULL};
     const unsigned long long long_rows[4] = {2ULL, 4ULL, 9ULL, 1500ULL};
     unsigned int failed = 0u;
+#if defined(__CUDACC__)
+    const char *const checks = "  obsignatio job test: 7 checks, ";
     failed += job_test_lanes_case("rows below one chunk seal as obsignatio_lanes seals them", lanes, short_rows, nodes,
                                   nodes_job);
     failed += job_test_lanes_case("rows of three chunks seal as obsignatio_lanes seals them", lanes, long_rows, nodes,
@@ -234,6 +301,10 @@ int program_main(int argc, char **argv)
                                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = signa, .other = signa_job,
                                              .bytes = JOB_TEST_MESSAGES * OBSIGNATIO_SIGNUM_BYTES) == 0),
                              "the messages of a stream seal as obsignatio_bits seals them");
+#else
+    const char *const checks = "  obsignatio job test: 5 checks, ";
+    failed += job_test_device_errored();
+#endif
     failed += job_test_lanes_host_case("rows below one chunk seal on the host as the job seals them", lanes, short_rows,
                                        nodes, nodes_job);
     failed += job_test_lanes_host_case("rows of three chunks seal on the host as the job seals them", lanes, long_rows,
@@ -256,7 +327,7 @@ int program_main(int argc, char **argv)
     platform_cell_released(nodes, place);
     platform_cell_released(lanes, place);
     VerbaLinea *const output_line = platform_line_out();
-    mmgr_line_put(output_line, "  obsignatio job test: 7 checks, ");
+    mmgr_line_put(output_line, checks);
     mmgr_line_decimal(output_line, failed, 1u);
     mmgr_line_put(output_line, " failed\n");
     platform_line_out_ended();
