@@ -70,6 +70,20 @@ static void dopesheet_curve_owned(Reddo2dDopesheetEntry *entry, const float *sha
     entry->own = REDDO2D_CURVE_BEZIER;
 }
 
+int dopesheet_curve_bezier(const Reddo2dDopesheetEntry *entry)
+{
+    return ((entry->owned != 0u) ? entry->own : entry->curve) == REDDO2D_CURVE_BEZIER;
+}
+
+void dopesheet_curve_made(Reddo2dDopesheetEntry *entry)
+{
+    const int own = (entry->owned != 0u) && (entry->own == REDDO2D_CURVE_BEZIER);
+    if (!own)
+    {
+        dopesheet_curve_owned(entry, dopesheet_curve_bezier(entry) ? entry->bezier : s_line);
+    }
+}
+
 int reddo2d_dopesheet_handled(const Reddo2dDopesheetCfg *args)
 {
     Reddo2dDopesheetEntry *const entry =
@@ -79,11 +93,9 @@ int reddo2d_dopesheet_handled(const Reddo2dDopesheetCfg *args)
     {
         return 0;
     }
-    // a bezier of the time keeps its shape, and a linear or a stepped curve takes the handles of a line
-    if ((entry->owned == 0u) || (entry->own != REDDO2D_CURVE_BEZIER))
-    {
-        dopesheet_curve_owned(entry, (entry->curve == REDDO2D_CURVE_BEZIER) ? entry->bezier : s_line);
-    }
+    dopesheet_curve_made(entry);
+    // a handle that the hand moves is no longer automatic
+    entry->automatic = 0u;
     // a handle stays inside its step, and a part of a step lies far inside the range of a float
     const double part = (args->seconds - entry->time) / entry->span;
     const float across = (float)((part < 0.0) ? 0.0 : ((part > 1.0) ? 1.0 : part));

@@ -271,9 +271,11 @@ int skeleton_editor_keys_written(unsigned int write, double shift, unsigned int 
     size_t owned = 0u;
     for (unsigned int at = 0u; at < take->count; at += 1u)
     {
-        // a key with a curve of its own or a state, in the text or now, adds 1, and each other key 0
+        // A key with a curve of its own or a state, in the text or now, adds 1, and each other key 0. An automatic key
+        // can give the key before it a curve of its own, and it adds 1 more
         owned += (size_t)((take->entries[at].owned | take->entries[at].automatic | take->entries[at].separate |
-                           take->entries[at].said) != 0u);
+                           take->entries[at].said) != 0u) +
+                 (size_t)(take->entries[at].automatic != 0u);
     }
     // a key and its moved copy each put their curve of their own again
     const size_t room = (2u * (size_t)take->length) + (((2u * (size_t)take->count) + 1u) * SKELETON_KEYS_TIME) +

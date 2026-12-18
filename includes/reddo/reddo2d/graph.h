@@ -26,8 +26,8 @@ typedef struct
 
 // A key of a curve: its time in seconds, its value, and the line of its statement from 1. Then 1 where it has the
 // handles of a bezier to the next key, else 0. Then come those handles: the time and the value of the
-// handle out of the key, then those of the handle into the next key. The curve of the key
-// ends the record. A curve of its own comes before the curve of its `time`
+// handle out of the key, then those of the handle into the next key. Then comes the curve of the key. A curve of its
+// own comes before the curve of its `time`. Last come the states of its handles, `automatic` and `separate`
 typedef struct
 {
     double time;
@@ -36,6 +36,8 @@ typedef struct
     unsigned int handled;
     float handles[4];
     unsigned int curve;
+    unsigned int automatic;
+    unsigned int separate;
 } Reddo2dGraphKey;
 
 // The curve `value` of the `count` keys at `keys_read` of `skeleton_read`, the keys of one timeline in the order of

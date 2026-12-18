@@ -217,7 +217,9 @@ static void graph_curve_put(const GraphCurve *curve, unsigned int value, unsigne
                                   0u,
                                   key->handled,
                                   {key->handles[0] * fps, key->handles[1], key->handles[2] * fps, key->handles[3]},
-                                  key->curve};
+                                  key->curve,
+                                  key->automatic,
+                                  key->separate};
     }
     editor->graph_point_count += points;
     editor->graph_key_count += sheet->keys;

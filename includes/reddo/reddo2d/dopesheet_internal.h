@@ -20,5 +20,16 @@ void dopesheet_curve_taken(const Reddo2dSkeleton *skeleton, const Reddo2dKey *ke
 // timeline after the write, at the time `next_time`, and NULL where none is (dopesheet_curve.c)
 void dopesheet_curve_put(VerbaLinea *out, StatementLine statement, const Reddo2dDopesheetEntry *entry, double time,
                          const Reddo2dDopesheetEntry *next, double next_time);
+// Whether the curve of `entry` to the next key is a bezier, of its own or of its time: 1, or 0 (dopesheet_curve.c)
+int dopesheet_curve_bezier(const Reddo2dDopesheetEntry *entry);
+// The key `entry` given a bezier of its own where it has none. A bezier of its time keeps its shape, and another curve
+// takes the handles of a line (dopesheet_curve.c)
+void dopesheet_curve_made(Reddo2dDopesheetEntry *entry);
+// The handles of the automatic key `entry` at the time `time` placed from the keys before and after it, as the write
+// gives them. `previous` is the key before it in its timeline at `previous_time`, and `next` the key after it at
+// `next_time`. Each is NULL where none is. The handle out goes into the curve of the key where it is a bezier. The
+// handle in goes into the curve of the key before it where that is a bezier (dopesheet_preset.c)
+void dopesheet_automatic_placed(Reddo2dDopesheetEntry *entry, double time, Reddo2dDopesheetEntry *previous,
+                                double previous_time, const Reddo2dDopesheetEntry *next, double next_time);
 
 #endif

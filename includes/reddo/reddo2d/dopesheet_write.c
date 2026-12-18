@@ -12,13 +12,15 @@
 #include "dopesheet_internal.h"
 
 // A key in the order of a write: its kept time, its place in the keys, and 1 for the moved copy of a selected key.
-// Last comes the place in the order of the next key of its timeline, REDDO2D_NONE where none is
+// Last come the places in the order of the next key and of the key before it in its timeline. Each is REDDO2D_NONE
+// where none is
 typedef struct
 {
     long long tick;
     unsigned int at;
     unsigned int copy;
     unsigned int next;
+    unsigned int previous;
 } DopesheetPlace;
 
 // A key of a write by its timeline: the group of its timeline, and its place in the order of the write
@@ -275,17 +277,18 @@ static unsigned int dopesheet_places_put(const Reddo2dDopesheetCfg *args, Dopesh
         const int kept = !selected || (args->write == REDDO2D_DOPESHEET_COPIED);
         const int copied = selected && (args->write != REDDO2D_DOPESHEET_DELETED) &&
                            ((args->write == REDDO2D_DOPESHEET_MOVED) || (moved != tick));
-        places[count] = (DopesheetPlace){tick, at, 0u, REDDO2D_NONE};
+        places[count] = (DopesheetPlace){tick, at, 0u, REDDO2D_NONE, REDDO2D_NONE};
         // a key is kept or not, and so it adds 1 or 0
         count += (unsigned int)kept;
-        places[count] = (DopesheetPlace){moved, at, 1u, REDDO2D_NONE};
+        places[count] = (DopesheetPlace){moved, at, 1u, REDDO2D_NONE, REDDO2D_NONE};
         count += (unsigned int)copied;
     }
     return count;
 }
 
-// The next key of each timeline in the `count` places of a write, sorted, into their `next`. One sort by timeline puts
-// the keys of each timeline together in their order. 1, or 0 where the sort has no cell
+// The next key and the key before it of each timeline in the `count` places of a write, sorted, into their `next` and
+// `previous`. One sort by timeline puts the keys of each timeline together in their order. 1, or 0 where the sort has
+// no cell
 static int dopesheet_nexts_found(const Reddo2dDopesheetCfg *args, DopesheetPlace *places, unsigned int count)
 {
     if (count == 0u)
@@ -306,10 +309,36 @@ static int dopesheet_nexts_found(const Reddo2dDopesheetCfg *args, DopesheetPlace
         statement_sorted(links, count, sizeof(DopesheetLink), dopesheet_link_order, args->owner);
     for (unsigned int at = 0u; (sorted != REDDO2D_NONE) && (at + 1u < count); at += 1u)
     {
-        places[links[at].order].next = (links[at + 1u].group == links[at].group) ? links[at + 1u].order : REDDO2D_NONE;
+        const int joined = links[at + 1u].group == links[at].group;
+        places[links[at].order].next = joined ? links[at + 1u].order : REDDO2D_NONE;
+        places[links[at + 1u].order].previous = joined ? links[at].order : REDDO2D_NONE;
     }
     g_platform_guard->buf_release(links, args->owner);
     return sorted != REDDO2D_NONE;
+}
+
+// The handles of each automatic key of the `count` places of a write placed against the keys before and after it in
+// the write. A key and its moved copy share one record, and the copy places it last
+static void dopesheet_automatics_placed(const Reddo2dDopesheetCfg *args, const DopesheetPlace *places,
+                                        unsigned int count)
+{
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const DopesheetPlace *const place = &places[at];
+        Reddo2dDopesheetEntry *const entry = &args->entries[place->at];
+        if (entry->automatic == 0u)
+        {
+            continue;
+        }
+        const DopesheetPlace *const previous = (place->previous != REDDO2D_NONE) ? &places[place->previous] : NULL;
+        const DopesheetPlace *const next = (place->next != REDDO2D_NONE) ? &places[place->next] : NULL;
+        // a kept time is far inside the places of a double
+        dopesheet_automatic_placed(entry, (double)place->tick / REDDO2D_DOPESHEET_TICKS,
+                                   (previous != NULL) ? &args->entries[previous->at] : NULL,
+                                   (previous != NULL) ? ((double)previous->tick / REDDO2D_DOPESHEET_TICKS) : 0.0,
+                                   (next != NULL) ? &args->entries[next->at] : NULL,
+                                   (next != NULL) ? ((double)next->tick / REDDO2D_DOPESHEET_TICKS) : 0.0);
+    }
 }
 
 // The lines of the key at the place `at` of the write onto `out`. A key with no curve of its own and no state, in the
@@ -360,6 +389,10 @@ int reddo2d_dopesheet_written(const Reddo2dDopesheetCfg *args)
     const unsigned int sorted =
         statement_sorted(places, count, sizeof(DopesheetPlace), dopesheet_place_order, args->owner);
     const int linked = (sorted != REDDO2D_NONE) && dopesheet_nexts_found(args, places, count);
+    if (linked)
+    {
+        dopesheet_automatics_placed(args, places, count);
+    }
     (void)mmgr_line_put_n(out, args->text, body->head);
     unsigned int line = body->head_lines;
     long long last = -1LL;

@@ -27,9 +27,13 @@ _Static_assert((GUI_SKELETONVIEW_TABS == 2u) && (CLI_SKELETON_EDITOR_GRAPH == 1u
 _Static_assert((GUI_SKELETONVIEW_CURVE_WORDS == 3u) && (REDDO2D_CURVE_LINEAR == 0u) && (REDDO2D_CURVE_STEPPED == 1u) &&
                    (REDDO2D_CURVE_BEZIER == 2u),
                "the curve buttons of the Graph are the curves of a key, in their order");
+_Static_assert((GUI_SKELETONVIEW_PRESET_WORDS == REDDO2D_DOPESHEET_PRESETS) && (REDDO2D_DOPESHEET_AUTOMATIC == 0u) &&
+                   (REDDO2D_DOPESHEET_SEPARATE == 1u),
+               "the preset buttons of the Graph are the presets of the Dopesheet, in their order");
 
 // The words of the toolbar, the words of the mode switch, and the names of the icons of the controls of the playback.
-// Then comes the word of Auto Key. Last come the words of the tabs, the words of the Graph, and its curve buttons
+// Then comes the word of Auto Key. Last come the words of the tabs, the words of the Graph, its curve buttons, and its
+// preset buttons
 extern const char *const gui_skeletonview_words[GUI_SKELETONVIEW_WORDS];
 extern const char *const gui_skeletonview_modes[GUI_SKELETONVIEW_MODES];
 extern const char *const gui_skeletonview_icons[GUI_SKELETONVIEW_CONTROLS];
@@ -37,6 +41,7 @@ extern const char gui_skeletonview_auto[];
 extern const char *const gui_skeletonview_tabs[GUI_SKELETONVIEW_TABS];
 extern const char *const gui_skeletonview_plot_words[GUI_SKELETONVIEW_PLOT_WORDS];
 extern const char *const gui_skeletonview_curve_words[GUI_SKELETONVIEW_CURVE_WORDS];
+extern const char *const gui_skeletonview_preset_words[GUI_SKELETONVIEW_PRESET_WORDS];
 
 // The view laid out: the toolbar at the foot, each of its words, and the viewport over it. Then the box of the frame
 // in the viewport and the pixels of one unit of the pose. The box is empty where nothing shows a frame. Then come the
@@ -78,6 +83,7 @@ typedef struct
     Rect plotting[GUI_SKELETONVIEW_PLOT_WORDS];
     Rect foot;
     Rect curving[GUI_SKELETONVIEW_CURVE_WORDS];
+    Rect shaping[GUI_SKELETONVIEW_PRESET_WORDS];
 } SkeletonviewLaid;
 
 typedef struct

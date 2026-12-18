@@ -425,6 +425,21 @@ selected key that curve of its own, as one step of undo. Bezier gives the handle
 into the step, and Bezier on a bezier resets them so. A key with no curve of its own takes none for the curve of its
 `time`. The button of the curve that each selected key has stands lit.
 
+The preset buttons of Spine follow the curve buttons. Each gives each selected key a bezier of its own, as one step of
+undo. The handle into a key is in the curve of the key before it, and a preset moves it where that curve is a bezier.
+
+| Preset | What it does |
+|---|---|
+| Automatic | The key takes the state `automatic`, or each selected key loses it where each has it. Each write points the two handles along the slope from the key before to the key after. A key at an end takes the slope to its one neighbor. |
+| Separate | The key takes the state `separate`, or each selected key loses it where each has it. |
+| Flat | The two handles of the key go level with the key. |
+| Bounce | The handle out points at the next key, and the handle into the key points at the key before it. The key takes `separate`. |
+| Ease out | The handle out of the key goes level with the key. |
+| Ease in | The handle into the next key goes level with that key. |
+
+Each preset but Separate, and each drag of a handle, ends `automatic`. Automatic and Separate stand lit where each
+selected key has the state.
+
 In animate mode a key button follows each tool of the main toolbar, and Auto Key follows the axes. A key button is
 green where the lit bone has no key of its tool at the frame on show. It shows red where the bone has a key there,
 and yellow where the bone has a change of the tool that no key holds.

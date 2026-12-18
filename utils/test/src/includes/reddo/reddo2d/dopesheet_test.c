@@ -597,6 +597,100 @@ static void state_checked(void)
               "a write keeps the states of the handles of each key, and a lost state leaves the text");
 }
 
+// A turn of three keys, 0 then 60 then 120 a second apart, each step a bezier of its own
+static const char s_shapes[] = "skeleton s\n"
+                               "fps 10\n"
+                               "bone hero\n"
+                               "animation walk\n"
+                               "time 0\n"
+                               "hero.rotate(deg 0) curve bezier 0.25 0 0.75 30\n"
+                               "time 1\n"
+                               "hero.rotate(deg 60) curve bezier 1.25 70 1.75 120\n"
+                               "time 2\n"
+                               "hero.rotate(deg 120)\n"
+                               "end\n";
+
+// The same turn with its middle key automatic
+static const char s_automatic[] = "skeleton s\n"
+                                  "fps 10\n"
+                                  "bone hero\n"
+                                  "animation walk\n"
+                                  "time 0\n"
+                                  "hero.rotate(deg 0) curve bezier 0.25 0 0.75 45\n"
+                                  "time 1\n"
+                                  "hero.rotate(deg 60) curve bezier 1.25 75 1.75 120 automatic\n"
+                                  "time 2\n"
+                                  "hero.rotate(deg 120)\n"
+                                  "end\n";
+
+// Flat on the middle key sets its two handles level with it, at 60
+static const char s_flat[] = "time 0\n"
+                             "hero.rotate(deg 0) curve bezier 0.25 0 0.75 60\n"
+                             "time 1\n"
+                             "hero.rotate(deg 60) curve bezier 1.25 60 1.75 120\n"
+                             "time 2\n"
+                             "hero.rotate(deg 120)\n";
+
+// Automatic on the middle key gives it the slope 120 over 2 seconds, and its two handles go along it
+static const char s_sloped[] = "time 0\n"
+                               "hero.rotate(deg 0) curve bezier 0.25 0 0.75 45\n"
+                               "time 1\n"
+                               "hero.rotate(deg 60) curve bezier 1.25 75 1.75 120 automatic\n"
+                               "time 2\n"
+                               "hero.rotate(deg 120)\n";
+
+// The last key a second later gives the automatic key the slope 120 over 3 seconds, and its handles follow it
+static const char s_placed[] = "time 0\n"
+                               "hero.rotate(deg 0) curve bezier 0.25 0 0.75 50\n"
+                               "time 1\n"
+                               "hero.rotate(deg 60) curve bezier 1.5 80 2.5 120 automatic\n"
+                               "time 3\n"
+                               "hero.rotate(deg 120)\n";
+
+// The `length` bytes of `text` taken, the key `chosen` selected, the preset `preset` on it where it is a preset, and
+// the write with the selected keys `shift` seconds on. 1 where the body of the write is `expected`
+static int preset_written(const char *text, unsigned int length, unsigned int chosen, unsigned int preset, double shift,
+                          const char *expected)
+{
+    Reddo2dDopesheetEntry entries[8];
+    Reddo2dDopesheetBody body;
+    unsigned int count = 0u;
+    int written =
+        text_read(text, length) &&
+        (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u,
+                    .text = text, .length = length, .body_out = &body, .entries_out = entries, .entries_room = 8u,
+                    .entries_count_out = &count, .owner = g_view_owner) == REDDO2D_READ) &&
+        (chosen < count);
+    entries[(chosen < 8u) ? chosen : 0u].selected = 1u;
+    written = written &&
+              ((preset == REDDO2D_NONE) || EMBED_CALL(reddo2d_dopesheet.shaped, Reddo2dDopesheetCfg, .entries = entries,
+                                                      .entries_count = count, .preset = preset, .owner = g_view_owner));
+    char put[1024];
+    unsigned int lines = 0u;
+    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    written =
+        written && EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = text + body.from,
+                              .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED,
+                              .shift = shift, .out = &out, .lines_out = &lines, .owner = g_view_owner);
+    return written && body_is(put, out.at, expected);
+}
+
+// The presets of the Graph on the middle key of a turn. Each moves the handle out of the key in its own curve, and the
+// handle into the key in the curve before it
+static void preset_checked(void)
+{
+    const unsigned int shapes = (unsigned int)(sizeof(s_shapes) - 1u);
+    const unsigned int automatic = (unsigned int)(sizeof(s_automatic) - 1u);
+    cli_check(preset_written(s_shapes, shapes, 1u, REDDO2D_DOPESHEET_FLAT, 0.0, s_flat),
+              "Flat sets the handle out of a key and the handle into it level with the key");
+    cli_check(preset_written(s_shapes, shapes, 1u, REDDO2D_DOPESHEET_AUTOMATIC, 0.0, s_sloped),
+              "Automatic points the two handles of a key along the slope from the key before to the key after");
+    cli_check(preset_written(s_automatic, automatic, 2u, REDDO2D_NONE, 1.0, s_placed),
+              "a move of a key places the handles of an automatic key next to it again");
+    cli_check(EMBED_CALL(reddo2d_dopesheet.shaped, Reddo2dDopesheetCfg, .preset = REDDO2D_DOPESHEET_PRESETS) == 0,
+              "a preset past Ease in refuses");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -610,5 +704,6 @@ int program_main(int word_count, char **words)
     handle_checked();
     curve_checked();
     state_checked();
+    preset_checked();
     return cli_on_check();
 }

@@ -686,6 +686,52 @@ static void curve_buttons_checked(Work *work, const WindowFrame *frame, Glyphs *
     (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
 }
 
+// The press on the preset button `at` of the Graph, then a step. 1 where the text changed and holds `line`
+static int preset_buttoned(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key, unsigned int at,
+                           const char *line)
+{
+    const int edited = pressed(work, frame, glyphs, GUI_SKELETONVIEW_SHAPING + at) == (int)WORK_EDITED;
+    (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
+    return edited && view_holds(key, line);
+}
+
+// The preset buttons after the curve buttons, each found under its place. Ease out sets the handle out of the first key
+// level, and the key takes a bezier of its own. Separate and then Automatic add their states, and Automatic points the
+// handle out along the slope to the next key. Three undos give the text back
+static void preset_buttons_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key, Rect plot)
+{
+    const int strip_y = plot.y + plot.height + (GUI_SKELETONVIEW_BAR / 2);
+    unsigned int found = 0u;
+    for (int x = frame->editor.x; x < frame->editor.x + frame->editor.width; x += 1)
+    {
+        const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame,
+                                              .glyphs = glyphs, .x = x, .y = strip_y);
+        const unsigned int button = index - GUI_SKELETONVIEW_SHAPING;
+        // each button found sets its bit
+        found |= (button < GUI_SKELETONVIEW_PRESET_WORDS) ? (1u << button) : 0u;
+    }
+    cli_check(found == 63u, "the strip holds the presets Automatic, Separate, Flat, Bounce, Ease out and Ease in");
+    const unsigned int first = shown_read().graph[2].first_key;
+    (void)EMBED_CALL(cli_skeleton_graph.keyed, CliSkeletonEditorCfg, .at = first);
+    cli_check(preset_buttoned(work, frame, glyphs, key, REDDO2D_DOPESHEET_EASE_OUT,
+                              "time 0\nroot.rotate(deg 0) curve bezier 0.3333 0 0.6667 120\ntime 1\n"),
+              "Ease out gives the selected key a bezier whose handle out is level with the key");
+    cli_check(preset_buttoned(work, frame, glyphs, key, REDDO2D_DOPESHEET_SEPARATE,
+                              "root.rotate(deg 0) curve bezier 0.3333 0 0.6667 120 separate\n") &&
+                  (shown_read().graph_keys[first].separate == 1u),
+              "Separate gives the selected key the state separate");
+    cli_check(preset_buttoned(work, frame, glyphs, key, REDDO2D_DOPESHEET_AUTOMATIC,
+                              "root.rotate(deg 0) curve bezier 0.3333 59.994 0.6667 120 automatic separate\n") &&
+                  (shown_read().graph_keys[first].automatic == 1u),
+              "Automatic points the handle out of the first key at the next key");
+    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
+    view_input(key, &undo);
+    view_input(key, &undo);
+    cli_check(undone(work, frame, glyphs, key), "three undos take back the three presets");
+    (void)EMBED_CALL(cli_skeleton_graph.keyed, CliSkeletonEditorCfg, .at = first + 1u);
+    (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
+}
+
 // The Graph of the bone root, whose statement holds the cursor: the overview, the bone, and the curve of rotate, with
 // its dot set. The curve is a line in the link color from 0 at frame 0 to 180 at frame 2. The key that the Dopesheet
 // selected stands selected in the Graph too. A dot hides and shows its curves, Frame fits the selected key, Auto fits
@@ -775,6 +821,7 @@ static void graph_checked(Raster *raster, Work *work, const WindowFrame *frame, 
     plot_edits_checked(work, frame, glyphs, key, plot);
     handle_drag_checked(work, frame, glyphs, key, plot);
     curve_buttons_checked(work, frame, glyphs, key, plot);
+    preset_buttons_checked(work, frame, glyphs, key, plot);
     Position cursor = {0ULL, 0ULL};
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_CURVES + 1u) == (int)WORK_CURSOR) &&
                   EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&

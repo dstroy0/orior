@@ -94,7 +94,8 @@ unsigned int reddo2d_graph_traced(const Reddo2dGraphCfg *args)
         // a curve of its own comes before the curve of its `time`
         const unsigned int curve = (key->owned != 0u) ? key->own : key->curve;
         Reddo2dGraphKey *const put = &args->keys_out[at];
-        *put = (Reddo2dGraphKey){key->time, from, key->line, 0u, {0.0f, 0.0f, 0.0f, 0.0f}, curve};
+        *put = (Reddo2dGraphKey){key->time, from,           key->line,    0u, {0.0f, 0.0f, 0.0f, 0.0f},
+                                 curve,     key->automatic, key->separate};
         graph_point_put(&walk, key->time, from);
         if (at + 1u == args->count)
         {

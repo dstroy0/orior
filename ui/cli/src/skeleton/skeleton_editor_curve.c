@@ -366,6 +366,26 @@ int cli_skeleton_graph_curved(const CliSkeletonEditorCfg *args)
     return (curved != 0u) && skeleton_editor_keys_written(REDDO2D_DOPESHEET_MOVED, 0.0, VIEW_DRAG_NONE);
 }
 
+int cli_skeleton_graph_shaped(const CliSkeletonEditorCfg *args)
+{
+    s_curve_drag.held = 0;
+    if (!skeleton_editor_keys_taken())
+    {
+        return 0;
+    }
+    SkeletonKeysTake *const take = skeleton_editor_keys_take();
+    unsigned int shaped = 0u;
+    for (unsigned int at = 0u; at < take->count; at += 1u)
+    {
+        // a selected key with a curve adds 1, and each other key 0
+        shaped += (take->entries[at].selected != 0u) && (take->entries[at].curves != 0u);
+    }
+    return (shaped != 0u) &&
+           EMBED_CALL(reddo2d_dopesheet.shaped, Reddo2dDopesheetCfg, .entries = take->entries,
+                      .entries_count = take->count, .preset = args->preset, .owner = g_skeleton_owner) &&
+           skeleton_editor_keys_written(REDDO2D_DOPESHEET_MOVED, 0.0, VIEW_DRAG_NONE);
+}
+
 int skeleton_editor_curve_held(void)
 {
     return s_curve_drag.held;

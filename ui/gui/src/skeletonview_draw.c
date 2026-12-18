@@ -213,11 +213,17 @@ EMBED_INLINE void skeletonview_sheet_draw(const SkeletonviewCtx *args)
     // A curve button stands lit where each selected key of the Graph has its curve. A curve past bezier marks keys of
     // more than one curve
     unsigned int curve = REDDO2D_NONE;
+    // Automatic and Separate stand lit where each selected key has the state, and a selection lights them
+    unsigned int states[2] = {1u, 1u};
+    unsigned int selected = 0u;
     for (unsigned int at = 0u; plotted && (at < shown->graph_key_count); at += 1u)
     {
         const CliSkeletonGraphKey *const key = &shown->graph_keys[at];
         const unsigned int first = (curve == REDDO2D_NONE) ? key->curve : curve;
         curve = (key->selected == 0u) ? curve : ((key->curve == first) ? first : (REDDO2D_CURVE_BEZIER + 1u));
+        states[0] &= (key->selected == 0u) || (key->automatic != 0u);
+        states[1] &= (key->selected == 0u) || (key->separate != 0u);
+        selected |= key->selected;
     }
     if (plotted && (laid->foot.height != 0))
     {
@@ -229,6 +235,13 @@ EMBED_INLINE void skeletonview_sheet_draw(const SkeletonviewCtx *args)
         // a lit curve button is 1 or 0
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->curving[at],
                    .text = gui_skeletonview_curve_words[at], .lit = (unsigned long long)(at == curve));
+    }
+    for (unsigned int at = 0u; plotted && (at < GUI_SKELETONVIEW_PRESET_WORDS); at += 1u)
+    {
+        // the states light, 1 or 0, and the other presets are presses that never light
+        const unsigned int lit = (at < 2u) && (selected != 0u) && (states[(at < 2u) ? at : 0u] != 0u);
+        EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->shaping[at],
+                   .text = gui_skeletonview_preset_words[at], .lit = (unsigned long long)lit);
     }
     if (shown->span->frames == 0u)
     {

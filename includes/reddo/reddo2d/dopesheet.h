@@ -32,6 +32,16 @@
 // the places after the point that a time of a write keeps
 #define REDDO2D_DOPESHEET_TICKS 10000.0
 
+// The presets of the handles of the Graph, as Spine names them, and their count. Automatic and Separate set their
+// state, and the others move the handles
+#define REDDO2D_DOPESHEET_AUTOMATIC 0u
+#define REDDO2D_DOPESHEET_SEPARATE 1u
+#define REDDO2D_DOPESHEET_FLAT 2u
+#define REDDO2D_DOPESHEET_BOUNCE 3u
+#define REDDO2D_DOPESHEET_EASE_OUT 4u
+#define REDDO2D_DOPESHEET_EASE_IN 5u
+#define REDDO2D_DOPESHEET_PRESETS 6u
+
 typedef struct Reddo2dDopesheetCfg Reddo2dDopesheetCfg;
 
 // The body of an animation in its text, between its statement and its `end`. It holds the place of its first byte in
@@ -175,6 +185,18 @@ int reddo2d_dopesheet_handled(const Reddo2dDopesheetCfg *args);
 //
 // The answer is 1, or 0 for a key with no curve or no such curve
 int reddo2d_dopesheet_curved(const Reddo2dDopesheetCfg *args);
+// The preset `preset`, REDDO2D_DOPESHEET_*, on each selected key of the `entries_count` keys at `entries` of a take,
+// as Spine's preset buttons give it. Each selected key with a curve takes a bezier of its own. Each value of the key
+// takes the preset. The handle into a key is in the curve of the key before it, where that curve is a bezier.
+//
+// Automatic and Separate turn their state on for each selected key, or off where each of them has it. Flat sets the
+// two handles of the key level. Bounce points them along the steps to the keys before and after, and separates them.
+// Ease out sets the handle out of the key level, and Ease in the handle into the next key. Each but Separate ends
+// Automatic, and the next write places the handles of an automatic key (dopesheet_write.c).
+//
+// The sort of the keys takes a cell from `owner`, and gives it back. The answer is 1, or 0 for no such preset or no
+// cell
+int reddo2d_dopesheet_shaped(const Reddo2dDopesheetCfg *args);
 
 struct Reddo2dDopesheetCfg
 {
@@ -217,6 +239,7 @@ struct Reddo2dDopesheetCfg
     unsigned int handle;
     double seconds;
     unsigned int curve;
+    unsigned int preset;
 };
 
 typedef struct
@@ -231,8 +254,10 @@ typedef struct
     int (*valued)(const Reddo2dDopesheetCfg *args);
     int (*handled)(const Reddo2dDopesheetCfg *args);
     int (*curved)(const Reddo2dDopesheetCfg *args);
+    int (*shaped)(const Reddo2dDopesheetCfg *args);
 } Reddo2dDopesheetNs;
-EMBED_TABLE_LAYOUT(Reddo2dDopesheetNs, made, name, record, taken, written, tool, keyed, valued, handled, curved);
+EMBED_TABLE_LAYOUT(Reddo2dDopesheetNs, made, name, record, taken, written, tool, keyed, valued, handled, curved,
+                   shaped);
 EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .made = reddo2d_dopesheet_made,
     .name = reddo2d_dopesheet_name,
@@ -244,6 +269,7 @@ EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .valued = reddo2d_dopesheet_valued,
     .handled = reddo2d_dopesheet_handled,
     .curved = reddo2d_dopesheet_curved,
+    .shaped = reddo2d_dopesheet_shaped,
 };
 
 #endif
