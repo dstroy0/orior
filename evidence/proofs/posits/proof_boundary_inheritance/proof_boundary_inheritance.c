@@ -1341,6 +1341,7 @@ typedef struct
 {
     LinePiece *pieces; /**< The pieces [OWNS]. */
     size_t count;      /**< How many pieces. */
+    size_t capacity;   /**< How many pieces the cell holds, a count known before it fills. */
 } Piecewise;
 
 /**
@@ -1440,26 +1441,14 @@ static void line_accumulate(LinePoly *total, const LinePoly *poly)
 {
     if (poly->count > total->count)
     {
-        OriorExactInteger *const grown = (OriorExactInteger *)platform_cell_grown(
-            total->values, total->count * sizeof(OriorExactInteger), poly->count * sizeof(OriorExactInteger),
-            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-        if (grown == NULL)
         {
-            {
-                EngineNote engine_note;
-                engine_note_begun(&engine_note);
-                mmgr_line_put(&engine_note.line, "  out of memory");
-                mmgr_line_ch(&engine_note.line, '\n');
-                engine_note_written(&engine_note);
-            }
-            platform_process_ended(2);
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  a sum holds fewer coefficients than a term that it adds");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
         }
-        for (size_t at = total->count; at < poly->count; at += 1u)
-        {
-            orior_exact_zero(&grown[at]);
-        }
-        total->values = grown;
-        total->count = poly->count;
+        platform_process_ended(2);
     }
     for (size_t at = 0u; at < poly->count; at += 1u)
     {
@@ -1557,22 +1546,21 @@ static void piecewise_free(Piecewise *pieces)
     platform_cell_released(pieces->pieces, platform_place_g_program_owner);
     pieces->pieces = NULL;
     pieces->count = 0u;
+    pieces->capacity = 0u;
 }
 
 /**
- * @brief Appends a piece, and takes its polynomial.
+ * @brief An empty piecewise polynomial, its cell taken once at the count of pieces that it can hold.
  *
- * @param[in,out] pieces The piecewise polynomial [BORROWS].
- * @param[in]     lower  The lower end.
- * @param[in]     upper  The upper end.
- * @param[in,out] poly   The polynomial. The pieces own it after the call [OWNS].
+ * @param[out] pieces   The piecewise polynomial [BORROWS].
+ * @param[in]  capacity The most pieces that it holds.
+ * @param[in]  tier     PLATFORM_TIER_TEMPORARY where the call that takes it gives it back, else the persistent tier.
  */
-static void piecewise_push(Piecewise *pieces, embed_i64 lower, embed_i64 upper, LinePoly *poly)
+static void piecewise_taken(Piecewise *pieces, size_t capacity, int tier)
 {
-    LinePiece *const grown = (LinePiece *)platform_cell_grown(pieces->pieces, pieces->count * sizeof(LinePiece),
-                                                              (pieces->count + 1u) * sizeof(LinePiece),
-                                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (grown == NULL)
+    pieces->pieces = (LinePiece *)platform_cell_taken((capacity + 1u) * sizeof(LinePiece),
+                                                      platform_place_g_program_owner, tier);
+    if (pieces->pieces == NULL)
     {
         {
             EngineNote engine_note;
@@ -1583,7 +1571,31 @@ static void piecewise_push(Piecewise *pieces, embed_i64 lower, embed_i64 upper, 
         }
         platform_process_ended(2);
     }
-    pieces->pieces = grown;
+    pieces->count = 0u;
+    pieces->capacity = capacity;
+}
+
+/**
+ * @brief Appends a piece, and takes its polynomial.
+ *
+ * @param[in,out] pieces The piecewise polynomial, taken at a count that holds the piece [BORROWS].
+ * @param[in]     lower  The lower end.
+ * @param[in]     upper  The upper end.
+ * @param[in,out] poly   The polynomial. The pieces own it after the call [OWNS].
+ */
+static void piecewise_push(Piecewise *pieces, embed_i64 lower, embed_i64 upper, LinePoly *poly)
+{
+    if (pieces->count >= pieces->capacity)
+    {
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  a piecewise polynomial passed the count that it took");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
+        platform_process_ended(2);
+    }
     pieces->pieces[pieces->count].lower = lower;
     pieces->pieces[pieces->count].upper = upper;
     pieces->pieces[pieces->count].poly = *poly;
@@ -1616,6 +1628,7 @@ static void piecewise_canonical(const Piecewise *pieces, Piecewise *result)
 {
     result->pieces = NULL;
     result->count = 0u;
+    result->capacity = 0u;
     const size_t total = pieces->count * 2u;
     if (total == 0u)
     {
@@ -1661,12 +1674,25 @@ static void piecewise_canonical(const Piecewise *pieces, Piecewise *result)
             distinct += 1u;
         }
     }
+    // The result lasts past this call until the caller gives it back. No call below the caller holds that life: the
+    // persistent tier. Each pair of next points bounds one piece at most
+    piecewise_taken(result, distinct - 1u, PLATFORM_TIER_PERSISTENT);
     for (size_t at = 0u; (at + 1u) < distinct; at += 1u)
     {
         const embed_i64 lower = points[at];
         const embed_i64 upper = points[at + 1u];
+        // The sum takes the coefficients of the widest piece over the cell, and one where no piece covers it.
+        size_t widest = 1u;
+        for (size_t which = 0u; which < pieces->count; which += 1u)
+        {
+            if ((pieces->pieces[which].lower <= lower) && (upper <= pieces->pieces[which].upper) &&
+                (pieces->pieces[which].poly.count > widest))
+            {
+                widest = pieces->pieces[which].poly.count;
+            }
+        }
         LinePoly sum;
-        line_zero(1u, &sum);
+        line_zero(widest, &sum);
         for (size_t which = 0u; which < pieces->count; which += 1u)
         {
             if ((pieces->pieces[which].lower <= lower) && (upper <= pieces->pieces[which].upper))
@@ -1693,7 +1719,9 @@ static void piecewise_canonical(const Piecewise *pieces, Piecewise *result)
  */
 static void piecewise_add(const Piecewise *left, const Piecewise *right, Piecewise *sum)
 {
-    Piecewise joined = {NULL, 0u};
+    // The joined pieces last for this call alone: the temporary tier
+    Piecewise joined;
+    piecewise_taken(&joined, left->count + right->count, PLATFORM_TIER_TEMPORARY);
     for (size_t at = 0u; at < left->count; at += 1u)
     {
         LinePoly copy;
@@ -1718,8 +1746,8 @@ static void piecewise_add(const Piecewise *left, const Piecewise *right, Piecewi
  */
 static void piecewise_neg(const Piecewise *pieces, Piecewise *result)
 {
-    result->pieces = NULL;
-    result->count = 0u;
+    // The result lasts past this call until the caller gives it back: the persistent tier
+    piecewise_taken(result, pieces->count, PLATFORM_TIER_PERSISTENT);
     for (size_t at = 0u; at < pieces->count; at += 1u)
     {
         LinePoly copy;
@@ -1741,7 +1769,9 @@ static void piecewise_neg(const Piecewise *pieces, Piecewise *result)
  */
 static void piecewise_mul(const Piecewise *left, const Piecewise *right, Piecewise *product)
 {
-    Piecewise raw = {NULL, 0u};
+    // The raw products last for this call alone: the temporary tier. Each pair of pieces gives one product at most
+    Piecewise raw;
+    piecewise_taken(&raw, left->count * right->count, PLATFORM_TIER_TEMPORARY);
     for (size_t left_at = 0u; left_at < left->count; left_at += 1u)
     {
         for (size_t right_at = 0u; right_at < right->count; right_at += 1u)
@@ -1770,7 +1800,9 @@ static void piecewise_mul(const Piecewise *left, const Piecewise *right, Piecewi
  */
 static void piecewise_derivative(const Piecewise *pieces, Piecewise *result)
 {
-    Piecewise raw = {NULL, 0u};
+    // The raw derivatives last for this call alone: the temporary tier
+    Piecewise raw;
+    piecewise_taken(&raw, pieces->count, PLATFORM_TIER_TEMPORARY);
     for (size_t at = 0u; at < pieces->count; at += 1u)
     {
         LinePoly poly;
@@ -1855,8 +1887,8 @@ static void bump(embed_i64 lower, embed_i64 upper, Piecewise *pieces)
     line_free(&falling);
     line_free(&rising_square);
     line_free(&falling_square);
-    pieces->pieces = NULL;
-    pieces->count = 0u;
+    // The piece lasts past this call until the caller gives it back: the persistent tier
+    piecewise_taken(pieces, 1u, PLATFORM_TIER_PERSISTENT);
     piecewise_push(pieces, lower, upper, &poly);
 }
 

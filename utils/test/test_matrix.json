@@ -405,6 +405,12 @@
         "examples/navier_stokes"
       ]
     },
+    "proof_boundary_inheritance": {
+      "desc": "The proof that a boundary inherits its terms, built on the exact ring of the torus fields and run.",
+      "script": "evidence/proofs/posits/proof_boundary_inheritance/proof_boundary_inheritance.sh",
+      "src": [],
+      "tests": []
+    },
     "casmi": {
       "desc": "The casmi lane check and driver, built.",
       "script": "examples/chemistry/casmi/test/run.sh",

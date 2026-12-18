@@ -24,3 +24,6 @@ mkdir -p "$OUT"
     -o "$OUT/proof_boundary_inheritance" "$HERE/proof_boundary_inheritance.c" "$RING/torus_fields.c" \
     "$RING/torus_fields_vectors.c" "${EXACT_TYPES_ARITHMETIC[@]}" "${EXACT_TYPES_LIBRARIES[@]}" || exit 1
 "$OUT/proof_boundary_inheritance"
+STATUS=$?
+echo "  proof_boundary_inheritance test exit $STATUS"
+exit "$STATUS"
