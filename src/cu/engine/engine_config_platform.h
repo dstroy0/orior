@@ -61,18 +61,6 @@ extern "C"
         return larger;
     }
 
-    static inline embed_bool engine_object_reserve(unsigned int **words, size_t *capacity, size_t wanted, size_t width)
-    {
-        const size_t held = (*capacity + 1u) * width * sizeof(unsigned int);
-        *capacity += (size_t)(wanted > *capacity) * ((2u * wanted) - *capacity);
-        // each caller gives the words back before its call returns: a cell of the temporary tier
-        unsigned int *const grown =
-            (unsigned int *)platform_cell_grown(*words, held, (*capacity + 1u) * width * sizeof(unsigned int),
-                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        *words = grown ? grown : *words;
-        return !!grown;
-    }
-
     static inline int engine_leaf_of_peak(const unsigned int *peaks, unsigned int count, unsigned int peak)
     {
         unsigned int low = 0u;

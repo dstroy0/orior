@@ -382,8 +382,11 @@ extern "C" int climb_machine_core(ClimbMachine *machine, ClimbMachineCore *core)
                         : NULL;
     steps_succeeded = steps_succeeded && (item_run_first != NULL) && (item_run_end != NULL) && (item_center != NULL) &&
                       (item_match != NULL) && (host_bins != NULL);
-    unsigned long long *staged = NULL;
-    size_t staged_capacity = 0u;
+    // the staged sums of each width of each item, a record of CLIMB_MACHINE_CORE_FIELDS words each. They grow across
+    // every resident, so they go on the movable tier
+    PlatformArray staged;
+    platform_array_begun(&staged, CLIMB_MACHINE_CORE_FIELDS * sizeof(unsigned long long),
+                         platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     size_t staged_count = 0u;
     const unsigned int rows = geometry.depth * geometry.height;
     const unsigned int plane = geometry.height * geometry.width;
@@ -458,28 +461,18 @@ extern "C" int climb_machine_core(ClimbMachine *machine, ClimbMachineCore *core)
                 // width widens from unsigned int to size_t, to match the size_t offset that indexes item_bins
                 top_width = (item_bins[(size_t)width * CLIMB_MACHINE_CORE_FIELDS] != 0ULL) ? (width + 1u) : top_width;
             }
-            if ((staged_count + top_width) > staged_capacity)
-            {
-                const size_t grown_capacity = ((staged_count + top_width) * 2u) + 1u;
-                unsigned long long *const grown = (unsigned long long *)platform_cell_grown(
-                    staged, staged_capacity * CLIMB_MACHINE_CORE_FIELDS * sizeof(unsigned long long),
-                    grown_capacity * CLIMB_MACHINE_CORE_FIELDS * sizeof(unsigned long long),
-                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-                steps_succeeded = (grown != NULL);
-                staged = steps_succeeded ? grown : staged;
-                staged_capacity = steps_succeeded ? grown_capacity : staged_capacity;
-            }
+            steps_succeeded = (top_width == 0u) || platform_array_counted(&staged, staged_count + top_width);
+            // the sum of each field over this width and every wider one, from the top width down
+            unsigned long long sums[CLIMB_MACHINE_CORE_FIELDS] = {0ULL};
             for (unsigned int width = top_width; steps_succeeded && (width > 0u); width -= 1u)
             {
                 // width - 1 widens from unsigned int to size_t, to match the size_t offset that indexes item_bins
                 const size_t item_offset = (size_t)(width - 1u) * CLIMB_MACHINE_CORE_FIELDS;
-                const size_t staged_offset = (staged_count + width - 1u) * CLIMB_MACHINE_CORE_FIELDS;
                 for (unsigned int field = 0u; field < CLIMB_MACHINE_CORE_FIELDS; field += 1u)
                 {
-                    const unsigned long long wider_sum =
-                        (width == top_width) ? 0ULL : staged[staged_offset + CLIMB_MACHINE_CORE_FIELDS + field];
-                    staged[staged_offset + field] = item_bins[item_offset + field] + wider_sum;
+                    sums[field] += item_bins[item_offset + field];
                 }
+                steps_succeeded = platform_array_written(&staged, staged_count + width - 1u, sums);
             }
             staged_at[listed_place] = staged_count;
             widths[listed_place] = top_width;
@@ -501,9 +494,12 @@ extern "C" int climb_machine_core(ClimbMachine *machine, ClimbMachineCore *core)
         // widths_written is at max staged_count, bounded within 32 bits above. It narrows from size_t to unsigned int
         // exactly
         machine->core_width_first[listed_place] = (unsigned int)widths_written;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &machine->core_fields[widths_written * CLIMB_MACHINE_CORE_FIELDS],
-                   .src = &staged[staged_at[listed_place] * CLIMB_MACHINE_CORE_FIELDS],
-                   .bytes = widths[listed_place] * sizeof(unsigned long long) * CLIMB_MACHINE_CORE_FIELDS);
+        for (unsigned int width = 0u; steps_succeeded && (width < widths[listed_place]); width += 1u)
+        {
+            steps_succeeded =
+                platform_array_read(&staged, staged_at[listed_place] + width,
+                                    &machine->core_fields[(widths_written + width) * CLIMB_MACHINE_CORE_FIELDS]);
+        }
         widths_written += widths[listed_place];
     }
     if (steps_succeeded)
@@ -518,7 +514,7 @@ extern "C" int climb_machine_core(ClimbMachine *machine, ClimbMachineCore *core)
     platform_cell_released(item_center, platform_place_g_program_owner);
     platform_cell_released(item_match, platform_place_g_program_owner);
     platform_cell_released(host_bins, platform_place_g_program_owner);
-    platform_cell_released(staged, platform_place_g_program_owner);
+    platform_array_ended(&staged);
     platform_cell_released(resident_fill, platform_place_g_program_owner);
     platform_cell_released(resident_order, platform_place_g_program_owner);
     platform_cell_released(resident_first, platform_place_g_program_owner);
