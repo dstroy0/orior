@@ -2105,3 +2105,18 @@ The first run of the measure on main hung at no load and gave no output. Two lat
 The two checks that moved first kept their old climb to the top of the repository, five folders up. They wrote their output to the home folder, and the name check did not compile. Both now climb four folders, and the stray output no longer exists.
 
 The recheck passed: ksg 2, ljpeg 67, dicom_write 53, fits_read 288, tiff_bridge 275, tiff_shard 464 and tiff_subfile 11, with 0 failed. On each of its 28 files, HEAD gives main's crystal byte for byte, and each file comes back byte for byte from both builds. The store check passed 58 checks, the name check 12 with each map, the level check 22 and the shard check 15. The CLI builds. The Pi has no nvcc, and so the device build waits on the device host. Status: built; the crystals do not change.
+
+## The bridges' move broke the engine's build (R3)
+
+The move of the bridges, 6f11a583f, passed every check on the Pi, and both builds of arto passed on the device. The engine's own build failed on the device, and the device session found it. The Pi has no nvcc, and I pushed with the engine unbuilt. That step skipped a check that the Pi could run.
+
+| what broke | the cause | the fix, 88f548b35 |
+|---|---|---|
+| src/build_engine.sh stopped before it compiled | it read ENGINE_RECORD_LIMBS_MAX from engine_config_*.h, and c95940ad0 had moved the limit to includes/record/record.h | the engine's build and four example builds read record.h |
+| engine_record, engine_report, engine_history and engine_residual | engine_internal.h had reached engine.h and the tower's header through engine_crystal.h, and entry_crystal.h includes neither | engine_internal.h includes both |
+| three files of rmc and the cycle's route | ruleset_reader.h lacked VerbaLinea and PLATFORM_PATH_BYTES, which an engine header had brought | ruleset_reader.h includes platform.h |
+| double_fields.cu | NULL came through engine.h until c95940ad0 | the file includes stddef.h |
+
+The host pass of clang 23 parses the CUDA of a .cu with no toolkit (`-x cuda --cuda-host-only -nocudainc`). It checks the declarations alone, and the code of the device stays with nvcc. On the Pi it found the same 8 failures in the 92 files that src/build_engine.sh compiles, and no others. After 88f548b35 it passes all 92. Over the 30 .cu files of the three example folders it fails one file, slide_score.cu, which no build compiles and which lacks its own includes. The pass now runs before each push of a move (host_pass.sh).
+
+Status: refuted, the claim that the Pi could not check the engine's build before a push.
