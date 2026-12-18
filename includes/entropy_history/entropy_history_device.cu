@@ -88,7 +88,7 @@ extern "C" long entropy_history_project(const EntropyHistoryProjectRequest *requ
     // The lanes cross in. The history, the count of the breaks and the cloud are temporary cells of the pool of the
     // device. Every byte is 0 at the take. The call gives them back last first before it returns, the order that the
     // temporary tier keeps
-    const unsigned int place = (unsigned int)platform_place_g_engine_owner;
+    const unsigned int place = request->place;
     void *cell[4] = {NULL, NULL, NULL, NULL};
     const unsigned long long cell_bytes[4] = {frames * voxels * sizeof(unsigned short), history_bytes,
                                               sizeof(unsigned long long), cloud_bytes};

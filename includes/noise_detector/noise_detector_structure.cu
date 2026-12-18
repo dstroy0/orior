@@ -131,7 +131,7 @@ static int noise_centerd_add(OriorExactInteger *pooled, const OriorExactInteger 
 }
 
 extern "C" long noise_structure_volume(const unsigned short *volume, const unsigned long long extent[4],
-                                       NoiseStructureMeasurement *measurement, EngineError *error)
+                                       NoiseStructureMeasurement *measurement, unsigned int place, EngineError *error)
 {
     if (error == NULL)
     {
@@ -168,9 +168,9 @@ extern "C" long noise_structure_volume(const unsigned short *volume, const unsig
     const unsigned long long lane_bytes = frames * voxels * sizeof(unsigned short);
     const unsigned long long sum_bytes = (unsigned long long)NOISE_STRUCTURE_CELLS * sizeof(unsigned long long);
     unsigned long long *const sums =
-        (unsigned long long *)platform_cell_taken(sum_bytes, (unsigned int)platform_place_g_engine_owner, 0);
+        (unsigned long long *)platform_cell_taken(sum_bytes, place, 0);
     TesseraJobCells cells;
-    tessera_job_cells_begun(&cells, NOISE_DETECTOR_PLACE);
+    tessera_job_cells_begun(&cells, place);
     unsigned short *device_lanes = NULL;
     unsigned long long *device_sums = NULL;
     int ok = NOISE_DETECTOR_CHECK(sums != NULL, &sums, error, ENGINE_ERROR_RESOURCE) &&
@@ -188,15 +188,15 @@ extern "C" long noise_structure_volume(const unsigned short *volume, const unsig
     tessera_job_cells_given(&cells);
     if (ok == 0)
     {
-        platform_cell_released(sums, (unsigned int)platform_place_g_engine_owner);
+        platform_cell_released(sums, place);
         return NOISE_DETECTOR_ERROR;
     }
     // the call stores the 28 exact integers of the measurement off the stack
     NoiseStructureMeasurement *const read = (NoiseStructureMeasurement *)platform_cell_taken(
-        (unsigned long long)(sizeof(NoiseStructureMeasurement)), (unsigned int)platform_place_g_engine_owner, 0);
+        (unsigned long long)(sizeof(NoiseStructureMeasurement)), place, 0);
     if (!NOISE_DETECTOR_CHECK(read != NULL, &read, error, ENGINE_ERROR_RESOURCE))
     {
-        platform_cell_released(sums, (unsigned int)platform_place_g_engine_owner);
+        platform_cell_released(sums, place);
         return NOISE_DETECTOR_ERROR;
     }
     int formed = 1;
@@ -283,13 +283,13 @@ extern "C" long noise_structure_volume(const unsigned short *volume, const unsig
                  (orior_exact_multiply(&count, &denominator, &read->intercept_denominator[lag]) == ORIOR_EXACT_OK);
         read->slope_denominator[lag] = denominator;
     }
-    platform_cell_released(sums, (unsigned int)platform_place_g_engine_owner);
+    platform_cell_released(sums, place);
     if (!NOISE_DETECTOR_CHECK(formed, read, error, ENGINE_ERROR_RESOURCE))
     {
-        platform_cell_released(read, (unsigned int)platform_place_g_engine_owner);
+        platform_cell_released(read, place);
         return NOISE_DETECTOR_ERROR;
     }
     *measurement = *read;
-    platform_cell_released(read, (unsigned int)platform_place_g_engine_owner);
+    platform_cell_released(read, place);
     return 0L;
 }

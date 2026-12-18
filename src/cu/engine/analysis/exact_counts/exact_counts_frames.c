@@ -461,7 +461,7 @@ static int exact_frames_transfer(char **argv)
         }
     }
     // the quiet static pixels, as the detector's line and ladder passes take them
-    if ((status == 0) && !noise_static_mask(volume, frames, pixels, 1u, mask, &ceiling))
+    if ((status == 0) && !noise_static_mask(volume, frames, pixels, 1u, mask, &ceiling, EXACT_FRAMES_PLACE))
     {
         exact_frames_say("exact_counts: the pool cannot hold the static mask\n");
         status = 2;

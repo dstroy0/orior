@@ -101,7 +101,7 @@ PLATFORM_DEVICE_KERNEL(noise_neighbors_kernel, const unsigned short *lanes, unsi
 #endif
 
 long noise_neighbors_sample(const unsigned short *volume, const unsigned long long extent[4],
-                            unsigned long long sums[NOISE_NEIGHBORS_CELLS], EngineError *error)
+                            unsigned long long sums[NOISE_NEIGHBORS_CELLS], unsigned int place, EngineError *error)
 {
     const unsigned long long frames = extent[0];
     const unsigned long long voxels = extent[1] * extent[2] * extent[3];
@@ -115,7 +115,7 @@ long noise_neighbors_sample(const unsigned short *volume, const unsigned long lo
     const unsigned long long lane_bytes = frames * voxels * sizeof(unsigned short);
     const unsigned long long sum_bytes = (unsigned long long)NOISE_NEIGHBORS_CELLS * sizeof(unsigned long long);
     TesseraJobCells cells;
-    tessera_job_cells_begun(&cells, NOISE_DETECTOR_PLACE);
+    tessera_job_cells_begun(&cells, place);
     unsigned short *device_lanes = NULL;
     unsigned long long *device_sums = NULL;
     int ok = noise_lanes_crossed(&cells, volume, lane_bytes, sum_bytes, &device_lanes, &device_sums, error);
@@ -261,6 +261,7 @@ static int noise_neighbors_rows(PlatformText *table, const char *name,
 
 extern "C" long noise_neighbors_set(const NoiseSetRequest *request)
 {
+    const unsigned int place = request->place;
     if ((request == NULL) || (request->error == NULL))
     {
         return NOISE_DETECTOR_ERROR;
@@ -274,7 +275,7 @@ extern "C" long noise_neighbors_set(const NoiseSetRequest *request)
                                   request, error, ENGINE_ERROR_REQUEST) &&
              noise_table_open(request->set, "noise_neighbors.tsv",
                               "sample\taxis\tlowest_mean\tpairs\tsquares\tnext_squares\traised\tlowered\n", path,
-                              &table, error);
+                              &table, place, error);
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line,
@@ -312,7 +313,7 @@ extern "C" long noise_neighbors_set(const NoiseSetRequest *request)
         platform_line_out_ended();
     }
     unsigned long long *const sums = (unsigned long long *)platform_cell_taken(
-        (size_t)NOISE_NEIGHBORS_CELLS * sizeof(unsigned long long), platform_place_g_program_owner, 0);
+        (size_t)NOISE_NEIGHBORS_CELLS * sizeof(unsigned long long), place, 0);
     ok = ok && NOISE_DETECTOR_CHECK(sums != NULL, &sums, error, ENGINE_ERROR_RESOURCE);
     const unsigned long long began = platform_epoch_microseconds();
     for (unsigned int sample = 0u; ok && (sample < request->count); sample += 1u)
@@ -322,15 +323,15 @@ extern "C" long noise_neighbors_set(const NoiseSetRequest *request)
         unsigned short *volume = NULL;
         ok = NOISE_DETECTOR_CHECK(request->load(request->set, name, extent, &volume, error) == 0L, name, error,
                                   ENGINE_ERROR_REQUEST) &&
-             (noise_neighbors_sample(volume, extent, sums, error) == 0L);
-        platform_cell_released(volume, platform_place_g_program_owner);
+             (noise_neighbors_sample(volume, extent, sums, place, error) == 0L);
+        platform_cell_released(volume, place);
         ok = ok && NOISE_DETECTOR_IO(noise_neighbors_rows(&table, name, sums) != 0, path, error);
         if (ok != 0)
         {
             noise_neighbors_summary(name, sums);
         }
     }
-    platform_cell_released(sums, platform_place_g_program_owner);
+    platform_cell_released(sums, place);
     ok = noise_table_closed(&table, path, ok, error);
     if (ok != 0)
     {

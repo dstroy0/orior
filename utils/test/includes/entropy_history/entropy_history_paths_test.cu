@@ -77,6 +77,7 @@ int program_main(int argc, char **argv)
     request.extent[2] = ENTROPY_TEST_HEIGHT;
     request.extent[3] = ENTROPY_TEST_WIDTH;
     request.history = &history;
+    request.place = (unsigned int)platform_place_g_program_owner;
     request.error = &error;
     unsigned long long broken = 1ULL;
     unsigned int failed =

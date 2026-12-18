@@ -26,8 +26,6 @@
                     (error_))
 
 // the owner that the cells of the noise detector in the pool of the device count to
-#define NOISE_DETECTOR_PLACE ((unsigned int)platform_place_g_engine_owner)
-
 #define NOISE_DETECTOR_THREADS 256u
 
 #define NOISE_FLICKER_CELLS (NOISE_FLICKER_LAGS * NOISE_LEVEL_BINS * NOISE_FLICKER_SUMS)
@@ -48,7 +46,7 @@ static_assert(((NOISE_SUMMARY_FIRST_BIN << (NOISE_LEVEL_BIN_SHIFT - 1u)) == 40u)
               "noise_detector: the summary's bins are the means 40 to 199");
 
 long noise_flicker_sample(const unsigned short *volume, const unsigned long long extent[4],
-                          unsigned long long sums[NOISE_FLICKER_CELLS], EngineError *error);
+                          unsigned long long sums[NOISE_FLICKER_CELLS], unsigned int place, EngineError *error);
 
 // The lanes of a sample crossed into a temporary cell of the pool of the device. An empty cell of `sum_bytes` bytes
 // holds its sums, every byte 0. Both cells go in the list `cells`, which the caller gives back before it returns.
@@ -144,7 +142,7 @@ typedef struct
 
 long noise_lines_sample(const unsigned short *volume, const unsigned long long extent[4],
                         NoiseLineCell cells[NOISE_LINE_CELLS], NoisePlanePool *pool, NoiseStaticPool *still,
-                        PlatformText *plane_table, const char *name, EngineError *error);
+                        PlatformText *plane_table, const char *name, unsigned int place, EngineError *error);
 
 void noise_exact_wide(OriorExactInteger *value, const NoiseWide *wide);
 
@@ -184,7 +182,7 @@ static_assert(NOISE_NEIGHBOR_RADII == (NOISE_DETECTOR_AXES + 5u),
 #define NOISE_NEIGHBORS_DISPLAYED 5u
 
 long noise_neighbors_sample(const unsigned short *volume, const unsigned long long extent[4],
-                            unsigned long long sums[NOISE_NEIGHBORS_CELLS], EngineError *error);
+                            unsigned long long sums[NOISE_NEIGHBORS_CELLS], unsigned int place, EngineError *error);
 
 int noise_neighbors_per_mille(const unsigned long long cell[NOISE_NEIGHBORS_SUMS], long long *per_mille);
 
@@ -220,7 +218,7 @@ typedef struct
 } NoiseClips;
 
 long noise_clips_sample(const unsigned short *volume, const unsigned long long extent[4], NoiseClips *clips,
-                        EngineError *error);
+                        unsigned int place, EngineError *error);
 
 void noise_spikes_pooled(const NoiseClips *clips, unsigned long long pooled[NOISE_SPIKE_SUMS]);
 
@@ -232,10 +230,10 @@ int noise_clips_rows(PlatformText *tables, const char *name, const NoiseClips *c
 // text of the movable tier. It goes whole to the run's writer at its end (noise_table_closed)
 #define NOISE_TABLE_BYTES (1ULL << 30u)
 
-// the table `table` begun empty, before its first row
-static inline void noise_table_begun(PlatformText *table)
+// the table `table` begun empty, before its first row, its cell counted to the owner at `place`
+static inline void noise_table_begun(PlatformText *table, unsigned int place)
 {
-    platform_text_begun(table, NOISE_TABLE_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    platform_text_begun(table, NOISE_TABLE_BYTES, place, PLATFORM_TIER_MOVABLE);
 }
 
 // the line that the rows of the table go through
@@ -259,7 +257,7 @@ static inline long long noise_table_written_since(const PlatformText *table, uns
 
 // the path <set>/<file> into `path`, and the table begun with its header: 1, or 0 where the path does not fit
 int noise_table_open(const char *set, const char *file, const char *header, char path[ENGINE_PATH_CAPACITY],
-                     PlatformText *table, EngineError *error);
+                     PlatformText *table, unsigned int place, EngineError *error);
 
 // The table written as the file at `path` through the run's writer (qry_member_written), where `whole` is 1 and the
 // line took each row. The text goes back in each case. The result is 1 where the file went, else 0

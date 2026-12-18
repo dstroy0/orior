@@ -21,6 +21,8 @@ extern "C"
         unsigned long long extent[4];
         EngineSignum sample;
         EngineHistory *history;
+        // the owner of the device cells that the device body takes and gives back. The host body takes none
+        unsigned int place;
         EngineError *error;
     } EntropyHistoryProjectRequest;
 

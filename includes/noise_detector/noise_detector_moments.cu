@@ -11,7 +11,7 @@
 // of its mean. Every power sum fits a word, and the code reads no frame past the last whole block.
 static long noise_moments_sample(const unsigned short *volume, const unsigned long long extent[4],
                                  NoiseMomentCell cells[NOISE_LEVEL_BINS], unsigned long long *ceiling,
-                                 unsigned long long *sampled, unsigned long long *left_out, EngineError *error)
+                                 unsigned long long *sampled, unsigned long long *left_out, unsigned int place, EngineError *error)
 {
     const unsigned long long frames = extent[0];
     const unsigned long long voxels = extent[1] * extent[2] * extent[3];
@@ -34,9 +34,9 @@ static long noise_moments_sample(const unsigned short *volume, const unsigned lo
     *sampled = 0ULL;
     *left_out = 0ULL;
     unsigned char *const mask =
-        (unsigned char *)platform_cell_taken((size_t)voxels, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (unsigned char *)platform_cell_taken((size_t)voxels, place, PLATFORM_TIER_TEMPORARY);
     int ok = NOISE_DETECTOR_CHECK(mask != NULL, &mask, error, ENGINE_ERROR_RESOURCE) &&
-             NOISE_DETECTOR_CHECK(noise_static_mask(volume, frames, voxels, 1u, mask, ceiling) != 0, mask, error,
+             NOISE_DETECTOR_CHECK(noise_static_mask(volume, frames, voxels, 1u, mask, ceiling, place) != 0, mask, error,
                                   ENGINE_ERROR_RESOURCE);
     unsigned long long members = 0ULL;
     for (unsigned long long voxel = 0ULL; ok && (voxel < voxels); voxel += 1ULL)
@@ -45,7 +45,7 @@ static long noise_moments_sample(const unsigned short *volume, const unsigned lo
     }
     // one more than the members. A sample with none still allocates
     unsigned long long *const places = (unsigned long long *)platform_cell_taken(
-        (size_t)(members + 1ULL) * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (size_t)(members + 1ULL) * sizeof(unsigned long long), place, PLATFORM_TIER_TEMPORARY);
     ok = ok && NOISE_DETECTOR_CHECK(places != NULL, &places, error, ENGINE_ERROR_RESOURCE);
     if (ok != 0)
     {
@@ -119,8 +119,8 @@ static long noise_moments_sample(const unsigned short *volume, const unsigned lo
             noise_wide_add_square(&cell->s2_squared, s2);
         }
     }
-    platform_cell_released(mask, platform_place_g_program_owner);
-    platform_cell_released(places, platform_place_g_program_owner);
+    platform_cell_released(mask, place);
+    platform_cell_released(places, place);
     return (ok != 0) ? 0L : NOISE_DETECTOR_ERROR;
 }
 
@@ -170,6 +170,7 @@ static int noise_moments_rows(PlatformText *table, const char *name, const Noise
 
 extern "C" long noise_moments_set(const NoiseSetRequest *request)
 {
+    const unsigned int place = request->place;
     if ((request == NULL) || (request->error == NULL))
     {
         return NOISE_DETECTOR_ERROR;
@@ -183,7 +184,7 @@ extern "C" long noise_moments_set(const NoiseSetRequest *request)
              noise_table_open(request->set, "noise_moments.tsv",
                               "sample\tlowest_mean\tblock_frames\tblocks\tvalues\ts1\ts1_squared\ts1_cubed\ts1_fourth"
                               "\ts2\ts1_s2\ts1_squared_s2\ts2_squared_high\ts2_squared_low\ts3\ts1_s3\ts4\n",
-                              path, &table, error);
+                              path, &table, place, error);
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  moments: every quiet static voxel's frames in blocks of ");
@@ -195,7 +196,7 @@ extern "C" long noise_moments_set(const NoiseSetRequest *request)
         platform_line_out_ended();
     }
     NoiseMomentCell *const cells = (NoiseMomentCell *)platform_cell_taken(
-        (size_t)NOISE_LEVEL_BINS * sizeof(NoiseMomentCell), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (size_t)NOISE_LEVEL_BINS * sizeof(NoiseMomentCell), place, PLATFORM_TIER_TEMPORARY);
     ok = ok && NOISE_DETECTOR_CHECK(cells != NULL, &cells, error, ENGINE_ERROR_RESOURCE);
     const unsigned long long began = platform_epoch_microseconds();
     for (unsigned int sample = 0u; ok && (sample < request->count); sample += 1u)
@@ -208,8 +209,8 @@ extern "C" long noise_moments_set(const NoiseSetRequest *request)
         unsigned long long left_out = 0ULL;
         ok = NOISE_DETECTOR_CHECK(request->load(request->set, name, extent, &volume, error) == 0L, name, error,
                                   ENGINE_ERROR_REQUEST) &&
-             (noise_moments_sample(volume, extent, cells, &ceiling, &sampled, &left_out, error) == 0L);
-        platform_cell_released(volume, platform_place_g_program_owner);
+             (noise_moments_sample(volume, extent, cells, &ceiling, &sampled, &left_out, place, error) == 0L);
+        platform_cell_released(volume, place);
         ok = ok && NOISE_DETECTOR_IO(noise_moments_rows(&table, name, cells) != 0, path, error);
         if (ok != 0)
         {
@@ -232,7 +233,7 @@ extern "C" long noise_moments_set(const NoiseSetRequest *request)
             platform_line_flushed();
         }
     }
-    platform_cell_released(cells, platform_place_g_program_owner);
+    platform_cell_released(cells, place);
     ok = noise_table_closed(&table, path, ok, error);
     if (ok != 0)
     {
@@ -336,21 +337,21 @@ static int noise_moments_cumulant(const NoiseMomentCell *cell, unsigned int orde
 }
 
 extern "C" long noise_moments_volume(const unsigned short *volume, const unsigned long long extent[4],
-                                     long long cumulants[NOISE_MOMENT_CUMULANTS], EngineError *error)
+                                     long long cumulants[NOISE_MOMENT_CUMULANTS], unsigned int place, EngineError *error)
 {
     if (error == NULL)
     {
         return NOISE_DETECTOR_ERROR;
     }
     NoiseMomentCell *const cells = (NoiseMomentCell *)platform_cell_taken(
-        (size_t)NOISE_LEVEL_BINS * sizeof(NoiseMomentCell), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (size_t)NOISE_LEVEL_BINS * sizeof(NoiseMomentCell), place, PLATFORM_TIER_TEMPORARY);
     unsigned long long ceiling = 0ULL;
     unsigned long long sampled = 0ULL;
     unsigned long long left_out = 0ULL;
     int ok = NOISE_DETECTOR_CHECK((volume != NULL) && (extent != NULL) && (cumulants != NULL), volume, error,
                                   ENGINE_ERROR_REQUEST) &&
              NOISE_DETECTOR_CHECK(cells != NULL, &cells, error, ENGINE_ERROR_RESOURCE) &&
-             (noise_moments_sample(volume, extent, cells, &ceiling, &sampled, &left_out, error) == 0L);
+             (noise_moments_sample(volume, extent, cells, &ceiling, &sampled, &left_out, place, error) == 0L);
     // every bin pooled: each pooled sum is a sum over the sample's blocks, which the pass's bound already enforces
     NoiseMomentCell pooled;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &pooled, .bytes = sizeof(pooled), .val = 0);
@@ -380,7 +381,7 @@ extern "C" long noise_moments_volume(const unsigned short *volume, const unsigne
                                       error, ENGINE_ERROR_RESOURCE);
         }
     }
-    platform_cell_released(cells, platform_place_g_program_owner);
+    platform_cell_released(cells, place);
     return (ok != 0) ? 0L : NOISE_DETECTOR_ERROR;
 }
 

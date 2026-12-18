@@ -352,6 +352,7 @@ static int noise_lines_rows(PlatformText *table, const char *name, const NoiseLi
 
 extern "C" long noise_lines_set(const NoiseSetRequest *request)
 {
+    const unsigned int place = request->place;
     if ((request == NULL) || (request->error == NULL))
     {
         return NOISE_DETECTOR_ERROR;
@@ -369,11 +370,11 @@ extern "C" long noise_lines_set(const NoiseSetRequest *request)
              noise_table_open(
                  request->set, "noise_lines.tsv",
                  "sample\tline\tlowest_mean\tlines\tmembers\tmember_squares\tline_squares_high\tline_squares_low\n",
-                 path, &table, error) &&
+                 path, &table, place, error) &&
              noise_table_open(request->set, "noise_planes.tsv",
                               "sample\tframe\tz\tmembers\tlevel\tplane_sum\tplane_squares\trow_squares\tcolumn_"
                               "squares\tstatic_members\tstatic_sum\tstatic_squares\tstatic_level\n",
-                              plane_path, &plane_table, error);
+                              plane_path, &plane_table, place, error);
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  lines: each frame difference summed along a row (x), a column (y) and a whole z "
@@ -422,11 +423,11 @@ extern "C" long noise_lines_set(const NoiseSetRequest *request)
         platform_line_out_ended();
     }
     NoiseLineCell *const cells = (NoiseLineCell *)platform_cell_taken(
-        (size_t)NOISE_LINE_CELLS * sizeof(NoiseLineCell), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (size_t)NOISE_LINE_CELLS * sizeof(NoiseLineCell), place, PLATFORM_TIER_TEMPORARY);
     ok = ok && NOISE_DETECTOR_CHECK(cells != NULL, &cells, error, ENGINE_ERROR_RESOURCE);
     // four exact integers, stored apart from the stack
     NoisePlanePool *const pool = (NoisePlanePool *)platform_cell_taken(
-        sizeof(NoisePlanePool), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        sizeof(NoisePlanePool), place, PLATFORM_TIER_TEMPORARY);
     ok = ok && NOISE_DETECTOR_CHECK(pool != NULL, &pool, error, ENGINE_ERROR_RESOURCE);
     NoiseStaticPool still;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &still, .bytes = sizeof(still), .val = 0);
@@ -438,8 +439,8 @@ extern "C" long noise_lines_set(const NoiseSetRequest *request)
         unsigned short *volume = NULL;
         ok = NOISE_DETECTOR_CHECK(request->load(request->set, name, extent, &volume, error) == 0L, name, error,
                                   ENGINE_ERROR_REQUEST) &&
-             (noise_lines_sample(volume, extent, cells, pool, &still, &plane_table, name, error) == 0L);
-        platform_cell_released(volume, platform_place_g_program_owner);
+             (noise_lines_sample(volume, extent, cells, pool, &still, &plane_table, name, place, error) == 0L);
+        platform_cell_released(volume, place);
         ok = ok && NOISE_DETECTOR_IO(noise_lines_rows(&table, name, cells) != 0, path, error);
         if (ok != 0)
         {
@@ -448,8 +449,8 @@ extern "C" long noise_lines_set(const NoiseSetRequest *request)
             noise_static_summary(&still);
         }
     }
-    platform_cell_released(cells, platform_place_g_program_owner);
-    platform_cell_released(pool, platform_place_g_program_owner);
+    platform_cell_released(cells, place);
+    platform_cell_released(pool, place);
     ok = noise_table_closed(&table, path, ok, error);
     ok = noise_table_closed(&plane_table, plane_path, ok, error);
     if (ok != 0)

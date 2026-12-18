@@ -3760,3 +3760,31 @@ The two shards are the same byte for byte. The device's \texttt{-\allowbreak{}d}
 Every number comes from the PC (Intel Core i7-5960X, 64 GB, RTX 3070), with no sim on the GPU.
 
 Status: measured. On the device, a zarr store of large chunks compresses and loads at 50 MB in half the time of the host.
+
+\section{\texorpdfstring{The caller hands the noise detector and the entropy history their owner (R6)}{The caller hands the noise detector and the entropy history their owner (R6)}}
+
+The user asked that the caller of each instrument hand it its resources. The noise detector named two owners of its own over 99 sites: the engine's at 41, 8 of them through its macro, and the program's at 58. The device projection of the entropy history named the engine's. Neither instrument now names an owner. Each call takes the owner of its cells from its caller, the form the word web already took.
+
+Each request of the detector carries \texttt{place}: the set request and the request of a root box. Each call over one volume takes \texttt{place} before its error. So do the sample helpers, the static mask and the table opener. The ladder kept a local \texttt{place}, the place of a block along its voxel. It is now \texttt{block\_\allowbreak{}place}, apart from the owner.
+
+The request of the entropy history carries \texttt{place} too. Its host body takes no cell.
+
+A tier of the pool is apart from its owner, since the pool only counts a cell to the owner at its place. One owner thus holds the persistent cells and the temporary cells of one call. The crystal reader takes each loaded volume for the program, and a set gives the volume back to it. The driver of cell\_\allowbreak{}tracking thus passes the owner of the program. Each sim of noise and each test passes the owner of the program as well. The engine passes its own owner to the entropy history, as before.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.7069\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2931\linewidth-2\tabcolsep\relax}}
+\toprule
+check & result \\
+\midrule
+\endhead
+the host pass of clang-23 over the 92 modules of the engine build & 92 of 92 pass \\
+the host pass of the detector, its wrappers, its paths test, the noise sims and the driver of cell\_\allowbreak{}tracking & 31 of 31 pass \\
+the host pass of the device body of the entropy history, engine\_\allowbreak{}history.cu, the knf sim, its paths test and its wrapper & 6 of 6 pass \\
+\texttt{entropy\_\allowbreak{}history\_\allowbreak{}host\_\allowbreak{}test}, run on the Pi & 8 checks, 0 failed \\
+\texttt{noise\_\allowbreak{}detector\_\allowbreak{}static.\allowbreak{}c} and \texttt{exact\_\allowbreak{}counts\_\allowbreak{}frames.\allowbreak{}c}, compiled alone with every warning & compile, no warning \\
+\bottomrule
+\end{longtable}
+}
+
+The scan of orior on the device keeps the owner of the engine for now. It is one arm of six, and each arm is a bare function pointer of one shape. A place for that arm alone would break the shape that the five host arms share.

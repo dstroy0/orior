@@ -310,6 +310,7 @@ int program_main(int argc, char **argv)
         request.measurement = &measurement;
         request.residual = residual;
         request.pattern = pattern;
+        request.place = platform_place_g_program_owner;
         request.error = &error;
         ok = noise_root_box(&request) == 0L;
         sim_check(&results, ok, "the detector priced the box and every term's yank");

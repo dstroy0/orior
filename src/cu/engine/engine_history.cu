@@ -101,6 +101,7 @@ extern "C" long engine_entropy_set(const EngineEntropySetRequest *request)
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = project.extent, .src = extent, .bytes = sizeof(project.extent));
         project.sample = sample_root;
         project.history = &history;
+        project.place = (unsigned int)platform_place_g_engine_owner;
         project.error = error;
         unsigned long long broken = 0ULL;
         ok = ok && (entropy_history_project(&project, &broken) == 0L);

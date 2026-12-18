@@ -77,7 +77,7 @@ PLATFORM_DEVICE_KERNEL(noise_crosstalk_kernel, const unsigned short *lanes, unsi
 #endif
 
 extern "C" long noise_crosstalk_volume(const unsigned short *volume, const unsigned long long extent[4],
-                                       NoiseCrosstalkMeasurement *measurement, EngineError *error)
+                                       NoiseCrosstalkMeasurement *measurement, unsigned int place, EngineError *error)
 {
     if (error == NULL)
     {
@@ -101,7 +101,7 @@ extern "C" long noise_crosstalk_volume(const unsigned short *volume, const unsig
     const unsigned long long sum_bytes = (unsigned long long)NOISE_CROSSTALK_CELLS * sizeof(unsigned long long);
     unsigned long long sums[NOISE_CROSSTALK_CELLS];
     TesseraJobCells cells;
-    tessera_job_cells_begun(&cells, NOISE_DETECTOR_PLACE);
+    tessera_job_cells_begun(&cells, place);
     unsigned short *device_lanes = NULL;
     unsigned long long *device_sums = NULL;
     int ok = noise_lanes_crossed(&cells, volume, lane_bytes, sum_bytes, &device_lanes, &device_sums, error);
@@ -195,12 +195,12 @@ PLATFORM_DEVICE_KERNEL(noise_charge_kernel, const unsigned short *lanes, unsigne
 
 // one series' two sums, read on the device
 static long noise_charge_sample(const unsigned short *volume, unsigned long long frames, unsigned long long voxels,
-                                unsigned long long sums[NOISE_CHARGE_SUMS], EngineError *error)
+                                unsigned long long sums[NOISE_CHARGE_SUMS], unsigned int place, EngineError *error)
 {
     const unsigned long long lane_bytes = frames * voxels * sizeof(unsigned short);
     const unsigned long long sum_bytes = (unsigned long long)NOISE_CHARGE_SUMS * sizeof(unsigned long long);
     TesseraJobCells cells;
-    tessera_job_cells_begun(&cells, NOISE_DETECTOR_PLACE);
+    tessera_job_cells_begun(&cells, place);
     unsigned short *device_lanes = NULL;
     unsigned long long *device_sums = NULL;
     int ok = noise_lanes_crossed(&cells, volume, lane_bytes, sum_bytes, &device_lanes, &device_sums, error);
@@ -220,7 +220,7 @@ static long noise_charge_sample(const unsigned short *volume, unsigned long long
 
 extern "C" long noise_charge_series(const unsigned short *bias, const unsigned short *dark,
                                     const unsigned long long extent[4], NoiseChargeMeasurement *measurement,
-                                    EngineError *error)
+                                    unsigned int place, EngineError *error)
 {
     if (error == NULL)
     {
@@ -243,8 +243,8 @@ extern "C" long noise_charge_series(const unsigned short *bias, const unsigned s
     }
     unsigned long long bias_sums[NOISE_CHARGE_SUMS];
     unsigned long long dark_sums[NOISE_CHARGE_SUMS];
-    if ((noise_charge_sample(bias, frames, voxels, bias_sums, error) != 0L) ||
-        (noise_charge_sample(dark, frames, voxels, dark_sums, error) != 0L))
+    if ((noise_charge_sample(bias, frames, voxels, bias_sums, place, error) != 0L) ||
+        (noise_charge_sample(dark, frames, voxels, dark_sums, place, error) != 0L))
     {
         return NOISE_DETECTOR_ERROR;
     }

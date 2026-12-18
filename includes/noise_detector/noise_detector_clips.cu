@@ -153,7 +153,7 @@ PLATFORM_DEVICE_KERNEL(noise_clips_kernel, const unsigned short *lanes, unsigned
 #endif
 
 long noise_clips_sample(const unsigned short *volume, const unsigned long long extent[4], NoiseClips *clips,
-                        EngineError *error)
+                        unsigned int place, EngineError *error)
 {
     const unsigned long long frames = extent[0];
     const unsigned long long depth = extent[1];
@@ -183,7 +183,7 @@ long noise_clips_sample(const unsigned short *volume, const unsigned long long e
     // The lanes and the box cross in, and the counts are temporary cells of the pool of the device, every byte 0 at
     // the take. The call gives them back last first before it returns
     TesseraJobCells cells;
-    tessera_job_cells_begun(&cells, NOISE_DETECTOR_PLACE);
+    tessera_job_cells_begun(&cells, place);
     void *cell[6] = {NULL, NULL, NULL, NULL, NULL, NULL};
     int ok = NOISE_DETECTOR_CHECK(tessera_job_cells_in(&cells, volume, lane_bytes, &cell[0]) &&
                                       tessera_job_cells_in(&cells, empty_box, box_bytes, &cell[1]) &&

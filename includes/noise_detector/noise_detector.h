@@ -50,6 +50,8 @@ extern "C"
         unsigned int count;
         EngineError *error;
         NoiseLoad load;
+        // the owner of every cell the call takes, the loaded volumes among them, which the call gives back
+        unsigned int place;
     } NoiseSetRequest;
 
     // every sample's structure function, written to <set>/noise_flicker.tsv and summarized on stdout
@@ -139,13 +141,15 @@ extern "C"
 
     // One volume's measurements, the numbers each set call prints for a sample. A sim plants a term and reads it back
     // through these. The volume and extent have the layout that NoiseLoad gives them. Each returns 0, or
-    // NOISE_DETECTOR_ERROR with the error filled; a measurement the volume cannot give is 0.
+    // NOISE_DETECTOR_ERROR with the error filled; a measurement the volume cannot give is 0. Each takes its cells for
+    // the owner at `place`, and gives them back before it returns.
 
     // each lag's mean square against lag 1's, per mille over means 40 to 199: the frame difference, then it less its x
     // neighbor's
     long noise_flicker_volume(const unsigned short *volume, const unsigned long long extent[4],
                               unsigned long long per_mille[NOISE_FLICKER_LAGS],
-                              unsigned long long neighbor_per_mille[NOISE_FLICKER_LAGS], EngineError *error);
+                              unsigned long long neighbor_per_mille[NOISE_FLICKER_LAGS], unsigned int place,
+                              EngineError *error);
 
 // the two-way layout over every plane: rows, columns and the plane per mille, each 1000 where no part is common. Then
 // the independent variance of the frame difference of a voxel, in lane units squared
@@ -170,23 +174,23 @@ extern "C"
 #define NOISE_PLANE_READINGS 8u
 
     long noise_lines_volume(const unsigned short *volume, const unsigned long long extent[4],
-                            long long readings[NOISE_PLANE_READINGS], EngineError *error);
+                            long long readings[NOISE_PLANE_READINGS], unsigned int place, EngineError *error);
 
     // the neighbor correlation at each radius over means 40 to 199, signed per mille
     long noise_neighbors_volume(const unsigned short *volume, const unsigned long long extent[4],
-                                long long per_mille[NOISE_NEIGHBOR_RADII], EngineError *error);
+                                long long per_mille[NOISE_NEIGHBOR_RADII], unsigned int place, EngineError *error);
 
     // the clip pass's counts and box, and its triples, spikes and dips over means 40 to 199
     long noise_clips_volume(const unsigned short *volume, const unsigned long long extent[4],
                             unsigned long long counts[NOISE_CLIPS_COUNTS], unsigned int box[NOISE_CLIPS_BOX],
-                            unsigned long long spikes[NOISE_SPIKE_SUMS], EngineError *error);
+                            unsigned long long spikes[NOISE_SPIKE_SUMS], unsigned int place, EngineError *error);
 
 // the second, third and fourth k-statistics of the moment pass, pooled over every level bin. Each is in signed
 // thousandths of a lane unit to its power, rounded toward zero, and 0 where the pass kept no block
 #define NOISE_MOMENT_CUMULANTS 3u
 
     long noise_moments_volume(const unsigned short *volume, const unsigned long long extent[4],
-                              long long cumulants[NOISE_MOMENT_CUMULANTS], EngineError *error);
+                              long long cumulants[NOISE_MOMENT_CUMULANTS], unsigned int place, EngineError *error);
 
 // The line over the level (build plan item 38) is exact_types' least-squares line, OriorExactLine of
 // orior_exact_line_fit. It runs through points that each carry a count, as three exact integers over one denominator.
@@ -217,7 +221,7 @@ extern "C"
 
     // errors on a volume with fewer than two whole blocks of frames, or whose blocks' levels do not span two values
     long noise_ladder_volume(const unsigned short *volume, const unsigned long long extent[4],
-                             NoiseLadderMeasurement *measurement, EngineError *error);
+                             NoiseLadderMeasurement *measurement, unsigned int place, EngineError *error);
 
 // C20, crosstalk in the neighbor correlation (build plan item 38). The pass works along y and along x, over the same
 // voxels: those whose voxel three steps on is inside the view. For the difference d' of every frame pair, it sums the
@@ -240,7 +244,7 @@ extern "C"
 
     // errors on a volume of fewer than two frames or one whose products could pass 64 bits a sum
     long noise_crosstalk_volume(const unsigned short *volume, const unsigned long long extent[4],
-                                NoiseCrosstalkMeasurement *measurement, EngineError *error);
+                                NoiseCrosstalkMeasurement *measurement, unsigned int place, EngineError *error);
 
     // C14, charge before the gain (build plan item 38). The input is a bias series (no light, no exposure) and a dark
     // series (no light, exposed for a named dt) of one extent. Over each, the call sums I over every voxel-frame and
@@ -269,7 +273,7 @@ extern "C"
 
     // errors series of fewer than two frames, or whose squares could pass 64 bits a sum
     long noise_charge_series(const unsigned short *bias, const unsigned short *dark, const unsigned long long extent[4],
-                             NoiseChargeMeasurement *measurement, EngineError *error);
+                             NoiseChargeMeasurement *measurement, unsigned int place, EngineError *error);
 
     // C17, the structure function against the shared scale (build plan item 38). The pass reads each voxel and its x
     // neighbor whose mean level over the frames lies in 40 to 199. At each lag k of the flicker pass, it takes for
@@ -300,7 +304,7 @@ extern "C"
     // errors on a volume of fewer than two frames or two columns, of more than 65536 frames, or whose sums could pass
     // 128 bits
     long noise_structure_volume(const unsigned short *volume, const unsigned long long extent[4],
-                                NoiseStructureMeasurement *measurement, EngineError *error);
+                                NoiseStructureMeasurement *measurement, unsigned int place, EngineError *error);
 
     // Rows 18 and 19, what a camera pixel records in every plane. Over each pixel (y, x), the call takes its values in
     // the z planes below the middle and in the planes from the middle up. It sums each half over the frames: lo and hi,
@@ -320,7 +324,7 @@ extern "C"
 
     // errors on a volume of fewer than two planes, or whose sums could pass 128 bits
     long noise_halves_volume(const unsigned short *volume, const unsigned long long extent[4],
-                             NoiseHalvesMeasurement *measurement, EngineError *error);
+                             NoiseHalvesMeasurement *measurement, unsigned int place, EngineError *error);
 
     // the reads above that take cells of the pool of the device. The ladder and the moments read on the host
     typedef enum
@@ -399,6 +403,8 @@ extern "C"
         NoiseRootMeasurement *measurement;
         int *residual;
         int *pattern;
+        // the owner of the cells the call takes for the box
+        unsigned int place;
         EngineError *error;
     } NoiseRootRequest;
 

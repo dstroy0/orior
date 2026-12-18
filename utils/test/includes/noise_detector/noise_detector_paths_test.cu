@@ -166,23 +166,23 @@ static void noise_test_paths(const unsigned short *volume, const unsigned short 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = readings, .bytes = sizeof(*readings), .val = 0);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     long returned =
-        noise_flicker_volume(volume, EXTENT, readings->flicker, &readings->flicker[NOISE_FLICKER_LAGS], &error);
+        noise_flicker_volume(volume, EXTENT, readings->flicker, &readings->flicker[NOISE_FLICKER_LAGS], platform_place_g_program_owner, &error);
     noise_test_put(&answers[0], returned, readings->flicker, sizeof(readings->flicker));
-    returned = noise_lines_volume(volume, EXTENT, readings->lines, &error);
+    returned = noise_lines_volume(volume, EXTENT, readings->lines, platform_place_g_program_owner, &error);
     noise_test_put(&answers[1], returned, readings->lines, sizeof(readings->lines));
-    returned = noise_neighbors_volume(volume, EXTENT, readings->neighbors, &error);
+    returned = noise_neighbors_volume(volume, EXTENT, readings->neighbors, platform_place_g_program_owner, &error);
     noise_test_put(&answers[2], returned, readings->neighbors, sizeof(readings->neighbors));
     returned =
-        noise_clips_volume(volume, EXTENT, readings->clips_counts, readings->clips_box, readings->clips_spikes, &error);
+        noise_clips_volume(volume, EXTENT, readings->clips_counts, readings->clips_box, readings->clips_spikes, platform_place_g_program_owner, &error);
     noise_test_put(&answers[3], returned, readings->clips_counts,
                    sizeof(readings->clips_counts) + sizeof(readings->clips_box) + sizeof(readings->clips_spikes));
-    returned = noise_crosstalk_volume(volume, EXTENT, &readings->crosstalk, &error);
+    returned = noise_crosstalk_volume(volume, EXTENT, &readings->crosstalk, platform_place_g_program_owner, &error);
     noise_test_put(&answers[4], returned, &readings->crosstalk, sizeof(readings->crosstalk));
-    returned = noise_charge_series(volume, other, EXTENT, &readings->charge, &error);
+    returned = noise_charge_series(volume, other, EXTENT, &readings->charge, platform_place_g_program_owner, &error);
     noise_test_put(&answers[5], returned, &readings->charge, sizeof(readings->charge));
-    returned = noise_structure_volume(volume, EXTENT, &readings->structure, &error);
+    returned = noise_structure_volume(volume, EXTENT, &readings->structure, platform_place_g_program_owner, &error);
     noise_test_put(&answers[6], returned, &readings->structure, sizeof(readings->structure));
-    returned = noise_halves_volume(volume, EXTENT, &readings->halves, &error);
+    returned = noise_halves_volume(volume, EXTENT, &readings->halves, platform_place_g_program_owner, &error);
     noise_test_put(&answers[7], returned, &readings->halves, sizeof(readings->halves));
 }
 

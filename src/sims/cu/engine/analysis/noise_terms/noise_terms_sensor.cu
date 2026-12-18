@@ -155,7 +155,7 @@ void terms_ladder(SimResults *results, const unsigned short *lanes)
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     NoiseLadderMeasurement measurement;
-    const int ok = noise_ladder_volume(lanes, TERMS_EXTENT, &measurement, &error) == 0L;
+    const int ok = noise_ladder_volume(lanes, TERMS_EXTENT, &measurement, platform_place_g_program_owner, &error) == 0L;
     sim_check(results, ok, "the ladder read the volume");
     if (ok == 0)
     {
@@ -247,7 +247,7 @@ void terms_crosstalk(SimResults *results, const unsigned short *lanes, unsigned 
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     NoiseCrosstalkMeasurement measurement;
-    const int ok = noise_crosstalk_volume(lanes, TERMS_EXTENT, &measurement, &error) == 0L;
+    const int ok = noise_crosstalk_volume(lanes, TERMS_EXTENT, &measurement, platform_place_g_program_owner, &error) == 0L;
     sim_check(results, ok, "the crosstalk pass read the volume");
     if (ok == 0)
     {
@@ -297,7 +297,7 @@ void terms_charge(SimResults *results, const unsigned short *bias, const unsigne
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     NoiseChargeMeasurement measurement;
-    const int ok = noise_charge_series(bias, dark, TERMS_EXTENT, &measurement, &error) == 0L;
+    const int ok = noise_charge_series(bias, dark, TERMS_EXTENT, &measurement, platform_place_g_program_owner, &error) == 0L;
     sim_check(results, ok, "the charge pass read the series");
     if (ok == 0)
     {
@@ -335,7 +335,7 @@ void terms_thinned(SimResults *results, const unsigned short *bias, const unsign
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     NoiseChargeMeasurement measurement;
-    const int ok = noise_charge_series(bias, lit, TERMS_EXTENT, &measurement, &error) == 0L;
+    const int ok = noise_charge_series(bias, lit, TERMS_EXTENT, &measurement, platform_place_g_program_owner, &error) == 0L;
     sim_check(results, ok && (measurement.gain_read != 0), "the charge pass read the lit series against the bias");
     if ((ok == 0) || (measurement.gain_read == 0))
     {

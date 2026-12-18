@@ -121,6 +121,7 @@ static int noise_root_price(const NoiseRootRequest *request, const int *values, 
 
 extern "C" long noise_root_box(const NoiseRootRequest *request)
 {
+    const unsigned int place = request->place;
     if ((request == NULL) || (request->error == NULL))
     {
         return NOISE_DETECTOR_ERROR;
@@ -142,14 +143,14 @@ extern "C" long noise_root_box(const NoiseRootRequest *request)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = measurement, .bytes = sizeof(*measurement), .val = 0);
     measurement->root = NOISE_ROOT_TERMS;
     int *const values = (int *)platform_cell_taken((unsigned long long)((size_t)voxels * sizeof(int)),
-                                                   (unsigned int)platform_place_g_engine_owner, 0);
+                                                   place, 0);
     int *const residual = (int *)platform_cell_taken((unsigned long long)((size_t)voxels * sizeof(int)),
-                                                     (unsigned int)platform_place_g_engine_owner, 0);
+                                                     place, 0);
     int *const pattern = (int *)platform_cell_taken((unsigned long long)((size_t)voxels * sizeof(int)),
-                                                    (unsigned int)platform_place_g_engine_owner, 0);
+                                                    place, 0);
     unsigned long long *const sums =
         (unsigned long long *)platform_cell_taken((unsigned long long)((size_t)voxels * sizeof(unsigned long long)),
-                                                  (unsigned int)platform_place_g_engine_owner, 0);
+                                                  place, 0);
     int ok = NOISE_DETECTOR_CHECK((values != NULL) && (residual != NULL) && (pattern != NULL) && (sums != NULL),
                                   &values, error, ENGINE_ERROR_RESOURCE);
     if (ok != 0)
@@ -193,10 +194,10 @@ extern "C" long noise_root_box(const NoiseRootRequest *request)
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->pattern, .src = pattern,
                    .bytes = (size_t)(extent[0] * extent[1] * extent[2] * extent[3]) * sizeof(int));
     }
-    platform_cell_released(values, (unsigned int)platform_place_g_engine_owner);
-    platform_cell_released(residual, (unsigned int)platform_place_g_engine_owner);
-    platform_cell_released(pattern, (unsigned int)platform_place_g_engine_owner);
-    platform_cell_released(sums, (unsigned int)platform_place_g_engine_owner);
+    platform_cell_released(values, place);
+    platform_cell_released(residual, place);
+    platform_cell_released(pattern, place);
+    platform_cell_released(sums, place);
     return (ok != 0) ? 0L : NOISE_DETECTOR_ERROR;
 }
 

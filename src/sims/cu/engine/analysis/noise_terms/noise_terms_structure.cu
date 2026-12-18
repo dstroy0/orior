@@ -29,7 +29,7 @@ void terms_structure(SimResults *results, const unsigned short *lanes, const Sim
     // the sim stores the 28 exact integers of the measurement off the stack
     NoiseStructureMeasurement *const measurement = (NoiseStructureMeasurement *)platform_cell_taken(
         (unsigned long long)(sizeof(NoiseStructureMeasurement)), (unsigned int)platform_place_g_program_owner, 0);
-    const int ok = (measurement != NULL) && (noise_structure_volume(lanes, TERMS_EXTENT, measurement, &error) == 0L);
+    const int ok = (measurement != NULL) && (noise_structure_volume(lanes, TERMS_EXTENT, measurement, platform_place_g_program_owner, &error) == 0L);
     sim_check(results, ok, "the structure pass read the volume");
     unsigned long long *const light = (unsigned long long *)platform_cell_taken(
         (unsigned long long)(TERMS_WIDTH * TERMS_FRAMES * sizeof(unsigned long long)),
@@ -196,7 +196,7 @@ int terms_halves(SimResults *results, const unsigned short *lanes, const SimCame
 {
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    const int ok = noise_halves_volume(lanes, TERMS_EXTENT, measurement, &error) == 0L;
+    const int ok = noise_halves_volume(lanes, TERMS_EXTENT, measurement, platform_place_g_program_owner, &error) == 0L;
     sim_check(results, ok, "the halves pass read the volume");
     if (ok == 0)
     {
@@ -300,7 +300,7 @@ void terms_spikes(SimResults *results, const unsigned short *lanes, unsigned lon
     unsigned long long counts[NOISE_CLIPS_COUNTS];
     unsigned int box[NOISE_CLIPS_BOX];
     unsigned long long spikes[NOISE_SPIKE_SUMS];
-    const int ok = noise_clips_volume(lanes, TERMS_EXTENT, counts, box, spikes, &error) == 0L;
+    const int ok = noise_clips_volume(lanes, TERMS_EXTENT, counts, box, spikes, platform_place_g_program_owner, &error) == 0L;
     sim_check(results, ok, "the clip pass read the volume");
     if (ok == 0)
     {
@@ -386,7 +386,7 @@ void terms_clips(SimResults *results, const unsigned short *lanes)
     unsigned long long counts[NOISE_CLIPS_COUNTS];
     unsigned int box[NOISE_CLIPS_BOX];
     unsigned long long spikes[NOISE_SPIKE_SUMS];
-    const int ok = noise_clips_volume(lanes, TERMS_EXTENT, counts, box, spikes, &error) == 0L;
+    const int ok = noise_clips_volume(lanes, TERMS_EXTENT, counts, box, spikes, platform_place_g_program_owner, &error) == 0L;
     sim_check(results, ok, "the clip pass read the volume");
     if (ok == 0)
     {

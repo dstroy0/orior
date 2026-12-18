@@ -6,7 +6,7 @@
 #include "noise_detector_internal.h"
 
 int noise_table_open(const char *set, const char *file, const char *header, char path[ENGINE_PATH_CAPACITY],
-                     PlatformText *table, EngineError *error)
+                     PlatformText *table, unsigned int place, EngineError *error)
 {
     VerbaLinea formed_line_1 = mmgr_line_over(path, ENGINE_PATH_CAPACITY);
     mmgr_line_put(&formed_line_1, set);
@@ -14,7 +14,7 @@ int noise_table_open(const char *set, const char *file, const char *header, char
     mmgr_line_put(&formed_line_1, file);
     (void)mmgr_line_finish(&formed_line_1);
     const int named = (mmgr_line_ok(&formed_line_1) != 0) && (formed_line_1.at != 0u);
-    noise_table_begun(table);
+    noise_table_begun(table, place);
     mmgr_line_put(noise_table_line(table), header);
     return NOISE_DETECTOR_CHECK(named, set, error, ENGINE_ERROR_REQUEST) &&
            NOISE_DETECTOR_IO(mmgr_line_ok(noise_table_line(table)) != 0, path, error);
@@ -32,6 +32,7 @@ int noise_table_closed(PlatformText *table, const char *path, int whole, EngineE
 
 extern "C" long noise_clips_set(const NoiseSetRequest *request)
 {
+    const unsigned int place = request->place;
     if ((request == NULL) || (request->error == NULL))
     {
         return NOISE_DETECTOR_ERROR;
@@ -51,7 +52,7 @@ extern "C" long noise_clips_set(const NoiseSetRequest *request)
                                   request, error, ENGINE_ERROR_REQUEST);
     for (unsigned int type = 0u; ok && (type < NOISE_CLIPS_TABLES); type += 1u)
     {
-        ok = noise_table_open(request->set, files[type], headers[type], paths[type], &tables[type], error);
+        ok = noise_table_open(request->set, files[type], headers[type], paths[type], &tables[type], place, error);
     }
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -68,7 +69,7 @@ extern "C" long noise_clips_set(const NoiseSetRequest *request)
         platform_line_out_ended();
     }
     NoiseClips *const clips =
-        (NoiseClips *)platform_cell_taken(sizeof(NoiseClips), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (NoiseClips *)platform_cell_taken(sizeof(NoiseClips), place, PLATFORM_TIER_TEMPORARY);
     ok = ok && NOISE_DETECTOR_CHECK(clips != NULL, &clips, error, ENGINE_ERROR_RESOURCE);
     const unsigned long long began = platform_epoch_microseconds();
     for (unsigned int sample = 0u; ok && (sample < request->count); sample += 1u)
@@ -78,15 +79,15 @@ extern "C" long noise_clips_set(const NoiseSetRequest *request)
         unsigned short *volume = NULL;
         ok = NOISE_DETECTOR_CHECK(request->load(request->set, name, extent, &volume, error) == 0L, name, error,
                                   ENGINE_ERROR_REQUEST) &&
-             (noise_clips_sample(volume, extent, clips, error) == 0L);
-        platform_cell_released(volume, platform_place_g_program_owner);
+             (noise_clips_sample(volume, extent, clips, place, error) == 0L);
+        platform_cell_released(volume, place);
         ok = ok && NOISE_DETECTOR_IO(noise_clips_rows(tables, name, clips) != 0, paths[NOISE_TABLE_CLIPS], error);
         if (ok != 0)
         {
             noise_clips_summary(name, clips);
         }
     }
-    platform_cell_released(clips, platform_place_g_program_owner);
+    platform_cell_released(clips, place);
     for (unsigned int type = 0u; type < NOISE_CLIPS_TABLES; type += 1u)
     {
         ok = noise_table_closed(&tables[type], paths[type], ok, error);
@@ -130,7 +131,7 @@ extern "C" long noise_clips_set(const NoiseSetRequest *request)
 // stack is one exposure of the same pixels. A fixed pattern, a hot pixel or a dust shadow repeats in both halves, and
 // the cells, which differ between the halves, do not.
 static long noise_pixels_sample(const unsigned short *volume, const unsigned long long extent[4],
-                                unsigned long long *maps, unsigned long long *ceiling, EngineError *error)
+                                unsigned long long *maps, unsigned long long *ceiling, unsigned int place, EngineError *error)
 {
     const unsigned long long frames = extent[0];
     const unsigned long long depth = extent[1];
@@ -144,9 +145,9 @@ static long noise_pixels_sample(const unsigned short *volume, const unsigned lon
         return NOISE_DETECTOR_ERROR;
     }
     unsigned char *const mask =
-        (unsigned char *)platform_cell_taken((size_t)voxels, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (unsigned char *)platform_cell_taken((size_t)voxels, place, PLATFORM_TIER_TEMPORARY);
     int ok = NOISE_DETECTOR_CHECK(mask != NULL, &mask, error, ENGINE_ERROR_RESOURCE) &&
-             NOISE_DETECTOR_CHECK(noise_static_mask(volume, frames, voxels, 0u, mask, ceiling) != 0, mask, error,
+             NOISE_DETECTOR_CHECK(noise_static_mask(volume, frames, voxels, 0u, mask, ceiling, place) != 0, mask, error,
                                   ENGINE_ERROR_RESOURCE);
     if (ok != 0)
     {
@@ -184,7 +185,7 @@ static long noise_pixels_sample(const unsigned short *volume, const unsigned lon
             }
         }
     }
-    platform_cell_released(mask, platform_place_g_program_owner);
+    platform_cell_released(mask, place);
     return (ok != 0) ? 0L : NOISE_DETECTOR_ERROR;
 }
 
@@ -227,6 +228,7 @@ static int noise_pixels_rows(PlatformText *table, const char *name, const unsign
 
 extern "C" long noise_pixels_set(const NoiseSetRequest *request)
 {
+    const unsigned int place = request->place;
     if ((request == NULL) || (request->error == NULL))
     {
         return NOISE_DETECTOR_ERROR;
@@ -240,7 +242,7 @@ extern "C" long noise_pixels_set(const NoiseSetRequest *request)
              noise_table_open(request->set, "noise_pixels.tsv",
                               "sample\ty\tx\tlower_voxels\tlower_values\tlower_squares\tupper_voxels\tupper_values"
                               "\tupper_squares\n",
-                              path, &table, error);
+                              path, &table, place, error);
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line,
@@ -264,15 +266,15 @@ extern "C" long noise_pixels_set(const NoiseSetRequest *request)
         // the maps grow to the widest plane the set contains
         if (ok && (cells > max_cells))
         {
-            platform_cell_released(maps, platform_place_g_program_owner);
+            platform_cell_released(maps, place);
             maps = (unsigned long long *)platform_cell_taken((size_t)cells * sizeof(unsigned long long),
-                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+                                                             place, PLATFORM_TIER_TEMPORARY);
             max_cells = (maps != NULL) ? cells : 0ULL;
             ok = NOISE_DETECTOR_CHECK(maps != NULL, &maps, error, ENGINE_ERROR_RESOURCE);
         }
         unsigned long long ceiling = 0ULL;
-        ok = ok && (noise_pixels_sample(volume, extent, maps, &ceiling, error) == 0L);
-        platform_cell_released(volume, platform_place_g_program_owner);
+        ok = ok && (noise_pixels_sample(volume, extent, maps, &ceiling, place, error) == 0L);
+        platform_cell_released(volume, place);
         ok = ok && NOISE_DETECTOR_IO(noise_pixels_rows(&table, name, extent, maps) != 0, path, error);
         if (ok != 0)
         {
@@ -288,7 +290,7 @@ extern "C" long noise_pixels_set(const NoiseSetRequest *request)
             platform_line_flushed();
         }
     }
-    platform_cell_released(maps, platform_place_g_program_owner);
+    platform_cell_released(maps, place);
     ok = noise_table_closed(&table, path, ok, error);
     if (ok != 0)
     {

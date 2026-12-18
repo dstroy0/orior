@@ -207,6 +207,7 @@ int knf_project(SimResults *results, const unsigned short *lanes, KnfRecord *rec
         request.extent[1u + axis] = record->side;
     }
     request.history = &history;
+    request.place = (unsigned int)platform_place_g_program_owner;
     request.error = &error;
     unsigned long long broken = 1ULL;
     const long status = entropy_history_project(&request, &broken);

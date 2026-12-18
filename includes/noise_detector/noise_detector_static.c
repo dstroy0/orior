@@ -19,20 +19,20 @@
 
 // The pixel maps leave quiet unset: a hot pixel is loud and is what they seek
 int noise_static_mask(const unsigned short *volume, unsigned long long frames, unsigned long long voxels,
-                      unsigned int quiet, unsigned char *mask, unsigned long long *ceiling)
+                      unsigned int quiet, unsigned char *mask, unsigned long long *ceiling, unsigned int place)
 {
     unsigned long long *const totals = (unsigned long long *)platform_cell_cleared(
-        (size_t)voxels, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned short *const least = (unsigned short *)platform_cell_taken(
-        (size_t)voxels * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned short *const max = (unsigned short *)platform_cell_cleared(
-        (size_t)voxels, sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (size_t)voxels, sizeof(unsigned long long), place, PLATFORM_TIER_TEMPORARY);
+    unsigned short *const least =
+        (unsigned short *)platform_cell_taken((size_t)voxels * sizeof(unsigned short), place, PLATFORM_TIER_TEMPORARY);
+    unsigned short *const max =
+        (unsigned short *)platform_cell_cleared((size_t)voxels, sizeof(unsigned short), place, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const counted = (unsigned long long *)platform_cell_cleared(
-        NOISE_VALUES, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        NOISE_VALUES, sizeof(unsigned long long), place, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const squares =
-        (quiet != 0u) ? (unsigned long long *)platform_cell_cleared((size_t)voxels, sizeof(unsigned long long),
-                                                                    platform_place_g_program_owner, 0)
-                      : NULL;
+        (quiet != 0u)
+            ? (unsigned long long *)platform_cell_cleared((size_t)voxels, sizeof(unsigned long long), place, 0)
+            : NULL;
     // a voxel's squares times the frames is at max the frames squared times 65535 squared, a word to 65536 frames
     const int ok = (totals != NULL) && (least != NULL) && (max != NULL) && (counted != NULL) &&
                    ((quiet == 0u) || ((squares != NULL) && (frames <= 65536ULL)));
@@ -87,10 +87,10 @@ int noise_static_mask(const unsigned short *volume, unsigned long long frames, u
             mask[voxel] = ((mask[voxel] != 0u) && ((totals[voxel] / frames) <= *ceiling)) ? 1u : 0u;
         }
     }
-    platform_cell_released(totals, platform_place_g_program_owner);
-    platform_cell_released(least, platform_place_g_program_owner);
-    platform_cell_released(max, platform_place_g_program_owner);
-    platform_cell_released(counted, platform_place_g_program_owner);
-    platform_cell_released(squares, platform_place_g_program_owner);
+    platform_cell_released(totals, place);
+    platform_cell_released(least, place);
+    platform_cell_released(max, place);
+    platform_cell_released(counted, place);
+    platform_cell_released(squares, place);
     return ok;
 }

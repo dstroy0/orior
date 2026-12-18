@@ -48,6 +48,7 @@ static long entropy_host_projected(EntropyTestCase *one, EngineHistory *history,
     request.extent[2] = ENTROPY_TEST_HEIGHT;
     request.extent[3] = ENTROPY_TEST_WIDTH;
     request.history = history;
+    request.place = (unsigned int)platform_place_g_program_owner;
     request.error = error;
     return entropy_history_project(&request, broken);
 }
@@ -100,6 +101,7 @@ int program_main(int argc, char **argv)
     EntropyHistoryProjectRequest request;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0u);
     request.history = &history;
+    request.place = (unsigned int)platform_place_g_program_owner;
     request.error = &error;
     request.extent[0] = ENTROPY_TEST_FRAMES;
     request.extent[1] = 1ULL;

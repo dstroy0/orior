@@ -187,7 +187,7 @@ static void noise_static_line_add(NoiseWide *line_squares, unsigned long long *p
 // pooled for the two-way layout. The static voxels' lines pooled apart.
 long noise_lines_sample(const unsigned short *volume, const unsigned long long extent[4],
                         NoiseLineCell cells[NOISE_LINE_CELLS], NoisePlanePool *pool, NoiseStaticPool *still,
-                        PlatformText *plane_table, const char *name, EngineError *error)
+                        PlatformText *plane_table, const char *name, unsigned int place, EngineError *error)
 {
     const unsigned long long frames = extent[0];
     const unsigned long long depth = extent[1];
@@ -219,34 +219,34 @@ long noise_lines_sample(const unsigned short *volume, const unsigned long long e
     const unsigned long long lane_bytes = frames * voxels * sizeof(unsigned short);
     const size_t line_bytes = (size_t)max_lines * sizeof(unsigned long long);
     long long *const sums =
-        (long long *)platform_cell_taken(line_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (long long *)platform_cell_taken(line_bytes, place, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const squares =
-        (unsigned long long *)platform_cell_taken(line_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (unsigned long long *)platform_cell_taken(line_bytes, place, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const levels =
-        (unsigned long long *)platform_cell_taken(line_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (unsigned long long *)platform_cell_taken(line_bytes, place, PLATFORM_TIER_TEMPORARY);
     long long *const static_sums =
-        (long long *)platform_cell_taken(line_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (long long *)platform_cell_taken(line_bytes, place, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const static_squares =
-        (unsigned long long *)platform_cell_taken(line_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (unsigned long long *)platform_cell_taken(line_bytes, place, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const static_members =
-        (unsigned long long *)platform_cell_taken(line_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (unsigned long long *)platform_cell_taken(line_bytes, place, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const static_levels =
-        (unsigned long long *)platform_cell_taken(line_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (unsigned long long *)platform_cell_taken(line_bytes, place, PLATFORM_TIER_TEMPORARY);
     unsigned char *const mask =
-        (unsigned char *)platform_cell_taken((size_t)voxels, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (unsigned char *)platform_cell_taken((size_t)voxels, place, PLATFORM_TIER_TEMPORARY);
     const unsigned long long plane_count = frame_pairs * depth;
     NoisePlane *const planes = (NoisePlane *)platform_cell_taken(
-        (size_t)plane_count * sizeof(NoisePlane), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (size_t)plane_count * sizeof(NoisePlane), place, PLATFORM_TIER_TEMPORARY);
     int ok = NOISE_DETECTOR_CHECK((sums != NULL) && (squares != NULL) && (levels != NULL) && (static_sums != NULL) &&
                                       (static_squares != NULL) && (static_members != NULL) && (static_levels != NULL) &&
                                       (mask != NULL) && (planes != NULL),
                                   &sums, error, ENGINE_ERROR_RESOURCE) &&
-             NOISE_DETECTOR_CHECK(noise_static_mask(volume, frames, voxels, 1u, mask, &still->ceiling) != 0, mask,
+             NOISE_DETECTOR_CHECK(noise_static_mask(volume, frames, voxels, 1u, mask, &still->ceiling, place) != 0, mask,
                                   error, ENGINE_ERROR_RESOURCE);
     // The lanes and the mask cross in, and the sums of the lines are temporary cells of the pool of the device. The
     // kernel writes each sum of each line. The call gives the cells back last first before it returns
     TesseraJobCells job_cells;
-    tessera_job_cells_begun(&job_cells, NOISE_DETECTOR_PLACE);
+    tessera_job_cells_begun(&job_cells, place);
     void *cell[9] = {NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
     ok = ok && NOISE_DETECTOR_CHECK(tessera_job_cells_in(&job_cells, volume, lane_bytes, &cell[0]) &&
                                         tessera_job_cells_in(&job_cells, mask, voxels, &cell[1]),
@@ -352,14 +352,14 @@ long noise_lines_sample(const unsigned short *volume, const unsigned long long e
           NOISE_DETECTOR_IO(noise_planes_rows(plane_table, name, planes, plane_count, depth, plane_voxels) != 0,
                             plane_table, error));
     tessera_job_cells_given(&job_cells);
-    platform_cell_released(sums, platform_place_g_program_owner);
-    platform_cell_released(squares, platform_place_g_program_owner);
-    platform_cell_released(levels, platform_place_g_program_owner);
-    platform_cell_released(static_sums, platform_place_g_program_owner);
-    platform_cell_released(static_squares, platform_place_g_program_owner);
-    platform_cell_released(static_members, platform_place_g_program_owner);
-    platform_cell_released(static_levels, platform_place_g_program_owner);
-    platform_cell_released(mask, platform_place_g_program_owner);
-    platform_cell_released(planes, platform_place_g_program_owner);
+    platform_cell_released(sums, place);
+    platform_cell_released(squares, place);
+    platform_cell_released(levels, place);
+    platform_cell_released(static_sums, place);
+    platform_cell_released(static_squares, place);
+    platform_cell_released(static_members, place);
+    platform_cell_released(static_levels, place);
+    platform_cell_released(mask, place);
+    platform_cell_released(planes, place);
     return (ok != 0) ? 0L : NOISE_DETECTOR_ERROR;
 }
