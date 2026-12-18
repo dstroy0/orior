@@ -91,7 +91,7 @@ theorem coordinate_off (points : List Point) (t y x : Nat) (h : ∀ p ∈ points
     rw [List.filter_eq_nil_iff]
     intro p hp
     have := h p hp
-    simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true]
+    simp only [Bool.and_eq_true, beq_iff_eq]
     by_cases ht : p.t = t <;> by_cases hy : p.y = y <;> by_cases hx : p.x = x <;> simp_all
   simp [this]
 

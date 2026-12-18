@@ -11,7 +11,10 @@
 //
 // The strip takes a term out of a set in the 16-bit lane, and the restore puts it back. Shapes.lean proves the rebuild
 // for each list of terms, and Strip.lean proves it in the lane. The sieve offers the categories one at a time. It keeps
-// a term only where the bytes fall below the count that it holds, and so it never ends above its start
+// a term only where the bytes fall below the count that it holds, and so it never ends above its start.
+//
+// The scale strips, the step and the ranks, map the samples onto a smaller alphabet and back. Scales.lean proves each
+// map a bijection on the samples that it takes, and it proves that the strips of two points apart commute
 #ifndef NOISE_CATALOG_H
 #define NOISE_CATALOG_H
 #include "embed_compiler_directives.h"
@@ -183,6 +186,45 @@ int noise_page_read(const NoiseField *field, unsigned short level, unsigned shor
 // none. 1, or 0 for an empty field, an axis past the three or a pool that cannot meet the cell
 int noise_depth_read(const NoiseField *field, unsigned int axis, unsigned short level, unsigned short *values,
                      unsigned int place);
+
+// The scale strips. A strip of scale maps the lane's alphabet onto itself by a bijection (C21), and its term is the
+// map. The step is the least map: each sample less the least sample, over the greatest common divisor of those
+// differences. The ranks are the most: each value present maps to its place among the values present.
+
+// the least sample of the field and the greatest common divisor of each sample less it. The step of a field of one
+// value is 1. 1, or 0 for an empty field
+int noise_step_read(const NoiseField *field, unsigned short *least, unsigned short *step);
+// Each sample as (sample - least) / step. 1, or 0 for a step of 0 or a sample off the grid of the step. The refusal
+// checks every sample first, and the field then keeps its samples
+int noise_step_stripped(NoiseField *field, unsigned short least, unsigned short step);
+// each sample as least + step times sample, the restore of the strip
+int noise_step_restored(NoiseField *field, unsigned short least, unsigned short step);
+
+// The values present in the field, in their order, into `values` with room for 65,536. The count goes in `*count`. 1,
+// or 0 for an empty field or where the pool cannot meet the temporary cell of the owner at `place`
+int noise_ranks_read(const NoiseField *field, unsigned short *values, unsigned int *count, unsigned int place);
+// Each sample as its rank among `values`, the values present in their order. 1, or 0 where a sample is not among them,
+// or where the pool cannot meet the temporary cell of the owner at `place`. The field then keeps its samples
+int noise_ranks_stripped(NoiseField *field, const unsigned short *values, unsigned int count, unsigned int place);
+// each sample, a rank, as the value at that rank. 1, or 0 where a rank passes the count
+int noise_ranks_restored(NoiseField *field, const unsigned short *values, unsigned int count);
+
+// The coordinate readers. A point's value is its sample less its nearer neighbor in the row, the one neighbor at an
+// end. The strip then leaves that neighbor's value at the point. The prediction reads the field before any strip,
+// and the points thus restore in any order.
+
+// The clipped samples: each sample at 0 or at `top`, the greatest value of the element. Up to `room` points go into
+// `points` in raster order. The count of the clipped samples goes in `*count`, past `room` where they do not fit. 1,
+// or 0 for an empty field
+int noise_clips_read(const NoiseField *field, unsigned short top, NoisePoint *points, unsigned long long room,
+                     unsigned long long *count);
+
+// The impulses: each sample whose departure from its nearer row neighbor passes Tukey's far-out fence. The
+// fence is Q3 + 3 (Q3 - Q1) over the magnitudes of every departure of the field, its quartiles exact. Up to `room`
+// points go into `points`, the count into `*count` as for the clips. The census of the magnitudes takes a temporary
+// cell of the owner at `place`. 1, or 0 for an empty field or a pool that cannot meet the cell
+int noise_impulses_read(const NoiseField *field, NoisePoint *points, unsigned long long room, unsigned long long *count,
+                        unsigned int place);
 
 EMBED_END_DECLS
 

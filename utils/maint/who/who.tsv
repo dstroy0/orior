@@ -3716,3 +3716,6 @@ number	source
 0x0e86	includes/reddo2d/dopesheet_write.c
 0x0e87	utils/test/includes/noise_catalog/noise_catalog_test.c
 0x0e88	includes/noise_catalog/noise_readers.c
+0x0e89	includes/noise_catalog/noise_points.c
+0x0e8a	includes/noise_catalog/noise_scales.c
+0x0e8b	includes/reddo2d/dopesheet_key.c

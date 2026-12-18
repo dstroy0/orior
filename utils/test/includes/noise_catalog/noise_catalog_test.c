@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // noise_catalog_test.c: the theorems of the Lean catalog, checked on the C table, and the strip of each shape. With the
 // word `rows` the program prints the table in the Lean's own words instead. noise_catalog_check.py then compares that
-// text with Catalog.lean, row for row
+// text with Catalog.lean, row for row. The cases of the readers close it: the page, the depths, the step, the ranks,
+// the clips and the impulses
 #include "../../../../includes/noise_catalog/noise_catalog.h"
 #include "../../../../includes/platform/platform.h"
 
@@ -17,6 +18,7 @@ typedef struct
     unsigned int seed;
     unsigned short field[TEST_SAMPLES];
     unsigned short kept[TEST_SAMPLES];
+    unsigned short values[65536];
 } NoiseCatalogTestCtx;
 
 static NoiseCatalogTestCtx s_test;
@@ -407,6 +409,94 @@ static void test_readers(void)
                "a coordinate has no lowest");
 }
 
+static int test_samples_are(const unsigned short *samples, const unsigned short *want, unsigned int count)
+{
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        if (samples[at] != want[at])
+        {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+// The step and the ranks: each strip maps the samples onto a smaller alphabet, and its restore gives them back
+static void test_scales(void)
+{
+    const unsigned int place = platform_place_g_program_owner;
+    unsigned short samples[4] = {10u, 14u, 18u, 30u};
+    const unsigned short kept[4] = {10u, 14u, 18u, 30u};
+    NoiseField field = {.samples = samples, .frames = 1u, .rows = 2u, .columns = 2u};
+    unsigned short least = 0u;
+    unsigned short step = 0u;
+    const int read = noise_step_read(&field, &least, &step);
+    test_check(read && (least == 10u) && (step == 4u), "the step of 10, 14, 18 and 30: least 10, step 4");
+    const unsigned short quotients[4] = {0u, 1u, 2u, 5u};
+    const int stripped = noise_step_stripped(&field, least, step);
+    test_check(stripped && test_samples_are(samples, quotients, 4u), "the step strips them to 0, 1, 2 and 5");
+    test_check(noise_step_restored(&field, least, step) && test_samples_are(samples, kept, 4u),
+               "the step's restore gives 10, 14, 18 and 30 back");
+    test_check(!noise_step_stripped(&field, 10u, 3u) && test_samples_are(samples, kept, 4u),
+               "a step of 3 leaves 14 off its grid, and the field keeps its samples");
+    unsigned short flat[2] = {7u, 7u};
+    NoiseField one_value = {.samples = flat, .frames = 2u, .rows = 1u, .columns = 1u};
+    test_check(noise_step_read(&one_value, &least, &step) && (least == 7u) && (step == 1u),
+               "a field of one value has the step 1");
+
+    unsigned short labels[4] = {500u, 7u, 500u, 9000u};
+    const unsigned short labels_kept[4] = {500u, 7u, 500u, 9000u};
+    unsigned short *const values = s_test.values;
+    unsigned int count = 0u;
+    NoiseField labelled = {.samples = labels, .frames = 1u, .rows = 1u, .columns = 4u};
+    const int ranked = noise_ranks_read(&labelled, values, &count, place);
+    test_check(ranked && (count == 3u) && (values[0] == 7u) && (values[1] == 500u) && (values[2] == 9000u),
+               "the values present in 500, 7, 500 and 9000 are 7, 500 and 9000");
+    const unsigned short ranks[4] = {1u, 0u, 1u, 2u};
+    test_check(noise_ranks_stripped(&labelled, values, count, place) && test_samples_are(labels, ranks, 4u),
+               "the ranks strip them to 1, 0, 1 and 2");
+    test_check(noise_ranks_restored(&labelled, values, count) && test_samples_are(labels, labels_kept, 4u),
+               "the ranks' restore gives them back");
+    test_check(!noise_ranks_stripped(&labelled, values, 2u, place) && test_samples_are(labels, labels_kept, 4u),
+               "a table without 9000 is refused, and the field keeps its samples");
+}
+
+// The clips at the lane's ends, and one impulse on a row whose departures are 1 everywhere else
+static void test_points(void)
+{
+    const unsigned int place = platform_place_g_program_owner;
+    unsigned short clipped[5] = {0u, 5u, 7u, 65535u, 9u};
+    const unsigned short clipped_kept[5] = {0u, 5u, 7u, 65535u, 9u};
+    NoiseField clip_field = {.samples = clipped, .frames = 1u, .rows = 1u, .columns = 5u};
+    NoisePoint points[4];
+    unsigned long long count = 0ULL;
+    const int clips = noise_clips_read(&clip_field, 65535u, points, 4ULL, &count);
+    test_check(clips && (count == 2ULL) && (points[0].column == 0u) && (points[0].value == 65531u) &&
+                   (points[1].column == 3u) && (points[1].value == 65526u),
+               "the clips 0 and 65,535: 0 less its neighbor 5, and 65,535 less its nearer neighbor 9");
+    NoiseTerm term = {.shape = NOISE_SHAPE_COORDINATE, .points = points, .point_count = 2ULL};
+    (void)noise_term_stripped(&clip_field, &term);
+    const int left_neighbors = (clipped[0] == 5u) && (clipped[3] == 9u);
+    (void)noise_term_restored(&clip_field, &term);
+    test_check(left_neighbors && test_samples_are(clipped, clipped_kept, 5u),
+               "the strip leaves the neighbors' values there, and the restore gives the clips back");
+    test_check(noise_clips_read(&clip_field, 65535u, points, 1ULL, &count) && (count == 2ULL),
+               "a room of one point still counts both clips");
+
+    // 100 + x mod 5 departs by 1 from its nearer neighbor everywhere. The quartiles are 1, the fence is 1, and the
+    // impulse of 5,000 at column 20 alone passes it. Its neighbors' nearer neighbors lie on their quiet sides
+    unsigned short line[40];
+    for (unsigned int x = 0u; x < 40u; x += 1u)
+    {
+        line[x] = (unsigned short)(100u + (x % 5u));
+    }
+    line[20] = 5000u;
+    NoiseField impulse_field = {.samples = line, .frames = 1u, .rows = 1u, .columns = 40u};
+    const int impulses = noise_impulses_read(&impulse_field, points, 4ULL, &count, place);
+    test_check(impulses && (count == 1ULL) && (points[0].column == 20u) && (points[0].value == 4896u),
+               "one impulse at column 20, 5,000 less its nearer neighbor 104");
+}
+
 int program_main(int argc, char **argv)
 {
     if (!platform_open(PLATFORM_POOL_BYTES_LEAST))
@@ -425,5 +515,7 @@ int program_main(int argc, char **argv)
     test_lane_and_refusals();
     test_sieve();
     test_readers();
+    test_scales();
+    test_points();
     return (s_test.failed == 0u) ? 0 : 1;
 }
