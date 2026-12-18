@@ -101,8 +101,9 @@ static int arto_preferred(const char *text, EntryPrefer *prefer)
 {
     static const char *const goal_names[3] = {"size", "encode", "decode"};
     static const unsigned int goal_values[3] = {ENTRY_GOAL_SIZE, ENTRY_GOAL_ENCODE, ENTRY_GOAL_DECODE};
-    static const char *const form_names[2] = {"words", "ranks"};
-    static const unsigned int form_values[2] = {ENTRY_FORM_WORDS, ENTRY_FORM_RANKS};
+    static const char *const form_names[5] = {"words", "ranks", "flat", "bytes", "raw"};
+    static const unsigned int form_values[5] = {ENTRY_FORM_WORDS, ENTRY_FORM_RANKS, ENTRY_FORM_FLAT, ENTRY_FORM_BYTES,
+                                                ENTRY_FORM_RAW};
     prefer->goal = ENTRY_GOAL_SIZE;
     prefer->forms = 0u;
     unsigned int goals = 0u;
@@ -122,7 +123,7 @@ static int arto_preferred(const char *text, EntryPrefer *prefer)
             goals += named ? 1u : 0u;
             known |= named;
         }
-        for (unsigned int at = 0u; at < 2u; at += 1u)
+        for (unsigned int at = 0u; at < 5u; at += 1u)
         {
             const int named = arto_word_is(word, length, form_names[at]);
             prefer->forms |= named ? form_values[at] : 0u;
@@ -175,9 +176,11 @@ static void arto_usage(void)
                  "     -s writes a seal (.ksg) beside each file of the crystal; arto writes none without it\n"
                  "     -p with any run gives the milliseconds of each phase of the work after it\n"
                  "     -P names what the coder favors: one goal of size (the default), encode or decode, and the\n"
-                 "     forms it may take, words and ranks (all where none is named). The size codes each form and\n"
-                 "     keeps the least. The encode and the decode code the one form whose coder runs over the fewest\n"
-                 "     lanes. The words stay where no form named holds\n");
+                 "     forms it may take, words, ranks, flat, bytes and raw (all where none is named). The size codes\n"
+                 "     each form and keeps the least. The encode and the decode code the one form whose coder runs\n"
+                 "     over the fewest lanes, and the words keep the tower's code. The flat, bytes and raw forms of\n"
+                 "     the words code there only where the set names no words. The words stay where no form named\n"
+                 "     holds\n");
 }
 
 // The failure of one path: the path, what failed, and the engine's error, its type, its part, its site and the status
@@ -428,12 +431,20 @@ static int arto_compress(const ArtoArgs *args)
         mmgr_line_decimal(&line, record.construction_bytes, 1u);
         mmgr_line_put(&line, " bytes");
     }
-    // the forms that the crystals kept: one form for a crystal, and each that a shard's crystals kept
-    const int words_kept = ((record.forms & ENTRY_FORM_WORDS) != 0ULL);
-    const int ranks_kept = ((record.forms & ENTRY_FORM_RANKS) != 0ULL);
-    mmgr_line_put(&line, (words_kept && ranks_kept) ? ", as words and as ranks"
-                         : ranks_kept               ? ", as ranks"
-                                                    : ", as words");
+    // the forms that the crystals kept: one form for a crystal, and each that a shard's crystals kept. Their names are
+    // those of -P, in the order of the bits of EntryForm
+    static const char *const kept_names[5] = {"words", "ranks", "flat", "bytes", "raw"};
+    const unsigned long long forms = (record.forms != 0ULL) ? record.forms : (unsigned long long)ENTRY_FORM_WORDS;
+    const char *join = ", as ";
+    for (unsigned int at = 0u; at < 5u; at += 1u)
+    {
+        if ((forms & (1ULL << at)) != 0ULL)
+        {
+            mmgr_line_put(&line, join);
+            mmgr_line_put(&line, kept_names[at]);
+            join = " and as ";
+        }
+    }
     mmgr_line_put(&line, ", sealed, read back and rebuilt, root ");
     entry_signum_text(&line, &record.root);
     if (record.parent_members != 0ULL)

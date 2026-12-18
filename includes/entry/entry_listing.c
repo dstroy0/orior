@@ -3,6 +3,8 @@
 // entry_listing.c: the listing, geff arrays, lanes and the iapx codec
 #include "../codecs/kcr/compression.h"
 #include "../codecs/tower/tower_device.h"
+#include "../codecs/tower/tower_level.h"
+#include "../file_defs/kcr/kcr.h"
 #include "../error_frame/error_note.h"
 #include "../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -411,12 +413,102 @@ static int *entry_coefficients_taken(const EngineStream *stream)
                            : NULL;
 }
 
+// The lanes from their bytes, two a lane, the low byte first, as the byte form and the raw form hold them (kcr.h)
+static void entry_lanes_unlaid(const unsigned char *bytes, unsigned long long count, unsigned short *lanes)
+{
+    for (unsigned long long at = 0ULL; at < count; at += 1ULL)
+    {
+        lanes[at] = (unsigned short)((unsigned int)bytes[2ULL * at] | ((unsigned int)bytes[(2ULL * at) + 1ULL] << 8u));
+    }
+}
+
+// The bytes of a stream of the byte form or the raw form, back to the lanes in `rebuilt`. A raw stream holds the bytes
+// of the lanes, and a stream of the byte form holds their code. 1, or 0 with the error set
+static int entry_bytes_decoded(const EngineStream *stream, unsigned short *rebuilt, EngineError *error)
+{
+    const unsigned long long count = entry_lanes(stream->extent);
+    const unsigned long long length = stream->bits / 8ULL;
+    const int raw = KREP_BASIS_FORM(stream->basis) == KREP_FORM_RAW;
+    unsigned char *const code = (unsigned char *)platform_cell_taken((size_t)length + 1u, platform_place_g_program_owner,
+                                                                     PLATFORM_TIER_TEMPORARY);
+    unsigned char *const laid =
+        (raw || (code == NULL)) ? NULL
+                                : (unsigned char *)platform_cell_taken((size_t)(2ULL * count),
+                                                                       platform_place_g_program_owner,
+                                                                       PLATFORM_TIER_TEMPORARY);
+    int ok = ENGINE_CHECK((code != NULL) && (raw || (laid != NULL)), &code, error, ENGINE_ERROR_RESOURCE) &&
+             ENGINE_CHECK(!raw || (length == (2ULL * count)), stream, error, ENGINE_ERROR_REQUEST);
+    if (ok != 0)
+    {
+        compression_stream_taken(stream->stream, length, code);
+    }
+    ok = ok && (raw || compression_bytes_decode(code, length, laid, 2ULL * count, error));
+    if (ok != 0)
+    {
+        entry_lanes_unlaid(raw ? code : laid, count, rebuilt);
+    }
+    platform_cell_released(laid, platform_place_g_program_owner);
+    platform_cell_released(code, platform_place_g_program_owner);
+    return ok;
+}
+
+// The stream of a flat crystal decoded on the host into `rebuilt`. kcr decoded the lanes with no floor, and so no
+// lower follows. 1, or 0 with the error set
+static int entry_flat_decoded(const EngineStream *stream, unsigned short *rebuilt, EngineError *error)
+{
+    const unsigned long long count = entry_lanes(stream->extent);
+    int *const values = entry_coefficients_taken(stream);
+    CompressionContextDecodeRequest code = entry_decode_request(stream, values, error);
+    // the flat code lifts no floor, and so no floor goes to the device
+    code.flat = 1u;
+    code.floors = NULL;
+    int ok = ENGINE_CHECK(values != NULL, &values, error, ENGINE_ERROR_RESOURCE) &&
+             (compression_context_decode(&code) == 0L);
+    unsigned long long outside = 0ULL;
+    for (unsigned long long at = 0ULL; (ok != 0) && (at < count); at += 1ULL)
+    {
+        // a decoded value outside 16 bits is no sample
+        outside += ((values[at] < 0) || (values[at] > 65535)) ? 1ULL : 0ULL;
+        rebuilt[at] = (unsigned short)((unsigned int)values[at] & 0xFFFFu);
+    }
+    ok = ok && ENGINE_CHECK(outside == 0ULL, &outside, error, ENGINE_ERROR_REQUEST);
+    platform_cell_released(values, platform_place_g_program_owner);
+    return ok;
+}
+
+// The stream of a crystal of a form other than the tower (kcr.h), decoded on the host into `rebuilt`. The count of the
+// samples that differ from `lanes` goes in `*mismatches`, 0 where `lanes` is NULL. 1, or 0 with the error set
+static int entry_form_decoded(const EngineStream *stream, const unsigned short *lanes, unsigned short *rebuilt,
+                              unsigned long long *mismatches, EngineError *error)
+{
+    const unsigned long long decode_begun = platform_clock_ns();
+    const int ok = (KREP_BASIS_FORM(stream->basis) == KREP_FORM_FLAT) ? entry_flat_decoded(stream, rebuilt, error)
+                                                                       : entry_bytes_decoded(stream, rebuilt, error);
+    entry_phase_timed(ENTRY_PHASE_DECODE, decode_begun);
+    const unsigned long long count = entry_lanes(stream->extent);
+    unsigned long long differ = 0ULL;
+    for (unsigned long long at = 0ULL; (ok != 0) && (lanes != NULL) && (at < count); at += 1ULL)
+    {
+        differ += (lanes[at] != rebuilt[at]) ? 1ULL : 0ULL;
+    }
+    if ((ok != 0) && (mismatches != NULL))
+    {
+        *mismatches = differ;
+    }
+    return ok;
+}
+
 // A stream of the lanes' words decoded on the host, then lowered on the device, or on the host where there is none.
 // The rebuilt samples go in `rebuilt`, a room of the lanes of the extent. The count of the samples that differ from
-// `lanes` goes in `*mismatches`, 0 where `lanes` is NULL. 1, or 0 with the error set
+// `lanes` goes in `*mismatches`, 0 where `lanes` is NULL. A stream of another form than the tower decodes on the host
+// alone. 1, or 0 with the error set
 static int entry_words_decode(const EngineStream *stream, const unsigned short *lanes, unsigned short *rebuilt,
                               unsigned long long *mismatches, EngineError *error)
 {
+    if (KREP_BASIS_FORM(stream->basis) != KREP_FORM_TOWER)
+    {
+        return entry_form_decoded(stream, lanes, rebuilt, mismatches, error);
+    }
     int *const coefficients = entry_coefficients_taken(stream);
     const CompressionContextDecodeRequest code = entry_decode_request(stream, coefficients, error);
     const unsigned long long decode_begun = platform_clock_ns();
@@ -604,7 +696,8 @@ int entry_iapx_decode_begun(const EngineStream *stream, CompressionPending *pend
         return 1;
     }
     const CompressionFloorsSlots *const slots = entry_compression_slots();
-    if (slots == NULL)
+    // a crystal of another form than the tower has no floor, and it decodes on the host at its end
+    if ((slots == NULL) || (KREP_BASIS_FORM(stream->basis) != KREP_FORM_TOWER))
     {
         return 1;
     }
@@ -626,6 +719,11 @@ int entry_iapx_decode_ended(const EngineStream *stream, CompressionPending *pend
     {
         compression_pending_released(pending);
         return entry_ranks_decode(stream, lanes, rebuilt, mismatches, error);
+    }
+    if (KREP_BASIS_FORM(stream->basis) != KREP_FORM_TOWER)
+    {
+        compression_pending_released(pending);
+        return entry_form_decoded(stream, lanes, rebuilt, mismatches, error);
     }
     int *const coefficients = entry_coefficients_taken(stream);
     const CompressionContextDecodeRequest code = entry_decode_request(stream, coefficients, error);
@@ -774,6 +872,112 @@ int entry_iapx_code_ended(const unsigned long long extent[4], unsigned int plane
     const int ok = compression_context_encode_ended(&code, pending) == 0L;
     compression_pending_released(pending);
     entry_phase_timed(ENTRY_PHASE_CODE, code_begun);
+    return ok;
+}
+
+// The bytes that the basis word adds to the head where it names a form: two bytes of 7 bits
+#define ENTRY_FORM_HEAD_BYTES 2ULL
+
+EMBED_STATIC_ASSERT(EMBED_BIG_ENDIAN == 0, "the byte form and the raw form read the lanes low byte first");
+
+// The stream of `bytes` in place of the stream in `stream` and `cells`, and the form named in the basis word. 1, or 0
+// with the error set
+static int entry_form_put(const unsigned char *bytes, unsigned long long length, unsigned int form,
+                          CompressionCells *cells, EngineStream *stream, EngineError *error)
+{
+    const int ok = compression_stream_given(bytes, length, cells, &stream->chunks, &stream->bits, &stream->offsets,
+                                            &stream->stream, error);
+    stream->basis = ok ? KREP_BASIS_FORMED(stream->basis, form) : stream->basis;
+    return ok;
+}
+
+// The flat code of `lanes` of `extent` into `flat` and the caller's `flat_cells`. 1, or 0 with the error set
+static int entry_flat_coded(const unsigned short *lanes, const unsigned long long extent[4], unsigned int planes,
+                            CompressionCells *flat_cells, EngineStream *flat, EngineError *error)
+{
+    const unsigned long long count = entry_lanes(extent);
+    int *const values = (int *)platform_cell_taken((size_t)count * sizeof(int), platform_place_g_program_owner,
+                                                   PLATFORM_TIER_TEMPORARY);
+    int ok = ENGINE_CHECK(values != NULL, &values, error, ENGINE_ERROR_RESOURCE);
+    for (unsigned long long at = 0ULL; (ok != 0) && (at < count); at += 1ULL)
+    {
+        values[at] = (int)lanes[at];
+    }
+    CompressionContextEncodeRequest code = entry_encode_request(values, extent, planes, flat_cells, flat, error);
+    // the flat code lifts no floor, and so no floor goes to the device
+    code.flat = 1u;
+    code.floors = NULL;
+    ok = ok && (compression_context_encode(&code) == 0L);
+    platform_cell_released(values, platform_place_g_program_owner);
+    return ok;
+}
+
+int entry_iapx_formed(const unsigned short *lanes, unsigned int planes, unsigned int forms, CompressionCells *cells,
+                      EngineStream *stream, unsigned int *kept, EngineError *error)
+{
+    *kept = ENTRY_FORM_WORDS;
+    // a stream of ranks keeps a basis of 0 (krep_io.c), and so it keeps its own form
+    if ((KREP_BASIS_RULE(stream->basis) != TOWER_LEVEL_NONE) || (stream->ranks != 0ULL) ||
+        ((forms & (ENTRY_FORM_FLAT | ENTRY_FORM_BYTES | ENTRY_FORM_RAW)) == 0u))
+    {
+        return 1;
+    }
+    const unsigned long long raw = 2ULL * entry_lanes(stream->extent);
+    // a set with no tower takes the first form that it codes, at any size
+    unsigned long long least = ((forms & ENTRY_FORM_WORDS) != 0u) ? (stream->bits / 8ULL) : ~0ULL;
+    int ok = 1;
+    // the flat form first. Its cells take the place of the tower's where it is less
+    const unsigned long long form_begun = platform_clock_ns();
+    CompressionCells flat_cells;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &flat_cells, .bytes = sizeof(flat_cells), .val = 0);
+    EngineStream flat;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &flat, .bytes = sizeof(flat), .val = 0);
+    const int flat_coded = (forms & ENTRY_FORM_FLAT) != 0u;
+    ok = !flat_coded || entry_flat_coded(lanes, stream->extent, planes, &flat_cells, &flat, error);
+    if ((ok != 0) && flat_coded && (((flat.bits / 8ULL) + ENTRY_FORM_HEAD_BYTES) < least))
+    {
+        const CompressionCells tower_cells = *cells;
+        *cells = flat_cells;
+        flat_cells = tower_cells;
+        stream->chunks = flat.chunks;
+        stream->bits = flat.bits;
+        stream->offsets = flat.offsets;
+        stream->stream = flat.stream;
+        stream->basis = KREP_BASIS_FORMED(stream->basis, KREP_FORM_FLAT);
+        least = flat.bits / 8ULL;
+        *kept = ENTRY_FORM_FLAT;
+    }
+    compression_cells_release(&flat_cells);
+    entry_phase_timed(ENTRY_PHASE_FLAT, form_begun);
+    // then the byte form, in a cell of the most bytes of its code
+    const unsigned long long bytes_begun = platform_clock_ns();
+    const int bytes_coded = (ok != 0) && ((forms & ENTRY_FORM_BYTES) != 0u);
+    const unsigned long long bound = compression_bytes_bound(raw);
+    unsigned char *const code =
+        bytes_coded ? (unsigned char *)platform_cell_taken((size_t)bound, platform_place_g_program_owner,
+                                                           PLATFORM_TIER_TEMPORARY)
+                    : NULL;
+    ok = ok && (!bytes_coded || ENGINE_CHECK(code != NULL, &code, error, ENGINE_ERROR_RESOURCE));
+    // Explicit cast reads the lanes as their bytes, low byte first, as this host orders them
+    const unsigned long long matched =
+        (bytes_coded && (ok != 0)) ? compression_bytes_encode((const unsigned char *)lanes, raw, code, bound, error)
+                                   : ~0ULL;
+    ok = ok && (!bytes_coded || (matched != ~0ULL));
+    if ((ok != 0) && bytes_coded && ((matched + ENTRY_FORM_HEAD_BYTES) < least))
+    {
+        ok = entry_form_put(code, matched, KREP_FORM_BYTES, cells, stream, error);
+        least = matched;
+        *kept = ENTRY_FORM_BYTES;
+    }
+    platform_cell_released(code, platform_place_g_program_owner);
+    // the raw form last: the lanes' bytes as they lie
+    if ((ok != 0) && ((forms & ENTRY_FORM_RAW) != 0u) && ((raw + ENTRY_FORM_HEAD_BYTES) < least))
+    {
+        // Explicit cast reads the lanes as their bytes, low byte first, as this host orders them
+        ok = entry_form_put((const unsigned char *)lanes, raw, KREP_FORM_RAW, cells, stream, error);
+        *kept = ENTRY_FORM_RAW;
+    }
+    entry_phase_timed(ENTRY_PHASE_BYTES, bytes_begun);
     return ok;
 }
 

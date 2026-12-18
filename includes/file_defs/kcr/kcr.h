@@ -63,6 +63,23 @@ typedef enum
 #define KREP_BASIS_CRYSTAL(word) ((unsigned long long)((word) >> 32u))
 #define KREP_BASIS(rule, crystal) ((unsigned long long)(rule) | ((unsigned long long)(crystal) << 32u))
 
+// The form of the stream, in bits 8 to 15 of the basis word. A crystal of a rule takes the tower form alone. The
+// encode codes the lanes in each form and keeps the least. Thus no crystal passes its lanes' bytes and its head
+#define KREP_BASIS_FORM(word) ((unsigned int)(((word) >> 8u) & 0xFFULL))
+#define KREP_BASIS_FORMED(word, form) (((word) & ~0xFF00ULL) | ((unsigned long long)(form) << 8u))
+typedef enum
+{
+    // the tower lifts the lanes, and kcr codes the coefficients
+    KREP_FORM_TOWER = 0,
+    // kcr codes the lanes with no floor lifted
+    KREP_FORM_FLAT = 1,
+    // the byte coder of kcr codes the lanes' bytes, two a lane, the low byte first, in blocks (compression.h)
+    KREP_FORM_BYTES = 2,
+    // the stream holds the lanes' bytes, two a lane, the low byte first
+    KREP_FORM_RAW = 3,
+    KREP_FORM_LAST = 3
+} KrepCrystalForm;
+
 // The format of the file that the crystal came from. A bridge writes that file again from the crystal, byte for byte.
 // The crystal thus names it. Every crystal comes from a file, and 0 names no format
 typedef enum

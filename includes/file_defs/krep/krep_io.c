@@ -472,10 +472,14 @@ int krep_crystal_head_from(const void *subject, KrepFileRead *crystal, const uns
     stream->ranks = head[KREP_HEAD_RANKS];
     stream->rank_bits = head[KREP_HEAD_RANK_BITS];
     const unsigned long long lanes = ok ? krep_lanes(stream->extent) : 0ULL;
-    // a rule outside tower_level.h's set gives no level, and bits 8 to 31 name nothing
-    const int based = (KREP_BASIS_RULE(stream->basis) <= TOWER_LEVEL_LAST) &&
-                      (((stream->basis >> 8u) & 0xFFFFFFULL) == 0ULL) &&
-                      ((KREP_BASIS_RULE(stream->basis) != TOWER_LEVEL_NONE) || (stream->basis == 0ULL));
+    // A rule outside tower_level.h's set gives no level, and bits 16 to 31 name nothing. A form outside kcr.h's set
+    // names no stream. A crystal of no rule names no crystal, and a crystal of a rule takes the tower form alone
+    const unsigned int rule = KREP_BASIS_RULE(stream->basis);
+    const unsigned int form = KREP_BASIS_FORM(stream->basis);
+    const int based = (rule <= TOWER_LEVEL_LAST) && (((stream->basis >> 16u) & 0xFFFFULL) == 0ULL) &&
+                      (form <= KREP_FORM_LAST) &&
+                      ((rule != TOWER_LEVEL_NONE) ? (form == KREP_FORM_TOWER)
+                                                  : (KREP_BASIS_CRYSTAL(stream->basis) == 0ULL));
     // a bridge reads the parent's words to write its file. A head whose parent no bridge knows is thus broken
     const unsigned int element_bytes = KREP_PARENT_ELEMENT_BYTES(stream->parent.element);
     const int parented = (stream->parent.format != 0ULL) && (stream->parent.format <= KREP_PARENT_LAST) &&

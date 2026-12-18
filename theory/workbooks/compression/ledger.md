@@ -3280,3 +3280,127 @@ words elsewhere.
 `-P speed` and `-P size,decode` each stop arto with its usage, exit 2, before any file. The tiles of the host go
 through the whole-image path, which codes only the forms chosen. A batch of tiles on the device codes the words first,
 whatever the goal. No run here tested its choice, and the device session holds that run.
+
+## The words in four forms, the byte form in blocks, and a tree matcher (host)
+
+The words of a crystal take the least of four forms (kcr.h): the tower's code, the flat code, the byte coder and the
+raw bytes. Bits 8 to 15 of the head's basis word name the form. A form other than the tower stays only where it saves
+more than the 2 bytes of its name. A crystal of a rule keeps the tower, and a crystal of ranks keeps its own form.
+
+The forms join the set of `-P` as `words`, `flat`, `bytes` and `raw`, beside `ranks`. The size codes each form of the
+set and keeps the least. The words take their least form first, and then the ranks weigh against it. Under `encode`
+and `decode` the words keep the tower's code. The other three forms code there only where the set names no `words`.
+
+The byte coder cuts the samples' bytes into blocks of 2 MiB. Each block has a matcher and a model of its own, and the
+workers of kcr's ring code the blocks side by side. The lengths of the blocks but the last go first. The size of a
+block is part of the form. The bench utils/bench/kcr_growth gives the bytes and the ms of the byte form at each size:
+
+| set | one block | 4 MiB | 2 MiB | 1 MiB |
+|---|---|---|---|---|
+| sdss_cube | 4,728,178 in 14,300 ms | 4,730,378 in 4,960 ms | 4,732,247 in 2,437 ms | 4,735,868 in 2,313 ms |
+| hst_acs | 56,470,725 in 91,200 ms | 56,518,022 in 12,346 ms | 56,552,456 in 11,548 ms | 56,609,206 in 11,127 ms |
+| keck_lris | 26,198,744 in 6,700 ms | 26,253,121 | 26,295,849 in 747 ms | 26,357,682 in 619 ms |
+| adv_tile | 204,236 | 212,065 | 224,933 | 245,261 |
+| adv_palette | 1,357,428 | 1,365,484 | 1,375,931 | 1,393,084 |
+
+Blocks of 2 MiB keep the time of blocks of 1 MiB and lose less. The byte form of hst_acs grows 81,731 bytes over one
+block. It still takes 802,076 bytes fewer than the crystal, and it stays the least form of the four.
+
+The matcher of deflate finds at each place the longest match in the window of 32,768 bytes, and the nearest of the
+longest. The parse puts each place before the find into the tables, and no other. The answer of a find thus depends on
+the input alone, and any matcher with the same answer gives the same tokens.
+
+A chain walks each earlier place of a key in the window. On noisy samples most keys have long chains, and the walk takes
+the time. A binary tree of each key holds the same places in the order of their bytes, the nearest at the top. Its find
+reads one path, and the nearest of the longest lies on that path. The tree replaces the chain in deflate and in the byte
+coder. The bench gives the byte form with each matcher, on the 5960X:
+
+| set | bytes, chain and tree | chain | tree |
+|---|---|---|---|
+| organoid_l0c0 | 41,290,886 | 59,198 ms | 6,554 ms |
+| hst_acs | 56,552,456 | 12,268 ms | 4,003 ms |
+| sdss_cube | 4,732,247 | 2,807 ms | 453 ms |
+| keck_lris | 26,295,849 | 797 ms | 961 ms |
+| OBXXXX1A_2frame | 56,027 | 300 ms | 742 ms |
+| adv_labels | 119,153 | 55 ms | 1,169 ms |
+| adv_checker | 30,270 | 23 ms | 149 ms |
+| adv_stripes | 31,730 | 34 ms | 92 ms |
+| adv_palette | 1,375,931 | 132 ms | 258 ms |
+| adv_tile | 224,933 | 27 ms | 114 ms |
+
+Each set gives the same bytes with each matcher. The tree cuts the noisy sets by 3 to 9 times. It slows the small sets
+of repeats, adv_labels the most, by 1,114 ms. The tree takes two links a place over a ring of twice the window, 1 MiB a
+work against the chain's 256 KiB.
+
+Host arto over the six files, -M 50327272. Each crystal is the device's to the byte:
+
+| file | bytes | encode | test | root |
+|---|---|---|---|---|
+| SDSS cube | 3,879,266 | 8.55 s | 1.47 s | dbd486cf71ef1e0c |
+| Keck LRIS | 4,764,993 | 6.86 s | 1.50 s | 268a435a6214c32d |
+| HST ACS | 16,005,738 | 33.73 s | 6.28 s | c00ece42b7d59783 |
+| JWST NIRCam | 44,026,069 | 91.61 s | 14.24 s | f89345f63df8674a |
+| Sentinel-2 B05 | 24,051,961 | 42.94 s | 10.76 s | 9ac18d485eb54fc1 |
+| Sentinel-2 B8A | 23,968,787 | 43.00 s | 10.75 s | 4db01517d1920f59 |
+
+The bytes are those of the entries above, and the tower stays on each file. The roots differ from those entries. The
+seal's sample words hold the ranks and the rank bits (kcr.h). Each stream is the same to the byte, and only the four
+digests of each crystal differ. On the SDSS cube the flat form takes 3,668 ms and the byte form 1,652 ms of 8,386.
+
+| check | result |
+|---|---|
+| the bench over ten stacks, the chain and the tree | the same bytes on 10 of 10 |
+| engine_codec_test | 7 checks, 0 failed |
+
+## The words in four forms on the device, and the zarr tiles (device)
+
+The device's batch of tiles codes the words on the device, then each tile's forms on the host, one tile after another.
+A tile of the organoid zarr holds 1 x 4 x 389 x 610 lanes, 1,898,320 bytes, under one block of the byte form. Each tile
+thus codes its bytes on one worker. Device arto on the organoid zarr, -M 50327272, with `-p`:
+
+| phase | chain | tree |
+|---|---|---|
+| code | 20,460 ms | 20,609 ms |
+| flat | 134,003 ms | 118,963 ms |
+| bytes | 1,424,782 ms | 122,317 ms |
+| decode | 44,548 ms | 37,789 ms |
+| total | 1,641,613 ms | 313,639 ms |
+
+Both runs write 79,722,596 bytes of crystals, as words, as flat and as bytes. The zarr check gives a shard of 79,729,862
+bytes, encode in 365,298 ms, `-t` in 27,910 ms and `-d` in 28,307 ms. The store comes back byte for byte, root
+f536e24265c5d583. The tower alone gives a shard of 79,947,912 bytes in 52.7 s. The forms thus save 218,050 bytes, and
+the encode takes 6.9 times as long.
+
+Device arto over the six files, -M 50327272, with the device free:
+
+| file | bytes | encode | test | root |
+|---|---|---|---|---|
+| SDSS cube | 3,879,266 | 9.55 s | 0.83 s | dbd486cf71ef1e0c |
+| Keck LRIS | 4,764,993 | 6.76 s | 0.84 s | 268a435a6214c32d |
+| HST ACS | 16,005,738 | 25.77 s | 2.20 s | c00ece42b7d59783 |
+| JWST NIRCam | 44,026,069 | 89.71 s | 3.58 s | f89345f63df8674a |
+| Sentinel-2 B05 | 24,051,961 | 38.91 s | 4.33 s | 9ac18d485eb54fc1 |
+| Sentinel-2 B8A | 23,968,787 | 37.92 s | 4.39 s | 4db01517d1920f59 |
+
+The SDSS cube takes 9.55 s here and 8.55 s on the host. Two more runs of each, in turn, give the host 8,386 and 8,538 ms
+and the device 8,120 and 8,503 ms. The flat form and the byte form run on the host's cores in each build, and they take
+5.3 to 6.0 s of the 8.5.
+
+Ten stacks through device arto, each written, then `arto -t`:
+
+| set | bytes | kept | flat | bytes form |
+|---|---|---|---|---|
+| adv_tile | 225,101 | bytes | 2,027 ms | 110 ms |
+| adv_noise16 | 8,388,774 | raw | 2,445 ms | 619 ms |
+| adv_noise12 | 6,306,746 | flat | 1,565 ms | 508 ms |
+| adv_mask | 14,233 | flat | 653 ms | 520 ms |
+| MR-MONO2-8-16x-heart | 368,322 | flat | 998 ms | 1,017 ms |
+| adv_stripes | 31,897 | bytes | 1,844 ms | 102 ms |
+| OBXXXX1A_2frame | 56,193 | bytes | 309 ms | 779 ms |
+| adv_palette | 1,376,098 | bytes | 1,688 ms | 320 ms |
+| adv_checker | 30,437 | bytes | 973 ms | 127 ms |
+| adv_labels | 119,321 | bytes | 1,647 ms | 1,824 ms |
+
+Each crystal passes `arto -t`. The batch of a grid does not test a set of ranks here, as no stack of this machine holds
+an element of 4 bytes. Status: measured. The flat form codes one tile at a time on one core, and the byte form waits
+for it. The next step runs the blocks of a batch on the ring beside the flat form.

@@ -321,11 +321,12 @@ long long deflate_raw_encode(const EngineBytesRequest *request)
     // the matcher's tables, the tokens and the trees end with this call: cells of the temporary tier
     matcher.heads = (unsigned long long *)platform_cell_cleared(
         (size_t)slots, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    matcher.previous = (unsigned long long *)platform_cell_cleared((size_t)in_bytes + 1u, sizeof(unsigned long long),
-                                                                   platform_place_g_program_owner,
-                                                                   PLATFORM_TIER_TEMPORARY);
+    matcher.tree = (unsigned long long *)platform_cell_cleared((size_t)(2ULL * DEFLATE_TREE_SLOTS(in_bytes)),
+                                                               sizeof(unsigned long long),
+                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     matcher.mask = slots - 1ULL;
     matcher.key_bits = (key_bits == 0u) ? 1u : key_bits;
+    matcher.ahead = 0ULL;
     DeflateToken *const tokens =
         (DeflateToken *)platform_cell_taken((unsigned long long)(((size_t)in_bytes + 1u) * sizeof(DeflateToken)),
                                             (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
@@ -336,7 +337,7 @@ long long deflate_raw_encode(const EngineBytesRequest *request)
         (DeflateTrees *)platform_cell_cleared((unsigned long long)(1u), (unsigned long long)(sizeof(DeflateTrees)),
                                               (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok =
-        (matcher.heads != NULL) && (matcher.previous != NULL) && (tokens != NULL) && (trees != NULL) && (fixed != NULL);
+        (matcher.heads != NULL) && (matcher.tree != NULL) && (tokens != NULL) && (trees != NULL) && (fixed != NULL);
     const unsigned long long count = ok ? deflate_parse(&matcher, tokens) : 0ULL;
     ok = ok && deflate_trees(tokens, count, trees);
     if (ok)
@@ -367,7 +368,7 @@ long long deflate_raw_encode(const EngineBytesRequest *request)
     }
     ok = ok && (writer.overflow == 0) && (writer.written == chosen);
     platform_cell_released(matcher.heads, platform_place_g_program_owner);
-    platform_cell_released(matcher.previous, platform_place_g_program_owner);
+    platform_cell_released(matcher.tree, platform_place_g_program_owner);
     platform_cell_released(tokens, (unsigned int)platform_place_g_program_owner);
     platform_cell_released(trees, (unsigned int)platform_place_g_program_owner);
     platform_cell_released(fixed, (unsigned int)platform_place_g_program_owner);

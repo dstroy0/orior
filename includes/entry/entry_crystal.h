@@ -159,8 +159,7 @@ extern "C"
     // reads none
     unsigned int entry_parent_format(const char *path);
 
-    long engine_source_read(const EngineSourceRequest *request, unsigned long long extent[4],
-                            unsigned short **volume);
+    long engine_source_read(const EngineSourceRequest *request, unsigned long long extent[4], unsigned short **volume);
 
 #define ENTRY_SOURCE_SUFFIX_COUNT 21u
 
@@ -226,15 +225,20 @@ extern "C"
     unsigned long long entry_memory_budget(unsigned long long memory);
 
     // The phases of the work on a crystal, each timed apart. No phase holds another. The phases are the side pass of a
-    // grid, the read of the source, the lift, the code and the seal. Then the decode, the lower and the write back. The
-    // ranks phase is a wide element's keys, their sort, each rank and the table, both ways (kcr.h). The lift and the
-    // code of the ranks and the table count in their own phases
+    // grid, the read of the source, the lift and the code. The flat form, the byte form and the seal follow. Then the
+    // decode, the lower and the write back.
+    //
+    // The flat form and the byte form are the codes of the other forms (kcr.h). The ranks phase is a wide element's
+    // keys, their sort, each rank and the table, both ways (kcr.h). The lift and the code of the ranks and the table
+    // count in their own phases
     typedef enum
     {
         ENTRY_PHASE_SIDE = 0,
         ENTRY_PHASE_READ,
         ENTRY_PHASE_LIFT,
         ENTRY_PHASE_CODE,
+        ENTRY_PHASE_FLAT,
+        ENTRY_PHASE_BYTES,
         ENTRY_PHASE_SEAL,
         ENTRY_PHASE_DECODE,
         ENTRY_PHASE_LOWER,
@@ -292,17 +296,27 @@ extern "C"
                            unsigned int *floors, EngineError *error);
 
     // The forms that a crystal's stream may take: the lanes' words, and the ranks of a wide element (kcr.h). The words
-    // are the form of every element. A set without them still takes them where no form of the set holds
+    // are the form of every element. A set without them still takes them where no form of the set holds.
+    //
+    // The words take the tower's code, or one of kcr.h's other forms: the flat code, the byte coder or the raw bytes.
+    // ENTRY_FORMS_OF_WORDS holds the four
     typedef enum
     {
         ENTRY_FORM_WORDS = 1,
         ENTRY_FORM_RANKS = 2,
-        ENTRY_FORMS_ALL = 3
+        ENTRY_FORM_FLAT = 4,
+        ENTRY_FORM_BYTES = 8,
+        ENTRY_FORM_RAW = 16,
+        ENTRY_FORMS_OF_WORDS = 29,
+        ENTRY_FORMS_ALL = 31
     } EntryForm;
 
     // What the coder favors among the forms it may take. The size codes each form and keeps the least. The encode and
     // the decode each code one form, the one whose coder runs over the fewest lanes. A rule of counts picks it, and no
-    // clock does. A crystal thus comes out the same on each run
+    // clock does. A crystal thus comes out the same on each run.
+    //
+    // Under the encode and the decode, the words keep the tower's code. The other forms of the words code only where
+    // the set names no tower. They then code as under the size, and the least of them stays
     typedef enum
     {
         ENTRY_GOAL_SIZE = 0,
@@ -329,6 +343,17 @@ extern "C"
                               EngineError *error);
     int entry_iapx_code_ended(const unsigned long long extent[4], unsigned int planes, CompressionCells *cells,
                               EngineStream *stream, CompressionPending *pending, EngineError *error);
+
+    // The least form of the words of `lanes` among `forms` (EntryForm). The tower's encode already put them in `stream`
+    // and `cells`. The flat form codes the lanes in kcr, the byte form codes their bytes, and the raw form holds them.
+    // A form with fewer bytes than the stream and the head's basis word puts its stream in `cells`. It names itself in
+    // the basis word. Where `forms` holds no ENTRY_FORM_WORDS, the first form coded takes the tower's place at any
+    // size.
+    //
+    // A crystal of a rule keeps the tower form, and a crystal of ranks keeps its own. `kept` takes the form that stays.
+    // The caller sets the parent and the basis first, and seals after. 1, or 0 with the error set
+    int entry_iapx_formed(const unsigned short *lanes, unsigned int planes, unsigned int forms, CompressionCells *cells,
+                          EngineStream *stream, unsigned int *kept, EngineError *error);
 
     // The decode of entry_iapx_decode in its parts. The begin waits in the slots of the device, or holds nothing where
     // the decode cannot wait. The end after the launch of the slots takes the coefficients, or decodes them at once
@@ -416,8 +441,8 @@ extern "C"
     // construction set beside the crystal (kcs.h). On 0 the call removes both files
     int entry_crystal_ingest(const EntryCrystalIngest *ingest);
 
-    // The crystal at `crystal` read, checked against its seal and rebuilt to its lanes. `head` takes its head words with
-    // no stream. `side`, where not NULL, takes the members and side bytes of the construction set beside the
+    // The crystal at `crystal` read, checked against its seal and rebuilt to its lanes. `head` takes its head words
+    // with no stream. `side`, where not NULL, takes the members and side bytes of the construction set beside the
     // crystal, which the seal checks too. The caller gives them back by engine_side_release
     int entry_crystal_loaded(const char *crystal, EngineStream *head, unsigned short **volume, EngineSignum *root,
                              EngineSideBytes *side, EngineSampleRecord *record, EngineError *error);

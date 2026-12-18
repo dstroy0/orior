@@ -80,6 +80,17 @@ extern "C"
     // the most bytes that the code of `count` bytes takes
     unsigned long long kcr_bytes_bound(unsigned long long count);
 
+    // The bytes of the work of a coder of `count` bytes: its model, its matcher's heads and chain, and one part of
+    // its tokens. A decode reads the model alone, the first part of the work
+    unsigned long long kcr_bytes_work_bytes(unsigned long long count);
+
+    // The encode and the decode over the caller's `work`, a cell of kcr_bytes_work_bytes(count) bytes. Each takes no
+    // cell, and so workers can code at once, each over a work of its own
+    unsigned long long kcr_bytes_encode_in(const unsigned char *in, unsigned long long count, unsigned char *out,
+                                           unsigned long long capacity, unsigned char *work);
+    int kcr_bytes_decode_in(const unsigned char *code, unsigned long long length, unsigned char *out,
+                            unsigned long long count, unsigned char *work);
+
     // `count` bytes into `out` from the `length` bytes of their code. 1, or 0 where a match reaches before the first
     // byte or past the last, or the pool refuses a cell
     int kcr_bytes_decode(const unsigned char *code, unsigned long long length, unsigned char *out,
@@ -224,8 +235,8 @@ extern "C"
 
 // The scratch of a plane of `width_`: two rows of residuals and two rows of the error of each subpredictor. The
 // self-correcting predictor adds two rows of its signed errors and two rows of each of its subpredictors' errors
-#define KCR_PLANE_SCRATCH(width_)                                                                                    \
-    ((2ULL * (1ULL + KCR_ALL_SUBPREDICTORS) * (unsigned long long)(width_)) +                                            \
+#define KCR_PLANE_SCRATCH(width_)                                                                                      \
+    ((2ULL * (1ULL + KCR_ALL_SUBPREDICTORS) * (unsigned long long)(width_)) +                                          \
      (2ULL * (1ULL + KCR_SC_PREDICTORS) * ((unsigned long long)(width_) + 2ULL)))
 
     typedef struct

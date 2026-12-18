@@ -12,6 +12,8 @@
 #define DEFLATE_STORED_CEILING 65535ULL
 #define DEFLATE_STORED_FRAME 5ULL
 #define DEFLATE_KEYS (1ULL << 24u)
+// the multiplier of the hash of a key: 2^32 over the golden ratio, odd
+#define DEFLATE_KEY_MULTIPLIER 2654435761ULL
 #define DEFLATE_LITERAL_CODES 286u
 #define DEFLATE_DISTANCE_CODES 30u
 #define DEFLATE_CODE_LENGTH_CODES 19u
@@ -34,14 +36,20 @@ typedef struct
     unsigned int right;
 } DeflateNode;
 
+// The matcher of one input. `heads` holds the root of the tree of each key, a place plus 1, and 0 for no root. `tree`
+// holds two links of each slot (DEFLATE_TREE_SLOTS): the lesser first, then the greater. `ahead` is the place plus 1 of
+// the last find, and `ahead_length` and `ahead_distance` are its answer. The caller sets `ahead` to 0
 typedef struct
 {
     const unsigned char *in;
     unsigned long long in_bytes;
     unsigned long long *heads;
-    unsigned long long *previous;
+    unsigned long long *tree;
     unsigned long long mask;
     unsigned int key_bits;
+    unsigned long long ahead;
+    unsigned long long ahead_length;
+    unsigned long long ahead_distance;
 } DeflateMatcher;
 
 typedef struct
@@ -80,7 +88,19 @@ unsigned int deflate_length_code(unsigned int length);
 
 unsigned int deflate_distance_code(unsigned int distance);
 
+// The ring of the matcher's tree: twice the window. A find writes the slot of its own place, and the slots of the
+// window stay whole under it
+#define DEFLATE_TREE_RING (2ULL * DEFLATE_WINDOW)
+
+// The slots of the matcher's tree for `in_bytes` bytes, two links each
+#define DEFLATE_TREE_SLOTS(in_bytes) (((in_bytes) < DEFLATE_TREE_RING) ? ((in_bytes) + 1ULL) : DEFLATE_TREE_RING)
+
 unsigned long long deflate_parse(DeflateMatcher *matcher, DeflateToken *tokens);
+
+// The parse of deflate_parse from the byte at `*at`, at max `room` tokens into `tokens`. `*at` takes the byte after the
+// last token. The parts of a parse give the tokens of the whole parse, in turn. The answer is the count of tokens
+unsigned long long deflate_parse_part(DeflateMatcher *matcher, unsigned long long *at, DeflateToken *tokens,
+                                      unsigned long long room);
 
 int deflate_lengths(const unsigned long long *frequency, unsigned int count, unsigned int limit,
                     unsigned char *lengths);

@@ -86,6 +86,36 @@ extern "C"
 
     long compression_context_encode(const CompressionContextEncodeRequest *request);
 
+    // A run of `length` bytes as a stream, as compression_context_encode puts its code. The limbs, least byte first,
+    // go into `cells`, and the answers take the stream as the encode's request does. A crystal of another form than
+    // the tower (kcr.h) puts its bytes thus. 1, or 0 with the error set
+    int compression_stream_given(const unsigned char *bytes, unsigned long long length, CompressionCells *cells,
+                                 unsigned long long *chunks, unsigned long long *bits,
+                                 const unsigned long long **offsets, const unsigned int **stream, EngineError *error);
+
+    // the first `length` bytes of a stream back out of its limbs, least byte first, into `bytes`
+    void compression_stream_taken(const unsigned int *stream, unsigned long long length, unsigned char *bytes);
+
+// The bytes of one block of the byte form (kcr.h). The byte coder codes each block alone, with a model and a matcher
+// of its own. Thus workers code the blocks at once. The size is part of the form, and a change to it changes every
+// stream of the form
+#define COMPRESSION_BYTES_BLOCK (1ULL << 21u)
+
+    // The byte form of `count` bytes at `in`, in blocks of COMPRESSION_BYTES_BLOCK, into `out` of `capacity` bytes.
+    // The lengths of the codes of the blocks but the last come first, as LEB128 numbers. Then the codes follow in
+    // order. The workers of a ticket ring code the blocks at once. The answer is the bytes of the form, or ~0 with
+    // the error set. `capacity` takes compression_bytes_bound(count) at least
+    unsigned long long compression_bytes_encode(const unsigned char *in, unsigned long long count, unsigned char *out,
+                                                unsigned long long capacity, EngineError *error);
+
+    // the most bytes that the byte form of `count` bytes takes
+    unsigned long long compression_bytes_bound(unsigned long long count);
+
+    // The `count` bytes into `out` from the `length` bytes of their byte form, the blocks decoded at once. 1, or 0 with
+    // the error set
+    int compression_bytes_decode(const unsigned char *code, unsigned long long length, unsigned char *out,
+                                 unsigned long long count, EngineError *error);
+
     // The decode of compression_context_encode: the `bits` of `stream`, limbs least byte first, back to the
     // coefficients of `extent` in `coefficients` on the host. Each of the `planes` is a tower of its own
     typedef struct
@@ -117,8 +147,8 @@ extern "C"
     } CompressionPending;
 
     // The encode of the request up to its large floors, which wait in slots of `slots`. The answer is 0, or
-    // COMPRESSION_ERROR with the error set. The answer is 1 where the code cannot wait in slots. That is, the pool of the
-    // device lacks the room, the lattice has no large floor, or a head passes its room. The pending code then holds
+    // COMPRESSION_ERROR with the error set. The answer is 1 where the code cannot wait in slots. That is, the pool of
+    // the device lacks the room, the lattice has no large floor, or a head passes its room. The pending code then holds
     // nothing, and the caller codes the lattice with compression_context_encode. The caller may give its coefficients
     // back after the call
     long compression_context_encode_begun(const CompressionContextEncodeRequest *request,

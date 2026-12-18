@@ -138,8 +138,9 @@ static EngineIngestTools s_ingest_tools;
 static embed_atomic_u64 s_phase_nanoseconds[ENTRY_PHASE_COUNT];
 
 // the name of each phase, in the order of EntryPhase
-static const char *const s_phase_names[ENTRY_PHASE_COUNT] = {"side",   "read",  "lift",       "code", "seal",
-                                                             "decode", "lower", "write back", "ranks"};
+static const char *const s_phase_names[ENTRY_PHASE_COUNT] = {"side",  "read",   "lift",  "code",       "flat",
+                                                             "bytes", "seal",   "decode", "lower",     "write back",
+                                                             "ranks"};
 
 void entry_phase_timed(EntryPhase phase, unsigned long long begun)
 {

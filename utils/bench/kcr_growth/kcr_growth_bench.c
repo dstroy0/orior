@@ -54,8 +54,8 @@ static int kcr_growth_flat(const unsigned short *lanes, const unsigned long long
                            EngineError *error)
 {
     const unsigned long long count = entry_lanes(extent);
-    int *const values = (int *)platform_cell_taken((size_t)count * sizeof(int), KCR_GROWTH_PLACE,
-                                                   PLATFORM_TIER_TEMPORARY);
+    int *const values =
+        (int *)platform_cell_taken((size_t)count * sizeof(int), KCR_GROWTH_PLACE, PLATFORM_TIER_TEMPORARY);
     for (unsigned long long at = 0ULL; (values != NULL) && (at < count); at += 1ULL)
     {
         values[at] = (int)lanes[at];
@@ -83,16 +83,17 @@ static int kcr_growth_flat(const unsigned short *lanes, const unsigned long long
     return ok;
 }
 
-// The bytes of the byte form. The byte coder of kcr codes the bytes of the samples, and it finds matches as deflate does.
-// The answer is ~0 where the pool refuses a cell
-static unsigned long long kcr_growth_matched(const unsigned short *lanes, unsigned long long count)
+// The bytes of the byte form, as a crystal of that form holds it. The byte coder of kcr codes the bytes of the samples
+// in blocks, and it finds matches as deflate does. The answer is ~0 where the pool refuses a cell
+static unsigned long long kcr_growth_matched(const unsigned short *lanes, unsigned long long count, EngineError *error)
 {
-    const unsigned long long bound = kcr_bytes_bound(count * 2ULL);
+    const unsigned long long bound = compression_bytes_bound(count * 2ULL);
     unsigned char *const code =
         (unsigned char *)platform_cell_taken((size_t)bound, KCR_GROWTH_PLACE, PLATFORM_TIER_TEMPORARY);
     // Explicit cast reads the lanes as the bytes that a raw file of them holds
     const unsigned long long length =
-        (code != NULL) ? kcr_bytes_encode((const unsigned char *)lanes, count * 2ULL, code, bound) : ~0ULL;
+        (code != NULL) ? compression_bytes_encode((const unsigned char *)lanes, count * 2ULL, code, bound, error)
+                       : ~0ULL;
     platform_cell_released(code, KCR_GROWTH_PLACE);
     return length;
 }
@@ -103,8 +104,8 @@ static int kcr_growth_lifted(const unsigned short *lanes, const unsigned long lo
                              unsigned long long past[2], EngineError *error)
 {
     const unsigned long long count = entry_lanes(extent);
-    int *const coefficients = (int *)platform_cell_taken((size_t)count * sizeof(int), KCR_GROWTH_PLACE,
-                                                         PLATFORM_TIER_TEMPORARY);
+    int *const coefficients =
+        (int *)platform_cell_taken((size_t)count * sizeof(int), KCR_GROWTH_PLACE, PLATFORM_TIER_TEMPORARY);
     unsigned int floors = 0u;
     const int ok = (coefficients != NULL) && entry_iapx_lifted(lanes, extent, 1u, coefficients, &floors, error);
     range[0] = 0LL;
@@ -146,17 +147,25 @@ static int kcr_growth_source(const char *path)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = sizeof(cells), .val = 0);
     EngineStream stream;
     unsigned int floors = 0u;
+    // the milliseconds of the crystal's code, the flat code and the byte coder
+    unsigned long long spent[3];
+    unsigned long long begun = platform_clock_ns();
     int ok = (entry_parent_planes(parent.element) == 1u) &&
              entry_iapx_encode(lanes, extent, 1u, &cells, &stream, &floors, &error);
+    spent[0] = (platform_clock_ns() - begun) / 1000000ULL;
     const unsigned long long crystal = ok ? krep_crystal_bytes(&stream, NULL) : 0ULL;
     const unsigned long long coded = ok ? (stream.bits / 8ULL) : 0ULL;
     compression_cells_release(&cells);
     unsigned long long flat = 0ULL;
+    begun = platform_clock_ns();
     ok = ok && kcr_growth_flat(lanes, extent, &flat, &error);
+    spent[1] = (platform_clock_ns() - begun) / 1000000ULL;
     long long range[2];
     unsigned long long past[2];
     ok = ok && kcr_growth_lifted(lanes, extent, range, past, &error);
-    const unsigned long long matched = ok ? kcr_growth_matched(lanes, count) : ~0ULL;
+    begun = platform_clock_ns();
+    const unsigned long long matched = ok ? kcr_growth_matched(lanes, count, &error) : ~0ULL;
+    spent[2] = (platform_clock_ns() - begun) / 1000000ULL;
     ok = ok && (matched != ~0ULL);
     char text[KCR_GROWTH_LINE_BYTES];
     VerbaLinea line = mmgr_line_over(text, sizeof(text));
@@ -181,7 +190,13 @@ static int kcr_growth_source(const char *path)
     mmgr_line_decimal(&line, past[0], 1u);
     mmgr_line_put(&line, " below 0 and ");
     mmgr_line_decimal(&line, past[1], 1u);
-    mmgr_line_put(&line, ok ? " above 65535\n" : " above 65535, failed\n");
+    mmgr_line_put(&line, " above 65535, in ");
+    mmgr_line_decimal(&line, spent[0], 1u);
+    mmgr_line_put(&line, " ms, ");
+    mmgr_line_decimal(&line, spent[1], 1u);
+    mmgr_line_put(&line, " ms flat and ");
+    mmgr_line_decimal(&line, spent[2], 1u);
+    mmgr_line_put(&line, ok ? " ms by the byte coder\n" : " ms by the byte coder, failed\n");
     kcr_growth_said(&line);
     platform_cell_released(lanes, KCR_GROWTH_PLACE);
     krep_side_release(&side);

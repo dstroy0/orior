@@ -132,7 +132,9 @@ static int arto_sieve_priced(const unsigned short *lanes, const unsigned long lo
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = sizeof(cells), .val = 0);
     EngineStream stream;
     unsigned int floors = 0u;
-    const int ok = entry_iapx_encode(lanes, extent, planes, &cells, &stream, &floors, error);
+    unsigned int kept = 0u;
+    const int ok = entry_iapx_encode(lanes, extent, planes, &cells, &stream, &floors, error) &&
+                   entry_iapx_formed(lanes, planes, ENTRY_FORMS_OF_WORDS, &cells, &stream, &kept, error);
     if (ok != 0)
     {
         *bytes = krep_crystal_bytes(&stream, NULL);

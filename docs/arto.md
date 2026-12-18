@@ -36,7 +36,9 @@ The flag `-P` names what the coder favors: at most one goal and the forms it may
 | `encode` | codes one form: the one whose coder runs over the fewest lanes |
 | `decode` | the same rule as `encode`, as the same lanes then decode |
 
-A rule of counts picks the form of `encode` and `decode`, and no clock does. Each run thus writes the same crystal. The forms are `words` and `ranks`, and the set holds both where `-P` names none. The words stay where no form of the set holds. For example, `-P decode` favors the decode over every form, and `-P size,words` codes the words alone.
+A rule of counts picks the form of `encode` and `decode`, and no clock does. Each run thus writes the same crystal.
+
+The forms are `words`, `ranks`, `flat`, `bytes` and `raw`, and the set holds all where `-P` names none. The words take the tower's code. The `flat`, `bytes` and `raw` forms hold the words in kcr's other codes: the flat code, the byte coder and the bytes as they lie. Under `encode` and `decode` the words keep the tower's code, and the other three code only where the set names no `words`. The words stay where no form of the set holds. For example, `-P decode` favors the decode over every form, and `-P size,words` codes the words alone.
 
 A compress says which forms its crystals kept. The [compression workbook](https://github.com/dstroy0/orior/tree/main/theory/workbooks/compression) gives the bytes and the time of each form.
 

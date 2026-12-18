@@ -25,23 +25,34 @@ static void entry_head_words(EngineStream *stream, const EngineStream *head)
 static unsigned int entry_forms_coded(EntryPrefer prefer, const EngineStream *head, const EntryRankKeys *keys)
 {
     const unsigned int allowed = (prefer.forms == 0u) ? (unsigned int)ENTRY_FORMS_ALL : prefer.forms;
+    const int words = (allowed & ENTRY_FORMS_OF_WORDS) != 0u;
     if ((keys->keys == NULL) || ((allowed & ENTRY_FORM_RANKS) == 0u))
     {
         return ENTRY_FORM_WORDS;
     }
-    if (((allowed & ENTRY_FORM_WORDS) == 0u) || (prefer.goal != ENTRY_GOAL_SIZE))
+    if ((words == 0) || (prefer.goal != ENTRY_GOAL_SIZE))
     {
         const int fewer =
             (entry_ranks_lanes(head->extent, head->parent.element, keys->count) < entry_lanes(head->extent));
-        return (((allowed & ENTRY_FORM_WORDS) == 0u) || fewer) ? (unsigned int)ENTRY_FORM_RANKS
-                                                               : (unsigned int)ENTRY_FORM_WORDS;
+        return ((words == 0) || fewer) ? (unsigned int)ENTRY_FORM_RANKS : (unsigned int)ENTRY_FORM_WORDS;
     }
-    return ENTRY_FORMS_ALL;
+    return (unsigned int)ENTRY_FORM_WORDS | (unsigned int)ENTRY_FORM_RANKS;
+}
+
+// The forms of the words that entry_iapx_formed codes under `prefer`, the tower among them where the set names it. The
+// size codes each form of the set. The encode and the decode keep the tower, and the other forms code only where the
+// set names no tower
+static unsigned int entry_word_forms(EntryPrefer prefer)
+{
+    const unsigned int allowed = (prefer.forms == 0u) ? (unsigned int)ENTRY_FORMS_ALL : prefer.forms;
+    const unsigned int words = allowed & ENTRY_FORMS_OF_WORDS;
+    return ((prefer.goal == ENTRY_GOAL_SIZE) || ((words & ENTRY_FORM_WORDS) == 0u)) ? words : ENTRY_FORM_WORDS;
 }
 
 // The stream of `lanes` in the forms that `prefer` codes, the one kept in `written`, `cells` and `floors`. `head`
 // gives the extent and the head words that no code sets. Where two forms code, the least bytes against `base` stay.
-// A stream on a basis keeps its words. The lanes and the seal stay the same in each form.
+// The words take their least form first (entry_iapx_formed), and then the ranks weigh against it. A stream on a basis
+// keeps its words. The lanes and the seal stay the same in each form.
 //
 // `coded` is 1 where `written` already holds the words' stream in `cells`, as a batch codes them on the device.
 // `kept` takes the form that stays. 1, or 0 with the error set
@@ -62,6 +73,9 @@ static int entry_formed(const unsigned short *lanes, const EngineStream *head, E
     }
     entry_head_words(written, head);
     *kept = ENTRY_FORM_WORDS;
+    // the words take their least form before the ranks weigh against them
+    ok = ok && (((forms & ENTRY_FORM_WORDS) == 0u) ||
+                entry_iapx_formed(lanes, planes, entry_word_forms(prefer), cells, written, kept, error));
     if (ok && ((forms & ENTRY_FORM_RANKS) != 0u))
     {
         CompressionCells rank_cells;
