@@ -43,8 +43,7 @@ static unsigned int sheet_places_found(const Reddo2dSkeleton *skeleton, unsigned
     return count;
 }
 
-// the place in the animations of `skeleton` of the active animation, REDDO2D_NONE where the text has none of its name
-static unsigned int sheet_animation_found(const Reddo2dSkeleton *skeleton)
+unsigned int skeleton_editor_animation_found(const Reddo2dSkeleton *skeleton)
 {
     const unsigned int place = EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
                                           .name = g_skeleton_editor.span.name);
@@ -77,7 +76,8 @@ static void sheet_rows_put(const Reddo2dSkeleton *skeleton, unsigned int animati
     }
     for (unsigned int at = 0u; at < keys_count; at += 1u)
     {
-        editor->keys[at] = (CliSkeletonSheetKey){keys[at].frame, keys[at].curve, keys[at].line};
+        editor->keys[at] = (CliSkeletonSheetKey){keys[at].frame, keys[at].curve, keys[at].line,
+                                                 (unsigned int)skeleton_editor_key_selected(keys[at].line)};
     }
     editor->sheet_rows = rows_count;
     editor->key_count = keys_count;
@@ -88,7 +88,7 @@ static void sheet_rows_put(const Reddo2dSkeleton *skeleton, unsigned int animati
 static void sheet_rows_made(const Reddo2dSkeleton *skeleton, void *context)
 {
     (void)context;
-    const unsigned int animation = sheet_animation_found(skeleton);
+    const unsigned int animation = skeleton_editor_animation_found(skeleton);
     if (animation == REDDO2D_NONE)
     {
         return;
@@ -129,6 +129,8 @@ static void sheet_text_read(const CliEachTextLengthCfg *args)
 void skeleton_editor_sheet_read(void)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
+    CliDocumentMarks marks;
+    editor->serial = cli_document_marks(editor->key, &marks) ? marks.serial : 0ULL;
     editor->sheet_rows = 0u;
     editor->key_count = 0u;
     if (editor->span.frames != 0u)
@@ -139,7 +141,19 @@ void skeleton_editor_sheet_read(void)
     editor->sheet_first = (editor->sheet_first < editor->sheet_rows) ? editor->sheet_first : 0u;
 }
 
-int cli_skeleton_editor_framed(const CliSkeletonEditorCfg *args)
+int skeleton_editor_sheet_followed(void)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    CliDocumentMarks marks;
+    if ((editor->span.frames == 0u) || !cli_document_marks(editor->key, &marks) || (marks.serial == editor->serial))
+    {
+        return 0;
+    }
+    skeleton_editor_sheet_read();
+    return 1;
+}
+
+int cli_skeleton_sheet_framed(const CliSkeletonEditorCfg *args)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
     if ((editor->mode != CLI_SKELETON_EDITOR_ANIMATE) || (editor->span.frames == 0u))
@@ -153,7 +167,7 @@ int cli_skeleton_editor_framed(const CliSkeletonEditorCfg *args)
     return 1;
 }
 
-void cli_skeleton_editor_expanded(const CliSkeletonEditorCfg *args)
+void cli_skeleton_sheet_expanded(const CliSkeletonEditorCfg *args)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
     if ((args->at >= editor->sheet_rows) || (editor->sheet[args->at].kind != REDDO2D_DOPESHEET_RECORD))
@@ -185,20 +199,7 @@ void cli_skeleton_editor_expanded(const CliSkeletonEditorCfg *args)
     skeleton_editor_sheet_read();
 }
 
-unsigned long long cli_skeleton_editor_keyed(const CliSkeletonEditorCfg *args)
-{
-    SkeletonEditor *const editor = &g_skeleton_editor;
-    if (args->at >= editor->key_count)
-    {
-        return 0ULL;
-    }
-    const CliSkeletonSheetKey *const key = &editor->keys[args->at];
-    editor->selected = key->line;
-    (void)cli_skeleton_editor_framed(&(CliSkeletonEditorCfg){.at = key->frame});
-    return key->line;
-}
-
-void cli_skeleton_editor_scrolled(const CliSkeletonEditorCfg *args)
+void cli_skeleton_sheet_scrolled(const CliSkeletonEditorCfg *args)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
     const unsigned int last = (editor->sheet_rows != 0u) ? (editor->sheet_rows - 1u) : 0u;

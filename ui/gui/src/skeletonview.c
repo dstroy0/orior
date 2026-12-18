@@ -294,12 +294,19 @@ static unsigned int skeletonview_wheel(const GuiWorkCfg *args)
     return GUI_WORK_TAKEN;
 }
 
-// a move of the pointer while a press holds a bone drags the bone, and its statement takes its new values
+// A move of the pointer while a press holds keys or a box of the Dopesheet goes to the Dopesheet. A move while a
+// press holds a bone drags the bone, and its statement takes its new values
 static unsigned int skeletonview_moved(const GuiWorkCfg *args)
 {
     CliSkeletonEditorShown shown;
     SkeletonviewLaid laid;
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
+    const unsigned int sheet =
+        EMBED_CALL(skeletonview_sheet_swept, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
+    if (sheet != GUI_WORK_PASSED)
+    {
+        return sheet;
+    }
     const SkeletonviewPlace place = EMBED_CALL(skeletonview_place, SkeletonviewCtx, .work = args, .laid = &laid);
     return EMBED_CALL(cli_skeleton_editor.dragged, CliSkeletonEditorCfg, .key = shown.key, .x = place.x, .y = place.y,
                       .grip = place.grip)
@@ -313,10 +320,24 @@ static void skeletonview_released(const GuiWorkCfg *args)
     EMBED_CALL(cli_skeleton_editor.released, CliSkeletonEditorCfg, .key = NULL);
 }
 
-// The keys that edit a text do nothing, with the text under the view kept as it is. Escape stays over the view, and
-// each other key passes on
+// Delete and Backspace delete the selected keys of the Dopesheet, and Ctrl+A selects its keys. The other keys that edit
+// a text do nothing, with the text under the view kept as it is. Escape stays over the view, and each other key
+// passes on
 static unsigned int skeletonview_key(const GuiWorkCfg *args)
 {
+    const int removes = cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Delete", .cap = 16ULL}) ||
+                        cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Backspace", .cap = 16ULL});
+    if (removes)
+    {
+        return EMBED_CALL(cli_skeleton_sheet.deleted, CliSkeletonEditorCfg, .at = CLI_SKELETON_EDITOR_SHEET_KEYS)
+                   ? GUI_WORK_EDITED
+                   : GUI_WORK_TAKEN;
+    }
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Mod+A", .cap = 16ULL}))
+    {
+        EMBED_CALL(cli_skeleton_sheet.all, CliSkeletonEditorCfg, .key = NULL);
+        return GUI_WORK_TAKEN;
+    }
     static const char *const s_edits[6] = {"Backspace", "Delete", "Enter", "Tab", "Shift+Tab", "Escape"};
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {

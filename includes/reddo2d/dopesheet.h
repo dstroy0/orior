@@ -11,13 +11,56 @@
 #ifndef REDDO2D_DOPESHEET_H
 #define REDDO2D_DOPESHEET_H
 #include "skeleton.h"
+#include "verba_scribo/verba_linea.h"
 
 // the kinds of a row of the Dopesheet: the overview, a record, and a timeline of a record
 #define REDDO2D_DOPESHEET_OVERVIEW 0u
 #define REDDO2D_DOPESHEET_RECORD 1u
 #define REDDO2D_DOPESHEET_TIMELINE 2u
 
+// the writes of the selected keys of an animation: each moved, each copied with the copy moved, or each deleted
+#define REDDO2D_DOPESHEET_MOVED 0u
+#define REDDO2D_DOPESHEET_COPIED 1u
+#define REDDO2D_DOPESHEET_DELETED 2u
+
+// the places after the point that a time of a write keeps
+#define REDDO2D_DOPESHEET_TICKS 10000.0
+
 typedef struct Reddo2dDopesheetCfg Reddo2dDopesheetCfg;
+
+// The body of an animation in its text, between its statement and its `end`. It holds the place of its first byte in
+// the text and its bytes. Then the bytes and the lines of its head, the lines before its first `time`. Last come the
+// count of its lines, and the line of its first line from 1
+typedef struct
+{
+    unsigned int from;
+    unsigned int bytes;
+    unsigned int head;
+    unsigned int head_lines;
+    unsigned int lines;
+    unsigned int line;
+} Reddo2dDopesheetBody;
+
+// A key of the body of an animation, as a write takes it. It holds its time, its curve, and the handles of a bezier
+// curve. Then come the place of its lines from the first byte of the body, their bytes, and their count. A key holds
+// the lines from its statement up to the next key or `time`. The lines that a `time` leads to come before its
+// statement, and `lead` counts them.
+//
+// Then come the line of its statement from 1, and 1 where the selection holds it. Last comes the line of its
+// statement after a write, from the first line of the body
+typedef struct
+{
+    double time;
+    unsigned int curve;
+    float bezier[4];
+    unsigned int from;
+    unsigned int bytes;
+    unsigned int lines;
+    unsigned int lead;
+    unsigned int statement;
+    unsigned int selected;
+    unsigned int line;
+} Reddo2dDopesheetEntry;
 
 // A key of a row: its frame, the place of its record in the table of keys, its curve, and the line of its statement
 typedef struct
@@ -56,6 +99,21 @@ unsigned int reddo2d_dopesheet_made(const Reddo2dDopesheetCfg *args);
 const char *reddo2d_dopesheet_name(const Reddo2dDopesheetCfg *args);
 // the whole name of the record of the row `row`, empty for the overview
 const char *reddo2d_dopesheet_record(const Reddo2dDopesheetCfg *args);
+// The body of the animation `animation` of `skeleton_read` found in the `length` bytes of its `text`, into
+// `body_out`. Each key of the body goes into `entries_out`, at most `entries_room`, in the order of the text, and
+// their count into `entries_count_out`. A `time` leads no key where no key follows it, and the write leaves it out.
+//
+// The sort of the lines takes a cell from `owner`, and gives it back. The answer is REDDO2D_READ, or REDDO2D_NO_CELL.
+// It is REDDO2D_TABLE_FULL where the keys pass their room
+unsigned int reddo2d_dopesheet_taken(const Reddo2dDopesheetCfg *args);
+// The `entries_count` keys at `entries` written onto `out` as the body of their animation, in the order of their
+// times. The head of `body` comes first, from the bytes of the body at `text`. A `time` leads each time with keys,
+// with the curve of its first key. The write `write` takes the selected keys `shift` seconds on, no earlier than 0.
+// Each key gets the line of its statement in the new body, and a deleted key gets REDDO2D_NONE. The count of the
+// lines of the new body goes into `lines_out`.
+//
+// The answer is 1, or 0 where `out` has no room or the sort has no cell
+int reddo2d_dopesheet_written(const Reddo2dDopesheetCfg *args);
 
 struct Reddo2dDopesheetCfg
 {
@@ -71,6 +129,19 @@ struct Reddo2dDopesheetCfg
     unsigned int *keys_count_out;
     const CellOwner *owner;
     const Reddo2dDopesheetRow *row;
+    const char *text;
+    unsigned int length;
+    Reddo2dDopesheetBody *body_out;
+    const Reddo2dDopesheetBody *body;
+    Reddo2dDopesheetEntry *entries_out;
+    unsigned int entries_room;
+    unsigned int *entries_count_out;
+    Reddo2dDopesheetEntry *entries;
+    unsigned int entries_count;
+    unsigned int write;
+    double shift;
+    VerbaLinea *out;
+    unsigned int *lines_out;
 };
 
 typedef struct
@@ -78,12 +149,16 @@ typedef struct
     unsigned int (*made)(const Reddo2dDopesheetCfg *args);
     const char *(*name)(const Reddo2dDopesheetCfg *args);
     const char *(*record)(const Reddo2dDopesheetCfg *args);
+    unsigned int (*taken)(const Reddo2dDopesheetCfg *args);
+    int (*written)(const Reddo2dDopesheetCfg *args);
 } Reddo2dDopesheetNs;
-EMBED_TABLE_LAYOUT(Reddo2dDopesheetNs, made, name, record);
+EMBED_TABLE_LAYOUT(Reddo2dDopesheetNs, made, name, record, taken, written);
 EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .made = reddo2d_dopesheet_made,
     .name = reddo2d_dopesheet_name,
     .record = reddo2d_dopesheet_record,
+    .taken = reddo2d_dopesheet_taken,
+    .written = reddo2d_dopesheet_written,
 };
 
 #endif

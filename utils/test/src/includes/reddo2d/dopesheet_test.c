@@ -41,21 +41,26 @@ typedef struct
     unsigned int line;
 } DopesheetRequired;
 
-// the text of the check read into the skeleton of the check: 1 where it reads whole
-static int skeleton_read(void)
+// the `length` bytes of `text` read into the skeleton of the check: 1 where they read whole
+static int text_read(const char *text, unsigned int length)
 {
     Reddo2dSkeletonCounts counts;
-    const unsigned int length = (unsigned int)(sizeof(s_text) - 1u);
     unsigned int line = 0u;
-    if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = s_text, .length = length,
+    if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text, .length = length,
                     .counts_out = &counts) != REDDO2D_READ) ||
         (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
     {
         return 0;
     }
     EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = s_cell, .skeleton = &s_skeleton);
-    return EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = s_text, .length = length,
+    return EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = text, .length = length,
                       .skeleton = &s_skeleton, .owner = g_cli_view_owner, .line_out = &line) == REDDO2D_READ;
+}
+
+// the text of the check read into the skeleton of the check: 1 where it reads whole
+static int skeleton_read(void)
+{
+    return text_read(s_text, (unsigned int)(sizeof(s_text) - 1u));
 }
 
 // each of the `count` rows of `rows` against the rows that the Dopesheet must give
@@ -119,11 +124,93 @@ static void dopesheet_checked(void)
               "a table with too little room holds the rows that fit, and says so");
 }
 
+// The bodies that the writes must give. The first is the second key of hero moved 0.1 seconds on. The second is the
+// first key of hero copied 0.5 seconds on. The third has the key of arm and the translate of hero deleted
+static const char s_moved[] = "time 0\n"
+                              "hero.rotate(deg 0)\n"
+                              "hero.arm.rotate(deg 0)\n"
+                              "time 0.2 curve stepped\n"
+                              "hero.translate(px 1 2)\n"
+                              "time 0.3 curve stepped\n"
+                              "hero.rotate(deg 10)\n"
+                              "time 0.5\n"
+                              "event step\n";
+static const char s_copied[] = "time 0\n"
+                               "hero.rotate(deg 0)\n"
+                               "hero.arm.rotate(deg 0)\n"
+                               "time 0.2 curve stepped\n"
+                               "hero.rotate(deg 10)\n"
+                               "hero.translate(px 1 2)\n"
+                               "time 0.5\n"
+                               "hero.rotate(deg 0)\n"
+                               "event step\n";
+static const char s_deleted[] = "time 0\n"
+                                "hero.rotate(deg 0)\n"
+                                "time 0.2 curve stepped\n"
+                                "hero.rotate(deg 10)\n"
+                                "time 0.5\n"
+                                "event step\n";
+
+// The keys of the walk written by `write` with the key at `one` and the key at `other` selected, `shift` seconds on.
+// 1 where the body is `wanted` of `wanted_lines` lines, and the line of the key at `one` after the write is `line`
+static int write_matches(Reddo2dDopesheetEntry *entries, unsigned int count, const Reddo2dDopesheetBody *body,
+                         unsigned int write, unsigned int one, unsigned int other, double shift, const char *wanted,
+                         unsigned int line, unsigned int wanted_lines)
+{
+    char put[512];
+    unsigned int lines = 0u;
+    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        entries[at].selected = (at == one) || (at == other);
+    }
+    const int written =
+        EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = body, .text = s_text + body->from,
+                   .entries = entries, .entries_count = count, .write = write, .shift = shift, .out = &out,
+                   .lines_out = &lines, .owner = g_cli_view_owner);
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = wanted, .cap = sizeof(put)});
+    return written && (out.at == length) &&
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = wanted, .bytes = (size_t)length) == 0) &&
+           (entries[one].line == line) && (lines == wanted_lines);
+}
+
+// The take splits the body of the walk into its five keys. A move, a copy and a delete each give their body, and the
+// text of the move reads whole
+static void write_checked(void)
+{
+    Reddo2dDopesheetEntry entries[8];
+    Reddo2dDopesheetBody body;
+    unsigned int count = 0u;
+    cli_check((EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u,
+                          .text = s_text, .length = (unsigned int)(sizeof(s_text) - 1u), .body_out = &body,
+                          .entries_out = entries, .entries_room = 8u, .entries_count_out = &count,
+                          .owner = g_cli_view_owner) == REDDO2D_READ) &&
+                  (count == 5u) && (body.line == 8u) && (body.lines == 8u) && (body.head == 0u) &&
+                  (entries[2].statement == 12u) && (entries[2].curve == REDDO2D_CURVE_STEPPED) &&
+                  (entries[4].lines == 1u),
+              "the take splits the body into its five keys");
+    cli_check(write_matches(entries, count, &body, REDDO2D_DOPESHEET_MOVED, 2u, 2u, 0.1, s_moved, 6u, 9u),
+              "a move writes the key under a time of its own, with its curve");
+    cli_check(write_matches(entries, count, &body, REDDO2D_DOPESHEET_COPIED, 0u, 0u, 0.5, s_copied, 7u, 9u),
+              "a copy keeps the key, and its copy joins the keys of its new time");
+    cli_check(write_matches(entries, count, &body, REDDO2D_DOPESHEET_DELETED, 1u, 3u, 0.0, s_deleted, REDDO2D_NONE, 6u),
+              "a delete leaves the keys out");
+    char whole[1024];
+    VerbaLinea out = mmgr_line_over(whole, sizeof(whole));
+    (void)mmgr_line_put_n(&out, s_text, body.from);
+    (void)mmgr_line_put(&out, s_moved);
+    (void)mmgr_line_put(&out, "end\n");
+    // the text of the check is far inside an unsigned int
+    cli_check(text_read(whole, (unsigned int)out.at) && (s_skeleton.animations[0].keys == 5u),
+              "the text of the move reads whole");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     dopesheet_checked();
+    write_checked();
     return cli_on_check();
 }

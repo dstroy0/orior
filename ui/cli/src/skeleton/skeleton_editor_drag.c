@@ -178,4 +178,5 @@ void cli_skeleton_editor_released(const CliSkeletonEditorCfg *args)
     (void)args;
     s_skeleton_drag.held = 0;
     s_skeleton_drag.written = 0;
+    skeleton_editor_keys_released();
 }

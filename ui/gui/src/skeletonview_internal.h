@@ -133,6 +133,9 @@ int skeletonview_sheet_hit(const SkeletonviewCtx *args);
 unsigned int skeletonview_sheet_press(const SkeletonviewCtx *args);
 // the wheel over the rows of the Dopesheet scrolls them. 1, or 0 where the place is outside them (skeletonview_sheet.c)
 int skeletonview_sheet_wheel(const SkeletonviewCtx *args);
+// A move of the pointer while a press on the Dopesheet holds: a drag of keys or of a box. GUI_WORK_EDITED where the
+// text changed, GUI_WORK_CURSOR where the box moved, and else GUI_WORK_PASSED (skeletonview_sheet.c)
+unsigned int skeletonview_sheet_swept(const SkeletonviewCtx *args);
 // The ruler, the names and the keys of the Dopesheet drawn. The rows whose statement holds the line `lit` of the cursor
 // stand on the hover's ground (skeletonview_sheet.c)
 void skeletonview_sheet_rows_draw(const SkeletonviewCtx *args);

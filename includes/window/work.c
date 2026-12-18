@@ -170,14 +170,16 @@ int gui_work_key(const GuiWorkCfg *args)
     }
     // the view sees the key first, and Escape closes the view only where the view passes it
     const GuiWorkCfg positioned = EMBED_CALL(work_positioned, WorkCtx, .work = args);
-    if ((open->key != NULL) && EMBED_CALL(work_answered, WorkCtx, .work = args, .answer = open->key(&positioned)))
+    const unsigned int answer = (open->key != NULL) ? open->key(&positioned) : GUI_WORK_PASSED;
+    if (EMBED_CALL(work_answered, WorkCtx, .work = args, .answer = answer))
     {
-        return 1;
+        // an answer is one of the five of work.h, far inside an int
+        return (int)answer;
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Escape", .cap = 16ULL}))
     {
         gui_work_close(args);
-        return 1;
+        return (int)GUI_WORK_TAKEN;
     }
     return 0;
 }

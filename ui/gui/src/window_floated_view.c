@@ -126,7 +126,8 @@ static void window_floated_part_move(const GuiInputHandlerCfg *args)
     {
         EMBED_CALL(window_floated_part_answered, GuiWindowCtx, .window = window,
                    .at = EMBED_CALL(gui_work.moved, GuiWorkCfg, .work = &g_window_work, .frame = &window->floated_frame,
-                                    .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y));
+                                    .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y,
+                                    .mods = args->input->mods));
     }
     // the close mark brightens and dims as the pointer comes and goes
     window->floated_pending = 1;
@@ -172,6 +173,7 @@ static void window_floated_part_press(const GuiInputHandlerCfg *args)
                    .y = args->input->y);
         return;
     }
+    EMBED_CALL(window_clicks_counted, GuiWindowCtx, .window = window, .input = args->input);
     const unsigned int index =
         EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = &g_window_work, .frame = &window->floated_frame,
                    .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y);
@@ -180,7 +182,8 @@ static void window_floated_part_press(const GuiInputHandlerCfg *args)
         return;
     }
     const int answer = EMBED_CALL(gui_work.press, GuiWorkCfg, .work = &g_window_work, .frame = &window->floated_frame,
-                                  .glyphs = &window->glyphs, .index = index, .x = args->input->x, .y = args->input->y);
+                                  .glyphs = &window->glyphs, .index = index, .x = args->input->x, .y = args->input->y,
+                                  .mods = args->input->mods, .clicks = window->clicks);
     window->floated_dragged = 1u;
     // an answer is one of the five of work.h, and not negative
     EMBED_CALL(window_floated_part_answered, GuiWindowCtx, .window = window, .at = (unsigned int)answer);
@@ -220,12 +223,15 @@ static void window_floated_part_wheel(const GuiInputHandlerCfg *args)
 static void window_floated_part_key(const GuiInputHandlerCfg *args)
 {
     GuiWindow *const window = args->window;
-    if ((window->floated_part == GUI_FLOATED_WORK) &&
-        EMBED_CALL(gui_work.key, GuiWorkCfg, .work = &g_window_work, .frame = &window->floated_frame,
-                   .glyphs = &window->glyphs, .name = args->input->name))
+    const int answer =
+        (window->floated_part == GUI_FLOATED_WORK)
+            ? EMBED_CALL(gui_work.key, GuiWorkCfg, .work = &g_window_work, .frame = &window->floated_frame,
+                         .glyphs = &window->glyphs, .name = args->input->name)
+            : 0;
+    if (answer != 0)
     {
-        window->pending = 1;
-        window->floated_pending = 1;
+        // an answer is one of the five of work.h, and not negative
+        EMBED_CALL(window_floated_part_answered, GuiWindowCtx, .window = window, .at = (unsigned int)answer);
         return;
     }
     window_key(args);

@@ -341,6 +341,20 @@ A press on the ruler shows its frame. A press on a key selects it, shows its fra
 A press on the name of a timeline picks its tool, and a press on another name puts the cursor on its statement. The
 wheel scrolls the rows.
 
+A press with Ctrl adds a key to the selection, or takes it out of the selection. Ctrl+A selects each key of the row of
+the last press on a key. Where the selection holds each of them, Ctrl+A selects each key on show. A drag in empty room
+draws a box, and the box selects each key whose frame and row it holds. With Ctrl the box adds its keys to the
+selection.
+
+A drag of a selected key moves each selected key by whole frames, no earlier than 0. With Shift the keys move with the
+pointer, and their times take four places after the point. Ctrl and Shift at the start of the drag copy the keys, and
+the copies move. A double press on a key deletes it, and Delete deletes the selected keys.
+
+Each edit of the keys writes the body of the animation again (`dopesheet.h`). The keys go in the order of their times,
+and a `time` leads each time with keys. Two keys at the same time share one `time`, with the curve of the first of
+them in the file. A `time` with no key after it goes. The lines under a key move with it. One undo takes back a whole
+drag.
+
 A drag of a bone in the setup pose moves it by the tool (`edit.h`). Rotate and Shear follow the turn of the pointer
 round the origin of the bone. Translate follows the move of the pointer, and Scale follows the stretch of the pointer
 along the axes. The statement of the bone takes the new values. A key that it gives keeps its place, and a key that it

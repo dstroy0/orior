@@ -18,9 +18,11 @@
 // do nothing, and each other key passes on.
 //
 // Animate shows the animation of the square at its frames, and the controls of the playback move the frame on show or
-// play it. The Dopesheet shows the keys of the animation, and a press on a key selects it. In animate mode a drag
+// play it. The Dopesheet shows the keys of the animation, and a press on a key selects it. A drag of a key moves or
+// copies it, and a double press or Delete deletes it. In animate mode a drag of a bone
 // writes nothing. A text that the read refuses shows its refusal
 #include "../../../../../includes/window/block.h"
+#include "../../../../../includes/window/input_event.h"
 #include "../../../../../ui/cli/src/command_line/command_line.h"
 #include "../../../../../ui/cli/src/editor/view.h"
 #include "../../../../../ui/cli/src/skeleton/skeleton_editor.h"
@@ -108,13 +110,16 @@ static void text_copied(const CliEachTextLengthCfg *args)
     out[bytes] = '\0';
 }
 
-// whether the text of the view `key` holds `line`
+// whether the text of the view `key` holds `line`. The text clears first. Thus no text of an earlier read stays past
+// the end of this one
 static int view_holds(const char *key, const char *line)
 {
     char text[1024];
-    text[0] = '\0';
+    memor.set(&(MemoriaCfg){.dst = text, .val = 0, .bytes = sizeof(text)});
     (void)EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = key, .each = text_copied, .context = text);
-    return cellul.has(&(CatenaFinitaCfg){.src = text, .cap = sizeof(text), .other = line});
+    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = sizeof(text)});
+    return cellul.has(&(CatenaFinitaCfg){
+        .src = text, .cap = sizeof(text), .other = line, .other_cap = length + 1u, .other_len = length});
 }
 
 // the editor shown on the view `key` of the file `relative`, and stepped
@@ -351,7 +356,8 @@ static void sheet_checked(GuiRaster *raster, GuiWork *work, const GuiFrame *fram
     cli_check((EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs,
                           .x = sheet_frame_x(frame, 2u) + 2, .y = row_y) == last) &&
                   (pressed(work, frame, glyphs, last) == (int)GUI_WORK_CURSOR) && (shown_read().at == 1u) &&
-                  (shown_read().selected == 17u) &&
+                  (shown_read().keys[shown.sheet[1].first + 1u].selected == 1u) &&
+                  (shown_read().keys[shown.sheet[1].first].selected == 0u) &&
                   EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = key, .cursor = &cursor) &&
                   (cursor.line == 16ULL),
               "a press on a key selects it, shows its frame, and puts the cursor on its statement");
@@ -390,7 +396,108 @@ static void sheet_checked(GuiRaster *raster, GuiWork *work, const GuiFrame *fram
                   (pressed(work, frame, glyphs, GUI_SKELETONVIEW_SHEET) == (int)GUI_WORK_TAKEN),
               "the mark collapses the bone again, and a press on empty room takes nothing");
     EMBED_CALL(cli_skeleton_editor.picked, CliSkeletonEditorCfg, .tool = 1u, .axes = 2u);
-    (void)EMBED_CALL(cli_skeleton_editor.framed, CliSkeletonEditorCfg, .at = 0u);
+    (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
+}
+
+// whether the key `at` of the row of the bone root stands selected
+static int key_selected(unsigned int at)
+{
+    const CliSkeletonEditorShown shown = shown_read();
+    return shown.keys[shown.sheet[1].first + at].selected != 0u;
+}
+
+// the press `index` at the place `x`, `y`, with the modifier keys `mods` and `clicks` presses in a row
+static int key_pressed(GuiWork *work, const GuiFrame *frame, GuiGlyphs *glyphs, unsigned int index, int x, int y,
+                       unsigned int mods, unsigned int clicks)
+{
+    return EMBED_CALL(gui_work.press, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = index,
+                      .x = x, .y = y, .mods = mods, .clicks = clicks);
+}
+
+// the move of the pointer to the place `x`, `y` while a press holds, with the modifier keys `mods`
+static unsigned int moved_to(GuiWork *work, const GuiFrame *frame, GuiGlyphs *glyphs, int x, int y, unsigned int mods)
+{
+    return EMBED_CALL(gui_work.moved, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y,
+                      .mods = mods);
+}
+
+// the release of the press, then one undo in the view `key` and a step of the editor. 1 where the text of the animation
+// is as it was
+static int undone(GuiWork *work, const GuiFrame *frame, GuiGlyphs *glyphs, const char *key)
+{
+    EMBED_CALL(gui_work.released, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    const CliViewInput undo = {.type = CLI_VIEW_KEY, .name = "undo"};
+    view_input(key, &undo);
+    (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
+    return view_holds(key, "time 0\nroot.rotate(deg 0)\ntime 1\nroot.rotate(deg 180)\nend\n");
+}
+
+// The edits of the keys of the animation turn, at the frames 0 and 2 of the row of the bone. A press with Ctrl adds a
+// key to the selection, and a second press takes it out. Ctrl+A selects each key of the row. A box selects the keys in
+// it.
+//
+// A drag moves a key a whole frame. With Ctrl and Shift the drag copies the key, and with Shift it moves the key part
+// of a frame. A double press deletes a key, and Delete deletes the selected keys. One undo takes back each edit
+static void edits_checked(GuiRaster *raster, GuiWork *work, const GuiFrame *frame, GuiGlyphs *glyphs,
+                          const GuiPalette *palette, const char *key)
+{
+    const unsigned int first = GUI_SKELETONVIEW_KEYS + shown_read().sheet[1].first;
+    const GuiRect rect = frame->editor;
+    const int sheet_y = rect.y + rect.height - GUI_SKELETONVIEW_SHEET_HEIGHT;
+    const int row_y = sheet_y + GUI_SKELETONVIEW_BAR + (2 * GUI_SKELETONVIEW_ROW) + (GUI_SKELETONVIEW_ROW / 2);
+    const int start_x = sheet_frame_x(frame, 0u);
+    const int middle_x = sheet_frame_x(frame, 1u);
+    (void)key_pressed(work, frame, glyphs, first, start_x, row_y, GUI_MOD_CONTROL, 1u);
+    EMBED_CALL(gui_work.released, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(key_selected(0u) && key_selected(1u), "a press with Ctrl adds a key to the selection");
+    (void)key_pressed(work, frame, glyphs, first, start_x, row_y, GUI_MOD_CONTROL, 1u);
+    EMBED_CALL(gui_work.released, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(!key_selected(0u) && key_selected(1u), "a second press with Ctrl takes the key out of the selection");
+    cli_check((EMBED_CALL(gui_work.key, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .name = "Mod+A") ==
+               (int)GUI_WORK_TAKEN) &&
+                  key_selected(0u) && key_selected(1u),
+              "Ctrl+A selects each key of the row of the last press");
+    const unsigned int room = EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs,
+                                         .x = middle_x, .y = row_y);
+    (void)key_pressed(work, frame, glyphs, room, middle_x, row_y, 0u, 1u);
+    cli_check((room == GUI_SKELETONVIEW_SHEET) && !key_selected(0u) && !key_selected(1u),
+              "a press on empty room begins a box, and the selection is empty");
+    cli_check((moved_to(work, frame, glyphs, sheet_frame_x(frame, 2u) + 4, row_y + 2, 0u) == GUI_WORK_CURSOR) &&
+                  !key_selected(0u) && key_selected(1u) && shown_read().boxing,
+              "the box selects the key inside it");
+    drawn(raster, work, frame, glyphs, palette);
+    EMBED_CALL(gui_work.released, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(!shown_read().boxing, "the release ends the box");
+    cli_check((key_pressed(work, frame, glyphs, first, start_x, row_y, 0u, 1u) == (int)GUI_WORK_CURSOR) &&
+                  key_selected(0u) && !key_selected(1u) &&
+                  (moved_to(work, frame, glyphs, middle_x, row_y, 0u) == GUI_WORK_EDITED) &&
+                  view_holds(key, "time 0.5\nroot.rotate(deg 0)\ntime 1\n") &&
+                  (shown_read().keys[shown_read().sheet[1].first].frame == 1u) && key_selected(0u),
+              "a drag moves the key a whole frame under a time of its own, and it stays selected");
+    cli_check(undone(work, frame, glyphs, key), "one undo takes back the move");
+    cli_check((key_pressed(work, frame, glyphs, first, start_x, row_y, GUI_MOD_CONTROL | GUI_MOD_SHIFT, 1u) ==
+               (int)GUI_WORK_CURSOR) &&
+                  (moved_to(work, frame, glyphs, middle_x, row_y, 0u) == GUI_WORK_EDITED) &&
+                  view_holds(key, "time 0\nroot.rotate(deg 0)\ntime 0.5\nroot.rotate(deg 0)\ntime 1\n"),
+              "a drag with Ctrl and Shift copies the key");
+    cli_check(undone(work, frame, glyphs, key), "one undo takes back the copy");
+    cli_check((key_pressed(work, frame, glyphs, first, start_x, row_y, 0u, 1u) == (int)GUI_WORK_CURSOR) &&
+                  (moved_to(work, frame, glyphs, middle_x - 3, row_y, GUI_MOD_SHIFT) == GUI_WORK_EDITED) &&
+                  view_holds(key, "time 0.") && !view_holds(key, "time 0.5\n") && !view_holds(key, "time 0\n"),
+              "with Shift a drag moves the key part of a frame");
+    cli_check(undone(work, frame, glyphs, key), "one undo takes back the move of part of a frame");
+    cli_check((key_pressed(work, frame, glyphs, first, start_x, row_y, 0u, 2u) == (int)GUI_WORK_EDITED) &&
+                  view_holds(key, "animation turn\ntime 1\nroot.rotate(deg 180)\nend\n"),
+              "a double press deletes the key");
+    cli_check(undone(work, frame, glyphs, key), "one undo takes back the delete");
+    (void)key_pressed(work, frame, glyphs, first + 1u, sheet_frame_x(frame, 2u), row_y, 0u, 1u);
+    EMBED_CALL(gui_work.released, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check((EMBED_CALL(gui_work.key, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .name = "Delete") ==
+               (int)GUI_WORK_EDITED) &&
+                  view_holds(key, "time 0\nroot.rotate(deg 0)\nend\n"),
+              "Delete deletes the selected key, and its time with it");
+    cli_check(undone(work, frame, glyphs, key), "one undo takes back the delete of the selection");
+    (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
 }
 
 // Animate mode: the mode switch at the top left, with Setup lit. Animate makes the first animation active, and the
@@ -433,6 +540,7 @@ static void animate_checked(GuiRaster *raster, GuiWork *work, const GuiFrame *fr
     cli_check(shown_read().at == 0u, "a press on the first control shows the first frame");
     play_checked(raster, work, frame, glyphs, palette, key);
     sheet_checked(raster, work, frame, glyphs, palette, key);
+    edits_checked(raster, work, frame, glyphs, palette, key);
     cli_check(
         (EMBED_CALL(gui_work.press, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
                     .index = GUI_SKELETONVIEW_VIEWPORT, .x = box.x + 80, .y = box.y + 66) == (int)GUI_WORK_CURSOR) &&

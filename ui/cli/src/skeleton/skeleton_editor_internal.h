@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// skeleton_editor_internal.h: the state of the skeleton editor, which its five files share. The reads of the store are
+// skeleton_editor_internal.h: the state of the skeleton editor, which its six files share. The reads of the store are
 // in skeleton_editor.c, the drag is in skeleton_editor_drag.c, and the read of the text and the tree are in
 // skeleton_editor_tree.c. The mode and the play are in skeleton_editor_play.c, and the Dopesheet is in
-// skeleton_editor_sheet.c
+// skeleton_editor_sheet.c. The edits of its keys are in skeleton_editor_keys.c
 #ifndef CLI_SKELETON_EDITOR_INTERNAL_H
 #define CLI_SKELETON_EDITOR_INTERNAL_H
 #include "skeleton_editor.h"
@@ -19,7 +19,12 @@
 // The time of the next frame of the play follows.
 //
 // The Dopesheet ends the record: its rows and their count, and its keys and their count. Then come the whole names of
-// the expanded records and their count. The first row on show and the line of the selected key follow, 0 for none
+// the expanded records and their count. The first row on show follows, then the serial of the text at
+// the last read of the rows.
+//
+// The selection ends the record: the lines of the statements of its keys, sorted, and their count. Then the
+// selection at the start of a box and its count. Then the row of the last press on a key or a name. Last come
+// whether a box holds, and its corners
 typedef struct
 {
     char key[CLI_NAME_MAX_LEN];
@@ -45,7 +50,14 @@ typedef struct
     char expanded[CLI_SKELETON_EDITOR_EXPANDED][REDDO2D_CHAIN_BYTES];
     unsigned int expansions;
     unsigned int sheet_first;
-    unsigned int selected;
+    unsigned long long serial;
+    unsigned int selection[CLI_SKELETON_EDITOR_SHEET_KEYS];
+    unsigned int selections;
+    unsigned int base[CLI_SKELETON_EDITOR_SHEET_KEYS];
+    unsigned int bases;
+    unsigned int anchor;
+    int boxing;
+    float box[4];
 } SkeletonEditor;
 
 extern SkeletonEditor g_skeleton_editor;
@@ -76,5 +88,15 @@ int skeleton_editor_advanced(unsigned long long now_ms);
 // The rows of the Dopesheet of the active animation read again from the text of the view on show. None where no
 // animation is active (skeleton_editor_sheet.c)
 void skeleton_editor_sheet_read(void);
+// The rows of the Dopesheet read again where the text of the view on show changed since their last read. 1 where this
+// call read them again (skeleton_editor_sheet.c)
+int skeleton_editor_sheet_followed(void);
+// the place in the animations of `skeleton` of the active animation, REDDO2D_NONE where the text has none of its name
+// (skeleton_editor_sheet.c)
+unsigned int skeleton_editor_animation_found(const Reddo2dSkeleton *skeleton);
+// 1 where the selection holds the key whose statement is at `line` from 1, else 0 (skeleton_editor_keys.c)
+int skeleton_editor_key_selected(unsigned int line);
+// the drag of the keys and the box of the Dopesheet ended (skeleton_editor_keys.c)
+void skeleton_editor_keys_released(void);
 
 #endif

@@ -75,12 +75,14 @@ typedef struct
     char record[REDDO2D_CHAIN_BYTES];
 } CliSkeletonSheetRow;
 
-// a key of the Dopesheet: its frame, its curve to the next key of its timeline, and the line of its statement from 1
+// A key of the Dopesheet: its frame, its curve to the next key of its timeline, and the line of its statement from 1.
+// Last, 1 where the selection holds it, else 0
 typedef struct
 {
     unsigned int frame;
     unsigned int curve;
     unsigned int line;
+    unsigned int selected;
 } CliSkeletonSheetKey;
 
 // A row of the tree: its kind, one of REDDO2D_TREE_*, its depth from 0, and the line of its statement from 1. A group
@@ -102,7 +104,9 @@ typedef struct
 // backward, and 0 for none.
 //
 // The Dopesheet ends the record: its rows and their count, its keys and their count, and the frames of its ruler. The
-// first row on show and the line of the selected key follow, 0 for none
+// first row on show follows. Last come whether a box holds, and its corners: the frame and the row of the press, then
+// those of the pointer. A frame of a corner counts from the middle of the column of frame 0, and a row from the top of
+// row 0
 typedef struct
 {
     const char *key;
@@ -124,7 +128,8 @@ typedef struct
     unsigned int key_count;
     unsigned int frames;
     unsigned int sheet_first;
-    unsigned int selected;
+    int boxing;
+    float box[4];
 } CliSkeletonEditorShown;
 
 // The tab under the view `key` opened as a skeleton. 1, or 0 where CLI_SKELETON_EDITOR_TABS tabs are open as one
@@ -137,7 +142,8 @@ int cli_skeleton_editor_is_open(const CliSkeletonEditorCfg *args);
 // and the drag of the last one
 void cli_skeleton_editor_shown(const CliSkeletonEditorCfg *args);
 // The step at the time `now_ms`. A new sheet of the file reads its head, the frame on show and its bones. A play that
-// is due moves the frame on show. 1 where what the editor shows changed
+// is due moves the frame on show. A change of the text reads the rows of the Dopesheet again. 1 where what the editor
+// shows changed
 int cli_skeleton_editor_step(const CliSkeletonEditorCfg *args);
 // the time of the next frame of the play, 0 where no animation plays
 unsigned long long cli_skeleton_editor_deadline_ms(const CliSkeletonEditorCfg *args);
@@ -152,14 +158,36 @@ int cli_skeleton_editor_animated(const CliSkeletonEditorCfg *args);
 int cli_skeleton_editor_played(const CliSkeletonEditorCfg *args);
 // The frame `at` of the active animation put on show, no further than its last frame, and the play ended. 1, or 0
 // where no animation is active in animate mode
-int cli_skeleton_editor_framed(const CliSkeletonEditorCfg *args);
+int cli_skeleton_sheet_framed(const CliSkeletonEditorCfg *args);
 // the row `at` of the Dopesheet collapsed where it shows its timelines, and else expanded
-void cli_skeleton_editor_expanded(const CliSkeletonEditorCfg *args);
-// The key `at` of the Dopesheet selected, and its frame put on show. The answer is the line of its statement from 1,
-// and 0 where the Dopesheet has no such key
-unsigned long long cli_skeleton_editor_keyed(const CliSkeletonEditorCfg *args);
+void cli_skeleton_sheet_expanded(const CliSkeletonEditorCfg *args);
+// The key `at` of the Dopesheet selected, and its frame put on show. With `adds`, the selection keeps its keys and the
+// key leaves it where it holds it, else joins it. Without `adds`, the key alone stays selected where the selection
+// does not hold it. Its row is the row of Ctrl+A.
+//
+// The answer is the line of its statement from 1, and 0 where the Dopesheet has no such key
+unsigned long long cli_skeleton_sheet_keyed(const CliSkeletonEditorCfg *args);
 // the first row of the Dopesheet on show set to `at`, no further than its last row
-void cli_skeleton_editor_scrolled(const CliSkeletonEditorCfg *args);
+void cli_skeleton_sheet_scrolled(const CliSkeletonEditorCfg *args);
+// The selection takes each key of the row of the last press on a key. Where the selection holds each of them, or no
+// row has a press, the selection takes each key on show
+void cli_skeleton_sheet_all(const CliSkeletonEditorCfg *args);
+// The drag of the selected keys begun at the frame `place`, and their copies where `copies`. The drag reads the body
+// of the active animation from the text of the view. 1, or 0 where the selection is empty or the body does not read
+int cli_skeleton_sheet_held(const CliSkeletonEditorCfg *args);
+// The box of the Dopesheet begun at the frame `place` and the row `row_place`. With `adds`, the keys in the box join
+// the selection, and else they take its place
+void cli_skeleton_sheet_boxed(const CliSkeletonEditorCfg *args);
+// The pointer of a drag of the Dopesheet at the frame `place` and the row `row_place`. A drag of keys moves them by
+// whole frames, or by the frame of the pointer where `free`, no earlier than 0. The body of the animation takes the
+// move as one replace. The first replace begins a step of undo, and each later one joins it. A box selects each key
+// whose frame and row it holds.
+//
+// 1 where the text changed
+int cli_skeleton_sheet_swept(const CliSkeletonEditorCfg *args);
+// The selected keys deleted from the text as one step of undo. Where `at` is a key of the Dopesheet, the delete
+// takes it alone. 1 where the text changed
+int cli_skeleton_sheet_deleted(const CliSkeletonEditorCfg *args);
 // what the viewport shows, into `shown_out`
 void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args);
 // the tool `tool` and the axes `axes` picked
@@ -175,7 +203,7 @@ int cli_skeleton_editor_grabbed(const CliSkeletonEditorCfg *args);
 // new values as one replace. The first replace of a drag begins a step of undo, and each later one joins it. 1 where
 // the text changed
 int cli_skeleton_editor_dragged(const CliSkeletonEditorCfg *args);
-// the drag ended
+// the drag of a bone, of the keys or of a box ended
 void cli_skeleton_editor_released(const CliSkeletonEditorCfg *args);
 // The `width` pixels of the row `y` of the page `page` of the sheet from the pixel `x`, copied into `out`. 1, or 0
 // where the store holds no such page, or the row passes the page
@@ -197,6 +225,11 @@ struct CliSkeletonEditorCfg
     unsigned int mode;
     unsigned int at;
     unsigned int control;
+    float place;
+    float row_place;
+    int free;
+    int copies;
+    int adds;
 };
 
 typedef struct
@@ -210,10 +243,6 @@ typedef struct
     void (*moded)(const CliSkeletonEditorCfg *args);
     int (*animated)(const CliSkeletonEditorCfg *args);
     int (*played)(const CliSkeletonEditorCfg *args);
-    int (*framed)(const CliSkeletonEditorCfg *args);
-    void (*expanded)(const CliSkeletonEditorCfg *args);
-    unsigned long long (*keyed)(const CliSkeletonEditorCfg *args);
-    void (*scrolled)(const CliSkeletonEditorCfg *args);
     void (*view)(const CliSkeletonEditorCfg *args);
     void (*picked)(const CliSkeletonEditorCfg *args);
     unsigned long long (*press)(const CliSkeletonEditorCfg *args);
@@ -223,7 +252,7 @@ typedef struct
     int (*row)(const CliPreviewImageCfg *args);
 } CliSkeletonEditorNs;
 EMBED_TABLE_LAYOUT(CliSkeletonEditorNs, opened, closed, is_open, shown, step, deadline_ms, moded, animated, played,
-                   framed, expanded, keyed, scrolled, view, picked, press, grabbed, dragged, released, row);
+                   view, picked, press, grabbed, dragged, released, row);
 EMBED_TABLE_STORAGE CliSkeletonEditorNs cli_skeleton_editor EMBED_UNUSED = {
     .opened = cli_skeleton_editor_opened,
     .closed = cli_skeleton_editor_closed,
@@ -234,10 +263,6 @@ EMBED_TABLE_STORAGE CliSkeletonEditorNs cli_skeleton_editor EMBED_UNUSED = {
     .moded = cli_skeleton_editor_moded,
     .animated = cli_skeleton_editor_animated,
     .played = cli_skeleton_editor_played,
-    .framed = cli_skeleton_editor_framed,
-    .expanded = cli_skeleton_editor_expanded,
-    .keyed = cli_skeleton_editor_keyed,
-    .scrolled = cli_skeleton_editor_scrolled,
     .view = cli_skeleton_editor_view,
     .picked = cli_skeleton_editor_picked,
     .press = cli_skeleton_editor_press,
@@ -245,6 +270,32 @@ EMBED_TABLE_STORAGE CliSkeletonEditorNs cli_skeleton_editor EMBED_UNUSED = {
     .dragged = cli_skeleton_editor_dragged,
     .released = cli_skeleton_editor_released,
     .row = cli_skeleton_editor_row,
+};
+
+// the calls of the Dopesheet of the skeleton editor
+typedef struct
+{
+    int (*framed)(const CliSkeletonEditorCfg *args);
+    void (*expanded)(const CliSkeletonEditorCfg *args);
+    unsigned long long (*keyed)(const CliSkeletonEditorCfg *args);
+    void (*scrolled)(const CliSkeletonEditorCfg *args);
+    void (*all)(const CliSkeletonEditorCfg *args);
+    int (*held)(const CliSkeletonEditorCfg *args);
+    void (*boxed)(const CliSkeletonEditorCfg *args);
+    int (*swept)(const CliSkeletonEditorCfg *args);
+    int (*deleted)(const CliSkeletonEditorCfg *args);
+} CliSkeletonSheetNs;
+EMBED_TABLE_LAYOUT(CliSkeletonSheetNs, framed, expanded, keyed, scrolled, all, held, boxed, swept, deleted);
+EMBED_TABLE_STORAGE CliSkeletonSheetNs cli_skeleton_sheet EMBED_UNUSED = {
+    .framed = cli_skeleton_sheet_framed,
+    .expanded = cli_skeleton_sheet_expanded,
+    .keyed = cli_skeleton_sheet_keyed,
+    .scrolled = cli_skeleton_sheet_scrolled,
+    .all = cli_skeleton_sheet_all,
+    .held = cli_skeleton_sheet_held,
+    .boxed = cli_skeleton_sheet_boxed,
+    .swept = cli_skeleton_sheet_swept,
+    .deleted = cli_skeleton_sheet_deleted,
 };
 
 #endif

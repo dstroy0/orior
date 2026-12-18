@@ -277,9 +277,10 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
     case CLI_HIT_WORK: {
         // a press that opens a menu, as the notebook's kernel text does, places the menu where it now is
         const unsigned int levels = cli_menus_levels();
-        const int answer = EMBED_CALL(
-            gui_work.press, GuiWorkCfg, .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window_read = window),
-            .frame = &window->frame, .glyphs = &window->glyphs, .index = hit->index, .x = hit->x, .y = hit->y);
+        const int answer = EMBED_CALL(gui_work.press, GuiWorkCfg,
+                                      .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window_read = window),
+                                      .frame = &window->frame, .glyphs = &window->glyphs, .index = hit->index,
+                                      .x = hit->x, .y = hit->y, .mods = args->input->mods, .clicks = window->clicks);
         // the press holds the view until the release: each move goes to it. A view that moved the cursor of the tab's
         // view, or changed its text, has the view taken anew
         window->work_dragged = 1;
@@ -1106,16 +1107,8 @@ static void window_press(const GuiInputHandlerCfg *args)
         pressed.hit = CLI_HIT_MAP;
         pressed.row = top;
     }
-    // presses in a row within the time and near the place count up
+    EMBED_CALL(window_clicks_counted, GuiWindowCtx, .window = window, .input = input);
     const unsigned long long now_ms = cli_clock_milliseconds();
-    const int adjacent = ((input->x - window->clicked_x) <= GUI_CLICK_ADJACENT) &&
-                         ((window->clicked_x - input->x) <= GUI_CLICK_ADJACENT) &&
-                         ((input->y - window->clicked_y) <= GUI_CLICK_ADJACENT) &&
-                         ((window->clicked_y - input->y) <= GUI_CLICK_ADJACENT);
-    window->clicks = (now_ms <= window->double_click_deadline_ms) && adjacent ? window->clicks + 1u : 1u;
-    window->double_click_deadline_ms = now_ms + GUI_DOUBLE_CLICK_MS;
-    window->clicked_x = input->x;
-    window->clicked_y = input->y;
     window->dragging = (pressed.hit == CLI_HIT_EDITOR) || (pressed.hit == CLI_HIT_GUTTER);
     window->terminal_dragged = (pressed.hit == CLI_HIT_TERMINAL) ? (pressed.index + 1u) : 0u;
     window->moved = pressed;
@@ -1275,7 +1268,8 @@ static void window_move(const GuiInputHandlerCfg *args)
     {
         const unsigned int answer = EMBED_CALL(
             gui_work.moved, GuiWorkCfg, .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window_read = window),
-            .frame = &window->frame, .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y);
+            .frame = &window->frame, .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y,
+            .mods = args->input->mods);
         if ((answer == GUI_WORK_CURSOR) || (answer == GUI_WORK_EDITED))
         {
             EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = answer == GUI_WORK_EDITED);

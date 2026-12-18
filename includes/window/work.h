@@ -76,10 +76,14 @@ struct GuiWorkTable
 // - the menu at `index`.
 //
 // The last five give 1 where the open view took the input, and 0 with no view open or where the view passed it on.
-// The press gives the view's answer, and GUI_WORK_TAKEN where the press is on no control or row of it.
+// The key gives the view's answer in place of 1, and GUI_WORK_TAKEN where Escape closes the view. The press gives the
+// view's answer, and GUI_WORK_TAKEN where the press is on no control or row of it.
 //
 // Then come the move of the pointer to x, y while a press on the view holds, which gives the view's answer. Last comes
-// the release of that press
+// the release of that press.
+//
+// A press and a move hold the modifier keys down in `mods`, as GUI_MOD_* bits. A press also holds the count of the
+// presses in a row in `clicks`, 2 for a double press
 void gui_work_init(const GuiWorkCfg *args);
 void gui_work_open(const GuiWorkCfg *args);
 void gui_work_close(const GuiWorkCfg *args);
@@ -113,6 +117,8 @@ struct GuiWorkCfg
     const char *text;
     unsigned long long length;
     const char *root;
+    unsigned int mods;
+    unsigned int clicks;
 };
 
 typedef struct
