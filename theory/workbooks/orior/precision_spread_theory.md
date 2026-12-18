@@ -7,7 +7,7 @@ the identities among them, and `examples/0_experimental/exact_identities_spread_
 runs the mathematical case.
 
 Names are chosen to avoid meanings already in use in this tree: `closure` is taken for the transitive closure of the equality oracle
-(`src/cu/engine/nbody/orior/orior.h`), `coherence` for lag-agreement structure
+(`includes/sift/orior.h`), `coherence` for lag-agreement structure
 (`theory/workbooks/orior/chapters/chapter_orior_workbook.tex` and `bench_coherence.c`), `topology`
 for the induced `tau_Sigma` on the symbol carrier (`theory/theory/delta_null`, chapter terms), `span`
 for a length scale (delta null's block-span sweep and the engine workbook's span table), and the

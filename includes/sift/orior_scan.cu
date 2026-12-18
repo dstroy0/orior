@@ -34,12 +34,12 @@
  *       disagreement, and blame the scan for what was an allocation failure.
  */
 
-#include "../../../../../includes/platform/platform.h"
-#include "../../runtime/daemon/tessera_job.h"
+#include "../platform/platform.h"
+#include "../../src/cu/engine/runtime/daemon/tessera_job.h"
 #include "embed_types.h"
 #include "orior.h"
 
-#include "../../../../../includes/platform/platform_device.h"
+#include "../platform/platform_device.h"
 /** @brief Threads for each block. 256 suits every device that this builds for, with no tune. */
 #define ORIOR_STEER_GPU_BLOCK 256u
 

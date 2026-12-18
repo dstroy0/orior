@@ -1,6 +1,6 @@
 
 // test_adversarial_cases.c: the adversarial cases: nets, overlaps, boundaries, symbols
-#include "../../../../../../../includes/platform/platform.h"
+#include "../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"

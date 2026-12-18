@@ -581,7 +581,7 @@ never touch the device, and they submit nothing.
 | `nbody/fingerprint/fingerprint.{cu,h}`, `nbody/print_pair/print_pair.{cu,h}` | 6: a body's print, and a pair of prints |
 | `nbody/body_overlap/body_overlap.{c,cu,h}`, `nbody/heaviest_matching/heaviest_matching.{c,h}` | 6 |
 | `nbody/velocity/velocity.{cu,h}`, `nbody/division/division.{cu,h}`, `nbody/contact_side/contact_side.{cu,h}`, `nbody/box_history/box_history.{cu,h}`, `nbody/climb_machine/climb_machine.h`, `nbody/climb_machine/climb_machine_*.cu`, `nbody/climb_machine/spiral_table.h`, `nbody/marginal/marginal.{c,cu,h}` | 6 |
-| `nbody/orior/` | 6: the sift, its scan arms per instruction set |
+| `../includes/sift/` | 6: the sift, its scan arms per instruction set; an instrument that arto also reads |
 | `prg_sch/cfg/`, `prg_sch/nbody_program/` | the runs that compose steps 1–6 |
 | `src/sims/run.sh`, `src/sims/cu/sim.h` | the sims' build, their checks and keyed draws, and exact rationals printed through the exact integer |
 | `src/sims/cu/sim_camera.h` | 1: the camera law on the device. Electrons are the background, a ramp, a planted period and moving ellipsoid bodies. Shot noise is `sim_poisson_four_cumulants`: each expected electron adds 0, 1, 2 or 4 with chances 9, 8, 6 and 1 in 24, and that makes the count's first four cumulants exactly Poisson's. Binomial(4S, ½) − S, symmetric with Poisson's mean and variance, stays as `SIM_SHOT_SYMMETRIC`. When their fields are set, a camera also plants an offset per row, column and plane each frame, flicker octaves lasting 2^o frames, and spikes at a rational rate. Read noise is Binomial(4r², ½) − 2r². A per-voxel fixed pattern and an integer gain are added. Each body's truth is its mass and coordinate sums a frame, proved against a host walk of its box |
@@ -649,7 +649,7 @@ bash utils/maint/engine/check_exact_widths.sh
 bash utils/maint/engine/check_exact_widths.sh --gpu
 ```
 
-A width below 4096 bits cannot hold the 1024 digit floor. A narrower build names the floor it does hold, 38 digits at 128 bits. The engine needs 8 limbs. Its dispatch rule reaches 143 bits on a 64 bit census, and `nbody/orior/orior_internal.h:28-44` errors on a narrower width by name. The exact integer and each arm build and grade down to 1 limb.
+A width below 4096 bits cannot hold the 1024 digit floor. A narrower build names the floor it does hold, 38 digits at 128 bits. The engine needs 8 limbs. Its dispatch rule reaches 143 bits on a 64 bit census, and `includes/sift/orior_internal.h:28-44` errors on a narrower width by name. The exact integer and each arm build and grade down to 1 limb.
 
 `check_exact_widths.sh` builds each width in its own tree under `build/exact_widths/`, and grades it three ways. They are the rows of `bench_exact` against Python integers, each host arm against portable, and `test_steer` from 8 limbs up. `--gpu` adds the CUDA arm through `build_gpu_arm.sh`, which prints whether the device itself answered as well as whether the arm agreed.
 
@@ -724,8 +724,8 @@ The CUDA arm generates real SASS for ten architectures, Turing through every Bla
 
 | file                                                                | what it is                                                                        |
 | ------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `nbody/orior/orior.h`, `nbody/orior/orior_*.c`                               | the search, the steering and the portable scan, with no clock and no output       |
-| `nbody/orior/scan_<set>.c`                                    | one wide scan arm per instruction set                                             |
+| `includes/sift/orior.h`, `includes/sift/orior_*.c`                           | the search, the steering and the portable scan, with no clock and no output       |
+| `includes/sift/scan_<set>.c`                                  | one wide scan arm per instruction set                                             |
 | `arithmetic/no_rounding/`                                                 | the exact integer and every arm that reads it, one file per instruction set       |
 | `render/orior_raster.h`, `render/orior_raster_*.c`, `render/raster_cuda_*.cu`               | the direct renderer, host and device                                              |
 | `utils/bench/bench_corpora.{c,h}`                                         | the generated corpora and the two statistics a dispatch decision reads            |

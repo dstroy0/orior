@@ -42,7 +42,7 @@
 #include <arm_sve.h>
 
 #if defined(__linux__)
-#include "../../../../../includes/platform/posix/posix_kernel.h"
+#include "../platform/posix/posix_kernel.h"
 /** @brief Set where this translation unit can query the kernel about SVE. */
 #define ORIOR_STEER_SVE_CAN_DETECT 1
 #else

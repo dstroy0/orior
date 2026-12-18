@@ -6,7 +6,7 @@
 #include "memoria_operor/memoria_operor.h"
 
 #include "../../includes/codecs/sha256/sha256.h"
-#include "../../src/cu/engine/nbody/orior/orior.h"
+#include "../../includes/sift/orior.h"
 
 #if defined(__x86_64__) || defined(__i386__)
 #include <x86intrin.h>

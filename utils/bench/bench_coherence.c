@@ -3,7 +3,7 @@
 
 #include "../../includes/error_frame/error_note.h"
 #include "../../includes/platform/platform.h"
-#include "../../src/cu/engine/nbody/orior/orior.h"
+#include "../../includes/sift/orior.h"
 #include "bench_corpora.h"
 #include "embed_types.h"
 

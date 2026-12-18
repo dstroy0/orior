@@ -2318,3 +2318,19 @@ Eight rows come from the literature. They are random telegraph noise, the hits o
 | `rows_once`, `shape_iff_drawn`, `shot_drawn`, `fixed_strips`, `omega_last` | the catalog itself: each table row once, a shape exactly where a strip is, photon shot drawn, Ω last |
 
 The catalog holds 38 categories. Of those, 16 have no term and 22 have one. No C code reads the catalog yet, and no set went through the sieve.
+
+## The sift moves down to includes/ as an instrument (R6)
+
+The sift finds a pattern by its anchors, and with no pattern it finds the period of a record. The program arto can use it to find structure in a set before the strip. The user called it an instrument. An instrument belongs under includes/, where arto may read it. The sift read only headers under includes/, and so it moves with no change to its code.
+
+The 17 files of src/cu/engine/nbody/orior move to includes/sift. Its 11 test files move to utils/test/includes/sift, and its unit wrapper to utils/test/includes/unit/sift. A script rewrote each include that resolved to a moved file. Another script rewrote the paths in the build of CMake, the scripts of the benches and the engine, the docs and the workbooks. I read each count first.
+
+The check of the arm families looked for two folders that no longer existed before this move. `check_arm_families.py` read src/engine/nbody/orior and src/engine/arithmetic/no_rounding, and so it could not pass. It now reads includes/sift and includes/exact_types/integers. It also takes the portable arm as scan.c and arm.c, and the device arm as each family's .cu. Both families now name the same 6 sets.
+
+| check | result |
+|---|---|
+| the 7 sources of the sift, its 8 tests, 4 other users and 9 benches, compiled alone | 28 of 28 compile |
+| the device scan and its unit wrapper, the host pass of clang | 2 of 2 pass |
+| `check_arm_families.py` | both families name the same 6 sets |
+
+Three builds fail on this Pi for causes outside the move, and they stay open. The shared library orior_host of CMake links the static MMgr, which is not position independent. The test programs of CMake link no source of the posix kernel. bench_sift.sh links no source of `arith_log2` and `arith_pow`.

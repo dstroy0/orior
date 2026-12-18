@@ -9,7 +9,7 @@ Its inputs are the entries of `Lstar.klq`, the bridge between languages, and of 
 
 **Gate, then rank. Never one score.** A relation holds or it does not, and that answer carries no noise. A cost is a measurement, and each cost carries noise. The gate decides which candidates are admissible, and the rank orders the survivors; nothing ever adds the two together. Kept apart, a noisy cost can cost speed, and can never cost correctness.
 
-The engine already holds this rule in its own descent (`src/cu/engine/nbody/orior/orior_descent.h`). Survival is a conjunction, and order cannot change a conjunction. A planner that steers badly costs speed, and never a wrong survivor.
+The engine already holds this rule in its own descent (`includes/sift/orior_descent.h`). Survival is a conjunction, and order cannot change a conjunction. A planner that steers badly costs speed, and never a wrong survivor.
 
 **Steer on what we know to be true.** Each relation of the ladder is arithmetic that each system that computes agrees about, and the host computes it. The host plans the gate against that ground truth.
 

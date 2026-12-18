@@ -47,8 +47,8 @@
  *       plain loop over orior_steer_spawn_coarms with resume set after the first call.
  */
 
-#include "../../../../../../../includes/platform/platform.h"
-#include "../../../../../../../src/cu/engine/nbody/orior/orior.h"
+#include "../../../../includes/platform/platform.h"
+#include "../../../../includes/sift/orior.h"
 #include "embed_types.h"
 
 #include "memoria_operor/memoria_operor.h"

@@ -110,7 +110,7 @@ INTERFACE="$TOP/src/cu/transpiler/lstar/interface"
 CHECKS="$TOP/utils/test/src/cu/transpiler"
 NVIDIA="$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia"
 LAYOUTS="$TOP/src/cu/transpiler/vendor_bin_layouts"
-SIFT="$TOP/src/cu/engine/nbody/orior"
+SIFT="$TOP/includes/sift"
 CHAIN_WORDS=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra
     "${EXACT_TYPES_FLAGS[@]}" -I "$PROTOCOL/teacher" -I "$PROTOCOL/query" -I "$PROTOCOL/gate" -I "$PROTOCOL/order"
     -I "$TOP/src/cu/engine" -I "$SIFT")

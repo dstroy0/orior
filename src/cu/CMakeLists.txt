@@ -94,20 +94,20 @@ if(ORIOR_EXACT_DIGITS)
     target_compile_definitions(orior_exact_portable PUBLIC ORIOR_EXACT_DIGITS=${ORIOR_EXACT_DIGITS}u)
 endif()
 
-set(ORIOR_SOURCES engine/nbody/orior/orior_core.c engine/nbody/orior/orior_steer.c
-    engine/nbody/orior/orior_field.c engine/nbody/orior/orior_steer_plan.c
-    engine/nbody/orior/orior_steer_count.c engine/nbody/orior/scan.c)
+set(ORIOR_SOURCES ${ORIOR_ROOT}/includes/sift/orior_core.c ${ORIOR_ROOT}/includes/sift/orior_steer.c
+    ${ORIOR_ROOT}/includes/sift/orior_field.c ${ORIOR_ROOT}/includes/sift/orior_steer_plan.c
+    ${ORIOR_ROOT}/includes/sift/orior_steer_count.c ${ORIOR_ROOT}/includes/sift/scan.c)
 set(ORIOR_DEFINES "")
 
 
 include(CheckCCompilerFlag)
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|i[3-6]86)$")
-    list(APPEND ORIOR_SOURCES engine/nbody/orior/scan_avx2.c)
+    list(APPEND ORIOR_SOURCES ${ORIOR_ROOT}/includes/sift/scan_avx2.c)
     list(APPEND ORIOR_DEFINES ORIOR_STEER_HAVE_AVX2=1)
     if(MSVC)
-        set_source_files_properties(engine/nbody/orior/scan_avx2.c PROPERTIES COMPILE_OPTIONS "/arch:AVX2")
+        set_source_files_properties(${ORIOR_ROOT}/includes/sift/scan_avx2.c PROPERTIES COMPILE_OPTIONS "/arch:AVX2")
     else()
-        set_source_files_properties(engine/nbody/orior/scan_avx2.c PROPERTIES COMPILE_OPTIONS "-mavx2")
+        set_source_files_properties(${ORIOR_ROOT}/includes/sift/scan_avx2.c PROPERTIES COMPILE_OPTIONS "-mavx2")
     endif()
 
     # AVX-512 on the GCC and Clang builds that accept the flags. MSVC's AVX-512 handling differs and
@@ -116,19 +116,19 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|i[3-6]86)$")
     if(NOT MSVC)
         check_c_compiler_flag("-mavx512f -mavx512bw" ORIOR_STEER_CC_TAKES_AVX512)
         if(ORIOR_STEER_CC_TAKES_AVX512)
-            list(APPEND ORIOR_SOURCES engine/nbody/orior/scan_avx512.c)
+            list(APPEND ORIOR_SOURCES ${ORIOR_ROOT}/includes/sift/scan_avx512.c)
             list(APPEND ORIOR_DEFINES ORIOR_STEER_HAVE_AVX512=1)
-            set_source_files_properties(engine/nbody/orior/scan_avx512.c
+            set_source_files_properties(${ORIOR_ROOT}/includes/sift/scan_avx512.c
                 PROPERTIES COMPILE_OPTIONS "-mavx512f;-mavx512bw")
         endif()
     endif()
 elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64|armv[78].*)$")
-    list(APPEND ORIOR_SOURCES engine/nbody/orior/scan_neon.c)
+    list(APPEND ORIOR_SOURCES ${ORIOR_ROOT}/includes/sift/scan_neon.c)
     list(APPEND ORIOR_DEFINES ORIOR_STEER_HAVE_NEON=1)
     # NEON is part of the base aarch64 architecture and needs no flag there. A 32 bit ARM build does
     # need one, and asks for the softfp ABI's NEON.
     if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$")
-        set_source_files_properties(engine/nbody/orior/scan_neon.c PROPERTIES COMPILE_OPTIONS "-mfpu=neon")
+        set_source_files_properties(${ORIOR_ROOT}/includes/sift/scan_neon.c PROPERTIES COMPILE_OPTIONS "-mfpu=neon")
     endif()
 
     # SVE on the aarch64 compilers that accept it. No part here has SVE. This is an unrun arm the
@@ -136,9 +136,9 @@ elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64|armv[78].*)$")
     if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$")
         check_c_compiler_flag("-march=armv8.2-a+sve" ORIOR_STEER_CC_TAKES_SVE)
         if(ORIOR_STEER_CC_TAKES_SVE)
-            list(APPEND ORIOR_SOURCES engine/nbody/orior/scan_sve.c)
+            list(APPEND ORIOR_SOURCES ${ORIOR_ROOT}/includes/sift/scan_sve.c)
             list(APPEND ORIOR_DEFINES ORIOR_STEER_HAVE_SVE=1)
-            set_source_files_properties(engine/nbody/orior/scan_sve.c
+            set_source_files_properties(${ORIOR_ROOT}/includes/sift/scan_sve.c
                 PROPERTIES COMPILE_OPTIONS "-march=armv8.2-a+sve")
         endif()
     endif()
@@ -146,13 +146,13 @@ endif()
 
 
 add_library(orior_kernel STATIC ${ORIOR_SOURCES})
-target_include_directories(orior_kernel PUBLIC engine/nbody/orior ${ORIOR_ROOT}/includes/exact_types/integers)
+target_include_directories(orior_kernel PUBLIC ${ORIOR_ROOT}/includes/sift ${ORIOR_ROOT}/includes/exact_types/integers)
 target_compile_definitions(orior_kernel PUBLIC ${ORIOR_DEFINES})
 target_link_libraries(orior_kernel PUBLIC orior_exact_portable)
 target_compile_options(orior_kernel PRIVATE $<$<COMPILE_LANGUAGE:C>:${SIFT_WARNINGS}>)
 
 add_library(orior_kernel_counted STATIC ${ORIOR_SOURCES})
-target_include_directories(orior_kernel_counted PUBLIC engine/nbody/orior ${ORIOR_ROOT}/includes/exact_types/integers)
+target_include_directories(orior_kernel_counted PUBLIC ${ORIOR_ROOT}/includes/sift ${ORIOR_ROOT}/includes/exact_types/integers)
 target_compile_definitions(orior_kernel_counted PUBLIC ${ORIOR_DEFINES}
     ORIOR_COUNT_READS=1)
 target_link_libraries(orior_kernel_counted PUBLIC orior_exact_portable)
@@ -160,10 +160,10 @@ target_compile_options(orior_kernel_counted PRIVATE $<$<COMPILE_LANGUAGE:C>:${SI
 
 # The shared libraries. The library orior_host holds the host arms of the kernel with the read counters, the exact
 # integer sources and the platform with no main. The process that loads it runs the process stage. No static library has to be
-# position independent. On Windows utils/test/src/cu/engine/nbody/orior/orior_probe.def names its exports.
+# position independent. On Windows utils/test/includes/sift/orior_probe.def names its exports.
 # shift_agreement_host is shift_agreement.c alone.
 add_library(orior_host SHARED ${ORIOR_SOURCES} ${ORIOR_EXACT_PORTABLE_SOURCES})
-target_include_directories(orior_host PRIVATE engine/nbody/orior ${ORIOR_ROOT}/includes/exact_types/integers)
+target_include_directories(orior_host PRIVATE ${ORIOR_ROOT}/includes/sift ${ORIOR_ROOT}/includes/exact_types/integers)
 target_link_libraries(orior_host PRIVATE orior_platform_library)
 target_compile_definitions(orior_host PRIVATE ${ORIOR_DEFINES} ORIOR_COUNT_READS=1)
 if(ORIOR_EXACT_LIMBS)
@@ -174,7 +174,7 @@ if(ORIOR_EXACT_DIGITS)
 endif()
 target_compile_options(orior_host PRIVATE $<$<COMPILE_LANGUAGE:C>:${SIFT_WARNINGS}>)
 if(WIN32)
-    target_sources(orior_host PRIVATE ${ORIOR_ROOT}/utils/test/src/cu/engine/nbody/orior/orior_probe.def)
+    target_sources(orior_host PRIVATE ${ORIOR_ROOT}/utils/test/includes/sift/orior_probe.def)
 endif()
 
 add_library(shift_agreement_host SHARED engine/analysis/shift_agreement/shift_agreement.c)
@@ -235,7 +235,7 @@ set_target_properties(orior_render PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
 
 if(CMAKE_CUDA_COMPILER)
     foreach(kernel orior_kernel orior_kernel_counted)
-        target_sources(${kernel} PRIVATE engine/nbody/orior/orior_scan.cu)
+        target_sources(${kernel} PRIVATE ${ORIOR_ROOT}/includes/sift/orior_scan.cu)
         target_compile_definitions(${kernel} PUBLIC ORIOR_STEER_HAVE_CUDA=1)
     endforeach()
 endif()
@@ -337,7 +337,7 @@ target_link_libraries(bench_dispatch PRIVATE orior_kernel bench_corpora)
 target_compile_options(bench_dispatch PRIVATE ${SIFT_WARNINGS})
 
 # The tests of the engine lie in utils/test, and a tree without them builds without them.
-set(ORIOR_TESTS "${ORIOR_ROOT}/utils/test/src/cu/engine/nbody/orior")
+set(ORIOR_TESTS "${ORIOR_ROOT}/utils/test/includes/sift")
 if(EXISTS "${ORIOR_TESTS}/test_steer_checks.c")
     add_executable(test_steer ${ORIOR_TESTS}/test_steer_checks.c ${ORIOR_TESTS}/test_steer_grading.c
         ${ORIOR_TESTS}/test_steer_projection.c)
@@ -370,7 +370,7 @@ if(EXISTS "${ORIOR_ROOT}/utils/test/src/cu/types/integers/test_arm_agreement.c")
     add_executable(test_arm_agreement "${ORIOR_ROOT}/utils/test/src/cu/types/integers/test_arm_agreement.c")
     target_link_libraries(test_arm_agreement PRIVATE orior_kernel)
     target_compile_options(test_arm_agreement PRIVATE ${SIFT_WARNINGS})
-    add_executable(test_o2_spawn "${ORIOR_ROOT}/utils/test/src/cu/engine/nbody/orior/test_o2_spawn.c")
+    add_executable(test_o2_spawn "${ORIOR_ROOT}/utils/test/includes/sift/test_o2_spawn.c")
     target_link_libraries(test_o2_spawn PRIVATE orior_kernel)
     target_compile_options(test_o2_spawn PRIVATE ${SIFT_WARNINGS})
 endif()

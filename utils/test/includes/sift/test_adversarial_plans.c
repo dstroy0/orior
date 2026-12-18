@@ -1,6 +1,6 @@
 
 // test_adversarial_plans.c: family guard, sampling cost, permutations and plans
-#include "../../../../../../../includes/platform/platform.h"
+#include "../../../../includes/platform/platform.h"
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "test_adversarial_internal.h"

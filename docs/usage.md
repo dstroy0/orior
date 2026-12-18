@@ -72,7 +72,7 @@ Every example has a catalog number at the top of the file, such as `LNG-4-012`. 
 
 ## The search kernel
 
-`orior_steer_count` counts how many times a needle (the pattern you search for) appears in a corpus (the text you search in). Its last argument is 1 to order the probes by rarity, or 0 to retain them in the order they appear. The count is the same either way ([`orior_descent.h:342-368`](https://github.com/dstroy0/orior/blob/main/src/cu/engine/nbody/orior/orior_descent.h#L342-L368)). The function borrows both buffers for the length of the call ([BORROWS]).
+`orior_steer_count` counts how many times a needle (the pattern you search for) appears in a corpus (the text you search in). Its last argument is 1 to order the probes by rarity, or 0 to retain them in the order they appear. The count is the same either way ([`orior_descent.h:342-368`](https://github.com/dstroy0/orior/blob/main/includes/sift/orior_descent.h#L342-L368)). The function borrows both buffers for the length of the call ([BORROWS]).
 
 ```c
 #include <stdint.h>

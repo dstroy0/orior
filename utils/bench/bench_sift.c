@@ -3,7 +3,7 @@
 #include "../../includes/arith/arith.h"
 #include "../../includes/codecs/sha256/sha256.h"
 #include "../../includes/platform/platform.h"
-#include "../../src/cu/engine/nbody/orior/orior.h"
+#include "../../includes/sift/orior.h"
 #include "embed_types.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"

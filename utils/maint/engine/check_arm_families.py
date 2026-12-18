@@ -6,7 +6,7 @@
 #     python utils/maint/engine/check_arm_families.py
 #
 # The engine carries one operation per instruction set in two families: the steering scan in
-# src/engine/nbody/orior/scan_<set>.c and the exact arithmetic in
+# includes/sift/scan_<set>.c and the exact arithmetic in
 # src/engine/arithmetic/no_rounding/arm_<set>.c.
 # The CMake file states that a listing of the two directories names the same sets, because the
 # portable arm is the reference in each and every other set exists to be faster at an answer portable
@@ -26,8 +26,8 @@ from pathlib import Path
 # __file__ and not by walking up for a marker, since a marker the tree also produces can send the
 # resolution off the top of the drive.
 ROOT = Path(__file__).resolve().parents[3]
-SCAN_DIR = ROOT / "src" / "engine" / "nbody" / "orior"
-ARM_DIR = ROOT / "src" / "engine" / "arithmetic" / "no_rounding"
+SCAN_DIR = ROOT / "includes" / "sift"
+ARM_DIR = ROOT / "includes" / "exact_types" / "integers"
 
 # The reference every other arm is graded against. A family without it has no baseline and errors.
 REFERENCE = "portable"
@@ -42,16 +42,21 @@ def sets_in(directory, prefix):
     found = set()
     for path in directory.iterdir():
         name = path.name
-        if not name.startswith(prefix + "_"):
-            continue
         if path.suffix not in (".c", ".cu"):
             continue
-        found.add(name[len(prefix) + 1 : -len(path.suffix)])
+        # The portable arm is prefix.c, with no set in its name, and the device arm of a family is its one .cu.
+        # The sift names its device arm orior_scan.cu
+        if name == prefix + ".c":
+            found.add(REFERENCE)
+        elif name in (prefix + ".cu", "orior_" + prefix + ".cu"):
+            found.add("cuda")
+        elif name.startswith(prefix + "_") and path.suffix == ".c":
+            found.add(name[len(prefix) + 1 : -len(path.suffix)])
     return found
 
 
 def main():
-    print("  arm family homogeneity, nbody/orior/scan_<set> against arithmetic/no_rounding/arm_<set>")
+    print("  arm family homogeneity, sift/scan_<set> against exact_types/integers/arm_<set>")
     print("  roots scanned:")
     print("    " + str(SCAN_DIR))
     print("    " + str(ARM_DIR))
@@ -99,10 +104,10 @@ def main():
     arm_only = arm_sets - scan_sets
     for one in sorted(scan_only):
         problems.append(
-            "scan_" + one + " has no matching arm_" + one + " in no_rounding/"
+            "scan_" + one + " has no matching arm_" + one + " in exact_types/integers/"
         )
     for one in sorted(arm_only):
-        problems.append("arm_" + one + " has no matching scan_" + one + " in nbody/orior/")
+        problems.append("arm_" + one + " has no matching scan_" + one + " in includes/sift/")
 
     if problems:
         for one in problems:

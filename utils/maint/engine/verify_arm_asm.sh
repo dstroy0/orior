@@ -112,10 +112,10 @@ check "sve neoverse" aarch64-linux-gnu-gcc \
     whilelo cmpne ptest ld1w
 
 echo
-echo "  The steering scan arms, nbody/orior/. Same grade and the same two words: emits, never agrees."
+echo "  The steering scan arms, includes/sift/. Same grade and the same two words: emits, never agrees."
 echo
 
-ENGINE="$ROOT/src/cu/engine/nbody/orior"
+ENGINE="$ROOT/includes/sift"
 
 # A scan arm includes orior.h, which includes exact_integer.h. Both directories are on the
 # include path even though a scan arm reads no exact arithmetic.

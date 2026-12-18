@@ -1,6 +1,6 @@
 
 // test_steer_projection.c: projection and type agreement, and main
-#include "../../../../../../../includes/platform/platform.h"
+#include "../../../../includes/platform/platform.h"
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "test_steer_internal.h"

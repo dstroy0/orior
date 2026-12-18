@@ -33,8 +33,8 @@
  * @note No double, no float, no <math.h>, and nothing outside the C11 standard headers below.
  */
 
-#include "../../../../../../../src/cu/engine/nbody/orior/orior.h"
-#include "../../../../../../bench/bench_corpora.h"
+#include "../../../../includes/sift/orior.h"
+#include "../../../bench/bench_corpora.h"
 #include "embed_types.h"
 
 /** @brief Corpus bytes the graded runs use. */
