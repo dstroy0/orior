@@ -44,12 +44,9 @@ size_t tension_prime_powers(embed_i64 limit, embed_i64 (**powers)[2])
     unsigned char *const sieve = (unsigned char *)tension_memory(
         platform_cell_taken((size_t)limit + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = sieve, .bytes = (size_t)limit + 1u, .val = 1);
-    size_t capacity = 256u;
-    size_t count = 0u;
-    // The powers last past this call until the caller gives them back. No call below the caller holds that life: the
-    // persistent tier
-    *powers = (embed_i64(*)[2])tension_memory(
-        platform_cell_taken(capacity * sizeof(embed_i64[2]), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+    // The first pass sieves and counts the powers. The table then takes one cell at that count, and the second pass
+    // fills it
+    size_t total = 0u;
     for (embed_i64 p = 2; p <= limit; p += 1)
     {
         if (!sieve[p])
@@ -60,17 +57,30 @@ size_t tension_prime_powers(embed_i64 limit, embed_i64 (**powers)[2])
         {
             sieve[multiple] = 0u;
         }
+        for (embed_i64 power = p; power <= limit; power *= p)
+        {
+            total += 1u;
+            if (power > (limit / p))
+            {
+                break;
+            }
+        }
+    }
+    // The powers last past this call until the caller gives them back. No call below the caller holds that life: the
+    // persistent tier
+    *powers = (embed_i64(*)[2])tension_memory(platform_cell_taken((total + 1u) * sizeof(embed_i64[2]),
+                                                                  platform_place_g_program_owner,
+                                                                  PLATFORM_TIER_PERSISTENT));
+    size_t count = 0u;
+    for (embed_i64 p = 2; p <= limit; p += 1)
+    {
+        if (!sieve[p])
+        {
+            continue;
+        }
         embed_i64 power = p;
         for (embed_i64 r = 1; power <= limit; r += 1)
         {
-            if (count >= capacity)
-            {
-                capacity *= 2u;
-                *powers = (embed_i64(*)[2])tension_memory(
-                    platform_cell_grown(*powers, (capacity / 2u) * sizeof(embed_i64[2]),
-                                        capacity * sizeof(embed_i64[2]), platform_place_g_program_owner,
-                                        PLATFORM_TIER_PERSISTENT));
-            }
             (*powers)[count][0] = p;
             (*powers)[count][1] = r;
             count += 1u;
@@ -145,12 +155,9 @@ static int double_order(const void *left, const void *right)
 static size_t listed_points(const char *binary, const TuringConstants *constants, embed_i64 first, embed_i64 last,
                             embed_i64 extra, TuringCell *cells, ListedPoint **points)
 {
-    size_t capacity = 4096u;
-    size_t count = 0u;
-    // The points last past this call until the caller gives them back. No call below the caller holds that life: the
-    // persistent tier
-    *points = (ListedPoint *)tension_memory(
-        platform_cell_taken(capacity * sizeof(ListedPoint), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+    // The points grow across the cells, and their count comes only after the last cell: the movable tier
+    PlatformArray gathered;
+    platform_array_begun(&gathered, sizeof(ListedPoint), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     OriorExactInteger unit;
     z_two_to(TURING_SCALE_BITS, &unit);
     for (embed_i64 nu = first; nu <= last; nu += 1)
@@ -158,14 +165,13 @@ static size_t listed_points(const char *binary, const TuringConstants *constants
         const embed_i64 p = turing_lattice(nu, 4) + extra;
         OriorExactInteger bound;
         turing_run_cell(binary, constants, nu, p, TURING_TRANSFORM, 0, 1, &cells[nu], &bound);
-        PlatformFile *const handle = platform_file_open(cells[nu].path, "r");
-        if (handle == NULL)
-        {
-            zeta_stop("the listing of the cell is gone");
-        }
-        static char line[1 << 16];
+        size_t size = 0u;
+        size_t listed = 0u;
+        char *const text = turing_listing_read(cells[nu].path, &size, &listed);
         embed_i64 lane_index = 0;
-        while (platform_file_text_read(line, sizeof(line), handle) != NULL)
+        size_t at = 0u;
+        for (char *line = turing_listing_line(text, size, &at); line != NULL;
+             line = turing_listing_line(text, size, &at))
         {
             if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                             .other = "point", .ci = EMBED_FALSE))
@@ -198,32 +204,42 @@ static size_t listed_points(const char *binary, const TuringConstants *constants
             {
                 continue;
             }
-            if (count >= capacity)
-            {
-                capacity *= 2u;
-                *points = (ListedPoint *)tension_memory(
-                    platform_cell_grown(*points, (capacity / 2u) * sizeof(ListedPoint), capacity * sizeof(ListedPoint),
-                                        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
-            }
-            ListedPoint *const point = &(*points)[count];
-            point->nu = nu;
-            point->lane_index = lane_index;
+            ListedPoint point;
+            point.nu = nu;
+            point.lane_index = lane_index;
             OriorExactInteger value;
             turing_parse_hex(words[1], &value);
             // S at a point is below 2^53, where a double holds it.
-            point->s = (double)z_small(&value) / (double)((embed_i64)1 << p);
+            point.s = (double)z_small(&value) / (double)((embed_i64)1 << p);
             turing_parse_hex(words[0], &value);
-            point->sign = (int)z_small(&value);
+            point.sign = (int)z_small(&value);
             turing_parse_hex(words[2], &value);
             ZetaRational ratio;
             rational_make(&value, &unit, &ratio);
-            point->z = rational_to_double(&ratio);
-            count += 1u;
+            point.z = rational_to_double(&ratio);
+            if (platform_array_appended(&gathered, &point) == 0)
+            {
+                zeta_stop("out of memory");
+            }
             lane_index += 1;
         }
-        platform_file_close(handle);
+        platform_cell_released(text, platform_place_g_program_owner);
         (void)platform_file_removed(cells[nu].path);
     }
+    // The points fit the memory of the machine. They last past this call until the caller gives them back. No call
+    // below the caller holds that life: the persistent tier
+    const size_t count = (size_t)gathered.count;
+    *points = (ListedPoint *)tension_memory(platform_cell_taken((count + 1u) * sizeof(ListedPoint),
+                                                                platform_place_g_program_owner,
+                                                                PLATFORM_TIER_PERSISTENT));
+    for (size_t at = 0u; at < count; at += 1u)
+    {
+        if (platform_array_read(&gathered, at, &(*points)[at]) == 0)
+        {
+            zeta_stop("a listed point did not read");
+        }
+    }
+    platform_array_ended(&gathered);
     return count;
 }
 
@@ -246,7 +262,9 @@ static size_t listed_points(const char *binary, const TuringConstants *constants
 static size_t place_zeros(const char *binary, const TuringConstants *constants, const ListedPoint *points, size_t start,
                           size_t end, embed_i64 wanted, embed_i64 extra, double **zeros)
 {
-    size_t capacity = (end - start) + 64u;
+    // A change of sign gives one zero between two points, and a dip listed again gives one at most between two of its
+    // finer points. At most DIPS dips go again.
+    const size_t capacity = (end - start) + ((size_t)DIPS * ((size_t)2 << FINER));
     // The zeros last past this call until the caller gives them back. No call below the caller holds that life: the
     // persistent tier
     *zeros = (double *)tension_memory(
@@ -348,11 +366,7 @@ static size_t place_zeros(const char *binary, const TuringConstants *constants, 
             {
                 if (count >= capacity)
                 {
-                    capacity *= 2u;
-                    *zeros = (double *)tension_memory(platform_cell_grown(*zeros, (capacity / 2u) * sizeof(double),
-                                                                          capacity * sizeof(double),
-                                                                          platform_place_g_program_owner,
-                                                                          PLATFORM_TIER_PERSISTENT));
+                    zeta_stop("the zeros passed the count that they took");
                 }
                 (*zeros)[count] = (0.5 * (double)(previous_s + s)) / (double)((embed_i64)1 << (p + FINER));
                 count += 1u;

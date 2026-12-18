@@ -425,17 +425,15 @@ static embed_i64 signed_hex(const char *word)
 
 static size_t flagged_spans(const TuringCell *cell, int check, Span **spans, embed_i64 **counters)
 {
-    PlatformFile *const handle = platform_file_open(cell->path, "r");
-    if (handle == NULL)
-    {
-        zeta_stop("the listing of the cell is gone");
-    }
+    size_t size = 0u;
+    size_t capacity = 0u;
+    char *const text = turing_listing_read(cell->path, &size, &capacity);
     size_t row_count = 0u;
-    size_t capacity = 1024u;
-    ListedRow *rows = (ListedRow *)machine_memory(
-        platform_cell_taken(capacity * sizeof(ListedRow), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    static char line[1 << 16];
-    while (platform_file_text_read(line, (int)sizeof(line), handle) != NULL)
+    // The rows last for this call alone: the temporary tier. The read of the listing counts its points before it fills
+    ListedRow *const rows = (ListedRow *)machine_memory(platform_cell_taken(
+        (capacity + 1u) * sizeof(ListedRow), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    size_t at = 0u;
+    for (char *line = turing_listing_line(text, size, &at); line != NULL; line = turing_listing_line(text, size, &at))
     {
         if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "point", .ci = EMBED_FALSE))
@@ -469,14 +467,6 @@ static size_t flagged_spans(const TuringCell *cell, int check, Span **spans, emb
         {
             zeta_stop("a listed point has fewer than its sign, its S and its flag");
         }
-        if (row_count >= capacity)
-        {
-            capacity *= 2u;
-            rows = (ListedRow *)machine_memory(platform_cell_grown(rows, (capacity / 2u) * sizeof(ListedRow),
-                                                                   capacity * sizeof(ListedRow),
-                                                                   platform_place_g_program_owner,
-                                                                   PLATFORM_TIER_TEMPORARY));
-        }
         OriorExactInteger flag;
         z_set(&rows[row_count].sign, signed_hex(words[0]));
         rows[row_count].s.sign = 0;
@@ -487,7 +477,7 @@ static size_t flagged_spans(const TuringCell *cell, int check, Span **spans, emb
         rows[row_count].flag = flag.sign != 0;
         row_count += 1u;
     }
-    (void)platform_file_close(handle);
+    platform_cell_released(text, platform_place_g_program_owner);
     // The spans and the counters last past this call until fetch gives them back. No call below the caller holds that
     // life: the persistent tier
     *spans = (Span *)machine_memory(

@@ -1110,11 +1110,44 @@ void zeta_power_minus_s(embed_i64 n, const ZetaPoint *point, embed_i32 digits, O
 /* ---------------------------------------------------------------- Euler-Maclaurin, every coefficient an exact rational
  */
 
-/** @brief The Bernoulli numbers found so far, B_0 first. */
-static ZetaRational *bernoulli_values = NULL;
+/**
+ * @brief The Bernoulli numbers found so far, B_0 first.
+ *
+ * @note The table grows across the run, and nothing gives it back. It takes the movable tier, where an old cell leaves
+ *       no hole. A call that asks past the count grows it once, to the count that the call needs.
+ */
+static PlatformArray bernoulli_values;
 
-/** @brief How many Bernoulli numbers the table holds. */
-static size_t bernoulli_count = 0u;
+/** @brief Nonzero after the first call begins the table of the Bernoulli numbers. */
+static int bernoulli_begun = 0;
+
+/**
+ * @brief The Bernoulli number at an index of the table.
+ *
+ * @param[in]  at    The index.
+ * @param[out] value The number [BORROWS].
+ */
+static void bernoulli_read(size_t at, ZetaRational *value)
+{
+    if (platform_array_read(&bernoulli_values, at, value) == 0)
+    {
+        zeta_stop("a Bernoulli number did not read");
+    }
+}
+
+/**
+ * @brief Writes the Bernoulli number at an index of the table.
+ *
+ * @param[in] at    The index.
+ * @param[in] value The number [BORROWS].
+ */
+static void bernoulli_written(size_t at, const ZetaRational *value)
+{
+    if (platform_array_written(&bernoulli_values, at, value) == 0)
+    {
+        zeta_stop("a Bernoulli number did not write");
+    }
+}
 
 /**
  * @brief C(row, column), exactly.
@@ -1137,16 +1170,29 @@ static void binomial_exact(embed_i64 row, embed_i64 column, OriorExactInteger *r
 
 void zeta_bernoulli(embed_i64 k, ZetaRational *result)
 {
-    if (bernoulli_values == NULL)
+    if (bernoulli_begun == 0)
     {
-        // The values last for the whole run in a static table, and nothing gives them back: the persistent tier
-        bernoulli_values = (ZetaRational *)zeta_memory(
-            platform_cell_taken(sizeof(ZetaRational), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
-        z_set(&bernoulli_values[0].top, 1);
-        z_set(&bernoulli_values[0].under, 1);
+        platform_array_begun(&bernoulli_values, sizeof(ZetaRational), platform_place_g_program_owner,
+                             PLATFORM_TIER_MOVABLE);
+        bernoulli_begun = 1;
+    }
+    // The table holds the numbers that the calls of the run ask for, which fit the memory of the machine.
+    size_t bernoulli_count = (size_t)bernoulli_values.count;
+    const size_t wanted = (size_t)(2 * k) + 1u;
+    if ((bernoulli_count < wanted) && (platform_array_counted(&bernoulli_values, wanted) == 0))
+    {
+        zeta_stop("out of memory");
+    }
+    if (bernoulli_count == 0u)
+    {
+        ZetaRational first;
+        z_set(&first.top, 1);
+        z_set(&first.under, 1);
+        bernoulli_written(0u, &first);
         bernoulli_count = 1u;
     }
-    while (bernoulli_count <= (size_t)(2 * k))
+    ZetaRational term_value;
+    while (bernoulli_count < wanted)
     {
         const embed_i64 n = (embed_i64)bernoulli_count;
         OriorExactInteger top;
@@ -1158,7 +1204,8 @@ void zeta_bernoulli(embed_i64 k, ZetaRational *result)
         binomial_exact(n + 1, 0, &choose);
         for (embed_i64 j = 0; j < n; j += 1)
         {
-            const ZetaRational *const term = &bernoulli_values[j];
+            bernoulli_read((size_t)j, &term_value);
+            const ZetaRational *const term = &term_value;
             OriorExactInteger first;
             OriorExactInteger second;
             z_mul(&top, &term->under, &first);
@@ -1179,16 +1226,16 @@ void zeta_bernoulli(embed_i64 k, ZetaRational *result)
         z_mul_small(&under, n + 1, &wide);
         OriorExactInteger divisor;
         z_gcd(&top, &wide, &divisor);
-        bernoulli_values = (ZetaRational *)zeta_memory(
-            platform_cell_grown(bernoulli_values, bernoulli_count * sizeof(ZetaRational),
-                                (bernoulli_count + 1u) * sizeof(ZetaRational), platform_place_g_program_owner,
-                                PLATFORM_TIER_PERSISTENT));
         z_neg(&top, &top);
-        z_floor_div(&top, &divisor, &bernoulli_values[bernoulli_count].top);
-        z_floor_div(&wide, &divisor, &bernoulli_values[bernoulli_count].under);
+        ZetaRational next;
+        z_floor_div(&top, &divisor, &next.top);
+        z_floor_div(&wide, &divisor, &next.under);
+        bernoulli_written(bernoulli_count, &next);
         bernoulli_count += 1u;
     }
-    const ZetaRational *const value = &bernoulli_values[2 * k];
+    ZetaRational asked;
+    bernoulli_read((size_t)(2 * k), &asked);
+    const ZetaRational *const value = &asked;
     OriorExactInteger factorial;
     z_set(&factorial, 1);
     for (embed_i64 j = 2; j <= (2 * k); j += 1)

@@ -1073,11 +1073,15 @@ static void motion_walk(MotionCell *cell, const OriorExactInteger *j, embed_i64 
     platform_cell_released(unsure, platform_place_g_program_owner);
 }
 
-/** @brief The certified sign of M at each Gram index, per ball: -1 absent, 0 negative, 1 positive. */
+/**
+ * @brief The certified sign of M at each Gram index, per ball: 0 absent, 1 negative, 2 positive.
+ *
+ * @note The signs grow across the cells of the run until motion_main gives them back. They take the movable tier,
+ *       where an old cell leaves no hole. A new index starts at zero, which is absent.
+ */
 typedef struct
 {
-    int *sign;       /**< The signs by index [OWNS]. */
-    size_t capacity; /**< How many indices the array holds. */
+    PlatformArray sign; /**< The signs by index, each an int [OWNS]. */
 } GramSigns;
 
 /**
@@ -1091,25 +1095,32 @@ static void gram_signs_set(GramSigns *signs, embed_i64 index, int value)
 {
     // The indices of the Gram points in these cells are positive and small.
     const size_t at = (size_t)index;
-    if (at >= signs->capacity)
+    if ((at >= (size_t)signs->sign.count) && (platform_array_counted(&signs->sign, at + 1u) == 0))
     {
-        size_t grown = (signs->capacity == 0u) ? 256u : signs->capacity;
-        while (grown <= at)
-        {
-            grown *= 2u;
-        }
-        // The signs grow across the cells of the run until motion_main gives them back. The temporary tier would leave
-        // a hole at each growth: the persistent tier
-        signs->sign = (int *)siegel_memory(platform_cell_grown(signs->sign, signs->capacity * sizeof(int),
-                                                               grown * sizeof(int), platform_place_g_program_owner,
-                                                               PLATFORM_TIER_PERSISTENT));
-        for (size_t fill = signs->capacity; fill < grown; fill += 1u)
-        {
-            signs->sign[fill] = -1;
-        }
-        signs->capacity = grown;
+        zeta_stop("out of memory");
     }
-    signs->sign[at] = value;
+    const int kept = value + 1;
+    if (platform_array_written(&signs->sign, at, &kept) == 0)
+    {
+        zeta_stop("a Gram sign did not write");
+    }
+}
+
+/**
+ * @brief The sign at a Gram index: 0 absent, 1 negative, 2 positive.
+ *
+ * @param[in] signs The signs [BORROWS].
+ * @param[in] at    The index, below the count of the signs.
+ * @return          The sign.
+ */
+static int gram_signs_at(const GramSigns *signs, size_t at)
+{
+    int kept = 0;
+    if (platform_array_read(&signs->sign, at, &kept) == 0)
+    {
+        zeta_stop("a Gram sign did not read");
+    }
+    return kept;
 }
 
 /**
@@ -1188,6 +1199,10 @@ static int motion_main(embed_i64 first, embed_i64 last, embed_i64 bits, embed_i6
         platform_cell_cleared(ball_count, sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     GramSigns *const gram = (GramSigns *)siegel_memory(
         platform_cell_cleared(ball_count, sizeof(GramSigns), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    for (size_t ball = 0u; ball < ball_count; ball += 1u)
+    {
+        platform_array_begun(&gram[ball].sign, sizeof(int), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    }
     OriorExactInteger big_pi;
     zeta_pi(work, &big_pi);
     for (embed_i64 nu = first; nu <= last; nu += 1)
@@ -1466,12 +1481,14 @@ static int motion_main(embed_i64 first, embed_i64 last, embed_i64 bits, embed_i6
     for (size_t ball = 0u; ball < ball_count; ball += 1u)
     {
         const GramSigns *const signs = &gram[ball];
-        for (size_t at = 0u; (at + 2u) < signs->capacity; at += 1u)
+        for (size_t at = 0u; (at + 2u) < (size_t)signs->sign.count; at += 1u)
         {
-            if ((signs->sign[at] >= 0) && (signs->sign[at + 2u] >= 0))
+            const int here = gram_signs_at(signs, at);
+            const int later = gram_signs_at(signs, at + 2u);
+            if ((here != 0) && (later != 0))
             {
                 pairs[ball] += 1;
-                agree[ball] += signs->sign[at] == signs->sign[at + 2u];
+                agree[ball] += here == later;
             }
         }
     }
@@ -1511,7 +1528,7 @@ static int motion_main(embed_i64 first, embed_i64 last, embed_i64 bits, embed_i6
     }
     for (size_t ball = 0u; ball < ball_count; ball += 1u)
     {
-        platform_cell_released(gram[ball].sign, platform_place_g_program_owner);
+        platform_array_ended(&gram[ball].sign);
     }
     platform_cell_released(gram, platform_place_g_program_owner);
     platform_cell_released(agree, platform_place_g_program_owner);
