@@ -163,25 +163,33 @@ typedef struct
 static size_t bracketed_points(const char *binary, const TuringConstants *constants, embed_i64 first, embed_i64 last,
                                embed_i64 extra, TuringCell *cells, BracketedPoint **points)
 {
-    size_t capacity = 4096u;
-    size_t count = 0u;
-    // The points grow across the cells and last past this call until the caller gives them back. The temporary tier
-    // would leave a hole at each growth: the persistent tier
-    *points = (BracketedPoint *)demon_memory(platform_cell_taken(
-        capacity * sizeof(BracketedPoint), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+    // Each cell runs, and the first walk counts the points of its listing. The second walk takes the table once at
+    // their sum
+    size_t capacity = 0u;
     for (embed_i64 nu = first; nu <= last; nu += 1)
     {
         const embed_i64 p = turing_lattice(nu, 4) + extra;
         OriorExactInteger bound;
         turing_run_cell(binary, constants, nu, p, TURING_TRANSFORM, 0, 3, &cells[nu], &bound);
-        PlatformFile *const handle = platform_file_open(cells[nu].path, "r");
-        if (handle == NULL)
-        {
-            zeta_stop("the listing of the cell is gone");
-        }
-        static char line[1 << 16];
+        size_t size = 0u;
+        size_t listed = 0u;
+        platform_cell_released(turing_listing_read(cells[nu].path, &size, &listed), platform_place_g_program_owner);
+        capacity += listed;
+    }
+    size_t count = 0u;
+    // The points last past this call until the caller gives them back. No call below the caller holds that life: the
+    // persistent tier
+    *points = (BracketedPoint *)demon_memory(platform_cell_taken(
+        (capacity + 1u) * sizeof(BracketedPoint), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+    for (embed_i64 nu = first; nu <= last; nu += 1)
+    {
+        size_t size = 0u;
+        size_t listed = 0u;
+        char *const text = turing_listing_read(cells[nu].path, &size, &listed);
         embed_i64 lane_index = 0;
-        while (platform_file_text_read(line, sizeof(line), handle) != NULL)
+        size_t at = 0u;
+        for (char *line = turing_listing_line(text, size, &at); line != NULL;
+             line = turing_listing_line(text, size, &at))
         {
             if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                             .other = "point", .ci = EMBED_FALSE))
@@ -214,14 +222,6 @@ static size_t bracketed_points(const char *binary, const TuringConstants *consta
             {
                 continue;
             }
-            if (count >= capacity)
-            {
-                capacity *= 2u;
-                *points = (BracketedPoint *)demon_memory(
-                    platform_cell_grown(*points, (capacity / 2u) * sizeof(BracketedPoint),
-                                        capacity * sizeof(BracketedPoint), platform_place_g_program_owner,
-                                        PLATFORM_TIER_PERSISTENT));
-            }
             BracketedPoint *const point = &(*points)[count];
             point->nu = nu;
             point->lane_index = lane_index;
@@ -234,7 +234,7 @@ static size_t bracketed_points(const char *binary, const TuringConstants *consta
             count += 1u;
             lane_index += 1;
         }
-        platform_file_close(handle);
+        platform_cell_released(text, platform_place_g_program_owner);
         (void)platform_file_removed(cells[nu].path);
     }
     return count;
@@ -304,9 +304,10 @@ static size_t zero_records(const char *binary, const TuringConstants *constants,
 {
     OriorExactInteger one;
     z_two_to(TURING_SCALE_BITS, &one);
-    size_t capacity = (end - start) + 64u;
-    // The records grow across the crossings and last past this call until the caller gives them back. The temporary
-    // tier would leave a hole at each growth: the persistent tier
+    // The crossings number at most the points' span. Each of at most DIPS dips adds fewer zeros than its finer points
+    const size_t capacity = (end - start) + ((size_t)DIPS * ((size_t)2 << FINER)) + 1u;
+    // The records last past this call until the caller gives them back. No call below the caller holds that life: the
+    // persistent tier
     *records = (ZeroRecord *)demon_memory(
         platform_cell_taken(capacity * sizeof(ZeroRecord), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     size_t count = 0u;
@@ -406,14 +407,6 @@ static size_t zero_records(const char *binary, const TuringConstants *constants,
             }
             if ((last >= 0) && !orior_exact_equal(&rows[last].sign, &rows[k].sign))
             {
-                if (count >= capacity)
-                {
-                    capacity *= 2u;
-                    *records = (ZeroRecord *)demon_memory(
-                        platform_cell_grown(*records, (capacity / 2u) * sizeof(ZeroRecord),
-                                            capacity * sizeof(ZeroRecord), platform_place_g_program_owner,
-                                            PLATFORM_TIER_PERSISTENT));
-                }
                 ZeroRecord *const record = &(*records)[count];
                 z_add(&rows[last].extra[0], &one, &record->low);
                 z_add(&rows[k].extra[1], &one, &record->high);
@@ -701,22 +694,21 @@ static void curves_of(const OriorExactInteger *positions, size_t count, embed_i6
     z_sub(&positions[n], &stop, &stop);
     OriorExactInteger step;
     z_two_to(TURING_SCALE_BITS + 1, &step);
-    size_t window_count = 0u;
+    // The walk counts the windows first, and the starts take one cell at that count
+    size_t window_capacity = 0u;
     OriorExactInteger at = positions[0];
-    size_t window_capacity = 1024u;
-    OriorExactInteger *starts = (OriorExactInteger *)demon_memory(
-        platform_cell_taken(window_capacity * sizeof(OriorExactInteger), platform_place_g_program_owner,
-                            PLATFORM_TIER_TEMPORARY));
     while (z_cmp(&at, &stop) < 0)
     {
-        if (window_count >= window_capacity)
-        {
-            window_capacity *= 2u;
-            starts = (OriorExactInteger *)demon_memory(
-                platform_cell_grown(starts, (window_capacity / 2u) * sizeof(OriorExactInteger),
-                                    window_capacity * sizeof(OriorExactInteger), platform_place_g_program_owner,
-                                    PLATFORM_TIER_TEMPORARY));
-        }
+        window_capacity += 1u;
+        z_add(&at, &step, &at);
+    }
+    OriorExactInteger *const starts = (OriorExactInteger *)demon_memory(
+        platform_cell_taken((window_capacity + 1u) * sizeof(OriorExactInteger), platform_place_g_program_owner,
+                            PLATFORM_TIER_TEMPORARY));
+    size_t window_count = 0u;
+    at = positions[0];
+    while (window_count < window_capacity)
+    {
         starts[window_count] = at;
         window_count += 1u;
         z_add(&at, &step, &at);

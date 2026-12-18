@@ -227,21 +227,18 @@ static void listed(const char *binary, const TuringConstants *constants, embed_i
         platform_cell_taken(sizeof(TuringCell), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     OriorExactInteger bound;
     turing_run_cell(binary, constants, nu, p, TURING_TRANSFORM, 0, 3, cell, &bound);
-    PlatformFile *const handle = platform_file_open(cell->path, "r");
-    if (handle == NULL)
-    {
-        zeta_stop("the listing of the cell is gone");
-    }
-    size_t capacity = 1024u;
+    size_t size = 0u;
+    size_t capacity = 0u;
+    char *const text = turing_listing_read(cell->path, &size, &capacity);
     // The listing lasts past this call until program_main gives it back. No call below the caller holds that life:
-    // the persistent tier
+    // the persistent tier. The read of the listing counts its points before it fills
     listing->ws = (OriorExactInteger(*)[2])carrier_memory(platform_cell_taken(
-        capacity * sizeof(OriorExactInteger[2]), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+        (capacity + 1u) * sizeof(OriorExactInteger[2]), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     listing->lows = (OriorExactInteger *)carrier_memory(platform_cell_taken(
-        capacity * sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+        (capacity + 1u) * sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     listing->count = 0u;
-    static char line[1 << 16];
-    while (platform_file_text_read(line, sizeof(line), handle) != NULL)
+    size_t at = 0u;
+    for (char *line = turing_listing_line(text, size, &at); line != NULL; line = turing_listing_line(text, size, &at))
     {
         if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "point", .ci = EMBED_FALSE))
@@ -274,24 +271,12 @@ static void listed(const char *binary, const TuringConstants *constants, embed_i
         {
             continue;
         }
-        if (listing->count >= capacity)
-        {
-            capacity *= 2u;
-            listing->ws = (OriorExactInteger(*)[2])carrier_memory(
-                platform_cell_grown(listing->ws, (capacity / 2u) * sizeof(OriorExactInteger[2]),
-                                    capacity * sizeof(OriorExactInteger[2]), platform_place_g_program_owner,
-                                    PLATFORM_TIER_PERSISTENT));
-            listing->lows = (OriorExactInteger *)carrier_memory(
-                platform_cell_grown(listing->lows, (capacity / 2u) * sizeof(OriorExactInteger),
-                                    capacity * sizeof(OriorExactInteger), platform_place_g_program_owner,
-                                    PLATFORM_TIER_PERSISTENT));
-        }
         turing_parse_hex(words[3], &listing->ws[listing->count][0]);
         turing_parse_hex(words[4], &listing->ws[listing->count][1]);
         turing_parse_hex(words[5], &listing->lows[listing->count]);
         listing->count += 1u;
     }
-    platform_file_close(handle);
+    platform_cell_released(text, platform_place_g_program_owner);
     (void)platform_file_removed(cell->path);
     listing->failed = cell->failed;
     platform_cell_released(cell, platform_place_g_program_owner);

@@ -126,6 +126,26 @@ enum
 void turing_parse_hex(const char *text, OriorExactInteger *result);
 
 /**
+ * @brief The listing of a cell, read whole into one cell on the temporary tier, with a terminator past its end.
+ *
+ * @param[in]  path   The listing [BORROWS].
+ * @param[out] size   The bytes of the listing.
+ * @param[out] points The lines of the listing that start with "point", counted before any table fills.
+ * @return            The text [RETURNS OWNERSHIP]. The program stops where the listing does not read.
+ */
+char *turing_listing_read(const char *path, size_t *size, size_t *points);
+
+/**
+ * @brief The next line of a listing from turing_listing_read, its line feed written over with a terminator.
+ *
+ * @param[in,out] text The text [BORROWS].
+ * @param[in]     size The bytes of the text.
+ * @param[in,out] at   The place of the line. It moves past the line.
+ * @return             The line [BORROWS], or NULL past the last line.
+ */
+char *turing_listing_line(char *text, size_t size, size_t *at);
+
+/**
  * @brief How far theta / pi rises across cell nu, near enough to choose its lattice.
  *
  * @param[in] nu The cell.

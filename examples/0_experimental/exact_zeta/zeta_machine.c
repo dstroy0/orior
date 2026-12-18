@@ -1353,6 +1353,56 @@ void turing_parse_hex(const char *text, OriorExactInteger *result)
     }
 }
 
+char *turing_listing_read(const char *path, size_t *size, size_t *points)
+{
+    unsigned long long bytes = 0ULL;
+    if (!platform_file_size(path, &bytes))
+    {
+        zeta_stop("the listing of the cell is gone");
+    }
+    // The text of the listing lasts until the caller reads its points: the temporary tier
+    char *const text = (char *)turing_memory(
+        platform_cell_taken((size_t)bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    unsigned long long got = 0ULL;
+    if ((bytes != 0ULL) && (!platform_file_read(path, text, bytes, &got) || (got != bytes)))
+    {
+        zeta_stop("the listing of the cell is gone");
+    }
+    text[bytes] = '\0';
+    // Each line that starts with its tag is a point. The walk jumps from line feed to line feed
+    size_t count = 0u;
+    for (size_t at = 0u; at < (size_t)bytes;)
+    {
+        // Explicit cast reads the found place as the bytes of the text
+        const char *const feed = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = &text[at],
+                                                          .bytes = (size_t)bytes - at, .val = '\n');
+        const size_t end = (feed != NULL) ? (size_t)(feed - text) : (size_t)bytes;
+        count += EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = &text[at], .cap = end - at, .other = "point",
+                            .ci = EMBED_FALSE)
+                     ? 1u
+                     : 0u;
+        at = end + 1u;
+    }
+    *size = (size_t)bytes;
+    *points = count;
+    return text;
+}
+
+char *turing_listing_line(char *text, size_t size, size_t *at)
+{
+    if (*at >= size)
+    {
+        return NULL;
+    }
+    char *const line = &text[*at];
+    // Explicit cast reads the found place as the bytes of the text
+    char *const feed = (char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line, .bytes = size - *at, .val = '\n');
+    const size_t end = (feed != NULL) ? (size_t)(feed - text) : size;
+    text[end] = '\0';
+    *at = end + 1u;
+    return line;
+}
+
 /**
  * @brief Splits a line into its words, in place.
  *

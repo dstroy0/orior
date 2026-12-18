@@ -5,8 +5,8 @@
  * @brief MT19937 and the shuffle of CPython. zeta_shuffle.h states the rules.
  */
 #include "zeta_shuffle.h"
+#include "../../../includes/platform/platform.h"
 #include "embed_types.h"
-#include "zeta_exact.h"
 
 /**
  * @brief Fills the state from one word, by the linear recurrence of MT19937.
@@ -105,10 +105,15 @@ double twister_random(ZetaTwister *twister)
 
 embed_u32 twister_below(ZetaTwister *twister, embed_u32 bound)
 {
-    // no draw lies below 0, and the shift below would be by the word's 32 bits
+    // No draw lies below 0, and the shift below would be by the word's 32 bits. The shuffle links apart from
+    // zeta_exact.c. It stops through the platform itself
     if (bound == 0u)
     {
-        zeta_stop("a draw below 0 asked of the twister");
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  a draw below 0 asked of the twister");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+        platform_process_ended(2);
     }
     embed_u32 bits = 0u;
     for (embed_u32 rest = bound; rest != 0u; rest >>= 1u)
