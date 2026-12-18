@@ -572,8 +572,8 @@ typedef struct
     unsigned long long available;
 } PlatformDeviceMovableAnswer;
 
-// One thread: the pool placed, a movable cell of `bytes` taken by the movable take of MMgr, the answer written to
-// `answer` in the staging region, and the arrival
+// One thread places the pool, and the movable take of MMgr takes a movable cell of `bytes`. The thread writes the
+// answer to `answer` in the staging region, then arrives
 PLATFORM_DEVICE_KERNEL(platform_device_movable_taken_kernel, unsigned long long bytes, unsigned int place,
                        PlatformDeviceMovableAnswer *answer, PlatformDeviceArrival arrival)
 #if defined(__CUDACC__)
@@ -722,12 +722,17 @@ static unsigned long long s_epoch;
 // 1 once the host took the memory of the pool of the device
 static int s_device_storage_taken;
 
+// The memory of the pool of the device, NULL before the take. A storage kernel that did not arrive can still write
+// it. Thus the memory stays, and the next take places it again. The close of the device sets it back to NULL
+static void *s_device_pool_memory;
+
 // the bytes of the pool that the process declared through platform_device_pool_declared, 0 for none
 static unsigned long long s_device_declared_bytes;
 
 extern "C" int platform_device_pool_declared(unsigned long long bytes)
 {
-    if (s_device_storage_taken != 0)
+    // a pool that the system gave keeps its bytes. Thus a declaration after it does not apply
+    if ((s_device_storage_taken != 0) || (s_device_pool_memory != NULL))
     {
         return 0;
     }
@@ -891,8 +896,8 @@ static unsigned long long platform_device_stack_bytes(void)
 static int s_device_probed;
 
 // The driver opened, the staging region mapped, and the facts of the device measured, one time for the life of the
-// program. None of these takes the pool, so a program reads the facts before it declares its pool. 1, or 0 with the
-// reason noted
+// program. None of these takes the pool. Thus a program reads the facts before it declares its pool. 1, or 0 with
+// the reason noted
 static int platform_device_probed(void)
 {
     if (s_device_probed != 0)
@@ -903,9 +908,9 @@ static int platform_device_probed(void)
     {
         return 0;
     }
-    void *stage_device = NULL;
-    int taken = 0;
-    // The staging region: a cell of the host pool that the system maps for the device, whole pages from a page
+    // The staging region: a cell of the host pool that the system maps for the device, whole pages from a page. A probe
+    // that did not arrive keeps the region, because the probe can still write it. The next call then uses it again
+    if (s_stage_device == NULL)
     {
         // the record of the note of the device comes past the probe
         const unsigned long long stage_bytes =
@@ -917,18 +922,23 @@ static int platform_device_probed(void)
         // Explicit casts take the address of the cell as a word, and the word of the first page in it as an address
         const embed_word page = ((embed_word)s_stage_cell + (embed_word)(PLATFORM_DEVICE_PAGE_BYTES - 1u)) &
                                 ~(embed_word)(PLATFORM_DEVICE_PAGE_BYTES - 1u);
+        void *stage_device = NULL;
+        const int taken =
+            (s_stage_cell != NULL) && platform_device_host_mapped((unsigned char *)page, stage_bytes, &stage_device);
+        if (!taken)
+        {
+            // the device has no map of the cell. Thus the cell goes back to the pool
+            platform_cell_released(s_stage_cell, platform_place_g_program_owner);
+            s_stage_cell = NULL;
+            platform_device_noted("the host cannot map a staging region of ",
+                                  PLATFORM_DEVICE_STAGE_HEAD + PLATFORM_DEVICE_STAGE_BYTES,
+                                  " bytes for the device from its pool; a program that needs it defines more "
+                                  "g_program_pool_bytes\n");
+            return 0;
+        }
         s_stage = (unsigned char *)page;
-        taken = (s_stage_cell != NULL) && platform_device_host_mapped(s_stage, stage_bytes, &stage_device);
+        s_stage_device = (unsigned char *)stage_device;
     }
-    if (!taken)
-    {
-        platform_device_noted("the host cannot map a staging region of ",
-                              PLATFORM_DEVICE_STAGE_HEAD + PLATFORM_DEVICE_STAGE_BYTES,
-                              " bytes for the device from its pool; a program that needs it defines more "
-                              "g_program_pool_bytes\n");
-        return 0;
-    }
-    s_stage_device = (unsigned char *)stage_device;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_stage, .bytes = PLATFORM_DEVICE_STAGE_HEAD, .val = 0);
     // The cell can hold the bytes of an earlier cell of the pool. The record of the note starts at 0, or the drain
     // writes those bytes out as a note
@@ -962,15 +972,6 @@ extern "C" int platform_device_storage_taken(void)
     {
         return 1;
     }
-    // the bytes that the process declared, else the bytes that the program defines, else the default
-    const unsigned long long declared = (s_device_declared_bytes != 0ULL) ? s_device_declared_bytes
-                                        : (g_device_pool_bytes != 0ULL)   ? g_device_pool_bytes
-                                                                          : PLATFORM_DEVICE_POOL_BYTES;
-    // The pool rounds up to the grain of a cell, as each cell rounds. The temporary tier starts at the end of the pool,
-    // so its headers then fall on the grain that the atomic words of MMgr need
-    const unsigned long long bytes =
-        (unsigned long long)mmgr_buf_align_up((size_t)declared) + (unsigned long long)MMGR_CARCER_REGION_AREA;
-    void *storage = NULL;
     // The acquisition of the program from the system, one time for its life, as the host pool comes. The stack of each
     // device thread comes up to platform_device_stack_bytes before the pool, as the CUDA guide of MMgr asks. Every
     // kernel that takes a cell then runs on it, the kernels of one thread among them
@@ -978,38 +979,53 @@ extern "C" int platform_device_storage_taken(void)
     {
         return 0;
     }
-    unsigned long long stack = 0ULL;
-    const int stacked =
-        platform_device_stack_read(&stack) &&
-        ((stack >= platform_device_stack_bytes()) || platform_device_stack_set(platform_device_stack_bytes()));
-    // The memory of the pool of the device. The system aligns it to 256 bytes, past MMGR_ALIGN_BYTES
-    const int taken = stacked && platform_device_memory_taken(bytes, &storage);
-    if (!taken)
+    // A pool that an earlier call took stays. That call's kernel can still write it
+    if (s_device_pool_memory == NULL)
     {
-        platform_device_noted("the device cannot meet a pool of ", bytes,
-                              " bytes and the stack of its threads; a program that needs less defines "
-                              "g_device_pool_bytes\n");
-        return 0;
+        // the bytes that the process declared, else the bytes that the program defines, else the default
+        const unsigned long long declared = (s_device_declared_bytes != 0ULL) ? s_device_declared_bytes
+                                            : (g_device_pool_bytes != 0ULL)   ? g_device_pool_bytes
+                                                                              : PLATFORM_DEVICE_POOL_BYTES;
+        // The pool rounds up to the grain of a cell, as each cell rounds. The temporary tier starts at the end of the
+        // pool. Thus its headers fall on the grain that the atomic words of MMgr need
+        const unsigned long long bytes =
+            (unsigned long long)mmgr_buf_align_up((size_t)declared) + (unsigned long long)MMGR_CARCER_REGION_AREA;
+        unsigned long long stack = 0ULL;
+        const int stacked =
+            platform_device_stack_read(&stack) &&
+            ((stack >= platform_device_stack_bytes()) || platform_device_stack_set(platform_device_stack_bytes()));
+        // The memory of the pool of the device. The system aligns it to 256 bytes, past MMGR_ALIGN_BYTES
+        void *storage = NULL;
+        const int taken = stacked && platform_device_memory_taken(bytes, &storage);
+        if (!taken)
+        {
+            platform_device_noted("the device cannot meet a pool of ", bytes,
+                                  " bytes and the stack of its threads; a program that needs less defines "
+                                  "g_device_pool_bytes\n");
+            return 0;
+        }
+        s_device_pool_memory = storage;
+        s_device_pool_bytes = bytes;
     }
-    s_device_pool_bytes = bytes;
-    // The pool goes to the device as the argument of one kernel, which H1 of Crossing/Protocol.lean delivers
+    // The pool goes to the device as the argument of one kernel, which H1 of Crossing/Protocol.lean delivers. The
+    // kernel of an earlier call runs first, on the same stream
     const PlatformDeviceArrival arrival = platform_device_arrival_next(1u);
     PlatformDeviceNote *const note_device =
         (PlatformDeviceNote *)(void *)(s_stage_device + PLATFORM_DEVICE_STAGE_HEAD + PLATFORM_DEVICE_STAGE_BYTES);
-    PLATFORM_DEVICE_LAUNCH(platform_device_storage_kernel, 1, 1, 0u, (uint8_t *)storage, bytes, note_device, arrival);
+    PLATFORM_DEVICE_LAUNCH(platform_device_storage_kernel, 1, 1, 0u, (uint8_t *)s_device_pool_memory,
+                           s_device_pool_bytes, note_device, arrival);
     if (!platform_device_epoch_waited(arrival.epoch))
     {
         return 0;
     }
-    s_device_facts.pool_bytes = bytes;
+    s_device_facts.pool_bytes = s_device_pool_bytes;
     s_device_storage_taken = 1;
     return 1;
 }
 
 // The grid of a crossing of `count` bytes: the bytes of the span of each thread, and the blocks. The threads reach
-// `count` with spans of `chunk` bytes, as grid_exact of Crossing/Span.lean needs
-static void platform_device_span_grid(unsigned long long count, unsigned long long *chunk,
-                                      unsigned long long *blocks)
+// `count` with spans of `chunk` bytes (grid_exact, Crossing/Span.lean)
+static void platform_device_span_grid(unsigned long long count, unsigned long long *chunk, unsigned long long *blocks)
 {
     const unsigned long long wanted = (count + (PLATFORM_DEVICE_SPAN_LEAST - 1u)) / PLATFORM_DEVICE_SPAN_LEAST;
     const unsigned long long threads_all = (wanted == 0ULL) ? 1ULL
@@ -1087,7 +1103,8 @@ static int platform_device_movable_spans_ran(const void *cell, unsigned long lon
     unsigned long long chunk = 0ULL;
     unsigned long long blocks = 0ULL;
     platform_device_span_grid(count, &chunk, &blocks);
-    volatile unsigned int *const refused_host = (volatile unsigned int *)(void *)(s_stage + PLATFORM_DEVICE_REFUSED_PLACE);
+    volatile unsigned int *const refused_host =
+        (volatile unsigned int *)(void *)(s_stage + PLATFORM_DEVICE_REFUSED_PLACE);
     *refused_host = 0u;
     const PlatformDeviceArrival arrival = platform_device_arrival_next(blocks);
     // Explicit cast takes a count of blocks at max 4096, which an unsigned int holds
@@ -1148,14 +1165,13 @@ extern "C" const void *platform_device_movable_grown(const void *cell, unsigned 
         return NULL;
     }
     const unsigned long long kept = (held < bytes) ? held : bytes;
-    // The kept bytes stay on the device: the span grid reads them out of the old cell into a temporary cell of `kept`
-    // bytes, then writes them from there into the new cell. The temporary cell goes back before the call returns
+    // The kept bytes stay on the device. The span grid reads them out of the old cell into a temporary cell of `kept`
+    // bytes. It then writes them from there into the new cell. The temporary cell goes back before the call returns
     void *working = NULL;
-    const int moved =
-        (kept == 0ULL) ||
-        (platform_device_room_held(kept, place, 1, &working) &&
-         platform_device_movable_spans_ran(cell, 0ULL, (unsigned char *)working, NULL, 0u, kept) &&
-         platform_device_movable_spans_ran(grown, 0ULL, NULL, (const unsigned char *)working, 0u, kept));
+    const int moved = (kept == 0ULL) ||
+                      (platform_device_room_held(kept, place, 1, &working) &&
+                       platform_device_movable_spans_ran(cell, 0ULL, (unsigned char *)working, NULL, 0u, kept) &&
+                       platform_device_movable_spans_ran(grown, 0ULL, NULL, (const unsigned char *)working, 0u, kept));
     platform_device_given(working, place);
     if ((moved == 0) || !platform_device_movable_spans_ran(grown, kept, NULL, NULL, 0u, bytes - kept))
     {
@@ -1166,19 +1182,19 @@ extern "C" const void *platform_device_movable_grown(const void *cell, unsigned 
     return grown;
 }
 
-// A crossing of a movable cell: the copy engines carry the bytes between the host and a temporary cell of `count`
-// bytes, and the span grid copies them between that cell and the movable cell. The owner at `place` takes the
-// temporary cell and gives it back before the call returns
+// A crossing of a movable cell. The copy engines carry the bytes between the host and a temporary cell of `count`
+// bytes. The span grid copies them between that cell and the movable cell. The owner at `place` takes the temporary
+// cell. The cell goes back before the call returns
 extern "C" int platform_device_movable_crossed_into(const void *cell, unsigned long long offset, const void *bytes,
                                                     unsigned long long count, unsigned int place)
 {
     void *working = NULL;
     // Explicit cast takes the bytes of the host as the source of the carry, which the carry only reads
-    const int crossed = platform_device_room_held(count, place, 1, &working) &&
-                        ((count == 0ULL) ||
-                         (platform_device_crossing_carried(1, (void *)bytes, working, count) &&
-                          platform_device_movable_spans_ran(cell, offset, NULL, (const unsigned char *)working, 0u,
-                                                            count)));
+    const int crossed =
+        platform_device_room_held(count, place, 1, &working) &&
+        ((count == 0ULL) ||
+         (platform_device_crossing_carried(1, (void *)bytes, working, count) &&
+          platform_device_movable_spans_ran(cell, offset, NULL, (const unsigned char *)working, 0u, count)));
     platform_device_given(working, place);
     return crossed;
 }
@@ -1188,11 +1204,10 @@ extern "C" int platform_device_movable_crossed_out(void *bytes, const void *cell
 {
     void *working = NULL;
     // Explicit cast takes the address of the device as its bytes
-    const int crossed =
-        platform_device_room_held(count, place, 1, &working) &&
-        ((count == 0ULL) ||
-         (platform_device_movable_spans_ran(cell, offset, (unsigned char *)working, NULL, 0u, count) &&
-          platform_device_crossing_carried(0, bytes, working, count)));
+    const int crossed = platform_device_room_held(count, place, 1, &working) &&
+                        ((count == 0ULL) ||
+                         (platform_device_movable_spans_ran(cell, offset, (unsigned char *)working, NULL, 0u, count) &&
+                          platform_device_crossing_carried(0, bytes, working, count)));
     platform_device_given(working, place);
     return crossed;
 }
@@ -1216,8 +1231,7 @@ extern "C" int platform_device_movable_copied_in(const void *cell, unsigned long
 extern "C" int platform_device_movable_filled(const void *cell, unsigned long long offset, unsigned char value,
                                               unsigned long long count)
 {
-    return platform_device_storage_taken() &&
-           platform_device_movable_spans_ran(cell, offset, NULL, NULL, value, count);
+    return platform_device_storage_taken() && platform_device_movable_spans_ran(cell, offset, NULL, NULL, value, count);
 }
 
 // The crossings of the host and the device go on the copy engines (platform_device_crossing_carried)
@@ -1522,10 +1536,9 @@ extern "C" unsigned long long platform_device_scanned_bytes(unsigned long long c
 extern "C" unsigned long long platform_device_selected_bytes(unsigned long long count)
 {
     // the cell of the places of the bytes, and the prefix sum of the places that runs while the call holds it
-    return ((count == 0ULL) || (count > 0xFFFFFFFFULL))
-               ? 0ULL
-               : (platform_cell_bytes(count * sizeof(unsigned int)) +
-                  platform_device_scanned_bytes(count, sizeof(unsigned int)));
+    return ((count == 0ULL) || (count > 0xFFFFFFFFULL)) ? 0ULL
+                                                        : (platform_cell_bytes(count * sizeof(unsigned int)) +
+                                                           platform_device_scanned_bytes(count, sizeof(unsigned int)));
 }
 
 extern "C" unsigned long long platform_device_sorted_bytes(unsigned long long count)
@@ -1533,10 +1546,9 @@ extern "C" unsigned long long platform_device_sorted_bytes(unsigned long long co
     // the cell of the counts of each digit in each run, and the prefix sum of the counts that runs while the call
     // holds it
     const unsigned long long counts = (unsigned long long)PLATFORM_DEVICE_SORT_DIGITS * PLATFORM_DEVICE_SORT_RUNS;
-    return ((count < 2ULL) || (count > 0xFFFFFFFFULL))
-               ? 0ULL
-               : (platform_cell_bytes(counts * sizeof(unsigned int)) +
-                  platform_device_scanned_bytes(counts, sizeof(unsigned int)));
+    return ((count < 2ULL) || (count > 0xFFFFFFFFULL)) ? 0ULL
+                                                       : (platform_cell_bytes(counts * sizeof(unsigned int)) +
+                                                          platform_device_scanned_bytes(counts, sizeof(unsigned int)));
 }
 
 extern "C" unsigned long long platform_device_most_bytes(unsigned long long count)
@@ -1864,14 +1876,20 @@ static int platform_device_memory_taken(unsigned long long bytes, void **memory)
 }
 
 // `bytes` of the host at `host` mapped for the device, and their address on the device at `*device`. 1, or 0 where
-// the driver refuses
+// the driver refuses. A refusal of the address undoes the register. Thus a refusal leaves no part of the map
 static int platform_device_host_mapped(void *host, unsigned long long bytes, void **device)
 {
     unsigned long long address = 0ULL;
-    // Explicit casts take the count of bytes, which a size_t counts. They take the address of the device as an address
-    // of the program, which the unified address space shares
-    const int mapped = (s_driver.host_registered(host, (size_t)bytes, PLATFORM_DEVICE_HOST_MAPPED) == 0) &&
-                       (s_driver.host_device_pointer(&address, host, 0u) == 0);
+    // Explicit cast takes the count of bytes, which a size_t counts
+    const int registered = s_driver.host_registered(host, (size_t)bytes, PLATFORM_DEVICE_HOST_MAPPED) == 0;
+    const int mapped = registered && (s_driver.host_device_pointer(&address, host, 0u) == 0);
+    // no kernel has the address of the region. Thus the device does not write it
+    if (registered && !mapped)
+    {
+        (void)s_driver.host_unregistered(host);
+    }
+    // Explicit cast takes the address of the device as an address of the program, which the unified address space
+    // shares
     *device = mapped ? (void *)address : NULL;
     return mapped;
 }
@@ -1899,12 +1917,11 @@ static int platform_device_carry_stream_made(void)
     }
     if (s_carry_stream_state == 0)
     {
-        s_carry_stream_state =
-            ((s_driver.stream_created(&s_carry_stream, PLATFORM_DEVICE_STREAM_NON_BLOCKING) == 0) &&
-             (s_driver.event_created(&s_crossing_after.event, PLATFORM_DEVICE_EVENT_NO_TIME) == 0) &&
-             (s_driver.event_created(&s_crossing_done.event, PLATFORM_DEVICE_EVENT_NO_TIME) == 0))
-                ? 1
-                : -1;
+        s_carry_stream_state = ((s_driver.stream_created(&s_carry_stream, PLATFORM_DEVICE_STREAM_NON_BLOCKING) == 0) &&
+                                (s_driver.event_created(&s_crossing_after.event, PLATFORM_DEVICE_EVENT_NO_TIME) == 0) &&
+                                (s_driver.event_created(&s_crossing_done.event, PLATFORM_DEVICE_EVENT_NO_TIME) == 0))
+                                   ? 1
+                                   : -1;
     }
     return s_carry_stream_state == 1;
 }
@@ -1965,6 +1982,7 @@ static void platform_device_closed(void)
     s_driver_open = 0;
     s_driver_context = NULL;
     s_device_storage_taken = 0;
+    s_device_pool_memory = NULL;
     s_device_pool_bytes = 0ULL;
     s_stage_cell = NULL;
     s_stage = NULL;
@@ -1982,7 +2000,8 @@ static void platform_device_closed(void)
 extern "C" int platform_device_mark_begun(PlatformDeviceMark *mark)
 {
     mark->event = NULL;
-    return platform_device_storage_taken() && (s_driver.event_created(&mark->event, PLATFORM_DEVICE_EVENT_NO_TIME) == 0);
+    return platform_device_storage_taken() &&
+           (s_driver.event_created(&mark->event, PLATFORM_DEVICE_EVENT_NO_TIME) == 0);
 }
 
 extern "C" void platform_device_mark_ended(PlatformDeviceMark *mark)
@@ -2014,8 +2033,8 @@ extern "C" int platform_device_mark_waited(const PlatformDeviceMark *mark)
 static int platform_device_carry_ordered(const PlatformDeviceMark *after)
 {
     return platform_device_carry_stream_made() &&
-           ((after == NULL) || ((after->event != NULL) &&
-                                (s_driver.stream_event_waited(s_carry_stream, after->event, 0u) == 0)));
+           ((after == NULL) ||
+            ((after->event != NULL) && (s_driver.stream_event_waited(s_carry_stream, after->event, 0u) == 0)));
 }
 
 extern "C" int platform_device_carried_into(void *into, const void *bytes, unsigned long long count,
@@ -2603,8 +2622,8 @@ static int platform_device_word_read(int *count, char **words)
     {
         const int host = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                     .other = "--host", .ci = EMBED_FALSE);
-        const int device = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[at],
-                                      .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "--device", .ci = EMBED_FALSE);
+        const int device = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                      .other = "--device", .ci = EMBED_FALSE);
         if (host || device)
         {
             on_host = host;
@@ -2620,7 +2639,7 @@ static int platform_device_word_read(int *count, char **words)
 extern "C" int platform_device_chosen(int *count, char **words, int *on_host)
 {
     *on_host = platform_device_word_read(count, words);
-    // the choice opens the driver and leaves the pool untaken, so a job declares the pool before its first take
+    // the choice opens the driver and leaves the pool untaken. Thus a job declares the pool before its first take
     if (!*on_host && !platform_device_driver_opened())
     {
         static const char s_none[] = "no device on this machine: run with --host to run the job on the host\n";
