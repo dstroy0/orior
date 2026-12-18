@@ -221,8 +221,10 @@ EMBED_INLINE int window_widgets_run(const GuiWindowCtx *args)
     else if ((next || EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "previous-change")) &&
              EMBED_CALL(window_work_compares, GuiWindowCtx, .at = 0u))
     {
-        // the diff or merge view over the editor takes the id as a key of that name, as the editor's view does
-        (void)EMBED_CALL(gui_work.key, GuiWorkCfg, .work = &g_window_work, .frame = &window->frame,
+        // The diff or merge view takes the id as a key of that name, as the editor's view does. The view is over the
+        // editor or in the floated window
+        (void)EMBED_CALL(gui_work.key, GuiWorkCfg, .work = &g_window_work,
+                         .frame = (window->floated_part == GUI_FLOATED_WORK) ? &window->floated_frame : &window->frame,
                          .glyphs = &window->glyphs, .name = name);
         window->pending = 1;
     }
@@ -320,7 +322,9 @@ void window_rename_accepted(const GuiWindowCtx *args)
 // Go to Definition, Find All References and Rename Symbol, each on the name at the cursor of the view displayed. The
 // first opens the file at the declaration the hover shows first. The second finds the references and shows the
 // References pane. The third renames the name to the word given, or opens the rename box over the name where the words
-// give none. Peek Definition and Peek References show the same results in the reference peek. Show Call Hierarchy
+// give none.
+//
+// Peek Definition and Peek References show the same results in the reference peek. Show Call Hierarchy
 // shows the callers in the References pane, and Peek Call Hierarchy shows them in the peek. Returns 1, or 0 with why
 // in a notice
 EMBED_INLINE int window_symbol_run(const GuiWindowCtx *args)
@@ -476,10 +480,12 @@ EMBED_INLINE int window_tests_run(const GuiWindowCtx *args)
 }
 
 // The commands of the Changes, Problems, Search, Git and Plugins panes, which their tools run too. A Changes command
-// runs in the pane's own code: a commit saves every view first, and a roll back reads the open views of its files
-// again. Check the Project starts the check of the tree, or stops the check that runs. A Search choice turns, and the
-// Git choice of repository moves on. A Plugins command takes its first word as the number of a panel, a tab or an
-// action. The Sessions menu's Pull is a console row, and it runs as that row. 1 where `name` is one of them, else 0
+// runs in the pane's own code. A commit saves every view first, and a roll back reads the open views of its files
+// again. Check the Project starts the check of the tree, or stops the check that runs.
+//
+// A Search choice turns, and the Git choice of repository moves on. A Plugins command takes its first word as the
+// number of a panel, a tab or an action. The Sessions menu's Pull is a console row, and it runs as that row. 1 where
+// `name` is one of them, else 0
 EMBED_INLINE int window_panes_run(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
@@ -601,8 +607,7 @@ EMBED_INLINE int window_terminal_item_run(const GuiWindowCtx *args)
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (!EMBED_CALL(cli_command_job.start, CliCommandJobCfg, .name = args->name, .item = args->item,
-                    .words = args->words, .count = args->count, .root = cli_command_line_root(),
-                    .err_msg = &err_msg))
+                    .words = args->words, .count = args->count, .root = cli_command_line_root(), .err_msg = &err_msg))
     {
         (void)mmgr_line_finish(&err_msg);
         cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 1});
@@ -710,7 +715,7 @@ static int window_cursor_places(const char *word, CliPosition *anchor_out, CliPo
     return (word[end] == '-') && window_place_read(word, size, end + 1ULL, place_out, &last) && (last == size);
 }
 
-// whether the command `name` goes to the view by its name: the catalog's item says that it needs the editor, and the
+// Whether the command `name` goes to the view by its name. The catalog's item says that it needs the editor, and the
 // view says that it runs the name
 EMBED_INLINE int window_view_named(const GuiWindowCtx *args)
 {
@@ -1361,10 +1366,9 @@ int window_command_run(const GuiWindowCtx *args)
         }
         else
         {
-            cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL)
-                                                         ? why
-                                                         : cli_message("merge-view.no-file-in-conflict"),
-                                             .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){
+                .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : cli_message("merge-view.no-file-in-conflict"),
+                .failed = 1});
         }
         window->pending = 1;
     }

@@ -935,13 +935,13 @@ static void view_dialog_follow(void)
     }
 }
 
-// The floated tool's window opened or closed as the tool last floated or went back. A frame of the main window is a
-// frame of the floated pane too, since the pane's data changes with it. The call draws its frame, and orders it to
-// show, where one is due and none is on its way
+// The floated window opened or closed as a tool, the view over the editor or the preview last floated or went back. A
+// frame of the main window is a frame of the floated window too, since what it shows changes with it. The call draws
+// its frame, and orders it to show, where one is due and none is on its way
 static void view_floated_follow(void)
 {
     GuiWindow *const window = &s_view.window;
-    const int floated = window->floated_tool != GUI_SIDE_MENU_NONE;
+    const int floated = EMBED_CALL(gui_window_floated.open, GuiWindowCfg, .window = window);
     if (floated && !s_view.floated_opened)
     {
         CliViewOrder order = {.type = CLI_VIEW_ORDER_FLOATED_OPEN, .surface = CLI_VIEW_FLOATED};
@@ -1108,7 +1108,7 @@ static void view_pointer_follow(void)
         surface = CLI_VIEW_PREFERENCES;
         scale = window->preferences.scale;
     }
-    else if (window->floated_pointer.shown && (window->floated_tool != GUI_SIDE_MENU_NONE))
+    else if (window->floated_pointer.shown && EMBED_CALL(gui_window_floated.open, GuiWindowCfg, .window = window))
     {
         record = &window->floated_pointer;
         surface = CLI_VIEW_FLOATED;

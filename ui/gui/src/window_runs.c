@@ -366,8 +366,8 @@ int window_view_run(const GuiWindowCtx *args)
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_SYSTEM_TITLE_KEY))
     {
         // the system's title bar takes the controls, and the view's thread orders the decorations of the system
-        window->system_title = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words,
-                                          .count = args->count, .on = window->system_title);
+        window->system_title = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
+                                          .on = window->system_title);
         EMBED_CALL(gui_frame_displayed.controls, GuiFrameDisplayedCfg, .frame = &window->frame,
                    .displayed = !window->system_title);
         // a slide under way takes stages made from the frame as it is now
@@ -517,10 +517,24 @@ int window_view_run(const GuiWindowCtx *args)
     }
     // A tool by its name, the first word, in a window of its own, `jobs` the Runs tool. With no word it is the tool in
     // the side, else the tool in the panel. The floated tool goes back to the main window as the command names it
-    // again. It also goes back to a command with no word and no tool in the main window
+    // again. It also goes back to a command with no word and no tool in the main window.
+    //
+    // The word `work` floats the view over the editor, and `preview` the preview. Each goes back as the command names
+    // it again
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "float"))
     {
         const char *const word = (args->count != 0u) ? args->words[0] : "";
+        const unsigned int part =
+            EMBED_CALL(window_is, GuiWindowCtx, .name = word, .key = "work")
+                ? GUI_FLOATED_WORK
+                : (EMBED_CALL(window_is, GuiWindowCtx, .name = word, .key = "preview") ? GUI_FLOATED_PREVIEW
+                                                                                       : GUI_FLOATED_TOOL);
+        if (part != GUI_FLOATED_TOOL)
+        {
+            EMBED_CALL(window_floated_part_set, GuiWindowCtx, .window = window,
+                       .at = (window->floated_part == part) ? GUI_FLOATED_TOOL : part);
+            return 1;
+        }
         const int jobs = EMBED_CALL(window_is, GuiWindowCtx, .name = word, .key = "jobs");
         unsigned int named = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = jobs ? "runs" : word);
         if ((args->count == 0u) && (window->side_menu.displayed >= 0))
@@ -1149,8 +1163,8 @@ EMBED_INLINE int window_attach_address(const GuiWindowCtx *args)
 // whether `name` is one of the Run menu's sessions or the Debug pane's commands that window_debug_run takes
 int window_debug_is(const GuiWindowCtx *args)
 {
-    static const char *const s_sessions[] = {"debug",          "record",        "debug-mixed", "test-debug",
-                                             "attach-process", "attach-address"};
+    static const char *const s_sessions[] = {"debug",      "record",         "debug-mixed",
+                                             "test-debug", "attach-process", "attach-address"};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_sessions,
                       .count = sizeof(s_sessions) / sizeof(s_sessions[0])) ||
            (EMBED_CALL(cli_debug_pane_bar.named, CliDebugPaneBarCfg, .name = args->name) < CLI_DEBUG_STEPS) ||
@@ -1488,7 +1502,7 @@ int window_export_run(const GuiWindowCtx *args)
     }
     else
     {
-        // the files that the text reads come from the folder of its file, which is the folder of its PDF
+        // the files that the text reads come from the folder of its file, and its PDF goes in that folder too
         char folder[CLI_PATH_MAX_LEN];
         const char *const last = cellul.chr_last(&(CatenaFinitaCfg){.src = whole, .cap = sizeof(whole), .byte = '/'});
         const size_t folder_length = (last != NULL) ? (size_t)(last - whole) : 0u;

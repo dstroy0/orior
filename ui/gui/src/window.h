@@ -41,6 +41,10 @@
 #define GUI_WINDOW_MACRO_BYTES 8192u
 // the max bytes of a key's name, as the system names a key, its terminator among them
 #define GUI_WINDOW_CHORD 48u
+// what the floated window holds: a tool or the terminal, the view over the editor, or the preview
+#define GUI_FLOATED_TOOL 0u
+#define GUI_FLOATED_WORK 1u
+#define GUI_FLOATED_PREVIEW 2u
 #include "../../../includes/window/sides.h"
 #include "stages.h"
 #include "thread.h"
@@ -287,8 +291,12 @@ typedef struct GuiWindow
     // The floated tool's system window (window_floated.c): the tool in it, GUI_SIDE_MENU_NONE for none. Its pane state
     // is the tool's own in `panes`. Then the frame that its pane or the terminal draws in, and the terminal's screen
     // that a drag began in, one past it, 0 for none. Then its raster and the pixels that the raster has room for, and
-    // its pointer. Then its client's size, the scale that the system draws it at, and whether it has the focus. Last,
-    // whether it owes a frame
+    // its pointer. Then its client's size, the scale that the system draws it at, and whether it has the focus. Then
+    // whether it owes a frame.
+    //
+    // Last, what floats: a tool, or the view over the editor, or the preview (window_floated_view.c), one of
+    // GUI_FLOATED_*. With the view or the preview, no tool floats, and `floated_dragged` is 1 while a press on the view
+    // holds
     int floated_tool;
     GuiFrame floated_frame;
     unsigned int floated_dragged;
@@ -300,6 +308,7 @@ typedef struct GuiWindow
     int floated_scale;
     int floated_focused;
     int floated_pending;
+    unsigned int floated_part;
     GuiPaletteOwn palette_own;
     // The palette Preferences shows while the reader chose a language plugin's: the window's colors with that plugin's
     // tokens. Then the id of the plugin whose tokens the window's palette holds, empty where it holds none
@@ -833,7 +842,9 @@ EMBED_TABLE_STORAGE GuiWindowDialogNs gui_window_dialog_table EMBED_UNUSED = {
 // The floated tool's system window (window_floated.c) shows one tool's pane beside the main window. The size its client
 // wants at the main window's scale comes first. Then its client takes the size at the scale the system draws it at.
 // Then an input in it, and where the pointer on the input is. Then what a pixel is on, written into `hits`, and its
-// frame drawn into its own raster. Last, the tool goes back to the main window, as the system asks
+// frame drawn into its own raster. Then the tool goes back to the main window, as the system asks.
+//
+// Last, whether the floated window is open, with a tool, the view over the editor or the preview in it
 void gui_window_floated_want(const GuiWindowDialogWantCfg *args);
 void gui_window_floated_resize(const GuiWindowWidthCfg *args);
 void gui_window_floated_input(const GuiWindowInputTypeCfg *args);
@@ -841,6 +852,7 @@ unsigned int gui_window_floated_hit(const GuiWindowInputCfg *args);
 void gui_window_floated_hits(const GuiWindowHitsCfg *args);
 void gui_window_floated_draw(const GuiWindowCfg *args);
 void gui_window_floated_close(const GuiWindowCfg *args);
+int gui_window_floated_open(const GuiWindowCfg *args);
 
 typedef struct
 {
@@ -851,8 +863,9 @@ typedef struct
     void (*hits)(const GuiWindowHitsCfg *args);
     void (*draw)(const GuiWindowCfg *args);
     void (*close)(const GuiWindowCfg *args);
+    int (*open)(const GuiWindowCfg *args);
 } GuiWindowFloatedNs;
-EMBED_TABLE_LAYOUT(GuiWindowFloatedNs, want, resize, input, hit, hits, draw, close);
+EMBED_TABLE_LAYOUT(GuiWindowFloatedNs, want, resize, input, hit, hits, draw, close, open);
 EMBED_TABLE_STORAGE GuiWindowFloatedNs gui_window_floated EMBED_UNUSED = {
     .want = gui_window_floated_want,
     .resize = gui_window_floated_resize,
@@ -861,6 +874,7 @@ EMBED_TABLE_STORAGE GuiWindowFloatedNs gui_window_floated EMBED_UNUSED = {
     .hits = gui_window_floated_hits,
     .draw = gui_window_floated_draw,
     .close = gui_window_floated_close,
+    .open = gui_window_floated_open,
 };
 
 typedef struct

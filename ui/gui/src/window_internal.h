@@ -261,6 +261,17 @@ const GuiPaneTable *window_floated_table(const GuiWindowCtx *args);
 void window_floated_set(const GuiWindowCtx *args);
 int window_floated_terminal(const GuiWindowCtx *args);
 void window_floated_layout(const GuiWindowCtx *args);
+// The view over the editor and the preview in the floated window (window_floated_view.c). First the host of the views
+// over the main window's editor: the window's host, or a host with no view while the view floats. Then the part `at`,
+// one of GUI_FLOATED_*, set floated, with GUI_FLOATED_TOOL for none. Last, the part's frame, its draw and its input
+GuiWork *window_work_here(const GuiWindowCtx *args);
+void window_floated_part_set(const GuiWindowCtx *args);
+void window_floated_part_frame(const GuiWindowCtx *args);
+void window_floated_part_draw(const GuiWindowCtx *args);
+void window_floated_part_input(const GuiWindowCtx *args);
+// the main window's answer to a key and to typed text, as the floated window passes them on (window_input.c)
+void window_key(const GuiInputHandlerCfg *args);
+void window_text(const GuiInputHandlerCfg *args);
 void window_definitions_follow(const GuiWindowCtx *args);
 void window_definitions_toggle(const GuiWindowCtx *args);
 int window_table_displayed(const GuiWindowCtx *args);

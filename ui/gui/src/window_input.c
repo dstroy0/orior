@@ -277,8 +277,9 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
     case CLI_HIT_WORK: {
         // a press that opens a menu, as the notebook's kernel text does, places the menu where it now is
         const unsigned int levels = cli_menus_levels();
-        const int answer = EMBED_CALL(gui_work.press, GuiWorkCfg, .work = &g_window_work, .frame = &window->frame,
-                                      .glyphs = &window->glyphs, .index = hit->index, .x = hit->x, .y = hit->y);
+        const int answer = EMBED_CALL(
+            gui_work.press, GuiWorkCfg, .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window_read = window),
+            .frame = &window->frame, .glyphs = &window->glyphs, .index = hit->index, .x = hit->x, .y = hit->y);
         // the press holds the view until the release: each move goes to it. A view that moved the cursor of the tab's
         // view, or changed its text, has the view taken anew
         window->work_dragged = 1;
@@ -489,7 +490,8 @@ static void window_wheel(const GuiInputHandlerCfg *args)
         return;
     }
     // over the view that is over the editor, its rows
-    if (EMBED_CALL(gui_work.wheel, GuiWorkCfg, .work = &g_window_work, .frame = &window->frame,
+    if (EMBED_CALL(gui_work.wheel, GuiWorkCfg,
+                   .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window_read = window), .frame = &window->frame,
                    .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y, .rows = args->input->rows))
     {
         window->pending = 1;
@@ -1068,7 +1070,8 @@ static void window_press(const GuiInputHandlerCfg *args)
     {
         return;
     }
-    if (!EMBED_CALL(gui_work.is_open, GuiWorkCfg, .work_read = &g_window_work) &&
+    if (!EMBED_CALL(gui_work.is_open, GuiWorkCfg,
+                    .work_read = EMBED_CALL(window_work_here, GuiWindowCtx, .window_read = window)) &&
         (EMBED_CALL(window_editor_bar_press, GuiWindowCtx, .window = window, .on = 0, .x = input->x, .y = input->y) ||
          EMBED_CALL(window_editor_bar_press, GuiWindowCtx, .window = window, .on = 1, .x = input->x, .y = input->y)))
     {
@@ -1076,7 +1079,8 @@ static void window_press(const GuiInputHandlerCfg *args)
     }
     // A press on the second split gives it the keys first. The editor then takes that half, and the press goes on to
     // the editor there
-    if (!EMBED_CALL(gui_work.is_open, GuiWorkCfg, .work_read = &g_window_work) &&
+    if (!EMBED_CALL(gui_work.is_open, GuiWorkCfg,
+                    .work_read = EMBED_CALL(window_work_here, GuiWindowCtx, .window_read = window)) &&
         EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = window->frame.split, .x = input->x,
                    .y = input->y))
     {
@@ -1269,9 +1273,9 @@ static void window_move(const GuiInputHandlerCfg *args)
     // a press that holds a view of the work gives it each move, as the drag of a bone in the skeleton editor
     if (window->work_dragged)
     {
-        const unsigned int answer =
-            EMBED_CALL(gui_work.moved, GuiWorkCfg, .work = &g_window_work, .frame = &window->frame,
-                       .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y);
+        const unsigned int answer = EMBED_CALL(
+            gui_work.moved, GuiWorkCfg, .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window_read = window),
+            .frame = &window->frame, .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y);
         if ((answer == GUI_WORK_CURSOR) || (answer == GUI_WORK_EDITED))
         {
             EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = answer == GUI_WORK_EDITED);
@@ -1498,7 +1502,8 @@ static void window_release(const GuiInputHandlerCfg *args)
     if (window->work_dragged)
     {
         window->work_dragged = 0;
-        EMBED_CALL(gui_work.released, GuiWorkCfg, .work = &g_window_work, .frame = &window->frame,
+        EMBED_CALL(gui_work.released, GuiWorkCfg,
+                   .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window_read = window), .frame = &window->frame,
                    .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y);
     }
     // the window saves the share that the drag of the preview's edge left once, at the release
@@ -1601,7 +1606,7 @@ EMBED_INLINE int window_input_typed(const GuiWindowCtx *args)
     return (answer & FONT_INPUT_TAKEN) != 0u;
 }
 
-static void window_key(const GuiInputHandlerCfg *args)
+void window_key(const GuiInputHandlerCfg *args)
 {
     GuiWindow *const window = args->window;
     // a key that comes clears the text of the last key, and this key can end a chord
@@ -1788,8 +1793,9 @@ static void window_menu(const GuiInputHandlerCfg *args)
     }
     else if (asked.hit == CLI_HIT_WORK)
     {
-        built = EMBED_CALL(gui_work.menu, GuiWorkCfg, .work_read = &g_window_work, .frame = &window->frame,
-                           .glyphs = &window->glyphs, .index = asked.index, .x = x, .y = y);
+        built = EMBED_CALL(gui_work.menu, GuiWorkCfg,
+                           .work_read = EMBED_CALL(window_work_here, GuiWindowCtx, .window_read = window),
+                           .frame = &window->frame, .glyphs = &window->glyphs, .index = asked.index, .x = x, .y = y);
     }
     else if ((asked.hit == CLI_HIT_PANE_ROW) || (asked.hit == CLI_HIT_PANE_ACTION) ||
              ((asked.hit == CLI_HIT_NONE) &&
@@ -1825,7 +1831,7 @@ static void window_menu(const GuiInputHandlerCfg *args)
     }
 }
 
-static void window_text(const GuiInputHandlerCfg *args)
+void window_text(const GuiInputHandlerCfg *args)
 {
     GuiWindow *const window = args->window;
     cli_notices_input();
@@ -1855,8 +1861,9 @@ static void window_text(const GuiInputHandlerCfg *args)
         return;
     }
     // the view over the editor takes the text while it is there
-    if (EMBED_CALL(gui_work.text, GuiWorkCfg, .work = &g_window_work, .frame = &window->frame,
-                   .glyphs = &window->glyphs, .text = args->input->text, .length = args->input->size))
+    if (EMBED_CALL(gui_work.text, GuiWorkCfg, .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window_read = window),
+                   .frame = &window->frame, .glyphs = &window->glyphs, .text = args->input->text,
+                   .length = args->input->size))
     {
         window->pending = 1;
         return;

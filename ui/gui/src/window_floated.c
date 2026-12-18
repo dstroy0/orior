@@ -79,6 +79,7 @@ void window_floated_layout(const GuiWindowCtx *args)
 {
     EMBED_CALL(window_floated_frame, WindowFloatedCtx, .window_read = args->window,
                .frame_out = &args->window->floated_frame);
+    EMBED_CALL(window_floated_part_frame, GuiWindowCtx, .window = args->window);
     if (EMBED_CALL(window_floated_terminal, GuiWindowCtx, .window_read = args->window))
     {
         EMBED_CALL(window_terminal, GuiWindowCtx, .window = args->window);
@@ -141,6 +142,7 @@ void window_floated_set(const GuiWindowCtx *args)
     // the tools' count is far inside what an int represents
     const int at = (args->at < g_gui_tools_count) ? (int)args->at : GUI_SIDE_MENU_NONE;
     window->floated_tool = at;
+    window->floated_part = GUI_FLOATED_TOOL;
     window->floated_dragged = 0u;
     // the tool that floated before is among the tools
     if ((before != GUI_SIDE_MENU_NONE) && (before != at) && !terminal_before &&
@@ -261,23 +263,29 @@ static void window_floated_draw_called(const GuiWindowCfg *args)
     window->floated_pending = 0;
     const GuiPaneTable *const table = EMBED_CALL(window_floated_table, GuiWindowCtx, .window_read = window);
     const int terminal = EMBED_CALL(window_floated_terminal, GuiWindowCtx, .window_read = window);
+    const int part = window->floated_part != GUI_FLOATED_TOOL;
     // a floated tool is among the tools, and the draw below names it by its place
-    if ((window->floated_raster.pixels == NULL) || (window->floated_tool < 0) || ((table == NULL) && !terminal))
+    if ((window->floated_raster.pixels == NULL) ||
+        (!part && ((window->floated_tool < 0) || ((table == NULL) && !terminal))))
     {
         return;
     }
-    // the tool's place, read once past the test above
-    const unsigned int tool = (unsigned int)window->floated_tool;
     const GuiFrame *const frame = &window->floated_frame;
     const GuiPalette *const palette = window->palette;
     EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &window->floated_raster,
                .rect = frame->inside, .color = palette->surface);
-    if (terminal)
+    if (part)
+    {
+        EMBED_CALL(window_floated_part_draw, GuiWindowCtx, .window = window);
+    }
+    else if (terminal)
     {
         EMBED_CALL(window_floated_terminal_draw, GuiWindowCtx, .window = window);
     }
     else
     {
+        // the tool's place, read past the test above
+        const unsigned int tool = (unsigned int)window->floated_tool;
         EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table,
                    .pane_read = EMBED_CALL(window_floated_pane, GuiWindowCtx, .window = window), .frame = frame,
                    .raster = &window->floated_raster, .glyphs = &window->glyphs, .icons = &window->icons,
@@ -381,7 +389,8 @@ static void window_floated_press(const GuiInputHandlerCfg *args)
     GuiWindow *const window = args->window;
     const GuiPaneTable *const table = EMBED_CALL(window_floated_table, GuiWindowCtx, .window_read = window);
     const int terminal = EMBED_CALL(window_floated_terminal, GuiWindowCtx, .window_read = window);
-    if ((args->input->button != GUI_BUTTON_LEFT) || ((table == NULL) && !terminal))
+    if ((args->input->button != GUI_BUTTON_LEFT) ||
+        ((table == NULL) && !terminal && (window->floated_part == GUI_FLOATED_TOOL)))
     {
         return;
     }
@@ -529,14 +538,30 @@ static const GuiInputHandlers s_floated_handlers = {{[GUI_INPUT_MOVED] = window_
                                                      [GUI_INPUT_FOCUS] = window_floated_focus,
                                                      [GUI_INPUT_BLUR] = window_floated_blur}};
 
+// The input of the floated tool, or of the floated view or preview. A press on the close mark is the floated window's
+// own, whatever floats in it
 static void window_floated_input_called(const GuiWindowInputTypeCfg *args)
 {
-    if (args->window->floated_tool == GUI_SIDE_MENU_NONE)
+    GuiWindow *const window = args->window;
+    const GuiInput *const input = args->input;
+    if (!EMBED_CALL(gui_window_floated.open, GuiWindowCfg, .window = window))
     {
         return;
     }
-    EMBED_CALL(gui_input_event.handle, GuiInputEventCfg, .handlers = &s_floated_handlers, .window = args->window,
-               .input = args->input);
+    const int closes =
+        (input->type == GUI_INPUT_DOWN) && (input->button == GUI_BUTTON_LEFT) &&
+        EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
+                   .rect = EMBED_CALL(window_floated_close_rect, WindowFloatedCtx, .window_read = window),
+                   .x = input->x, .y = input->y);
+    if ((window->floated_part != GUI_FLOATED_TOOL) && !closes)
+    {
+        EMBED_CALL(window_floated_part_input, GuiWindowCtx, .window = window, .input = input);
+    }
+    else
+    {
+        EMBED_CALL(gui_input_event.handle, GuiInputEventCfg, .handlers = &s_floated_handlers, .window = window,
+                   .input = input);
+    }
     // the pointer is on a surface of its own: its move draws nothing on the main window's frame
     (void)EMBED_CALL(gui_window_pointer_table.surface, GuiWindowPointerCfg, .pointer = &args->window->floated_pointer,
                      .input = args->input,

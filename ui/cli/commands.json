@@ -208,7 +208,7 @@
         { "label": "menu.view.open-preview", "command": "open-preview", "checks": "preview-alone" },
         { "label": "tool.definitions", "command": "definitions" },
         { "label": "menu.view.tool-windows", "items": [{ "fill": "tool-windows" }] },
-        { "label": "menu.view.float", "command": "float", "args": "[terminal|explorer|jobs]" },
+        { "label": "menu.view.float", "command": "float", "args": "[terminal|explorer|jobs|work|preview]" },
         { "label": "menu.view.solo", "command": "solo", "args": "[terminal|explorer|jobs] [window]" },
         { "label": "menu.view.next-display", "command": "next-display" },
         { "label": "menu.view.status-bar", "items": [{ "fill": "status-items" }] },

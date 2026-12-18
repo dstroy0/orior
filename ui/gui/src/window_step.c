@@ -203,7 +203,7 @@ void window_key_take(const GuiWindowCtx *args)
     // A notebook over the editor takes its own keys first, as Shift+Enter runs a cell. Then the catalog's item of the
     // keys runs, where the window has a branch for its command. The keys of every other command go to the cell in the
     // edit, as its view undoes, copies and pastes
-    const int notebook = g_window_work.open == &gui_notebook_table;
+    const int notebook = EMBED_CALL(window_work_here, GuiWindowCtx, .window_read = window)->open == &gui_notebook_table;
     if (notebook &&
         EMBED_CALL(cli_notebook_edit_key.key, CliNotebookEditKeyCfg, .key = gui_notebook_shown(), .pressed = name))
     {
@@ -215,8 +215,8 @@ void window_key_take(const GuiWindowCtx *args)
         return;
     }
     // the view over the editor takes its keys, and Escape closes it where the view passes Escape
-    if (EMBED_CALL(gui_work.key, GuiWorkCfg, .work = &g_window_work, .frame = &window->frame, .glyphs = &window->glyphs,
-                   .name = name))
+    if (EMBED_CALL(gui_work.key, GuiWorkCfg, .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window_read = window),
+                   .frame = &window->frame, .glyphs = &window->glyphs, .name = name))
     {
         window->pending = 1;
         return;
@@ -674,10 +674,20 @@ static void window_step_called(const GuiWindowCfg *args)
     // the definitions read again where the word under the cursor moved
     EMBED_CALL(window_definitions_follow, GuiWindowCtx, .window = window);
     // The preview's rectangle laid out again where its mode or its share moved, and the editor's size passed on. Its
-    // items step for the view displayed in it, and its rectangle draws anew where they moved
+    // items step for the view displayed in it, and its rectangle draws anew where they moved.
+    //
+    // A floated preview leaves no preview in the main window, and its items step at the floated window's size. The
+    // preview turned off goes back from the floated window
     {
         // a mode is one of three
-        const int preview_mode = (int)EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .now_ms = now_ms);
+        const int mode = (int)EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .now_ms = now_ms);
+        if ((window->floated_part == GUI_FLOATED_PREVIEW) && (mode == (int)CLI_PREVIEW_OFF))
+        {
+            EMBED_CALL(window_floated_part_set, GuiWindowCtx, .window = window, .at = GUI_FLOATED_TOOL);
+        }
+        const int floats = window->floated_part == GUI_FLOATED_PREVIEW;
+        const int preview_mode = floats ? (int)CLI_PREVIEW_OFF : mode;
+        const GuiFrame *const shown = floats ? &window->floated_frame : &window->frame;
         // a share is below a thousand
         const int preview_share = (int)EMBED_CALL(cli_preview.share_get, CliPreviewCfg, .now_ms = now_ms);
         if ((preview_mode != window->frame.preview_mode) || (preview_share != window->frame.preview_share))
@@ -695,10 +705,14 @@ static void window_step_called(const GuiWindowCfg *args)
         }
         // a step that moved the items draws the preview's rectangle alone, as a change of the frame
         if (EMBED_CALL(cli_preview.step, CliPreviewCfg, .key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u),
-                       .root = cli_command_line_root(), .now_ms = now_ms, .width_px = window->frame.preview.width,
-                       .height_px = window->frame.preview.height, .scale = window->frame.scale))
+                       .root = cli_command_line_root(), .now_ms = now_ms, .width_px = shown->preview.width,
+                       .height_px = shown->preview.height, .scale = shown->scale))
         {
-            EMBED_CALL(window_damage_add, GuiWindowCtx, .window = window, .caret = window->frame.preview);
+            window->floated_pending = window->floated_pending || floats;
+            if (!floats)
+            {
+                EMBED_CALL(window_damage_add, GuiWindowCtx, .window = window, .caret = window->frame.preview);
+            }
         }
     }
     // The RAM readout reads the working set on every tick, and a change the readout shows, a tenth of a megabyte,
@@ -892,9 +906,10 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
     args->window->editor.caret_color = args->window->caret_color;
     // The view over the editor drawn in its place, else the editor. The displayed file's diagnostics get a line under
     // them on the rows drawn, and the map goes beside it
-    if (EMBED_CALL(gui_work.is_open, GuiWorkCfg, .work_read = &g_window_work))
+    GuiWork *const work = EMBED_CALL(window_work_here, GuiWindowCtx, .window_read = args->window);
+    if (EMBED_CALL(gui_work.is_open, GuiWorkCfg, .work_read = work))
     {
-        EMBED_CALL(gui_work.draw, GuiWorkCfg, .work_read = &g_window_work, .frame = frame, .raster = raster,
+        EMBED_CALL(gui_work.draw, GuiWorkCfg, .work_read = work, .frame = frame, .raster = raster,
                    .glyphs = &args->window->glyphs, .icons = &args->window->icons, .palette = palette);
     }
     else

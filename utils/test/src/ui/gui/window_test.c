@@ -5022,6 +5022,126 @@ typedef struct
 // the view over the editor, the window's own (window_internal.h)
 extern GuiWork g_window_work;
 
+// What the floated view saw: its rect at the last draw, its last key, its last press, its last move, and its releases
+typedef struct
+{
+    GuiRect rect;
+    const char *key;
+    unsigned int pressed;
+    int moved;
+    unsigned int releases;
+} FloatedSeen;
+
+static FloatedSeen s_floated_seen;
+
+static void floated_view_draw(const GuiWorkCfg *args)
+{
+    s_floated_seen.rect = args->rect;
+    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster, .rect = args->rect,
+               .color = args->palette->text);
+}
+
+// the whole rect is the control 5
+static int floated_view_hit(const GuiWorkCfg *args)
+{
+    *args->index_out = 5u;
+    return EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = args->rect, .x = args->x, .y = args->y);
+}
+
+static unsigned int floated_view_press(const GuiWorkCfg *args)
+{
+    s_floated_seen.pressed = args->index;
+    return GUI_WORK_TAKEN;
+}
+
+// the view takes F24, and each other key passes on
+static unsigned int floated_view_key(const GuiWorkCfg *args)
+{
+    s_floated_seen.key = args->name;
+    return cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "F24", .cap = 8ULL}) ? GUI_WORK_TAKEN
+                                                                                         : GUI_WORK_PASSED;
+}
+
+static unsigned int floated_view_moved(const GuiWorkCfg *args)
+{
+    s_floated_seen.moved = args->x;
+    return GUI_WORK_TAKEN;
+}
+
+static void floated_view_released(const GuiWorkCfg *args)
+{
+    (void)args;
+    s_floated_seen.releases += 1u;
+}
+
+static const GuiWorkTable s_floated_view = {
+    .name = "floated",
+    .draw = floated_view_draw,
+    .hit = floated_view_hit,
+    .press = floated_view_press,
+    .key = floated_view_key,
+    .moved = floated_view_moved,
+    .released = floated_view_released,
+};
+
+// The floated window with the view over the editor in it, and then with the preview. The main window keeps the text
+// while its view floats, and the floated window draws the view under its title row. A key, a press and a drag in the
+// floated window go to the view. A tool that floats takes the window from the view
+static void floated_parts_checked(void)
+{
+    cli_check(asked("float", "work") && (s_window.floated_part == GUI_FLOATED_WORK) &&
+                  EMBED_CALL(gui_window_floated.open, GuiWindowCfg, .window = &s_window),
+              "float work floats the view over the editor");
+    EMBED_CALL(gui_work.open, GuiWorkCfg, .work = &g_window_work, .table = &s_floated_view, .frame = &s_window.frame);
+    EMBED_CALL(gui_window_floated.resize, GuiWindowWidthCfg, .window = &s_window, .width = 380u, .height = 640u,
+               .system_scale = GUI_SCALE_ONE);
+    EMBED_CALL(gui_window_floated.draw, GuiWindowCfg, .window = &s_window);
+    const GuiRect rect = s_floated_seen.rect;
+    cli_check(
+        (rect.y > 0) && (rect.width == 380) && ((rect.y + rect.height) == 640) &&
+            (s_window.floated_raster.pixels[(320u * s_window.floated_raster.width) + 190u] == s_window.palette->text),
+        "the floated window draws the view in its client under its title row");
+    key_pressed("F24");
+    cli_check(s_floated_seen.key == NULL, "the main window gives no key to a view that floats");
+    EMBED_CALL(gui_window_floated.input, GuiWindowInputTypeCfg, .window = &s_window, .input = GUI_KEY_INPUT("F24"));
+    cli_check((s_floated_seen.key != NULL) &&
+                  cellul.eq(&(CatenaFinitaCfg){.src = s_floated_seen.key, .other = "F24", .cap = 8ULL}),
+              "a key in the floated window goes to the view");
+    EMBED_CALL(gui_window_floated.input, GuiWindowInputTypeCfg, .window = &s_window,
+               .input = &(GuiInput){.type = GUI_INPUT_DOWN, .x = 190, .y = 320, .button = GUI_BUTTON_LEFT});
+    EMBED_CALL(gui_window_floated.input, GuiWindowInputTypeCfg, .window = &s_window,
+               .input = &(GuiInput){.type = GUI_INPUT_MOVED, .x = 200, .y = 320});
+    EMBED_CALL(gui_window_floated.input, GuiWindowInputTypeCfg, .window = &s_window,
+               .input = &(GuiInput){.type = GUI_INPUT_UP, .x = 200, .y = 320, .button = GUI_BUTTON_LEFT});
+    cli_check((s_floated_seen.pressed == 5u) && (s_floated_seen.moved == 200) && (s_floated_seen.releases == 1u) &&
+                  (s_window.floated_dragged == 0u),
+              "a press, a drag and a release in the floated window go to the view");
+    cli_check(asked("float", "work") && (s_window.floated_part == GUI_FLOATED_TOOL) &&
+                  !EMBED_CALL(gui_window_floated.open, GuiWindowCfg, .window = &s_window) &&
+                  (g_window_work.open == &s_floated_view),
+              "float work again puts the view back over the editor");
+    cli_check(asked("float", "work") && asked("float", "explorer") && (s_window.floated_part == GUI_FLOATED_TOOL) &&
+                  (s_window.floated_tool >= 0) && asked("float", "explorer") &&
+                  !EMBED_CALL(gui_window_floated.open, GuiWindowCfg, .window = &s_window),
+              "a tool that floats takes the floated window from the view");
+    EMBED_CALL(gui_work.close, GuiWorkCfg, .work = &g_window_work, .frame = &s_window.frame);
+    const unsigned int preview_was = EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .entries = NULL);
+    cli_check(asked("float", "preview") && (s_window.floated_part == GUI_FLOATED_PREVIEW) &&
+                  (EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .entries = NULL) != CLI_PREVIEW_OFF),
+              "float preview floats the preview, and turns it on where it is off");
+    stepped();
+    cli_check((s_window.frame.preview.width == 0) && (s_window.floated_frame.preview.width > 0),
+              "the main window lays out no preview while the preview floats");
+    cli_check(asked("float", "preview") && (s_window.floated_part == GUI_FLOATED_TOOL),
+              "float preview again puts the preview back");
+    if (preview_was == CLI_PREVIEW_OFF)
+    {
+        (void)asked("open-preview-to-the-side", "off");
+    }
+    // the preview's layout runs to its end, and the next check finds the window at rest
+    stepped_for(2000ULL);
+}
+
 // git run in the tree with `count` words of `request`: 1, or 0
 static int tree_git_ran(const char *const *request, unsigned int count)
 {
@@ -5108,6 +5228,7 @@ static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"bar_tools", bar_tools_checked},
                                        {"preferences_window", preferences_window_checked},
                                        {"floated_window", floated_window_checked},
+                                       {"floated_parts", floated_parts_checked},
                                        {"redraws", redraws_checked},
                                        {"pointer", pointer_checked},
                                        {"run_keys", run_keys_checked},

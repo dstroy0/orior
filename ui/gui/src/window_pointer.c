@@ -702,8 +702,9 @@ void window_hit_read(const GuiWindowCtx *args)
         return;
     }
     // the view over the editor takes every pixel of the editor and the map while it is there
-    const unsigned int work = EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = &g_window_work, .frame = &window->frame,
-                                         .glyphs = (GuiGlyphs *)&window->glyphs, .x = x, .y = y);
+    const unsigned int work = EMBED_CALL(
+        gui_work.hit, GuiWorkCfg, .work_read = EMBED_CALL(window_work_here, GuiWindowCtx, .window_read = window),
+        .frame = &window->frame, .glyphs = (GuiGlyphs *)&window->glyphs, .x = x, .y = y);
     if (work != GUI_WORK_OUTSIDE)
     {
         input->hit = CLI_HIT_WORK;
