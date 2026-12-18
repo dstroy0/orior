@@ -972,18 +972,80 @@ void platform_text_ended(PlatformText *text)
     text->line = mmgr_line_over(NULL, 0u);
 }
 
-void platform_array_begun(PlatformArray *array, unsigned long long element, unsigned int place, int ephemeral)
+// the movable cell of a movable array, as the guard names it
+static const CarcerMovableEntry *platform_array_movable(const PlatformArray *array)
+{
+    // Explicit cast reads the array's handle as the entry of the pool that it is
+    return (const CarcerMovableEntry *)array->movable;
+}
+
+// The movable cell of an array grown to `room` elements. A new movable cell takes the elements so far, copied over a
+// page at a time, and the old cell goes back. 1, or 0 where the pool cannot meet the cell
+static int platform_array_moved(PlatformArray *array, unsigned long long room)
+{
+    // The take checks the array's place and reports a refusal, as for any movable cell.
+    // Explicit cast reads the new handle as the entry of the pool that it is
+    const CarcerMovableEntry *const cell =
+        (const CarcerMovableEntry *)platform_movable_taken(room * array->element, array->place);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    const unsigned long long held = array->count * array->element;
+    int moved = 1;
+    for (unsigned long long at = 0ULL; (moved != 0) && (at < held); at += PLATFORM_TEXT_STAGE_BYTES)
+    {
+        char page[PLATFORM_TEXT_STAGE_BYTES];
+        const unsigned long long piece =
+            ((held - at) < PLATFORM_TEXT_STAGE_BYTES) ? (held - at) : PLATFORM_TEXT_STAGE_BYTES;
+        moved = g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = platform_array_movable(array),
+                                                                       .offset = (size_t)at,
+                                                                       .dst = page,
+                                                                       .bytes = (size_t)piece}) &&
+                g_platform_guard->movable_buf_write(
+                    &(CarcerMovableCfg){.cell = cell, .offset = (size_t)at, .src = page, .bytes = (size_t)piece});
+    }
+    if (moved == 0)
+    {
+        platform_movable_released(cell, array->place);
+        return 0;
+    }
+    platform_movable_released(array->movable, array->place);
+    array->movable = cell;
+    return 1;
+}
+
+// The bytes of a movable array from `at` up to `end` made zero, a page at a time. 1, or 0 where the pool cannot write
+// the cell
+static int platform_array_movable_cleared(const PlatformArray *array, unsigned long long at, unsigned long long end)
+{
+    char page[PLATFORM_TEXT_STAGE_BYTES];
+    memor.set(&(MemoriaCfg){.dst = page, .bytes = sizeof(page), .val = 0u});
+    int cleared = 1;
+    for (unsigned long long from = at; (cleared != 0) && (from < end); from += PLATFORM_TEXT_STAGE_BYTES)
+    {
+        const unsigned long long piece =
+            ((end - from) < PLATFORM_TEXT_STAGE_BYTES) ? (end - from) : PLATFORM_TEXT_STAGE_BYTES;
+        cleared = g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+            .cell = platform_array_movable(array), .offset = (size_t)from, .src = page, .bytes = (size_t)piece});
+    }
+    return cleared;
+}
+
+void platform_array_begun(PlatformArray *array, unsigned long long element, unsigned int place, int tier)
 {
     array->cell = NULL;
+    array->movable = NULL;
     array->count = 0ULL;
     array->room = 0ULL;
     array->element = element;
     array->place = place;
-    array->ephemeral = ephemeral;
+    array->tier = tier;
 }
 
 int platform_array_counted(PlatformArray *array, unsigned long long count)
 {
+    const int movable = (array->tier == PLATFORM_TIER_MOVABLE);
     if (count > array->room)
     {
         unsigned long long room = (array->room == 0ULL) ? 8ULL : array->room;
@@ -991,21 +1053,41 @@ int platform_array_counted(PlatformArray *array, unsigned long long count)
         {
             room *= 2ULL;
         }
-        void *const grown = platform_cell_grown(array->cell, array->count * array->element, room * array->element,
-                                                array->place, array->ephemeral);
-        if (grown == NULL)
+        if (movable)
         {
-            return 0;
+            if (!platform_array_moved(array, room))
+            {
+                return 0;
+            }
         }
-        array->cell = grown;
+        else
+        {
+            void *const grown = platform_cell_grown(array->cell, array->count * array->element,
+                                                    room * array->element, array->place, array->tier);
+            if (grown == NULL)
+            {
+                return 0;
+            }
+            array->cell = grown;
+        }
         array->room = room;
     }
     if (count > array->count)
     {
-        // Explicit cast reads the cell as its bytes, from the first new element on
-        memor.set(&(MemoriaCfg){.dst = (char *)array->cell + (array->count * array->element),
-                                .bytes = (size_t)((count - array->count) * array->element),
-                                .val = 0u});
+        const unsigned long long from = array->count * array->element;
+        const unsigned long long to = count * array->element;
+        if (movable)
+        {
+            if (!platform_array_movable_cleared(array, from, to))
+            {
+                return 0;
+            }
+        }
+        else
+        {
+            // Explicit cast reads the cell as its bytes, from the first new element on
+            memor.set(&(MemoriaCfg){.dst = (char *)array->cell + from, .bytes = (size_t)(to - from), .val = 0u});
+        }
     }
     array->count = count;
     return 1;
@@ -1014,26 +1096,60 @@ int platform_array_counted(PlatformArray *array, unsigned long long count)
 int platform_array_appended(PlatformArray *array, const void *value)
 {
     const unsigned long long at = array->count;
-    if (!platform_array_counted(array, at + 1ULL))
-    {
-        return 0;
-    }
-    // Explicit cast reads the cell as its bytes, at the new element
-    memor.cpy(&(MemoriaCfg){
-        .dst = (char *)array->cell + (at * array->element), .src = value, .bytes = (size_t)array->element});
-    return 1;
+    return platform_array_counted(array, at + 1ULL) && platform_array_written(array, at, value);
 }
 
 void *platform_array_at(const PlatformArray *array, unsigned long long at)
 {
     // Explicit cast reads the cell as its bytes, at the element
-    return (at < array->count) ? (void *)((char *)array->cell + (at * array->element)) : NULL;
+    return ((at < array->count) && (array->cell != NULL)) ? (void *)((char *)array->cell + (at * array->element))
+                                                         : NULL;
+}
+
+int platform_array_read(const PlatformArray *array, unsigned long long at, void *into)
+{
+    if (at >= array->count)
+    {
+        return 0;
+    }
+    if (array->tier == PLATFORM_TIER_MOVABLE)
+    {
+        return g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = platform_array_movable(array),
+                                                                      .offset = (size_t)(at * array->element),
+                                                                      .dst = into,
+                                                                      .bytes = (size_t)array->element});
+    }
+    // Explicit cast reads the cell as its bytes, at the element
+    memor.cpy(&(MemoriaCfg){
+        .dst = into, .src = (const char *)array->cell + (at * array->element), .bytes = (size_t)array->element});
+    return 1;
+}
+
+int platform_array_written(PlatformArray *array, unsigned long long at, const void *from)
+{
+    if (at >= array->count)
+    {
+        return 0;
+    }
+    if (array->tier == PLATFORM_TIER_MOVABLE)
+    {
+        return g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = platform_array_movable(array),
+                                                                       .offset = (size_t)(at * array->element),
+                                                                       .src = from,
+                                                                       .bytes = (size_t)array->element});
+    }
+    // Explicit cast reads the cell as its bytes, at the element
+    memor.cpy(&(MemoriaCfg){
+        .dst = (char *)array->cell + (at * array->element), .src = from, .bytes = (size_t)array->element});
+    return 1;
 }
 
 void platform_array_ended(PlatformArray *array)
 {
     platform_cell_released(array->cell, array->place);
+    platform_movable_released(array->movable, array->place);
     array->cell = NULL;
+    array->movable = NULL;
     array->count = 0ULL;
     array->room = 0ULL;
 }

@@ -132,7 +132,7 @@ static void vendor_assembled_on(const char *machine, const char *const *texts, u
 
 void vendor_assembled(const char *machine, const char *const *texts, unsigned long long count, PlatformArray *codes)
 {
-    vendor_assembled_on(machine, texts, count, codes, codes->ephemeral);
+    vendor_assembled_on(machine, texts, count, codes, codes->tier);
 }
 
 void vendor_assembled(const char *machine, const char *text, IdentityCode *code)
@@ -140,7 +140,7 @@ void vendor_assembled(const char *machine, const char *text, IdentityCode *code)
     const char *const texts[1] = {text};
     PlatformArray codes;
     platform_array_begun(&codes, sizeof(IdentityCode), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    vendor_assembled_on(machine, texts, 1ULL, &codes, code->ephemeral);
+    vendor_assembled_on(machine, texts, 1ULL, &codes, code->tier);
     platform_array_ended(code);
     const IdentityCode *const made = (const IdentityCode *)platform_array_at(&codes, 0ULL);
     if (made != NULL)
@@ -149,7 +149,7 @@ void vendor_assembled(const char *machine, const char *text, IdentityCode *code)
     }
     else
     {
-        identity_code_begun(code, code->ephemeral);
+        identity_code_begun(code, code->tier);
     }
     platform_array_ended(&codes);
 }

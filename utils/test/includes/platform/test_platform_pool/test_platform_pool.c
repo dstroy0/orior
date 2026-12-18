@@ -310,6 +310,49 @@ void test_a_span_of_a_text_reads_and_takes_new_bytes_in_its_cell_and_its_stage_w
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_checks_owner));
 }
 
+void test_an_array_grows_on_each_tier_and_reads_back_each_element_with_new_elements_zero(void)
+{
+    enum
+    {
+        ELEMENTS = 3000
+    };
+    const int tiers[3] = {PLATFORM_TIER_PERSISTENT, PLATFORM_TIER_TEMPORARY, PLATFORM_TIER_MOVABLE};
+    for (unsigned int tier = 0u; tier < 3u; tier += 1u)
+    {
+        PlatformArray array;
+        platform_array_begun(&array, sizeof(unsigned long long), platform_place_g_checks_owner, tiers[tier]);
+        // the elements pass many pages of a movable copy, so that each growth moves the elements before it
+        for (unsigned long long at = 0ULL; at < ELEMENTS; at += 1ULL)
+        {
+            const unsigned long long value = (at * 2654435761ULL) + 1ULL;
+            TEST_ASSERT_TRUE(platform_array_appended(&array, &value));
+        }
+        TEST_ASSERT_EQUAL_UINT64(ELEMENTS, array.count);
+        for (unsigned long long at = 0ULL; at < ELEMENTS; at += 1ULL)
+        {
+            unsigned long long value = 0ULL;
+            TEST_ASSERT_TRUE(platform_array_read(&array, at, &value));
+            TEST_ASSERT_EQUAL_UINT64((at * 2654435761ULL) + 1ULL, value);
+        }
+        unsigned long long past = 0ULL;
+        TEST_ASSERT_FALSE_MESSAGE(platform_array_read(&array, ELEMENTS, &past), "an element past the count");
+        // the elements counted past the last start at zero
+        TEST_ASSERT_TRUE(platform_array_counted(&array, ELEMENTS + 700ULL));
+        unsigned long long fresh = 1ULL;
+        TEST_ASSERT_TRUE(platform_array_read(&array, ELEMENTS + 699ULL, &fresh));
+        TEST_ASSERT_EQUAL_UINT64(0ULL, fresh);
+        // an element written over reads back, and only the movable tier gives no address
+        const unsigned long long over = 7ULL;
+        TEST_ASSERT_TRUE(platform_array_written(&array, 5ULL, &over));
+        unsigned long long read = 0ULL;
+        TEST_ASSERT_TRUE(platform_array_read(&array, 5ULL, &read));
+        TEST_ASSERT_EQUAL_UINT64(over, read);
+        TEST_ASSERT_EQUAL_INT(tiers[tier] == PLATFORM_TIER_MOVABLE, platform_array_at(&array, 5ULL) == NULL);
+        platform_array_ended(&array);
+    }
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_checks_owner));
+}
+
 void test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes(void)
 {
     enum

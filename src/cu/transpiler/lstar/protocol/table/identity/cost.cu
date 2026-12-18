@@ -1209,7 +1209,7 @@ static void arrangement_pairs_probed(const char *machine_path, const OperatorLin
         for (unsigned long long step = 0ULL; step <= longest; step += 1ULL)
         {
             IdentityCode turned;
-            identity_code_begun(&turned, codes->ephemeral);
+            identity_code_begun(&turned, codes->tier);
             (void)identity_code_copied(&turned, &written);
             stall_bits_write(&turned, ahead + node - 1u, stall, step);
             (void)platform_array_appended(codes, &turned);

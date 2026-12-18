@@ -219,19 +219,26 @@ void platform_text_ended(PlatformText *text);
 // ---- an array that grows ----
 
 // `count` elements of `element` bytes each, in one cell of the pool. The room doubles as the count grows,
-// and each element past the old count starts at zero. The elements are whole in `cell`, in their order
+// and each element past the old count starts at zero. On the persistent or the temporary tier the elements are whole
+// in `cell`, in their order.
+//
+// An array on the movable tier holds its elements in a movable cell, which a move of the pool can move. `cell` is then
+// NULL, and the calls read and write its elements by `movable` alone. A grown cell is a new movable cell that takes the
+// elements a page at a time, and the old cell goes back. A table that grows across many calls takes this tier, because
+// its old cells leave no holes
 typedef struct
 {
-    void *cell;                 // The cell of the elements [BORROWS].
+    void *cell;                 // The cell of the elements, NULL on the movable tier [BORROWS].
+    const void *movable;        // The movable cell of the elements, NULL off the movable tier [BORROWS].
     unsigned long long count;   // The elements that the array holds.
     unsigned long long room;    // The elements that the cell holds.
     unsigned long long element; // The bytes of one element.
     unsigned int place;         // The place of the owner of the cell.
-    int ephemeral;              // One where the cell is on the temporary tier.
+    int tier;                   // PLATFORM_TIER_PERSISTENT, PLATFORM_TIER_TEMPORARY or PLATFORM_TIER_MOVABLE.
 } PlatformArray;
 
-// the array begun, empty, with no cell until its first element
-void platform_array_begun(PlatformArray *array, unsigned long long element, unsigned int place, int ephemeral);
+// the array begun on `tier`, empty, with no cell until its first element
+void platform_array_begun(PlatformArray *array, unsigned long long element, unsigned int place, int tier);
 
 // The array grown or cut to `count` elements, each new element zero. 1, or 0 where the pool cannot meet the room, and
 // the array is then as it was
@@ -240,8 +247,16 @@ int platform_array_counted(PlatformArray *array, unsigned long long count);
 // The element at `value`, `element` bytes of it, put after the last. 1, or 0 where the pool cannot meet the room
 int platform_array_appended(PlatformArray *array, const void *value);
 
-// the element at `at`, or NULL past the count [BORROWS]
+// the element at `at`, or NULL past the count or on the movable tier [BORROWS]
 void *platform_array_at(const PlatformArray *array, unsigned long long at);
+
+// The element at `at` copied into `into`, `element` bytes of it, on any tier. 1, or 0 past the count or where the pool
+// cannot read the cell
+int platform_array_read(const PlatformArray *array, unsigned long long at, void *into);
+
+// The element at `at` made the `element` bytes at `from`, on any tier. 1, or 0 past the count or where the pool cannot
+// write the cell
+int platform_array_written(PlatformArray *array, unsigned long long at, const void *from);
 
 // the cell of the array given back, after its last read, and the array empty
 void platform_array_ended(PlatformArray *array);
