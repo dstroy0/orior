@@ -22,7 +22,9 @@ extern "C" int engine_ingest_print(const EngineIngestRequest *request, VerbaLine
     }
     VerbaLinea line;
     line.capacity = entry_report_capacity(request->samples, report->reached, request->source, request->set);
-    line.out = (char *)platform_cell_taken((size_t)line.capacity, platform_place_g_program_owner, 0);
+    // the report's text ends with this call: a cell of the temporary tier
+    line.out =
+        (char *)platform_cell_taken((size_t)line.capacity, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     line.at = 0ULL;
     if (line.out == NULL)
     {
@@ -93,7 +95,9 @@ extern "C" int engine_prove_print(const EngineSetRequest *request, VerbaLinea *o
     }
     VerbaLinea line;
     line.capacity = entry_report_capacity(request->samples, report->reached, "", request->set);
-    line.out = (char *)platform_cell_taken((size_t)line.capacity, platform_place_g_program_owner, 0);
+    // the report's text ends with this call: a cell of the temporary tier
+    line.out =
+        (char *)platform_cell_taken((size_t)line.capacity, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     line.at = 0ULL;
     if (line.out == NULL)
     {

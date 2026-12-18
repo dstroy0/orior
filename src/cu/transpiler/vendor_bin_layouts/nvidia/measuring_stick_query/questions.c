@@ -22,8 +22,9 @@ MsqQuestion *msq_questions_read(const unsigned char *list, unsigned long long li
     {
         lines += 1u;
     }
-    MsqQuestion *const questions =
-        (MsqQuestion *)platform_cell_cleared(lines + 1u, sizeof(MsqQuestion), platform_place_g_program_owner, 0);
+    // the program reads the questions once and keeps them for the whole run: the persistent tier
+    MsqQuestion *const questions = (MsqQuestion *)platform_cell_cleared(
+        lines + 1u, sizeof(MsqQuestion), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (questions == NULL)
     {
         return NULL;

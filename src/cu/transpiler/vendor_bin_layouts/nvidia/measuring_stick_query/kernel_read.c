@@ -359,9 +359,13 @@ static int msq_distinct_order(const void *left, const void *right)
 int msq_distinct_made(MsqDistinct *set, size_t max)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = set, .bytes = sizeof(*set), .val = 0);
-    set->items = (MsqBytes *)platform_cell_taken((max + 1u) * sizeof(MsqBytes), platform_place_g_program_owner, 0);
-    set->put = (MsqBytes *)platform_cell_taken((max + 1u) * sizeof(MsqBytes), platform_place_g_program_owner, 0);
-    set->index = (size_t **)platform_cell_taken((max + 1u) * sizeof(size_t *), platform_place_g_program_owner, 0);
+    // the query gives the set back before its call returns: cells of the temporary tier
+    set->items = (MsqBytes *)platform_cell_taken((max + 1u) * sizeof(MsqBytes), platform_place_g_program_owner,
+                                                 PLATFORM_TIER_TEMPORARY);
+    set->put = (MsqBytes *)platform_cell_taken((max + 1u) * sizeof(MsqBytes), platform_place_g_program_owner,
+                                               PLATFORM_TIER_TEMPORARY);
+    set->index = (size_t **)platform_cell_taken((max + 1u) * sizeof(size_t *), platform_place_g_program_owner,
+                                                PLATFORM_TIER_TEMPORARY);
     set->room = max;
     return (set->items != NULL) && (set->put != NULL) && (set->index != NULL);
 }

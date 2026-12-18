@@ -257,10 +257,13 @@ int program_main(int argc, char **argv)
         host_inexact(&program, &bare);
         lane_decide(&program, reuse, queried, &positioned);
         // the two tables the program reads through, sized as the host oracle sizes them
+        // both tables end with this pass: cells of the temporary tier
         unsigned int *const wide = (unsigned int *)platform_cell_taken(
-            (unsigned long long)(512u * sizeof(unsigned int)), (unsigned int)platform_place_g_program_owner, 0);
+            (unsigned long long)(512u * sizeof(unsigned int)), (unsigned int)platform_place_g_program_owner,
+            PLATFORM_TIER_TEMPORARY);
         unsigned int *const narrow = (unsigned int *)platform_cell_taken(
-            (unsigned long long)(4096u * sizeof(unsigned int)), (unsigned int)platform_place_g_program_owner, 0);
+            (unsigned long long)(4096u * sizeof(unsigned int)), (unsigned int)platform_place_g_program_owner,
+            PLATFORM_TIER_TEMPORARY);
         host_tables(&program, wide, narrow);
         lane_decide(&program, reuse, queried, &positioned);
         platform_cell_released(wide, (unsigned int)platform_place_g_program_owner);

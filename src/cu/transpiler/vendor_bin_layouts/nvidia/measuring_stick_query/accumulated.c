@@ -16,8 +16,10 @@
 int msq_accumulated_read(MsqReader *reader, MsqPiece *pieces, size_t count, MsqListing *listing)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = listing, .bytes = sizeof(*listing), .val = 0);
-    MsqBytes *const runs = (MsqBytes *)platform_cell_taken((unsigned long long)((count + 1u) * sizeof(MsqBytes)),
-                                                           (unsigned int)platform_place_g_program_owner, 0);
+    // the runs end with this call: a cell of the temporary tier
+    MsqBytes *const runs =
+        (MsqBytes *)platform_cell_taken((unsigned long long)((count + 1u) * sizeof(MsqBytes)),
+                                        (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (runs == NULL)
     {
         return 0;

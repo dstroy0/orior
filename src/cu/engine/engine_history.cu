@@ -87,9 +87,9 @@ extern "C" long engine_entropy_set(const EngineEntropySetRequest *request)
         const unsigned long long cloud_count = window_count * window_count;
         const unsigned long long payload_count = window_count * extent[1] * extent[2] * extent[3];
         unsigned long long *const cloud = (unsigned long long *)platform_cell_cleared(
-            cloud_count, sizeof(unsigned long long), platform_place_g_program_owner, 0);
+            cloud_count, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         unsigned long long *const payload = (unsigned long long *)platform_cell_cleared(
-            payload_count, sizeof(unsigned long long), platform_place_g_program_owner, 0);
+            payload_count, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         ok = ok && (cloud != NULL) && (payload != NULL);
         EngineHistory history;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &history, .bytes = sizeof(history), .val = 0);

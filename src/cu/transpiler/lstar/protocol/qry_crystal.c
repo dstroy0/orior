@@ -86,8 +86,10 @@ static int qry_crystal_npy_written(const char *path, const unsigned char *bytes,
 static int qry_crystal_written(const char *qry, const char *set)
 {
     PlatformFile *const file = platform_file_open(qry, "rb");
-    unsigned char *const bytes =
-        (unsigned char *)platform_cell_taken((size_t)QRY_CRYSTAL_PART, platform_place_g_program_owner, 0);
+    // the part's bytes end with this call: a cell of the temporary tier
+    unsigned char *const bytes = (unsigned char *)platform_cell_taken((size_t)QRY_CRYSTAL_PART,
+                                                                      platform_place_g_program_owner,
+                                                                      PLATFORM_TIER_TEMPORARY);
     char source[1024];
     {
         VerbaLinea buffer_line = mmgr_line_over(source, sizeof(source));

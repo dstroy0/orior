@@ -114,7 +114,7 @@ int msq_pool_ran(MsqPool *pool)
     const unsigned int threads = (pool->aside_count < processors) ? (unsigned int)pool->aside_count : processors;
     // Explicit cast reads the cleared cell as the workers of the readers
     PlatformWorker *const started = (PlatformWorker *)platform_cell_cleared(
-        (size_t)threads + 1u, sizeof(PlatformWorker), platform_place_g_program_owner, 0);
+        (size_t)threads + 1u, sizeof(PlatformWorker), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (started == NULL)
     {
         msq_failed(pool, "no memory for the reader threads");
@@ -145,10 +145,12 @@ int msq_frame_read(MsqReader *reader, const MsqBytes *frame, MsqFrame *read)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = read, .bytes = sizeof(*read), .val = 0);
     const size_t instructions = (size_t)(frame->size / 16ULL);
-    unsigned char *const copy =
-        (unsigned char *)platform_cell_taken((size_t)frame->size + 1u, platform_place_g_program_owner, 0);
+    // the copy ends with this call, and the query gives the read back before its call returns: the temporary tier
+    unsigned char *const copy = (unsigned char *)platform_cell_taken((size_t)frame->size + 1u,
+                                                                     platform_place_g_program_owner,
+                                                                     PLATFORM_TIER_TEMPORARY);
     read->illegal = (unsigned long long *)platform_cell_taken((instructions + 1u) * sizeof(unsigned long long),
-                                                              platform_place_g_program_owner, 0);
+                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((copy == NULL) || (read->illegal == NULL))
     {
         platform_cell_released(copy, platform_place_g_program_owner);

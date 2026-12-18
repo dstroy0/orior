@@ -147,8 +147,9 @@ int program_main(int count, char **words)
     MsqDistinct tails;
     MsqDistinct prefixes;
     MsqDistinct pieces;
-    size_t *const piece_of =
-        (size_t *)platform_cell_cleared(question_count + 1u, sizeof(size_t), platform_place_g_program_owner, 0);
+    // each table of the query ends with this call: cells of the temporary tier
+    size_t *const piece_of = (size_t *)platform_cell_cleared(question_count + 1u, sizeof(size_t),
+                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (!msq_distinct_made(&place_words, question_count) || !msq_distinct_made(&whole_codes, question_count) ||
         !msq_distinct_made(&tails, question_count) || !msq_distinct_made(&prefixes, question_count) ||
         !msq_distinct_made(&pieces, question_count) || (piece_of == NULL))
@@ -208,20 +209,22 @@ int program_main(int count, char **words)
     // as one accumulated run at one start of the vendor (msq_accumulated_read). It sets aside a piece that the vendor
     // stops at, and reads it alone
     MsqReading *const readings = (MsqReading *)platform_cell_cleared(place_words.count + 1u, sizeof(MsqReading),
-                                                                     platform_place_g_program_owner, 0);
-    MsqFrame *const whole_frames =
-        (MsqFrame *)platform_cell_cleared(whole_codes.count + 1u, sizeof(MsqFrame), platform_place_g_program_owner, 0);
-    MsqFrame *const piece_frames =
-        (MsqFrame *)platform_cell_cleared(pieces.count + 1u, sizeof(MsqFrame), platform_place_g_program_owner, 0);
+                                                                     platform_place_g_program_owner,
+                                                                     PLATFORM_TIER_TEMPORARY);
+    MsqFrame *const whole_frames = (MsqFrame *)platform_cell_cleared(
+        whole_codes.count + 1u, sizeof(MsqFrame), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    MsqFrame *const piece_frames = (MsqFrame *)platform_cell_cleared(
+        pieces.count + 1u, sizeof(MsqFrame), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     MsqRegisters *const addressed = (MsqRegisters *)platform_cell_cleared(tails.count + 1u, sizeof(MsqRegisters),
-                                                                          platform_place_g_program_owner, 0);
+                                                                          platform_place_g_program_owner,
+                                                                          PLATFORM_TIER_TEMPORARY);
     const size_t frame_count = whole_codes.count + pieces.count;
-    MsqBytes *const framed =
-        (MsqBytes *)platform_cell_cleared(frame_count + 1u, sizeof(MsqBytes), platform_place_g_program_owner, 0);
-    MsqFrame *const frame_read =
-        (MsqFrame *)platform_cell_cleared(frame_count + 1u, sizeof(MsqFrame), platform_place_g_program_owner, 0);
+    MsqBytes *const framed = (MsqBytes *)platform_cell_cleared(frame_count + 1u, sizeof(MsqBytes),
+                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    MsqFrame *const frame_read = (MsqFrame *)platform_cell_cleared(
+        frame_count + 1u, sizeof(MsqFrame), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char **const piece_bytes = (unsigned char **)platform_cell_cleared(
-        pieces.count + 1u, sizeof(unsigned char *), platform_place_g_program_owner, 0);
+        pieces.count + 1u, sizeof(unsigned char *), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     // every take of the call met: the copies of the frames at the end need it, whatever else stops the run
     const int met = (readings != NULL) && (whole_frames != NULL) && (piece_frames != NULL) && (addressed != NULL) &&
                     (framed != NULL) && (frame_read != NULL) && (piece_bytes != NULL);
@@ -257,10 +260,10 @@ int program_main(int count, char **words)
     // distinct tails. The program sets aside a piece that the vendor stops at, and reads the run again without it until
     // it reads clean
     const size_t piece_count = place_words.count + frame_count + tails.count;
-    MsqPiece *const run_pieces =
-        (MsqPiece *)platform_cell_cleared(piece_count + 1u, sizeof(MsqPiece), platform_place_g_program_owner, 0);
-    size_t *const aside =
-        (size_t *)platform_cell_cleared(piece_count + 1u, sizeof(size_t), platform_place_g_program_owner, 0);
+    MsqPiece *const run_pieces = (MsqPiece *)platform_cell_cleared(
+        piece_count + 1u, sizeof(MsqPiece), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    size_t *const aside = (size_t *)platform_cell_cleared(piece_count + 1u, sizeof(size_t),
+                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     whole = whole && (run_pieces != NULL) && (aside != NULL);
     size_t placed = 0u;
     for (size_t word = 0u; whole && (word < place_words.count); word += 1u)

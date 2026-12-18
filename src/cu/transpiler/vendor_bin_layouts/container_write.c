@@ -179,8 +179,9 @@ int container_parts_write(const ContainerParts *args, unsigned char *written, un
         return 0;
     }
     // every part's place, and the room its rewritten attributes take: what they took, and four bytes an exit more
-    PartPlace *const place = (PartPlace *)platform_cell_cleared((size_t)args->part_count + 1u, sizeof(PartPlace),
-                                                                platform_place_g_program_owner, 0);
+    // the places and the block end with this call: cells of the temporary tier
+    PartPlace *const place = (PartPlace *)platform_cell_cleared(
+        (size_t)args->part_count + 1u, sizeof(PartPlace), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (place == NULL)
     {
         {
@@ -253,7 +254,7 @@ int container_parts_write(const ContainerParts *args, unsigned char *written, un
     // one block of memory for the program's attributes and every part's own, each part's after the last
     unsigned char *const block =
         found ? (unsigned char *)platform_cell_taken((size_t)(section_list[all_info].size + attribute_room + 1ULL),
-                                                     platform_place_g_program_owner, 0)
+                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
               : NULL;
     if (block == NULL)
     {

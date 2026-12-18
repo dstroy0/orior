@@ -140,10 +140,12 @@ static int listing_raw_cleared(ListedCode *codes, unsigned int count, const char
     {
         total += codes[at].size;
     }
-    unsigned char *const joined =
-        (unsigned char *)platform_cell_taken((size_t)total + 1u, platform_place_g_program_owner, 0);
+    // the joined run and its starts end with this call: cells of the temporary tier
+    unsigned char *const joined = (unsigned char *)platform_cell_taken((size_t)total + 1u,
+                                                                       platform_place_g_program_owner,
+                                                                       PLATFORM_TIER_TEMPORARY);
     unsigned long long *const start = (unsigned long long *)platform_cell_cleared(
-        (size_t)count + 1u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
+        (size_t)count + 1u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((joined == NULL) || (start == NULL))
     {
         platform_cell_released(joined, platform_place_g_program_owner);
@@ -230,12 +232,16 @@ static int listing_raw_cleared(ListedCode *codes, unsigned int count, const char
 static int listing_cubin_read(const ListedCode *codes, unsigned int count, const unsigned char *pattern,
                               unsigned long long pattern_size, const char *nvdisasm)
 {
+    // the parts, the names, the map and the cubin end with this call: cells of the temporary tier
     ContainerPart *const parts = (ContainerPart *)platform_cell_cleared((size_t)count + 1u, sizeof(ContainerPart),
-                                                                        platform_place_g_program_owner, 0);
+                                                                        platform_place_g_program_owner,
+                                                                        PLATFORM_TIER_TEMPORARY);
     const char **const names = (const char **)platform_cell_cleared((size_t)count + 1u, sizeof(const char *),
-                                                                    platform_place_g_program_owner, 0);
+                                                                    platform_place_g_program_owner,
+                                                                    PLATFORM_TIER_TEMPORARY);
     unsigned int *const of = (unsigned int *)platform_cell_cleared((size_t)count + 1u, sizeof(unsigned int),
-                                                                   platform_place_g_program_owner, 0);
+                                                                   platform_place_g_program_owner,
+                                                                   PLATFORM_TIER_TEMPORARY);
     unsigned long long total = 0ULL;
     unsigned int retained = 0u;
     for (unsigned int at = 0u; (parts != NULL) && (names != NULL) && (of != NULL) && (at < count); at += 1u)
@@ -253,7 +259,8 @@ static int listing_cubin_read(const ListedCode *codes, unsigned int count, const
     }
     // every section may move by its alignment, and every part's attributes grow by four bytes an exit
     const unsigned long long room = (pattern_size * 2ULL) + (total * 2ULL) + 1048576ULL;
-    unsigned char *const cubin = (unsigned char *)platform_cell_taken((size_t)room, platform_place_g_program_owner, 0);
+    unsigned char *const cubin =
+        (unsigned char *)platform_cell_taken((size_t)room, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long cubin_size = 0ULL;
     const CubinKernels kernels = {pattern, pattern_size, parts, retained};
     char path[1400];
@@ -351,13 +358,19 @@ int program_main(int count, char **words)
         }
         return 2;
     }
+    // the count of lines first, one jump from each newline to the next
     unsigned int lines = 0u;
-    for (unsigned long long at = 0ULL; at < list_size; at += 1ULL)
+    unsigned long long next = 0ULL;
+    while (next < list_size)
     {
-        lines += (list[at] == '\n') ? 1u : 0u;
+        const unsigned char *const end = (const unsigned char *)EMBED_CALL(
+            memor.chr, MemoriaCfg, .src = list + next, .bytes = (size_t)(list_size - next), .val = '\n');
+        lines += (end != NULL) ? 1u : 0u;
+        next = (end != NULL) ? ((unsigned long long)(end - list) + 1ULL) : list_size;
     }
-    ListedCode *const codes =
-        (ListedCode *)platform_cell_cleared((size_t)lines + 2u, sizeof(ListedCode), platform_place_g_program_owner, 0);
+    // the codes and their exits end with the command: cells of the temporary tier
+    ListedCode *const codes = (ListedCode *)platform_cell_cleared(
+        (size_t)lines + 2u, sizeof(ListedCode), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (codes == NULL)
     {
         return 2;
@@ -428,8 +441,8 @@ int program_main(int count, char **words)
         unsigned long long offset = 0ULL;
         unsigned long long size = 0ULL;
         const unsigned int room = (unsigned int)(code->size / 16ULL) + 1u;
-        code->exits =
-            (unsigned int *)platform_cell_cleared(room, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        code->exits = (unsigned int *)platform_cell_cleared(room, sizeof(unsigned int), platform_place_g_program_owner,
+                                                            PLATFORM_TIER_TEMPORARY);
         code->exit_count = (exit_known && (code->exits != NULL))
                                ? cubin_exits_find(code->code, code->size, exit_low, code->exits, room)
                                : 0u;

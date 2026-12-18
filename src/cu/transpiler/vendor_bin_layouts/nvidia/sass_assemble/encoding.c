@@ -219,8 +219,9 @@ static int sass_holder_named(const SassHolder *holder, const SassHolder *sibling
 
 int sass_encoding_places_built(SassMachine *machine)
 {
-    SassFormPlaced *const placed_all =
-        platform_cell_taken((size_t)machine->forms * sizeof(SassFormPlaced) + 1u, platform_place_g_program_owner, 0);
+    // the machine keeps its places for every assembly of the run, and no call holds that life: the persistent tier
+    SassFormPlaced *const placed_all = platform_cell_taken((size_t)machine->forms * sizeof(SassFormPlaced) + 1u,
+                                                           platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (placed_all == NULL)
     {
         return 0;

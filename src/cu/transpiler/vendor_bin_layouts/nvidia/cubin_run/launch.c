@@ -229,8 +229,11 @@ CubinRunStatus cubin_run_launch(const char *kernel, const CubinRunShape *shape, 
     unsigned int count = shape->threads * shape->blocks;
     const size_t in_bytes = (size_t)count * sizeof(s_cases[0]);
     const size_t out_bytes = (size_t)count * CUBIN_RUN_OUT_ROOM * sizeof(unsigned int);
-    unsigned int (*const given)[CUBIN_RUN_IN_WORDS] = platform_cell_taken(in_bytes, platform_place_g_program_owner, 0);
-    unsigned int *const written = platform_cell_taken(out_bytes, platform_place_g_program_owner, 0);
+    // the cases given and the words written end with this call: cells of the temporary tier
+    unsigned int (*const given)[CUBIN_RUN_IN_WORDS] =
+        platform_cell_taken(in_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const written =
+        platform_cell_taken(out_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((given == NULL) || (written == NULL))
     {
         platform_cell_released(given, platform_place_g_program_owner);

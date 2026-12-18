@@ -17,8 +17,9 @@ extern "C"
         {
             return 1;
         }
+        // the sort's room ends with the sort: a cell of the temporary tier
         unsigned long long *const scratch = (unsigned long long *)platform_cell_taken(
-            count * sizeof(unsigned long long), platform_place_g_program_owner, 0);
+            count * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         if (scratch == NULL)
         {
             return 0;
@@ -68,10 +69,11 @@ extern "C"
         {
             return 1;
         }
+        // the sort's room ends with the sort: cells of the temporary tier
         unsigned long long *const scratch_keys = (unsigned long long *)platform_cell_taken(
-            count * sizeof(unsigned long long), platform_place_g_program_owner, 0);
-        unsigned int *const scratch_values =
-            (unsigned int *)platform_cell_taken(count * sizeof(unsigned int), platform_place_g_program_owner, 0);
+            count * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        unsigned int *const scratch_values = (unsigned int *)platform_cell_taken(
+            count * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         if ((scratch_keys == NULL) || (scratch_values == NULL))
         {
             platform_cell_released(scratch_keys, platform_place_g_program_owner);
