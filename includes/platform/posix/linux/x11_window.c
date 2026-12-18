@@ -9,12 +9,13 @@
 // that the loop waits on beside the display's connection. The scale comes from the screen's size in millimeters, and
 // the screen is the only area. The records of the windows that are at once, and the words that carry their icon to the
 // system, are this file's own
+#if defined(__linux__)
 #include "../../../callback_cfg/callback_cfg.h"
+#include "../../../gui_thread/gui_thread_calls.h"
 #include "../../../messages/messages.h"
 #include "../../../window/system.h"
-#include "memoria_operor/memoria_operor.h"
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "../../../gui_thread/gui_thread_calls.h"
+#include "memoria_operor/memoria_operor.h"
 
 #include "../../../system_calls/system_calls.h"
 #include "../../../xsettings/xsettings.h"
@@ -1876,3 +1877,5 @@ void gui_system_pointer_close(const GuiSystemPointerCfg *args)
         s_pointer_display = NULL;
     }
 }
+
+#endif

@@ -8,12 +8,12 @@
 // the wake's generation, and sleeps on that generation. Thus a write after the test ends the sleep.
 #include "thread.h"
 
-#include "../../cli/src/command_line/cli_internal.h"
-#include "../../cli/src/command_line/command_line.h"
 #include "../../../includes/job_ring/job_ring.h"
-#include "../../cli/src/command_line/rings.h"
 #include "../../../includes/messages/messages.h"
 #include "../../../includes/window/system.h"
+#include "../../cli/src/command_line/cli_internal.h"
+#include "../../cli/src/command_line/command_line.h"
+#include "../../cli/src/command_line/rings.h"
 #include "window.h"
 
 EMBED_STATIC_ASSERT(sizeof(CliViewEvent) <= CLI_VIEW_EVENT_SEGMENT,
@@ -427,7 +427,7 @@ void cli_view_event(const CliViewThreadCfg *args)
     {
         length = 0ULL;
     }
-    embed_word at = 0u;
+    size_t at = 0u;
     // the bytes that a name or a typed text takes are far inside what an embed_word counts
     if ((length < CLI_VIEW_EVENT_TEXT) &&
         (anularis.vacant(&(AnularisCfg){.ring = &s_view.event_bytes_ring}) >= (embed_word)length) &&
@@ -492,7 +492,7 @@ void cli_view_resize(const CliViewResizeCfg *args)
 
 int cli_view_order(const CliViewThreadCfg *args)
 {
-    embed_word at = 0u;
+    size_t at = 0u;
     if (!anularis.seg_front(&(AnularisCfg){.ring = &s_view.order_ring, .out_index = &at}))
     {
         return 0;
@@ -506,7 +506,7 @@ int cli_view_order(const CliViewThreadCfg *args)
 // an order written and the system's thread woken: 1, or 0 where the ring is full
 static int view_order_write(const ViewThreadCtx *args)
 {
-    embed_word at = 0u;
+    size_t at = 0u;
     if (!anularis.seg_next(&(AnularisCfg){.ring = &s_view.order_ring, .out_index = &at}))
     {
         return 0;
@@ -777,7 +777,7 @@ static void view_resizes_take(void)
 static void view_events_take(void)
 {
     char bytes[CLI_VIEW_EVENT_TEXT];
-    embed_word at = 0u;
+    size_t at = 0u;
     // A pass takes only the events in the ring as it starts. The events that come during the pass wait for the next
     // pass. Thus the view draws a frame between the two passes. A mouse that sends moves faster than the view takes
     // them cannot stop the frames
