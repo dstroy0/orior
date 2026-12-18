@@ -2338,3 +2338,24 @@ Three builds fail on this Pi for causes outside the move, and they stay open. Th
 ## The instrument takes the name orior (R6)
 
 The user named the folder of the sift orior, after its files. includes/sift is now includes/orior. Its tests are in utils/test/includes/orior, and its unit wrapper in utils/test/includes/unit/orior. The same checks pass: 28 of 28 files compile alone, the host pass of clang passes 2 of 2, and both arm families name the same 6 sets.
+
+## The word web becomes a C instrument in includes/ (R6)
+
+The word web joins the forms of a corpus by three types of edge. A concept edge joins two forms that share a concept key. A shape edge joins two forms that share a leading or a trailing run of four units. A context edge joins two forms of one group of at most 24 forms. The user called it a predictor of the grain of a corpus. The program arto can join the members of a set with it before the strip, as it joins the words of a language.
+
+The first web is a Python program under utils/maint/data/salishan. The instrument is includes/word_web/word_web_corpus.c, in C with no C library. It sorts through the merge sort of MMgr, and it takes each cell from the pool of the platform. The caller gives the concept keys as ids. A run counts bytes for a file and characters of UTF-8 for a text.
+
+The check joins the rows of each language of the Salishan extraction as word_web.py reads them. Each table that the C web writes equals the table of word_web.py byte for byte.
+
+| check | result |
+|---|---|
+| the tables of the 27 languages against word_web.py, compared with cmp | 27 of 27 equal |
+| the 15 cases that the corpus does not pin down: the unit of a byte, a group of 24 forms and of 25, a form twice, two shared keys, a leading run equal to a trailing run, three refusals | 15 of 15 hold |
+| ASan and UBSan over the hand cases and the languages 2013_Nater, Lushootseed_northern and ICSNL56_DavisJ_2_final-1 | no report, 3 of 3 tables equal |
+
+| build of the 27 webs | seconds | peak resident KB |
+|---|---|---|
+| word_web.py | 5.85 | 306,720 |
+| the C web | 0.99 | 130,560 |
+
+The largest language, 2013_Nater, makes 2,470,016 pairs before the count. The pairs and the room of their sort take 79,040,512 bytes. Each pair is a cell of 16 bytes, and a corpus of the size of a file set can pass the pool. A web of that size thus needs a count of the pairs of each group before it takes cells, and that count is open.
