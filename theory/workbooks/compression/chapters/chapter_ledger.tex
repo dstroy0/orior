@@ -4273,3 +4273,81 @@ the 31 sets & 729,060,766 & 718,466,245 & 707,320,348 &  \\
 On the 31 sets the sieve ends at 707,320,348 bytes against kcr's 729,060,766, and 21,740,418 under it. It ends 11,145,897 bytes under the fixed order. On the 29 sets of the Pi's run of the two passes, it ends 672 bytes higher. Those 672 bytes are the cost of the squares on adv\_\allowbreak{}impulse.
 
 The largest peak of the working set is 1,929,932 kB, on ccd\_\allowbreak{}flat, in 515.8 s. Each run takes less than a quarter of the Pi's memory. The two failures on the Pi thus came from two runs at once.
+
+\section{\texorpdfstring{Where the crystal grows past its source, and three other forms of the same samples (host)}{Where the crystal grows past its source, and three other forms of the same samples (host)}}
+
+The crystals of adv\_\allowbreak{}noise16 and adv\_\allowbreak{}tile pass their samples, by 193,379 and 64,659 bytes. The bench utils/bench/kcr\_\allowbreak{}growth codes each of the 31 stacks in three forms, with the parts of host arto on the 5960X:
+
+\begin{itemize}
+\item the crystal: the 5/3 tower lifts the samples, and kcr codes the coefficients;
+\item the flat form: kcr codes the samples with no floor lifted;
+\item the byte form: the byte coder of kcr codes the samples' bytes, with the matches of deflate.
+\end{itemize}
+
+The bench also reads the range of the coefficients of the lift.
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2082\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2007\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2027\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1953\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1931\linewidth-2\tabcolsep\relax}}
+\toprule
+set & the samples' bytes & the crystal's stream & the flat form & the byte form \\
+\midrule
+\endhead
+adv\_\allowbreak{}noise16 & 8,388,608 & 8,581,832 & 8,409,368 & 8,489,544 \\
+adv\_\allowbreak{}noise12 & 8,388,608 & 6,479,503 & 6,306,580 & 6,747,170 \\
+adv\_\allowbreak{}tile & 8,388,608 & 8,453,109 & 8,398,211 & 204,236 \\
+\bottomrule
+\end{longtable}
+}
+
+The crystal's head takes 155 to 158 bytes of each crystal.
+
+There are two causes. The first is the lift. On samples with no correlation the lift has nothing to remove, and each prediction adds the noise of its neighbors. The coefficients of adv\_\allowbreak{}noise16 span -109,198 to 108,222, where its samples span 0 to 65,535.
+
+The lift costs 172,464 bytes on adv\_\allowbreak{}noise16 and 172,923 on adv\_\allowbreak{}noise12. That is about 0.33 bits a sample on each, at 16 bits and at 12. The second cause is the coder. With no lift, kcr still passes the samples of adv\_\allowbreak{}noise16 by 20,760 bytes, about 0.04 bits a sample.
+
+adv\_\allowbreak{}tile repeats one tile of 64 by 64 random samples. Kcr sees each sample alone, and so it codes the tile like noise. The byte form finds the repeats, and it takes 204,236 bytes against the crystal's 8,453,267.
+
+The four forms are the crystal, the flat form, the byte form and the raw samples. A crystal that takes the least of them changes 11 of the 31 sets. Each other form below pays the same head as the crystal.
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2732\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1634\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1942\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1907\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1785\linewidth-2\tabcolsep\relax}}
+\toprule
+set & the least form & the crystal & the least & saves \\
+\midrule
+\endhead
+adv\_\allowbreak{}tile & the byte form & 8,453,267 & 204,394 & 8,248,873 \\
+adv\_\allowbreak{}palette & the byte form & 8,147,499 & 1,357,586 & 6,789,913 \\
+adv\_\allowbreak{}stripes & the byte form & 2,207,755 & 31,955 & 2,175,800 \\
+adv\_\allowbreak{}checker & the byte form & 1,836,635 & 30,351 & 1,806,284 \\
+adv\_\allowbreak{}labels & the byte form & 1,015,687 & 119,140 & 896,547 \\
+hst\_\allowbreak{}acs & the byte form & 57,355,532 & 56,470,884 & 884,648 \\
+adv\_\allowbreak{}noise16 & the raw samples & 8,581,987 & 8,388,763 & 193,224 \\
+adv\_\allowbreak{}noise12 & the flat form & 6,479,659 & 6,306,736 & 172,923 \\
+OBXXXX1A\_\allowbreak{}2frame & the byte form & 102,890 & 56,182 & 46,708 \\
+MR-MONO2-8-16x-heart & the flat form & 380,859 & 368,312 & 12,547 \\
+adv\_\allowbreak{}mask & the flat form & 20,998 & 14,225 & 6,773 \\
+the 31 sets &  & 730,378,573 & 709,144,333 & 21,234,240 \\
+\bottomrule
+\end{longtable}
+}
+
+The byte form beats the crystal on two sets of real data: hst\_\allowbreak{}acs by 884,648 bytes and OBXXXX1A\_\allowbreak{}2frame by 46,708. A coder of runs of bytes thus finds a structure in them that kcr does not model. On the other 20 sets the crystal stays the least. On jwst\_\allowbreak{}nircam the byte form takes 84,344,075 bytes, and the crystal 49,404,660.
+
+The raw form bounds a crystal at its samples and its head. The head stays: a crystal of adv\_\allowbreak{}noise16 in the raw form passes its samples by 155 bytes.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.6482\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3518\linewidth-2\tabcolsep\relax}}
+\toprule
+check & result \\
+\midrule
+\endhead
+the bench over the 31 stacks, three codes of each & 31 of 31 run \\
+the crystal of each set against the kcr count of the reader bench & equal on 24 sets \\
+\bottomrule
+\end{longtable}
+}
+
+The crystal here takes the extent of the source, as arto writes it. The sieve and the reader bench fold the frames onto one axis. Thus seven sets of more than one axis of frames differ, organoid\_\allowbreak{}l0c0 the most: 32,681,935 here against 31,412,628 there.

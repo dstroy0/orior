@@ -2856,3 +2856,55 @@ The Pi also ran this build on 12 sets: the 10 adversarial sets with a point term
 On the 31 sets the sieve ends at 707,320,348 bytes against kcr's 729,060,766, and 21,740,418 under it. It ends 11,145,897 bytes under the fixed order. On the 29 sets of the Pi's run of the two passes, it ends 672 bytes higher. Those 672 bytes are the cost of the squares on adv_impulse.
 
 The largest peak of the working set is 1,929,932 kB, on ccd_flat, in 515.8 s. Each run takes less than a quarter of the Pi's memory. The two failures on the Pi thus came from two runs at once.
+
+## Where the crystal grows past its source, and three other forms of the same samples (host)
+
+The crystals of adv_noise16 and adv_tile pass their samples, by 193,379 and 64,659 bytes. The bench utils/bench/kcr_growth codes each of the 31 stacks in three forms, with the parts of host arto on the 5960X:
+
+- the crystal: the 5/3 tower lifts the samples, and kcr codes the coefficients;
+- the flat form: kcr codes the samples with no floor lifted;
+- the byte form: the byte coder of kcr codes the samples' bytes, with the matches of deflate.
+
+The bench also reads the range of the coefficients of the lift.
+
+| set | the samples' bytes | the crystal's stream | the flat form | the byte form |
+|---|---|---|---|---|
+| adv_noise16 | 8,388,608 | 8,581,832 | 8,409,368 | 8,489,544 |
+| adv_noise12 | 8,388,608 | 6,479,503 | 6,306,580 | 6,747,170 |
+| adv_tile | 8,388,608 | 8,453,109 | 8,398,211 | 204,236 |
+
+The crystal's head takes 155 to 158 bytes of each crystal.
+
+There are two causes. The first is the lift. On samples with no correlation the lift has nothing to remove, and each prediction adds the noise of its neighbors. The coefficients of adv_noise16 span -109,198 to 108,222, where its samples span 0 to 65,535.
+
+The lift costs 172,464 bytes on adv_noise16 and 172,923 on adv_noise12. That is about 0.33 bits a sample on each, at 16 bits and at 12. The second cause is the coder. With no lift, kcr still passes the samples of adv_noise16 by 20,760 bytes, about 0.04 bits a sample.
+
+adv_tile repeats one tile of 64 by 64 random samples. Kcr sees each sample alone, and so it codes the tile like noise. The byte form finds the repeats, and it takes 204,236 bytes against the crystal's 8,453,267.
+
+The four forms are the crystal, the flat form, the byte form and the raw samples. A crystal that takes the least of them changes 11 of the 31 sets. Each other form below pays the same head as the crystal.
+
+| set | the least form | the crystal | the least | saves |
+|---|---|---|---|---|
+| adv_tile | the byte form | 8,453,267 | 204,394 | 8,248,873 |
+| adv_palette | the byte form | 8,147,499 | 1,357,586 | 6,789,913 |
+| adv_stripes | the byte form | 2,207,755 | 31,955 | 2,175,800 |
+| adv_checker | the byte form | 1,836,635 | 30,351 | 1,806,284 |
+| adv_labels | the byte form | 1,015,687 | 119,140 | 896,547 |
+| hst_acs | the byte form | 57,355,532 | 56,470,884 | 884,648 |
+| adv_noise16 | the raw samples | 8,581,987 | 8,388,763 | 193,224 |
+| adv_noise12 | the flat form | 6,479,659 | 6,306,736 | 172,923 |
+| OBXXXX1A_2frame | the byte form | 102,890 | 56,182 | 46,708 |
+| MR-MONO2-8-16x-heart | the flat form | 380,859 | 368,312 | 12,547 |
+| adv_mask | the flat form | 20,998 | 14,225 | 6,773 |
+| the 31 sets | | 730,378,573 | 709,144,333 | 21,234,240 |
+
+The byte form beats the crystal on two sets of real data: hst_acs by 884,648 bytes and OBXXXX1A_2frame by 46,708. A coder of runs of bytes thus finds a structure in them that kcr does not model. On the other 20 sets the crystal stays the least. On jwst_nircam the byte form takes 84,344,075 bytes, and the crystal 49,404,660.
+
+The raw form bounds a crystal at its samples and its head. The head stays: a crystal of adv_noise16 in the raw form passes its samples by 155 bytes.
+
+| check | result |
+|---|---|
+| the bench over the 31 stacks, three codes of each | 31 of 31 run |
+| the crystal of each set against the kcr count of the reader bench | equal on 24 sets |
+
+The crystal here takes the extent of the source, as arto writes it. The sieve and the reader bench fold the frames onto one axis. Thus seven sets of more than one axis of frames differ, organoid_l0c0 the most: 32,681,935 here against 31,412,628 there.
